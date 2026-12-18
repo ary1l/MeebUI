@@ -165,9 +165,12 @@ end
 -- the item the info box under the grid shows (as the game's Equipment window does: dev 12-15): the one hovered,
 -- else the keys' cursor's, else the picked slot's; set while drawing, shown at the end of the frame
 local focus, focus_hov = nil, false;
-local function tip(res, hovered)
+-- focus_ci: the bag and slot (container * 256 + index) of a piece from the slot's list (not worn), whose augments
+-- MeebSwap reads on ask (dev 12-18: "selecting equipment ... does not show augments"); nil for worn pieces
+local focus_ci, ask_ci, last_ci = nil, nil, nil;
+local function tip(res, hovered, ci)
     if (res == nil) then return; end
-    if (hovered or not focus_hov) then focus, focus_hov = res, hovered == true; end
+    if (hovered or not focus_hov) then focus, focus_hov, focus_ci = res, hovered == true, ci; end
 end
 
 -- Items that fit the slot, for this job and level, in the bags. Rebuilt each frame the list shows (bags change).
@@ -279,7 +282,7 @@ local function draw_list(inv, job, lvl, w, h)
                 .. '##geq_it' .. n;
             if (imgui.Selectable(label, on or key)) then send(sel, e.c, e.i); end
             if (key and kb.scroll) then imgui.SetScrollHereY(0.5); kb.scroll = false; end
-            if (imgui.IsItemHovered()) then tip(e.res, true); elseif (key) then tip(e.res, false); end
+            if (imgui.IsItemHovered()) then tip(e.res, true, e.c * 256 + e.i); elseif (key) then tip(e.res, false, e.c * 256 + e.i); end
         end
     end
     imgui.EndChild();
@@ -383,31 +386,39 @@ end
 -- The worn gear's totals, as the set editor's Stats tab (MeebSwap common/gcwornstats.lua, by its stats.Build): asked
 -- for with hud\<Name>.want (os.time()) about every second while this window is drawn; read from hud\<Name>.stats
 -- ("group\tname\ttext" lines) twice a second. No MeebSwap folder: a line saying so.
-local gear = { ask = 0, read = 0, groups = nil, none = false, augs = {} };   -- augs: worn piece id -> lines
+local gear = { ask = 0, read = 0, groups = nil, none = false, augs = {}, augat = {} };   -- augs: worn piece id -> lines;
+-- augat: container * 256 + index -> lines, for the piece asked on .want's second line (MeebSwap gcwornstats)
 local function gear_dir() return AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\meebswap\\hud\\'; end
 local function gear_poll()
     local party = AshitaCore:GetMemoryManager():GetParty();
     local name = party and party:GetMemberName(0) or '';
     if (name == '') then return; end
     local now = os.clock();
-    if (now >= gear.ask) then
-        gear.ask = now + 1;
+    if (now >= gear.ask or ask_ci ~= last_ci) then
+        gear.ask, last_ci = now + 1, ask_ci;
         local f = io.open(gear_dir() .. name .. '.want', 'w');
         gear.none = (f == nil);
-        if (f ~= nil) then f:write(tostring(os.time())); f:close(); end
+        if (f ~= nil) then
+            f:write(tostring(os.time()));
+            if (ask_ci ~= nil) then f:write(('\n%d,%d'):format(math.floor(ask_ci / 256), ask_ci % 256)); end
+            f:close();
+        end
     end
     if (now >= gear.read) then
         gear.read = now + 0.5;
         local f = io.open(gear_dir() .. name .. '.stats', 'r');   -- (.gear is MeebSwap gcgear.lua's own)
         if (f == nil) then gear.groups = nil; return; end
         local groups, by = {}, {};
-        gear.items, gear.err, gear.augs = nil, nil, {};
+        gear.items, gear.err, gear.augs, gear.augat = nil, nil, {}, {};
         for line in (f:read('*a') or ''):gmatch('[^\n]+') do
             local g, n, t = line:match('^([^\t]*)\t([^\t]*)\t([^\t\r]*)');
             local mk, mv = line:match('^#(%a+)\t([^\r]*)');
             if (mk == 'aug') then
                 local id, list = mv:match('^(%d+)\t(.*)$');
                 if (id ~= nil) then gear.augs[tonumber(id)] = list:gsub('|', '\n'); end
+            elseif (mk == 'augat') then
+                local c, i, list = mv:match('^(%d+),(%d+)\t(.*)$');
+                if (c ~= nil) then gear.augat[tonumber(c) * 256 + tonumber(i)] = list:gsub('|', '\n'); end
             elseif (mk == 'items') then gear.items = tonumber(mv);
             elseif (mk == 'err') then gear.err = mv;
             elseif (g ~= nil) then
@@ -514,7 +525,7 @@ local function gear_totals(w)
 end
 -- The hovered / picked piece, in a framed box under Attributes beside Resistances (tester 12-18): its icon, name,
 -- description and (worn pieces) augments; scrolls when longer than the room there.
-local function info(f, w, h)
+local function info(f, ci, w, h)
     if (f == nil) then return; end
     ML.child_push();
     if (imgui.BeginChild('##geq_info', { w, h }, BORDER)) then
@@ -533,7 +544,7 @@ local function info(f, w, h)
         imgui.TextColored(GOLD, name_of(f));
         local d = desc(f);
         if (d ~= '') then imgui.Text(d); end
-        local a = gear.augs[f.Id or 0];   -- a worn piece's augments, Path / Rank first (MeebSwap)
+        local a = (ci ~= nil) and gear.augat[ci] or gear.augs[f.Id or 0];   -- augments, Path / Rank first (MeebSwap)
         if (a ~= nil) then imgui.TextColored({ 0.55, 0.75, 1, 1 }, a); end
         imgui.PopTextWrapPos();
         imgui.EndGroup();
@@ -541,7 +552,7 @@ local function info(f, w, h)
     imgui.EndChild();
     ML.child_pop();
 end
-local last_focus = nil;   -- last frame's: the slot list (drawn after the box) sets focus later in the frame
+local last_focus, last_fci = nil, nil;   -- last frame's: the slot list (drawn after the box) sets focus later in the frame
 
 local draw;   -- (below) the window itself; native: the game's menu is open (hidden) under it
 
@@ -640,7 +651,7 @@ draw = function (native)
         if (not native) then   -- at the window's top right (dev 12-16)
             if (ML.close('##geq_close')) then M.free = false; end
         end
-        focus, focus_hov = nil, false;
+        focus, focus_hov, focus_ci = nil, false, nil;
         local sw = 4 * (sz + gap) - gap;
         local top_w = nil;
         imgui.BeginGroup();   -- the grid (resistances under it) | job, HP / MP / TP and attributes | the slot's list
@@ -655,10 +666,12 @@ draw = function (native)
         imgui.BeginGroup();
         local stw = stats(pl) or theme.px(300);
         local f = focus or last_focus;
+        local fci = (focus ~= nil) and focus_ci or last_fci;
+        ask_ci = fci;
         if (f ~= nil) then
             local _, cy = imgui.GetCursorScreenPos();
             local lh = imgui.GetTextLineHeightWithSpacing();
-            info(f, stw, math.max(lh * 4, (left_y or cy) - cy - theme.px(4)));
+            info(f, fci, stw, math.max(lh * 4, (left_y or cy) - cy - theme.px(4)));
         end
         imgui.EndGroup();
         top_w = sw + theme.px(12) + stw;
@@ -670,7 +683,7 @@ draw = function (native)
         end
         imgui.EndGroup();
         gear_totals(top_w);
-        last_focus = focus;
+        last_focus, last_fci = focus, focus_ci;
     end
     imgui.End();
     theme.font_pop(fp);
