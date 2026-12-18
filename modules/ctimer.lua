@@ -142,8 +142,11 @@ local function move_off(U, id)
     elseif (plug_hid[id]) then
         plug_hid[id] = nil; pcall(U.game_windows_vis, { [id] = true }, 1);
     end
+    -- A closed window keeps its record: the game reopens the same window where it was left (moved), and clearing the
+    -- record then took the moved place as the game's own, so turning the timer off later left it off screen (dev
+    -- 12-18: the Temenos window came back only after opening the status menu).
     local win = U.game_window_addr(id);
-    if (win == nil) then away[id] = nil; return; end
+    if (win == nil) then return; end
     local a = away[id];
     if (a ~= nil and a[1] ~= win) then away[id], a = nil, nil; end   -- a new window: the old one is gone
     local okr, rw = pcall(U.game_ref);
@@ -164,8 +167,8 @@ move_back = function (U, id)
     local a = away[id];
     if (a == nil) then return; end
     away[id] = nil;
-    local okw, win = pcall(U.game_window_addr, id);
-    if (okw and win == a[1]) then pcall(U.game_window_move, win, a[2], a[3]); end   -- only a window still open
+    local okw, win = pcall(U.game_window_addr, id, true);   -- closed too: it opens again where it was left
+    if (okw and win == a[1]) then pcall(U.game_window_move, win, a[2], a[3]); end   -- only a window still in the list
 end
 local function game_vis(v)
     local okU, U = pcall(require, 'modules/ui');

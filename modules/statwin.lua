@@ -55,8 +55,10 @@ local function nh_on() local ok, on = pcall(U.native_hide_on); return ok and on 
 local SWANT = { ['statcom '] = true, ['statcom2'] = true };   -- the game's Status menu (its list; 'statcom2' in the dev's probe 12-15)
 local PWANT = { ['persona '] = true };   -- its character status page
 -- the small Master Level / Exemplar Points box the game shows at the top left with the Status list ('level', the dev's
--- probe 12-15; seen drawing beside meeb Status 12-16): hidden with persona
-local PEEK = { ['level   '] = true };
+-- probe 12-15; seen drawing beside meeb Status 12-16): hidden with persona. 'levmerit' is the same box in its Limit/
+-- Merit form (dev's probe 12-18: 16,208 to 128,296 like 'level', shown 1 1; its number drew over meeb Status'
+-- 'Character' line)
+local PEEK = { ['level   '] = true, ['levmerit'] = true };
 -- Status list pages not drawn meeb yet (the dev's probes 12-15): while one is open, meeb Status stands aside and the
 -- game's page shows, so the two don't draw over each other. Merit Points, Trust Ascension (Alter Ego Points), Unity.
 local OTHER = { ['meritcat'] = true, ['meritinf'] = true, ['bluehelp'] = true, ['fe_main '] = true, ['fp_cat  '] = true,

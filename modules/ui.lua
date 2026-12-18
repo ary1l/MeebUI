@@ -222,7 +222,7 @@ end
 -- The selected row of the open game window with this id (CTkMenuCtrlData +0x4C, sruon/Ashita4-MenuManager
 -- raw/tk_menu_ctrl_data.h, MIT), and its button count (+0x58); nil when it isn't open. In game (dev's probe 12-14,
 -- main menu 'menuwind'): 1 for its first row, Magic = 3; count 15 with 12 rows shown.
-function U.game_window_addr(id)
+function U.game_window_addr(id, closed_ok)   -- closed_ok: also a closed window (+0x70) still in the list
     local p = find('list');
     if (p == 0) then return nil; end
     local list = rd32(p + 3);
@@ -231,7 +231,7 @@ function U.game_window_addr(id)
     while (node ~= 0 and seen < 256) do
         seen = seen + 1;
         local nxt, win = rd32(node), rd32(node + 0x10);
-        if (win ~= 0 and rd8(node + 0x14) == 0 and rd8(win + 0x70) == 0) then
+        if (win ~= 0 and rd8(node + 0x14) == 0 and (closed_ok or rd8(win + 0x70) == 0)) then
             local res = rd32(win + 4);
             local name = (res ~= 0) and ashita.memory.read_string(res + 0x46, 16) or nil;
             if (name ~= nil and name:sub(1, 8) == 'menu    ' and name:sub(9, 16) == id) then return win; end
