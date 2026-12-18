@@ -418,7 +418,24 @@ local function chat_in(e)
     if (nm:match('^%a+$')) then tell_from = { name = nm, at = os.clock() }; end
 end
 
+-- /mchat linelog: for 3 min, every line Ashita hands meebChat (blocked ones too) goes to
+-- config\addons\meebui\chatlines.txt with its full mode, injected / blocked flags and channel, bytes under 0x20 as
+-- \xx (tester 12-18: NPC lines shown twice in System; tells which modes the copies come in)
+local linelog_till = 0;
+local function linelog(e)
+    if (os.clock() > linelog_till) then return; end
+    local raw = e.message or '';
+    local esc = raw:gsub('[%z\1-\31\127]', function (c) return ('\\%02X'):format(c:byte()); end);
+    local mode = bit.band(e.mode or 0, 0xFF);
+    local f = io.open(AshitaCore:GetInstallPath() .. 'config\\addons\\meebui\\chatlines.txt', 'a');
+    if (f == nil) then return; end
+    f:write(('%s %.2f mode %d (%08X) inj %s blk %s ch %s | %s\n'):format(os.date('%H:%M:%S'), os.clock(), mode,
+        bit.band(e.mode or 0, 0xFFFFFFFF), tostring(e.injected == true), tostring(e.blocked == true), channel_of(mode), esc));
+    f:close();
+end
+
 local function text_in(e)
+    pcall(linelog, e);
     if (e.blocked) then return; end
     local mode = bit.band(e.mode or 0, 0xFF);
     local msg = e.message_modified;
@@ -1712,7 +1729,7 @@ local function command(e)
     elseif (a == 'help') then
         say('/mchat: its settings page.  on | off: meebChat itself.  show | hide: its window.  game: hide or show the game\'s log.');
         say('expand [window]: see more of the log, again: back (bind a key: /bind <key> /mchat expand).');
-        say('test: sample lines.  clear: empty the window.  probe: list game windows as they open.  hidewin <name>: hide one to test.');
+        say('test: sample lines.  clear: empty the window.  probe: list game windows as they open.  hidewin <name>: hide one to test.  linelog: 3 min of lines with their modes to chatlines.txt.');
     elseif (a == 'indebug') then
         in_dbg, in_last = not in_dbg, nil;
         say(in_dbg and 'Input debug on: type a few letters, the buffers print as bytes. /mchat indebug again stops it.' or 'Input debug off.');
@@ -1729,6 +1746,9 @@ local function command(e)
             test_hide[id] = true;
             say(('[%s] hidden while it is open (/mchat hidewin %s again shows it).'):format(id, id:gsub('%s+$', '')));
         end
+    elseif (a == 'linelog') then
+        linelog_till = os.clock() + 180;
+        say('linelog: for 3 min every chat line goes to config\\addons\\meebui\\chatlines.txt with its mode. Do what shows the doubles, then send that file.');
     elseif (a == 'modeprobe') then
         mp.till, mp.last, mp.texts, mp.open_at, mp.done = os.clock() + 120, nil, nil, nil, false;
         say('modeprobe: for 2 min. Open the input line in one chat mode, close it, change the mode the game\'s way, '
