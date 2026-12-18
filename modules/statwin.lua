@@ -405,9 +405,10 @@ local function page_body(pl, id)
     U.stat_grid('##mst_page_' .. id, nil, rows, 2);
 end
 
--- The open Status page (id), right of meeb Status (sx, sy: its top right)
+-- The open Status page (id), in meeb Status' place (sx, sy: its top left), Status itself not drawn meanwhile (dev
+-- 12-18: Currencies beside Status was big and cluttered; "render on top of status and hide status when its active")
 local function draw_page(id, sx, sy)
-    imgui.SetNextWindowPos({ sx + theme.px(6), sy }, ImGuiCond_Always);
+    imgui.SetNextWindowPos({ sx, sy }, ImGuiCond_Always);
     local fp = theme.font_push((tonumber(cfg.stat_fs) or 100) / 100);
     if (imgui.Begin('##meebui_stat_page', P_OPEN, FLAGS)) then
         local wx, wy = imgui.GetWindowPos();
@@ -421,7 +422,7 @@ local function draw_page(id, sx, sy)
     theme.font_pop(fp);
 end
 
-local function draw(native)
+local function draw(native, page)
     local d = imgui.GetIO().DisplaySize;
     -- a solid patch over the game's page, under every ImGui window; only while meeb Status sits there: once moved the
     -- patch was a black box left behind (dev 12-16), and the visibility bytes hide the page on their own
@@ -435,6 +436,7 @@ local function draw(native)
         if (native) then ex, ey = math.floor(pout[2] * d.x), math.floor(pout[3] * d.y);
         else ex, ey = math.floor(d.x * 0.30), math.floor(d.y * 0.20); end
     end
+    if (page ~= nil) then draw_page(page, ex, ey); return; end   -- a Status page open: it takes Status' place
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
     snap.raise('stat');
     snap.pre('stat', true);
@@ -478,20 +480,19 @@ function M.render()
     end
     if (native) then pcall(U.game_windows_vis, PWANT, 0); pcall(U.game_windows_vis, PEEK, 0); hidden = true;
     elseif (hidden) then pcall(U.game_windows_vis, PWANT, 1); pcall(U.game_windows_vis, PEEK, 1); hidden = false; end
-    if (native or M.open) then draw(native); end
-    -- a page picked from the Status list: hidden, drawn right of meeb Status
+    -- a page picked from the Status list: hidden, drawn in meeb Status' place instead of it
     local np = 0;
     if (native) then
         local okp, n = pcall(U.game_windows, PAGEW, page_out, false, true);
         np = okp and n or 0;
     end
+    if (native or M.open) then draw(native, (np > 0) and page_out[1] or nil); end
     if (np > 0) then
         pcall(U.game_windows_vis, PAGEW, 0); page_hidden = true;
         local d = imgui.GetIO().DisplaySize;
         V1[1], V1[2] = math.floor(page_out[2] * d.x), math.floor(page_out[3] * d.y);   -- a patch over the game's page
         V2[1], V2[2] = math.ceil(page_out[4] * d.x), math.ceil(page_out[5] * d.y);
         if (cfg.stat_x == nil and not nh_on()) then theme.DL.AddRectFilled(imgui.GetBackgroundDrawList(), V1, V2, COVER, theme.px(4)); end
-        if (M.rect ~= nil) then draw_page(page_out[1], M.rect[3], M.rect[2]); end
     elseif (page_hidden) then
         pcall(U.game_windows_vis, PAGEW, 1); page_hidden = false;
     end
