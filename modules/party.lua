@@ -790,11 +790,15 @@ function D.tip.f4(c, t)
     t[1], t[2], t[3], t[4] = bit.band(c, 0xFF) / 255, bit.band(bit.rshift(c, 8), 0xFF) / 255,
         bit.band(bit.rshift(c, 16), 0xFF) / 255, bit.band(bit.rshift(c, 24), 0xFF) / 255;
 end
-function D.tip.push()
+-- solid: the crew recast tip (dev 12-18: "frame the hover recast timers ... double the opacity ... so it can be read"):
+-- twice the menu opacity (60 % -> 100 %) and always framed, even with the meeb menus' border off.
+function D.tip.push(solid)
     local okL, ML = pcall(require, 'modules/menulook');
     if (okL) then D.tip.f4(ML.bg(), D.tip.bg); else D.tip.bg[1], D.tip.bg[2], D.tip.bg[3], D.tip.bg[4] = 0.055, 0.047, 0.024, 0.6; end
+    if (solid) then D.tip.bg[4] = math.min(1, D.tip.bg[4] * 2); end
     imgui.PushStyleColor(ImGuiCol_PopupBg, D.tip.bg);
     local bc = theme.menu_border;
+    if (bc == nil and solid) then bc = theme.u32(77, 191, 204, 255); end   -- PANEL_BORDER_DEF's colour
     D.tip.n = 1;
     if (bc ~= nil and ImGuiStyleVar_PopupBorderSize ~= nil) then
         D.tip.f4(bc, D.tip.bd);
@@ -810,7 +814,7 @@ end
 
 local function drawCrewTip(e, now)
     local age = now - e.t;
-    D.tip.push();
+    D.tip.push(true);
     imgui.BeginTooltip();
     imgui.TextColored(COL.title, e.name .. '  ');
     imgui.SameLine(0, 0); imgui.TextColored(jobF4(e.mj), jobName(e.mj));
