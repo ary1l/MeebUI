@@ -32,7 +32,7 @@ local KEYS = { [0xC8] = 'up', [0xD0] = 'down', [0xCB] = 'left', [0xCD] = 'right'
     [0x01] = 'back' };
 local PAD = { BindingUp = 'up', BindingDown = 'down', BindingPrevious = 'left', BindingNext = 'right',
     BindingConfirm = 'ok', BindingCancel = 'back' };
-local LISTS = { ['magic   '] = true, ['ability '] = true };   -- game lists that keep their keys (U.focus_id)
+local LISTS = { ['magic   '] = true, ['ability '] = true, ['mount   '] = true };   -- game lists that keep their keys (U.focus_id)
 local RANK = { equip = 2, cmd = 1 };   -- both up (equipment opened from meeb Commands): equipment gets the keys
 
 local claims = {};    -- owner -> { t = os.clock() of its last claim, back = it has something Escape closes }

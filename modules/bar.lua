@@ -754,9 +754,9 @@ end
 -- no game call. Returns n (0: no list) and the selected row (1-based). The list object: rows at +0x40, +0x44 the bound
 -- its item function checks (cmp eax,[ecx+0x44] in the signature's bytes), selected row +0x30 (menu_selected_raw).
 -- Only while the list's window is open: a closed list keeps its object with old rows.
-function M.menu_list(kind, out)
-    local sig = (kind == 'ja') and msig.ability or msig.magic
-    local fn = (kind == 'ja') and msig.fn_ability or msig.fn_spell
+function M.menu_list(kind, out)   -- kind 'mt': the Mount list (same list class; its item function gives mount ids)
+    local sig = (kind == 'ja') and msig.ability or ((kind == 'mt') and msig.mount or msig.magic)
+    local fn = (kind == 'ja') and msig.fn_ability or ((kind == 'mt') and msig.fn_mount or msig.fn_spell)
     if sig == nil or sig == 0 or fn == nil then return 0, 0 end
     local obj = menu_obj(sig)
     if obj == 0 or ashita.memory.read_int32(obj + 0x40) <= 0 then return 0, 0 end

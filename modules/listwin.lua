@@ -35,7 +35,9 @@ local DL = theme.DL;
 
 local M = {};
 
-local WANT = { ['magic   '] = true, ['ability '] = true };
+-- 'mount   ': the Mount list (dev 12-18: still in the game's look), ids are mount ids (resources mounts.names, as
+-- modules/bar.lua's hover reads it); a row picks in the game's list like the others
+local WANT = { ['magic   '] = true, ['ability '] = true, ['mount   '] = true };
 local out, rows, res_of = {}, {}, {};
 local cfg = nil;
 local was_open = false;
@@ -98,6 +100,13 @@ local function entry(k, id)
     if (c == nil) then c = {}; res_of[k] = c; end
     local e = c[id];
     if (e ~= nil) then return e or nil; end
+    if (k == 'mt') then
+        local nm = (id >= 0) and rm:GetString('mounts.names', id) or nil;
+        if (nm == nil or nm == '') then c[id] = false; return nil; end
+        e = { name = nm, res = {}, kind = 'mount' };
+        c[id] = e;
+        return e;
+    end
     local r = (k == 'ma') and rm:GetSpellById(id) or rm:GetAbilityById(id);
     local nm = r and r.Name and r.Name[1];
     if (nm == nil or nm == '' or nm == '.') then c[id] = false; return nil; end
@@ -187,7 +196,8 @@ local function tip(e)
         if (grp) then s = s .. '\nClick or Enter opens it in the list'; end
     end
     -- what a click does: the game's own Enter on the row (native_pick)
-    if (not grp) then s = s .. '\n\nClick or Enter: the game\'s own target pick'; end
+    if (e.kind == 'mount') then s = s .. '\n\nClick or Enter: mount';
+    elseif (not grp) then s = s .. '\n\nClick or Enter: the game\'s own target pick'; end
     imgui.SetTooltip(s);
 end
 
@@ -248,7 +258,7 @@ local function draw()
         last_w, last_h = ww, wh;
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- the meeb Commands menu's look
         local _, ty = imgui.GetCursorScreenPos();
-        ML.title((kind == 'ma') and 'Magic' or 'Abilities');
+        ML.title((kind == 'ma') and 'Magic' or ((kind == 'mt') and 'Mount' or 'Abilities'));
         -- the cost column (dev 12-16: say the numbers are MP): an "MP" head on the title line over it, the costs in
         -- the theme's MP colour, names cut short before it
         local fs = imgui.GetFontSize();
@@ -330,7 +340,7 @@ function M.render()
         kind, n_rows, last_sel = nil, 0, 0;
         return;
     end
-    local k = (out[1] == 'magic   ') and 'ma' or 'ja';
+    local k = (out[1] == 'magic   ') and 'ma' or ((out[1] == 'mount   ') and 'mt' or 'ja');
     if (k ~= kind) then kind, n_rows, last_read, last_sel = k, 0, -10, 0; end
     was_open = true;
     pcall(U.game_windows_vis, WANT, 0);
