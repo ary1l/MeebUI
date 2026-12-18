@@ -162,6 +162,7 @@ end
 -- module's call that doesn't name it leaves it as it is. The plugin, when loaded, does this itself.
 local msave = {};   -- [win] = { name, value }
 function U.game_windows_vis(want, v)
+    if (not U.layout_ok()) then return 0; end
     local p = find('list');
     if (p == 0) then return 0; end
     local list = rd32(p + 3);
@@ -255,6 +256,7 @@ function U.game_window_frame(win, l, t, r, b)
         seen = seen + 1;
         if (rd32(node + 0x10) == win and rd8(node + 0x14) == 0) then
             if (l == nil) then return true, rd16(win + 0x3A), rd16(win + 0x3C), rd16(win + 0x3E), rd16(win + 0x40); end
+            if (not U.layout_ok()) then return false; end
             ashita.memory.write_uint16(win + 0x3A, l); ashita.memory.write_uint16(win + 0x3C, t);
             ashita.memory.write_uint16(win + 0x3E, r); ashita.memory.write_uint16(win + 0x40, b);
             return true;
@@ -352,6 +354,35 @@ ashita.events.register('unload', 'meebui_ui_nativehide_unload', function ()
     pcall(U.mouse_restore);
 end);
 
+-- Layout check (dev 12-18: "would this work after an update where menus get changed?"). The window list and the
+-- game's functions are found by signature (nothing found: those features do nothing), and windows by name. The
+-- fields inside a window (+0x3A frame, +0x52 position, +0x62 cursor, +0x69 / +0x6A visible, +0x77 mouse) are fixed
+-- offsets, so before MeebUI writes any of them the chat log window ('logwindo', always open in game) must read sane:
+-- a frame smaller than the screen and visible bytes of 0 or 1. If it doesn't, MeebUI leaves the game's windows alone
+-- for the session (no hiding, moving or key presses; meeb's own windows still draw) and says so once.
+local LAY = { ok = nil, t = 0 };
+function U.layout_ok()
+    if (LAY.ok ~= nil) then return LAY.ok; end
+    local now = os.clock();
+    if (now < LAY.t) then return false; end   -- not checked yet: no writes until it is
+    LAY.t = now + 1;
+    local okw, win = pcall(U.game_window_addr, 'logwindo');
+    if (not okw or win == nil) then return false; end   -- not in game yet
+    local okr, rw, rh = pcall(U.game_ref);
+    if (not okr or rw == nil or rh == nil or rw <= 0 or rh <= 0) then return false; end
+    local l, t, r, b = rd16(win + 0x3A), rd16(win + 0x3C), rd16(win + 0x3E), rd16(win + 0x40);
+    local v1, v2 = rd8(win + 0x69), rd8(win + 0x6A);
+    LAY.ok = (l < r and t < b and r - l <= rw * 2 and b - t <= rh * 2 and v1 <= 1 and v2 <= 1);
+    if (not LAY.ok) then
+        print(('[meebui] The game\'s windows do not read as expected (a game update may have changed them: log window '
+            .. 'frame %d,%d to %d,%d, visible %d %d). MeebUI leaves the game\'s menus alone this session. Tell the dev.')
+            :format(l, t, r, b, v1, v2));
+    end
+    return LAY.ok;
+end
+-- true only once the check ran and failed (for writes that ran before the check existed: hidegame)
+function U.layout_bad() return LAY.ok == false; end
+
 local MOVE_SIG = '83EC0C668B44241453558B6C2418568BF15733FF8D5E1466896E528BCB66894654897C2414897C2418E8';
 local move_fn = nil;   -- nil: not looked up yet; false: not found
 local function find_unique(sig)
@@ -443,7 +474,7 @@ end
 -- called; false when the function wasn't found (then the caller can fall back to game_window_frame).
 function U.game_window_move(win, x, y)
     local fn = find_move();
-    if (fn == false or win == nil) then return false; end
+    if (fn == false or win == nil or not U.layout_ok()) then return false; end
     if (U.game_window_frame(win) ~= true) then return false; end   -- not a list node any more
     x = math.max(-16000, math.min(16000, math.floor(x)));
     y = math.max(-16000, math.min(16000, math.floor(y)));
@@ -498,7 +529,7 @@ local function pick_target(id)
         local c, k = find_unique(CURSOL_SIG), find_unique(KEYDOWN_SIG);
         pick_fns = (c ~= 0 and k ~= 0) and { ffi.cast('meebui_setcursol_f', c), ffi.cast('meebui_keydown_f', k) } or false;
     end
-    if (pick_fns == false) then return nil; end
+    if (pick_fns == false or not U.layout_ok()) then return nil; end
     local p = find('list');
     if (p == 0) then return nil; end
     local mng = rd32(p + 3);
@@ -618,6 +649,7 @@ end
 -- m_EnableCursolDraw at +0x62 (sruon/Ashita4-MenuManager raw/tk_menu_ctrl_data.h, MIT; the game clears it itself while
 -- a text field has focus). The window's visibility bytes above don't stop the cursor drawing. v: 0 off, 1 on.
 function U.game_windows_cursor(want, v)
+    if (not U.layout_ok()) then return 0; end
     local p = find('list');
     if (p == 0) then return 0; end
     local list = rd32(p + 3);

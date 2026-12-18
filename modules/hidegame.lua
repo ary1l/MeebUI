@@ -70,8 +70,10 @@ local function resolve()
     };
 end
 
+local okUI, UI = pcall(require, 'modules/ui');
+local function lay_bad() return okUI and UI.layout_bad ~= nil and UI.layout_bad(); end   -- see modules/ui.lua layout_ok
 local function set_visible(p, v)
-    if (p == nil or p == 0) then return; end
+    if (p == nil or p == 0 or lay_bad()) then return; end
     local o = ashita.memory.read_uint32(p);
     if (o == 0) then return; end
     o = ashita.memory.read_uint32(o + 0x08);
@@ -98,7 +100,7 @@ end
 
 local function hide_cast()
     local prim, obj = cast_prim();
-    if (prim == nil) then return; end
+    if (prim == nil or lay_bad()) then return; end
     local f69, f6a = ashita.memory.read_uint8(prim + 0x69), ashita.memory.read_uint8(prim + 0x6A);
     -- A new box, or the game set its flags again: those are the ones to put back.
     if (prim ~= cast.prim or obj ~= cast.obj or f69 ~= 0 or f6a ~= 0) then
