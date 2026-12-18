@@ -738,6 +738,13 @@ local function handoff(act)
     end
     local cur, n = U.game_window_cursor('playermo');
     local okf, f = pcall(U.focus_id);
+    -- another game menu has the keys (dev 12-18 07:06: the main menu, 'menuwind', open with Status): the command menu
+    -- can't take the row until it is closed
+    if (okf and f ~= nil and f ~= '' and f ~= 'playermo') then
+        print(('[meebui] meeb Commands: the game\'s %s menu has the keys. Close it (Escape), then pick %s again.')
+            :format((f == 'menuwind') and 'main' or f, (act == 'ab') and 'Abilities' or 'Magic'));
+        return true;
+    end
     print(('[meebui] meeb Commands: the game did not take row %d (cursor %s of %s, keys on %s). Use /mui cmd off for '
         .. 'the game\'s menu and tell the dev.'):format(row, tostring(cur), tostring(n), (okf and f ~= '') and f or 'none'));
     return true;
