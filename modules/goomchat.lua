@@ -1507,7 +1507,11 @@ local function input_bar(cm, fs)
     local s;
     -- the raw buffer is what was typed; the display one only while an auto-translate phrase is being picked (7F 66),
     -- which the raw buffer doesn't hold yet
-    if (okd and type(disp) == 'string' and disp:find('\127f', 1, true)) then
+    -- The display buffer keeps its 7F 66 phrase markers after the phrase is picked, and then holds only the phrase,
+    -- not the letters typed after it (dev's /mchat indebug 12-18: raw FD 02 02 02 05 FD + 'dsdasd...', display
+    -- 7F FF 7F 66 'Do you have it?' 7F 66 7F 66 7F 64 7F FF). So once the raw buffer holds a phrase (FD), it wins.
+    local preview = okd and type(disp) == 'string' and disp:find('\127f', 1, true) and not raw:find('\253', 1, true);
+    if (preview) then
         s = disp:gsub('\127f(.-)\127f', at_region):gsub('\127i(.-)\127d', at_region);
     else
         s = at_parse(cm, raw);
@@ -1558,7 +1562,7 @@ local function input_bar(cm, fs)
     -- caret: the raw prefix's width; at the end while a phrase is being previewed
     local cx = pieces_w(p);
     local okc, caret = pcall(cm.GetInputTextRawCaretPosition, cm);
-    if (okc and type(caret) == 'number' and not (disp or ''):find('\127f', 1, true)) then
+    if (okc and type(caret) == 'number' and not preview) then
         cx = pieces_w((pieces(at_parse(cm, raw:sub(1, caret)), base)));
     end
     local shift = math.max(0, cx - inner + theme.px(4));   -- long lines scroll so the caret stays in view
