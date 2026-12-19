@@ -55,7 +55,9 @@ function M.packet_in(e, want)
     if (a.category == CMD_MAGIC and a.param == ABSORB_TP) then
         local tg = a.targets[1];
         local r = tg and tg.results[1];
-        if (r ~= nil and r.message == MSG_DRAINED) then
+        -- only on a monster: a mob's Absorb-TP on you showed on your own target bar (dev 12-19). Entity index (low 12
+        -- bits of the server id) under 0x400: NPCs and monsters; 0x400 and up: players, pets, trusts
+        if (r ~= nil and r.message == MSG_DRAINED and bit.band(tg.id or 0, 0xFFF) < 0x400) then
             if (mobs[tg.id] == nil) then
                 if (n >= CAP) then evict_oldest(); end
                 n = n + 1;
