@@ -1900,6 +1900,29 @@ end
 local RING_TABS = { 'Target ring', 'Cursor', 'GEO' };
 local function top_strip(aaev, aaev_on, chat_on, party)
     local fs = imgui.GetFontSize();
+    -- Home's tiles are the page picker again (dev 12-18: "drop page list"): < Home, the page combo and Commands
+    local home = (G.page == 'home') and #(G.q[1] or '') < 2;
+    if (home) then imgui.BeginDisabled(); end
+    if (imgui.Button('< Home##gui_home')) then G.page, G.q[1] = 'home', ''; end
+    if (home) then imgui.EndDisabled(); end
+    W.hover('Back to the page tiles.');
+    imgui.SameLine();
+    imgui.PushItemWidth(fs * 11);
+    if (imgui.BeginCombo('##gui_pick', page_label(G.page), ImGuiComboFlags_HeightLarge or 8)) then
+        for _, p in ipairs(PAGES) do
+            if ((p[1] ~= 'party' or party ~= nil) and p[1] ~= 'chat' and p[1] ~= 'cursor' and p[1] ~= 'geo') then
+                if (imgui.Selectable(p[2] .. '##gui_pick_' .. p[1], G.page == p[1])) then G.page, G.q[1] = p[1], ''; end
+                if (imgui.IsItemHovered()) then hilite.hover(p[1]); end
+            end
+        end
+        imgui.EndCombo();
+    end
+    imgui.PopItemWidth();
+    W.hover('Go straight to another page.');
+    imgui.SameLine();
+    if (imgui.Button('Commands##gui_cmdsbtn')) then G.page, G.q[1] = 'cmds', ''; end
+    W.hover('Every slash command, by module, with a Find box.');
+    imgui.SameLine();
     imgui.PushItemWidth(-1);
     if (imgui.InputTextWithHint ~= nil) then imgui.InputTextWithHint('##gui_find', 'Search every option', G.q, 48);
     else imgui.InputText('##gui_find', G.q, 48); end
@@ -2069,7 +2092,7 @@ local function page_cmds()
 end
 -- Home: pages with no tile (Battle log is in meebChat; Job Change has no settings worth a tile; Shorthand is the
 -- button at the top right), and tiles that hold two pages side by side
-local NO_TILE = { chat = true, jobchange = true, shorthand = true, tourist = true, cmds = true };
+local NO_TILE = { chat = true, jobchange = true, shorthand = true, tourist = true, cmds = true, cursor = true, geo = true };   -- (Cursor, GEO: tabs of the Rings tile)
 -- Home tiles for another addon's settings (not MeebUI pages): a click runs its command, which opens them there.
 -- MeebSwap's /meeb grid: its Gear grid page in MeebSwap settings (needs MeebSwap loaded; without it the game says so).
 local OUTSIDE = { { 'gcgrid', 'Gear grid', 'MeebSwap worn-gear window', '/meeb grid settings' } };
@@ -2093,6 +2116,15 @@ local function start_app()
     local ok, r = pcall(function () return ffi.load('shell32').ShellExecuteA(nil, 'open', path, nil, path:match('^(.*)\\'), 1); end);
     if (not ok or tonumber(ffi.cast('intptr_t', r)) <= 32) then say('Could not start ' .. path); end
 end
+-- a page's switch for its tile (nil: none); Rings counts rings, cursor and GEO
+local function nav_on(cfg, id)
+    if (id == 'ring') then return cfg.ring.enabled == true or cfg.ring.cursor == true or cfg.ring.geo == true; end
+    local f = ON[id];
+    if (f == nil) then return nil; end
+    local ok, on = pcall(f, cfg);
+    return ok and on;
+end
+
 local function page_home(cfg, party)
     local fs = imgui.GetFontSize();
     imgui.Dummy({ 0, fs * 0.3 });
@@ -2120,7 +2152,7 @@ local function page_home(cfg, party)
     imgui.BeginGroup();
     imgui.Dummy({ 0, fs * 0.8 });
     imgui.TextColored(W.accent(), 'Your settings');
-    imgui.TextDisabled('Pick a page on the left, or search above.');
+    imgui.TextDisabled('Click a page to open it. < Home comes back here.');
     local n_on, n_sw = 0, 0;
     for k, f in pairs(ON) do
         if (k ~= 'map' or cfg.map ~= nil) then n_sw = n_sw + 1; if (f(cfg)) then n_on = n_on + 1; end end
@@ -2142,15 +2174,62 @@ local function page_home(cfg, party)
 
     local avail = imgui.GetContentRegionAvail();
     local sp = fs * 0.4;
-    local tw = math.min(avail, fs * 14);
+    -- a tile per page again (dev 12-18: "change main menu back to card style"), the page list on the left kept
+    local tw = fs * 14;
+    local cols = math.max(1, math.floor((avail + sp) / (tw + sp)));
+    tw = math.floor((avail - sp * (cols - 1)) / cols);
     local th = math.floor(fs * 3.95);
     local dl = imgui.GetWindowDrawList();
     local col_name = imgui.GetColorU32(ImGuiCol_Text);
     local col_dim = imgui.GetColorU32(ImGuiCol_TextDisabled);
     local acc = W.accent();
+    local col_on = imgui.GetColorU32(acc);
     local col_cmd = imgui.GetColorU32({ acc[1], acc[2], acc[3], 0.8 });
     local col_box = imgui.GetColorU32(ImGuiCol_FrameBg);
-    local cols, i = 1, 0;
+    local col_edge = imgui.GetColorU32({ acc[1], acc[2], acc[3], 0.55 });
+    local i = 0;
+    for _, p in ipairs(PAGES) do
+        if ((p[1] ~= 'party' or party ~= nil) and (p[1] ~= 'map' or cfg.map ~= nil) and not NO_TILE[p[1]]) then
+            if (i % cols ~= 0) then imgui.SameLine(0, sp); end
+            i = i + 1;
+            local x0, y = imgui.GetCursorScreenPos();
+            -- a shared tile (SHARE) is split in two halves, each its own page
+            local parts = SHARE[p[1]] or { p };
+            local pw = math.floor((tw - sp * (#parts - 1)) / #parts);
+            for k, q in ipairs(parts) do
+                if (k > 1) then imgui.SameLine(0, sp); end
+                local x = x0 + (k - 1) * (pw + sp);
+                local hit = imgui.InvisibleButton('##gui_tile_' .. q[1], { pw, th });
+                local hov = imgui.IsItemHovered();
+                local on = nav_on(cfg, q[1]);   -- nil: no switch (no badge); Rings: any of rings, cursor, GEO
+                DL.AddRectFilled(dl, { x, y }, { x + pw, y + th }, hov and imgui.GetColorU32(ImGuiCol_FrameBgHovered) or col_box, fs * 0.3);
+                if (on) then DL.AddRect(dl, { x, y }, { x + pw, y + th }, col_edge, fs * 0.3, 0, 1); end
+                local pad = fs * 0.5;
+                if (DL.PushClipRect) then DL.PushClipRect(dl, { x, y }, { x + pw, y + th }, true); end
+                DL.AddText(dl, { x + pad, y + fs * 0.35 }, col_name, q[2]);
+                DL.AddText(dl, { x + pad, y + fs * 1.45 }, col_dim, ((#parts > 1) and SHORT[q[1]] or BLURB[q[1]]) or '');
+                if (CMD_MAIN[q[1]] ~= nil) then DL.AddText(dl, { x + pad, y + fs * 2.5 }, col_cmd, CMD_MAIN[q[1]]); end
+                if (on ~= nil) then
+                    local t = on and 'On' or 'Off';
+                    local w = imgui.CalcTextSize(t) or 0;
+                    DL.AddText(dl, { x + pw - pad - w, y + fs * 0.35 }, on and col_on or col_dim, t);
+                end
+                if (DL.PushClipRect and DL.PopClipRect) then DL.PopClipRect(dl); end
+                if (hov) then hilite.hover(q[1]); end
+                -- the page's commands only over the tile's command line (a tooltip over the whole tile hid the page)
+                local my = select(2, imgui.GetMousePos());
+                if (hov and CMD_MAIN[q[1]] ~= nil and my ~= nil and my >= y + fs * 2.4) then
+                    local cl = cmds_of(q[1]);
+                    if (#cl > 0) then
+                        local n = math.min(#cl, 5);
+                        local t = table.concat(cl, '\n', 1, n) .. ((#cl > n) and ('\n... %d more (docs/commands.md)'):fmt(#cl - n) or '');
+                        imgui.SetTooltip(t);
+                    end
+                end
+                if (hit) then G.page, G.q[1] = q[1], ''; end
+            end
+        end
+    end
     for _, o in ipairs(OUTSIDE) do -- after MeebUI's own: same tile, a click runs the other addon's command
         if (i % cols ~= 0) then imgui.SameLine(0, sp); end
         i = i + 1;
@@ -2385,46 +2464,6 @@ local function undo_button(which, label, can, run)
         .. 'not included.');
 end
 
--- The page list down the left (dev 12-18: settings "cleaned up / more user friendly"): Home, then the pages in four
--- groups, each with an accent dot while its switch is on. Hovering a name outlines its part on screen (hilite).
-local NAV = {
-    { 'Screen', { 'gameui', 'party', 'bar', 'hotbar', 'timers', 'map', 'goomchat' } },
-    { 'Combat', { 'ring', 'aaev', 'content' } },
-    { 'Helpers', { 'roe', 'vanish', 'autojoin', 'tourist', 'hivemind', 'zonelines', 'jobchange', 'shorthand' } },
-    { 'Help', { 'cmds' } },
-};
-local function nav_on(cfg, id)
-    if (id == 'ring') then return cfg.ring.enabled == true or cfg.ring.cursor == true or cfg.ring.geo == true; end
-    local f = ON[id];
-    if (f == nil) then return nil; end
-    local ok, on = pcall(f, cfg);
-    return ok and on;
-end
-local function nav(cfg, party, w)
-    local fs = imgui.GetFontSize();
-    local q = #(G.q[1] or '') >= 2;
-    local function item(id, label)
-        local sel = (not q) and (G.page == id);
-        local x, y = imgui.GetCursorScreenPos();
-        if (imgui.Selectable(label .. '##gui_nav_' .. id, sel, 0, { w - fs * 0.6, 0 })) then G.page, G.q[1] = id, ''; end
-        if (imgui.IsItemHovered() and id ~= 'home') then hilite.hover(id); end
-        local on = (id ~= 'home') and nav_on(cfg, id) or nil;
-        if (on) then
-            local acc = W.accent();
-            DL.AddCircleFilled(imgui.GetWindowDrawList(), { x + w - fs * 1.1, y + fs * 0.55 }, fs * 0.2,
-                imgui.GetColorU32(acc), 12);
-        end
-    end
-    item('home', 'Home');
-    for _, g in ipairs(NAV) do
-        imgui.Dummy({ 0, fs * 0.2 });
-        imgui.TextDisabled(g[1]);
-        for _, id in ipairs(g[2]) do
-            if ((id ~= 'party' or party ~= nil) and (id ~= 'map' or cfg.map ~= nil)) then item(id, page_label(id)); end
-        end
-    end
-end
-
 function G.render(cfg, bar, ring, aaev, party)
     hilite.draw(); -- last frame's hover: outline what the parts measured this frame (nothing when not hovered)
     welcome(cfg, ring, aaev, party);
@@ -2441,7 +2480,7 @@ function G.render(cfg, bar, ring, aaev, party)
         local r = theme.ui_scale / G.win_scale;
         imgui.SetNextWindowSize({ G.win_w * r, G.win_h * r }, ImGuiCond_Always);
     else
-        imgui.SetNextWindowSize({ fs * 54, fs * 38 }, ImGuiCond_FirstUseEver);
+        imgui.SetNextWindowSize({ fs * 46, fs * 38 }, ImGuiCond_FirstUseEver);
     end
     G.win_scale = theme.ui_scale;
     imgui.SetNextWindowSizeConstraints({ fs * 30, fs * 18 }, { BIG, BIG });
@@ -2466,12 +2505,6 @@ function G.render(cfg, bar, ring, aaev, party)
             if (G.report.bug_button('##gui_bug')) then G.report.open(); end
         end
 
-        local nw = fs * 10;
-        imgui.BeginChild('##gui_nav', { nw, 0 });
-        nav(cfg, party, nw);
-        imgui.EndChild();
-        imgui.SameLine();
-        imgui.BeginChild('##gui_col', { 0, 0 });
         top_strip(aaev, aaev_cfg.enabled == true,
             bar_cfg.chatlog_on == true and G.chatlog ~= nil and G.chatlog.running(), party);
         imgui.BeginChild('##gui_body', { 0, 0 });
@@ -2507,7 +2540,6 @@ function G.render(cfg, bar, ring, aaev, party)
         elseif (p == 'shorthand' and G.shorthand ~= nil) then G.shorthand.page();
         end
         imgui.PopItemWidth();
-        imgui.EndChild();
         imgui.EndChild();
     end
     imgui.End();
