@@ -427,6 +427,7 @@ local function solo_render(only_cmd)   -- only_cmd: just the lists meeb Commands
     local function depth(id) local n = 0; while (SOLO[id] and SOLO[id].parent) do n, id = n + 1, SOLO[id].parent; end return n; end
     table.sort(order, function (x, y) return depth(x) < depth(y); end);   -- parents first
     local d = imgui.GetIO().DisplaySize;
+    local drawn = {};   -- this frame's lists so far: { x, y, w, h }
     for _, id in ipairs(order) do
         local sub = SOLO[id];
         if (not solo_open[id]) then
@@ -465,6 +466,23 @@ local function solo_render(only_cmd)   -- only_cmd: just the lists meeb Commands
         -- past the screen's bottom (dev 12-17: Change Jobs' job grid beside the moogle menu at the log's top-left):
         -- moved up to fit
         if (y + h > d.y) then y = math.max(0, d.y - h - theme.px(6)); end
+        -- two lists the game opens in one spot (dev 12-18: Items' sort Options and an item's Use / Drop, both at the
+        -- top right, one over the other): a list not moved by hand goes beside the one already there, on the nested
+        -- lists' side (main_sub_side), else the other side when that runs off the screen
+        if (not placed) then
+            local g = theme.px(6);
+            for _ = 1, #drawn do
+                local hit = nil;
+                for _, r in ipairs(drawn) do
+                    if (x < r[1] + r[3] and x + w > r[1] and y < r[2] + r[4] and y + h > r[2]) then hit = r; break; end
+                end
+                if (hit == nil) then break; end
+                local lx, rx = hit[1] - w - g, hit[1] + hit[3] + g;
+                if (cfg.main_sub_side == 'right') then x = (rx + w <= d.x) and rx or math.max(0, lx);
+                else x = (lx >= 0) and lx or math.min(rx, d.x - w); end
+            end
+        end
+        drawn[#drawn + 1] = { x, y, w, h };
         solo_draw(id, sub, x, y);
     end
 end
