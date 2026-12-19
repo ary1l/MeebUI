@@ -338,6 +338,33 @@ function M.command(a, id)
         if (f ~= nil) then f:write(table.concat(lines, '\n'), '\n'); f:close(); end
         return ('timer probe: %d windows, %d content ones (above). Written to %s'):format(n, hits, (f ~= nil) and path or 'nowhere (could not write)');
     end
+    if (a == 'izzat') then   -- test (dev 12-19): the Izzat bar stays with every game window moved
+        -- Dev's gaugeprobe 12-19: the game's count window ('cnttime ') was moved up to 16,-553, but its owner still
+        -- holds a rect 16,48 to 144,92 (owner +0x8C x1,y1 / +0x90 x2,y2, int16, inside a part at owner +0x70), the
+        -- spot the Izzat bar draws at. This reads it, and with a number moves its y by that much (back: undo).
+        local okU, U = pcall(require, 'modules/ui');
+        if (not okU) then return 'timer izzat: not available'; end
+        local rd32, rd16 = ashita.memory.read_uint32, ashita.memory.read_int16;
+        local win = U.game_window_addr('cnttime ', true);
+        if (win == nil) then return 'timer izzat: no game count window (cnttime) now'; end
+        local o = rd32(win + 0x0C);
+        if (o < 0x10000 or o >= 0x7FFF0000 or rd32(o + 8) ~= win or rd32(o + 0x70) < 0x10000) then
+            return ('timer izzat: owner %08X not as expected'):format(o);
+        end
+        local x1, y1, x2, y2 = rd16(o + 0x8C), rd16(o + 0x8E), rd16(o + 0x90), rd16(o + 0x92);
+        local msg = ('timer izzat: rect %d,%d to %d,%d (owner %08X)'):format(x1, y1, x2, y2, o);
+        if (x2 <= x1 or y2 <= y1 or x2 - x1 > 2000 or y2 - y1 > 2000) then return msg .. ', not a rect: nothing moved'; end
+        local dy = tonumber(id);
+        if (id == 'back') then
+            if (M.iz == nil or M.iz[1] ~= o) then return msg .. ', nothing to put back'; end
+            dy = M.iz[2] - y1;
+        end
+        if (dy == nil) then return msg .. '. /mui timer izzat -600 moves it up, /mui timer izzat back undoes'; end
+        ashita.memory.write_int16(o + 0x8E, y1 + dy);
+        ashita.memory.write_int16(o + 0x92, y2 + dy);
+        if (id == 'back') then M.iz = nil elseif (M.iz == nil or M.iz[1] ~= o) then M.iz = { o, y1 }; end
+        return ('%s, y moved %d: now %d,%d to %d,%d'):format(msg, dy, rd16(o + 0x8C), rd16(o + 0x8E), rd16(o + 0x90), rd16(o + 0x92));
+    end
     if (a == 'dump') then   -- the last content message (0x0075) as it came: for finding where a content keeps its bars
         local l = M.last;
         if (l == nil) then return 'timer dump: no content message (0x0075) since MeebUI loaded. Zone in again, then try.'; end
