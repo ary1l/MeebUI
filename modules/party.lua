@@ -69,6 +69,8 @@ local defaults = T{
     buffSize     = 16,
     buffsPerRow  = 12,
     buffGap      = 6,     -- px between the list edge and the buff icons (raise if big text overlaps)
+    buffUnder    = false, -- icons under each member's row instead of beside the list (rows taller; dev 12-19)
+    buffUnderLines = 1,   -- icon lines under each row (1-2)
     whitelist    = false,
     filters      = T{ },  -- [buffId] = true
     priority     = T{ },  -- buff ids shown first, in this order (then the rest in game order)
@@ -1485,11 +1487,61 @@ function RB.own(d)
     return RB.NOB;
 end
 
+-- Under each member (S.buffUnder, dev 12-19: more room than beside the list): the rows grow by RB.under() (P.h / PL.h
+-- set each tick, so every place that steps rows by them follows) and the icons fill lines across the row's width,
+-- debuffs first. RB.BASE: the rows' own heights.
+RB.BASE = { P = 50, PL = 50 };
+function RB.under_lines()
+    if (S.buffUnder ~= true or not S.showBuffs) then return 0; end
+    return math.max(1, math.min(2, floor(tonumber(S.buffUnderLines) or 1)));
+end
+function RB.under(cap) local n = RB.under_lines(); return (n > 0) and (n * math.min(S.buffSize, cap) + 2) or 0; end
+function RB.drawUnder(list, ox, oy, baseH, W, s, cap, sid)
+    local b, d = list.b, list.d;
+    local bk, dk = list.bk or LB.nok, list.dk or LB.nok;
+    local bs = math.min(S.buffSize, cap) * s;
+    local per = math.max(1, floor(W * s / bs));
+    local lines = RB.under_lines();
+    LB[1].n, LB[2].n, LB.sid = 0, 0, sid or 0;
+    local n = 0;
+    for i = 1, #d + #b do
+        if (n >= per * lines) then break; end
+        local deb = i <= #d;
+        push((n < per) and 1 or 2, deb and d[i] or b[i - #d], deb, deb and dk[i] or bk[i - #d]);
+        n = n + 1;
+    end
+    local y = oy + baseH * s + s;
+    for li = 1, lines do
+        local L = LB[li];
+        local ids, debs, ks = L.id, L.db, L.k;
+        for j = 1, L.n do
+            local e = getIcon(ids[j]);
+            if (e ~= nil) then
+                local x = ox + (j - 1) * bs;
+                icon(e, x, y, bs);
+                local h = F.nBuf + 1;
+                F.nBuf = h;
+                F.BX[h], F.BY[h], F.BS[h], F.BI[h], F.BK[h], F.BM[h] = x, y, bs, ids[j], ks[j], LB.sid;
+                if (debs[j]) then
+                    local t, c = math.max(2, floor(2 * s + 0.5)), S.color.debuffBg;
+                    orect(x, y, bs, t, c); orect(x, y + bs - t, bs, t, c);
+                    orect(x, y + t, t, bs - 2 * t, c); orect(x + bs - t, y + t, t, bs - 2 * t, c);
+                end
+            end
+        end
+        y = y + bs;
+    end
+end
+
 local function drawBuffs(list, ox, oy, rowH, W, s, cap, sid)
     local b, d = list.b, list.d;
     local bk, dk = list.bk or LB.nok, list.dk or LB.nok;
     local nb, nd = #b, #d;
     if (nb + nd == 0) then return; end
+    if (RB.under_lines() > 0) then
+        RB.drawUnder(list, ox, oy, (cap == 16) and RB.BASE.PL or RB.BASE.P, W, s, cap, sid);
+        return;
+    end
     local bs, per = math.min(S.buffSize, cap) * s, S.buffsPerRow;
     LB[1].n, LB[2].n, LB.sid = 0, 0, sid or 0;
     if (nd == 0 or not S.debuffLine) then -- one stream: buffs then debuffs, wrapped over 2 lines
@@ -1995,6 +2047,7 @@ local function fullTick(party, c)
     F.nR, F.nI, F.nHit, F.nO, F.nBuf = 0, 0, 0, 0, 0;
     F.budget, F.iconBudget = K.fontBudget, K.iconBudget;
     F.pass = F.pass + 1;
+    P.h, PL.h = RB.BASE.P + RB.under(32), RB.BASE.PL + RB.under(16);   -- taller rows with buffs under them
     iconsTrim(); -- nothing queued yet this tick
     local entity = S.showDist and mm:GetEntity() or nil;
     if (S.showBuffs and not setup) then
@@ -2840,11 +2893,18 @@ function M.draw_options()
     W.hover('Debuffs on a second line, tinted red.');
     check('Right side##pl_br', 'buffRight');
     W.hover('Icons on the right of the list instead of the left.');
+    check('Under each member##pl_bu', 'buffUnder');
+    W.hover('Icons on a line under each member\'s row, across its width (debuffs first), instead of beside the list. '
+        .. 'Rows get taller to fit them.');
     check('Timers on hover##pl_bt', 'buffTips');
     W.hover('Hover a buff icon: name (#id), time left. Exact for you and crew boxes; others estimated (~).');
     RB.rowEnd();
     sliderI('Icon size##pl_bsz', S, 'buffSize', 10, 32);
     sliderI('Icons per line##pl_bpr', S, 'buffsPerRow', 4, 32);
+    if (S.buffUnder == true) then
+        if (S.buffUnderLines == nil) then S.buffUnderLines = 1; end
+        sliderI('Lines under each member##pl_bul', S, 'buffUnderLines', 1, 2);
+    end
     if (S.buffGap == nil) then S.buffGap = 6; end
     sliderI('Gap to the list##pl_bgap', S, 'buffGap', 0, 60);
     W.hover('Raise it if big text overlaps the icons.');
