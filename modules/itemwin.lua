@@ -87,9 +87,11 @@ end
 -- a bag's items in slot order, empties left out
 local function bag_rows(inv, b)
     local rows = {};
+    -- a bag's size counts its hidden slot 0 (XiPackets 0x001C: "the first item of every container is hidden"), so
+    -- its items are at 1 .. size - 1 (reading slot size too found one more than the game's list: dev 12-18, Mog Case)
     local max = inv:GetContainerCountMax(b) or 0;
-    if (b == 3 and max < 80) then max = 80; end   -- (Temporary Items: its size may not be set; Ashita keeps 81 slots a bag)
-    for i = 1, max do
+    if (b == 3 and max < 81) then max = 81; end   -- (Temporary Items: its size may not be set; Ashita keeps 81 slots a bag)
+    for i = 1, max - 1 do
         local it = inv:GetContainerItem(b, i);
         if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
             rows[#rows + 1] = { id = it.Id, n = it.Count or 1, slot = i, bag = b, tmp = (b == 3) or nil };
@@ -116,7 +118,7 @@ local function bazaar_rows(count)
         if (ix ~= 0 and bit.rshift(ix, 8) == 0) then worn[bit.band(ix, 0xFF)] = true; end
     end
     local all, noex, sell = {}, {}, {};
-    for i = 1, (inv:GetContainerCountMax(0) or 0) do
+    for i = 1, (inv:GetContainerCountMax(0) or 0) - 1 do
         local it = inv:GetContainerItem(0, i);
         if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
             local r = { id = it.Id, n = it.Count or 1, price = it.Price or 0, bz = true };

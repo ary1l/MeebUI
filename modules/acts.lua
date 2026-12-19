@@ -30,11 +30,19 @@ local GO_TTL = 12;  -- a start whose finish never came (lag, out of range) goes 
 local NO_LEN = 3;   -- a start with no length: how long its bar takes to fill (it waits at full for the finish)
 
 local function rm() return AshitaCore:GetResourceManager(); end
-local function rname(r) return (r ~= nil and r.Name ~= nil) and r.Name[1] or nil; end
+-- a resource's name; the client's placeholder names ('.', empty, '(None)') read as none (dev 12-18: the action bar
+-- showed '.' on auto-attacks)
+local function rname(r)
+    local n = (r ~= nil and r.Name ~= nil) and r.Name[1] or nil;
+    if (n == nil or n == '' or n == '.' or n == '(None)') then return nil; end
+    return n;
+end
 
-local function skill_name(id)
+-- actor: a player's (server id below 0x01000000) skill is always a weapon skill of that id: newer weapon skills have
+-- ids from 256 and read as a monster skill (dev 12-18: Origin showed as Avalanche Axe)
+local function skill_name(id, actor)
     if (id == nil or id <= 0) then return nil; end
-    if (id < 256) then return rname(rm():GetAbilityById(id)); end
+    if (id < 256 or (actor ~= nil and actor > 0 and actor < 0x01000000)) then return rname(rm():GetAbilityById(id)); end
     local s = rm():GetString('monsters.abilities', id - 256);
     if (type(s) ~= 'string') then return nil; end
     local nul = s:find('\0', 1, true);
@@ -61,7 +69,7 @@ local function start(a, now)
         e.kind, e.name = 'item', rname(it);
         e.len = (it ~= nil and it.CastTime ~= nil and it.CastTime > 0) and it.CastTime / 4 or nil;
     else
-        e.name = skill_name(r.value);
+        e.name = skill_name(r.value, a.actor);
     end
     if (e.name == nil) then return; end
     M.list[a.actor] = e;
@@ -81,7 +89,7 @@ local function finish(a, now)
     if (e == nil or e.state ~= 'go') then
         -- an action with no start (abilities, instant weapon skills): shown as finished
         local name, kind;
-        if (c == 3 or c == 11) then name, kind = skill_name(a.param), 'ws';
+        if (c == 3 or c == 11) then name, kind = skill_name(a.param, (c == 3) and a.actor or nil), 'ws';
         elseif (c == 4) then name, kind = rname(rm():GetSpellById(a.param)), 'ma';
         elseif (c == 5) then name, kind = rname(rm():GetItemById(a.param)), 'item';
         elseif (M.ja) then name, kind = rname(rm():GetAbilityById(a.param + 0x200)), 'ja'; end

@@ -142,7 +142,7 @@ local function send_next()
     if (j[1] == 0x41) then
         local inv = AshitaCore:GetMemoryManager():GetInventory();
         local max = (inv ~= nil) and (inv:GetContainerCountMax(0) or 0) or 0;
-        for i = 1, max do
+        for i = 1, max - 1 do   -- (the size counts the hidden slot 0)
             local it = inv:GetContainerItem(0, i);
             if (it == nil or it.Id == 0) then prop = i; break; end
         end
