@@ -35,8 +35,9 @@ local snap  = require('modules/snap');
 
 local M = {};
 
-local BAGS = { 0, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 };
-local BAG_NAME = { [0] = 'Inventory', [5] = 'Mog Satchel', [6] = 'Mog Sack', [7] = 'Mog Case', [8] = 'Wardrobe',
+-- 3: Temporary Items (Limbus, Abyssea... dev 12-18), right after Inventory
+local BAGS = { 0, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 };
+local BAG_NAME = { [0] = 'Inventory', [3] = 'Temporary Items', [5] = 'Mog Satchel', [6] = 'Mog Sack', [7] = 'Mog Case', [8] = 'Wardrobe',
     [10] = 'Wardrobe 2', [11] = 'Wardrobe 3', [12] = 'Wardrobe 4', [13] = 'Wardrobe 5', [14] = 'Wardrobe 6',
     [15] = 'Wardrobe 7', [16] = 'Wardrobe 8' };
 local IDS = { 'bank    ', 'inventor', 'shop    ' };
