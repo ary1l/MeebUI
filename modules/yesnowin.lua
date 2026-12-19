@@ -34,6 +34,7 @@ local out = {};
 local moved = false;
 local P_OPEN = { true };
 local texts = {};   -- [raw] = decoded
+local render_dead;  -- the game's KO box (below)
 
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground,
@@ -166,6 +167,70 @@ function M.render()
             give_back(id);
         end
     end
+    pcall(render_dead);
+end
+
+-- The game's KO box ('dead    ', dev's probe 12-19: 16,94 to 160,138, one button, cursor 1 of 1): "Time Left" and
+-- Back to Home Point. Drawn meeb style where the game had it, with meeb Yes/No. The time: 60:00 from when the box
+-- opened (dev's shot 12-19 read 59:58 just after the KO); not known when MeebUI was loaded while KO'd, shown as --:--.
+-- Back to Home Point picks the game's own button, so the game asks its own question next (meeb Yes/No when on).
+local DEAD = 'dead    ';
+local dead = { at = nil, unknown = false, moved = false };
+local loaded_at = os.clock();
+local function draw_dead(win, rect)
+    local d = imgui.GetIO().DisplaySize;
+    local ex, ey = tonumber(cfg.yesno_dead_x), tonumber(cfg.yesno_dead_y);
+    if (ex == nil or ey == nil) then ex, ey = math.floor(rect[1] * d.x), math.floor(rect[2] * d.y); end
+    local w = theme.px(200);
+    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.pre('dead', true);
+    local fp = theme.font_push((tonumber(cfg.yesno_fs) or 100) / 100);
+    pcall(snap.raise, 'dead');
+    if (imgui.Begin('##meebui_dead', P_OPEN, FLAGS)) then
+        snap.post('dead', snap.all);
+        snap.grab('dead');
+        local wx, wy = imgui.GetWindowPos();
+        if (snap.dragging('dead')) then
+            if (wx ~= cfg.yesno_dead_x or wy ~= cfg.yesno_dead_y) then cfg.yesno_dead_x, cfg.yesno_dead_y, dead.moved = wx, wy, true; end
+        elseif (dead.moved) then
+            dead.moved = false;
+            pcall(settings.save, 'bar');
+        end
+        local ww, wh = imgui.GetWindowSize();
+        theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
+        local left = '--:--';
+        if (not dead.unknown and dead.at ~= nil) then
+            local r = math.max(0, 3600 - math.floor(os.clock() - dead.at));
+            left = ('%d:%02d'):format(math.floor(r / 60), r % 60);
+        end
+        ML.prompt('Knocked out', 'Time left  ' .. left, w);
+        ML.sel_push();
+        ML.lit(rd16(win + 0x4C) == 1, false, w);
+        local hit = imgui.Selectable('Back to Home Point##gdead', rd16(win + 0x4C) == 1, 0, { w, 0 });
+        ML.sel_pop();
+        if (hit and not snap.all) then pcall(U.game_pick, DEAD, 1, true); end
+    end
+    imgui.End();
+    theme.font_pop(fp);
+end
+render_dead = function ()
+    local ok, n = pcall(U.game_windows, { [DEAD] = true }, out, false, true);
+    local win = (ok and n > 0) and U.game_window_addr(DEAD) or nil;
+    if (win == nil) then
+        dead.at, dead.unknown = nil, false;
+        give_back(DEAD);
+        return;
+    end
+    if (dead.at == nil) then dead.at, dead.unknown = os.clock(), (os.clock() - loaded_at < 3); end
+    pcall(U.game_windows_vis, { [DEAD] = true }, 0);
+    pcall(U.game_windows_cursor, { [DEAD] = true }, 0);
+    hidden[DEAD] = true;
+    local okh, nh = pcall(U.native_hide_on);
+    if (okh and nh) then
+        if (away[DEAD] ~= nil) then pcall(move_back, DEAD); end
+    elseif (away[DEAD] == nil or away[DEAD][1] ~= win) then pcall(move_off, DEAD, out[2], out[3]); else pcall(move_off, DEAD); end
+    local a = away[DEAD];
+    draw_dead(win, (a ~= nil) and { a[4], a[5] } or { out[2], out[3] });
 end
 
 function M.restore() for id in pairs(hidden) do give_back(id); end end
@@ -192,8 +257,9 @@ function M.command(arg)
         return nil;
     end
     if (arg == 'reset') then
-        cfg.yesno_x, cfg.yesno_y = nil, nil;
+        cfg.yesno_x, cfg.yesno_y, cfg.yesno_dead_x, cfg.yesno_dead_y = nil, nil, nil, nil;
         pcall(snap.detach, 'yesno');
+        pcall(snap.detach, 'dead');
         pcall(settings.save, 'bar');
         return 'meeb Yes/No: back where the game\'s box opens.';
     end

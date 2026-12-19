@@ -1115,7 +1115,8 @@ local GU_MENUS = {
     { 'ki_replace', 'Key items', 'ki_fs', '/mui ki', 'Every key item you have, by name, with a Find box; a click shows '
         .. 'its description. Read only. /mui ki open: without the game\'s window.' },
     { 'yesno_replace', 'Yes / No', 'yesno_fs', '/mui yesno', 'In place of the game\'s yes/no questions (shop buy / sell, '
-        .. 'merits, raise ...). A click picks Yes or No, except on shop questions, where only the keys do.' },
+        .. 'merits, raise ...), and the KO box (time left, Back to Home Point). A click picks Yes or No, except on shop '
+        .. 'questions, where only the keys do.' },
     { 'invite_replace', 'Party invites', 'invite_fs', '/mui invite', 'In place of the game\'s party and alliance '
         .. 'invites: who asks, and Join / Decline. Invites Autojoin answers itself are left to it.' },
     { 'choice_replace', 'NPC choices', 'choice_fs', '/mui choice', 'In place of the list an NPC shows when it asks you '
