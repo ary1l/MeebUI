@@ -817,6 +817,11 @@ local function keys(ents)
     if (cat == nil) then kb.find, kb.wait, kb.to_find = false, false, false; end   -- no list: no Find box
     if (arrow_up()) then MK.pop('cmd'); return; end   -- (anything queued before the arrow opened is dropped)
     if (log_focus()) then MK.pop('cmd'); return; end
+    -- another game menu has the keys (dev 12-19: the main menu opened while engaged, its Up / Down went to this
+    -- menu): they stay that menu's, as in the game, until they come back to the command menu
+    local okf, f = pcall(U.focus_id);
+    f = (okf and f ~= nil) and f:gsub('%s+$', '') or '';
+    if (f ~= '' and f ~= 'playermo' and f ~= 'inline') then MK.pop('cmd'); pcall(MK.release, 'cmd'); return; end
     MK.claim('cmd', cat ~= nil, cat ~= nil and kb.find, MP.armed() ~= nil);
     local q, qp = MK.pop('cmd');
     if (q == nil) then return; end
