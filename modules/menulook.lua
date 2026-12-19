@@ -14,6 +14,7 @@
 
 require('common');
 local imgui = require('imgui');
+local bit   = require('bit');
 local theme = require('modules/theme');
 
 local M = {};
@@ -216,6 +217,10 @@ function M.npc()
         local tg = mm:GetTarget();
         local idx = tg:GetTargetIndex(tg:GetIsSubTargetActive());
         if ((idx or 0) == 0) then return nil; end
+        -- only an NPC's name: the death prompt read the enemy's (dev 12-18: "Apollyon Shadow Dragon" over
+        -- "Return to Home Point?"). Spawn flags 0x01 player, 0x02 NPC, 0x10 enemy (as bar.lua's target bar).
+        local sf = mm:GetEntity():GetSpawnFlags(idx) or 0;
+        if (bit.band(sf, 0x02) == 0 or bit.band(sf, 0x11) ~= 0) then return nil; end
         return mm:GetEntity():GetName(idx);
     end);
     return (ok and nm ~= nil and nm ~= '') and nm or nil;
