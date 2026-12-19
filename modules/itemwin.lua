@@ -99,13 +99,15 @@ local function iname(id)
 end
 
 -- a bag's items in slot order, empties left out
-local function bag_rows(inv, b)
+-- upto: read through slot size too (dev 12-19 in Apollyon: Inventory size 80 read 77 items, the game's list had 78 beside
+-- its 14 temporary items; which slot held the 78th isn't known, so the count decides between the two reads)
+local function bag_rows(inv, b, upto)
     local rows = {};
     -- a bag's size counts its hidden slot 0 (XiPackets 0x001C: "the first item of every container is hidden"), so
     -- its items are at 1 .. size - 1 (reading slot size too found one more than the game's list: dev 12-18, Mog Case)
     local max = inv:GetContainerCountMax(b) or 0;
     if (b == 3 and max < 81) then max = 81; end   -- (Temporary Items: its size may not be set; Ashita keeps 81 slots a bag)
-    for i = 1, max - 1 do
+    for i = 1, upto and max or (max - 1) do
         local it = inv:GetContainerItem(b, i);
         if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
             rows[#rows + 1] = { id = it.Id, n = it.Count or 1, slot = i, bag = b, tmp = (b == 3) or nil,
@@ -207,6 +209,7 @@ local function rows_for(id, count)
     local tmp = bag_rows(inv, 3);
     if (#tmp > 0) then
         local r0 = bag_rows(inv, 0);
+        if (#tmp + #r0 ~= count) then r0 = bag_rows(inv, 0, true); end
         if (#tmp + #r0 == count) then
             rows, title, bag = tmp, BAG_NAME[0], 0;
             for _, v in ipairs(r0) do rows[#rows + 1] = v; end
@@ -219,6 +222,7 @@ local function rows_for(id, count)
     for _, b in ipairs(rows == nil and bags or {}) do
         local r = bag_rows(inv, b);
         if (first == nil) then first = #r; end
+        if (b == 0 and #r ~= count) then local r2 = bag_rows(inv, 0, true); if (#r2 == count) then r = r2; end end
         if (#r == count) then rows, title, bag = r, BAG_NAME[b], b; break; end
     end
     cache.count, cache.t, cache.rows, cache.title, cache.bag = count, now, rows, rows and title or first or 0, bag;
@@ -607,8 +611,13 @@ render_lists = function ()
                                     if (#f < 6) then f[#f + 1] = ('%s @%d'):format(item_name(it.Id), i); end
                                 end
                             end
-                            print(('[MeebUI] meeb Items: Temporary Items size %d, %d items (%s); Inventory %d items, size %d')
-                                :format(mx, n, table.concat(f, ', '), #bag_rows(inv, 0), inv:GetContainerCountMax(0) or 0));
+                            local m0, hi = inv:GetContainerCountMax(0) or 0, {};
+                            for i = math.max(0, m0 - 2), 81 do
+                                local it = inv:GetContainerItem(0, i);
+                                if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then hi[#hi + 1] = ('%s @%d'):format(item_name(it.Id), i); end
+                            end
+                            print(('[MeebUI] meeb Items: Temporary Items size %d, %d items (%s); Inventory %d items, size %d; at its end: %s')
+                                :format(mx, n, table.concat(f, ', '), #bag_rows(inv, 0), m0, (#hi > 0) and table.concat(hi, ', ') or 'none'));
                         end);
                     end
                     if (id == 'bank    ' and bank_pick ~= nil and BANK[bank_pick] ~= nil) then
