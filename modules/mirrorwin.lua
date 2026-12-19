@@ -401,6 +401,66 @@ local function dump()
     return 'meeb lists: open windows written to ' .. path;
 end
 
+-- /meebui lists find <text> (test, dev 12-19: link12's rows carry no text and deep() found no names one level down):
+-- follows pointers out from each open list window that reads no row texts (and its class instance), up to 4 levels,
+-- reading 0x400 bytes at each, and writes where <text> shows (case ignored) to listfind.txt, as a chain of offsets.
+local function find_text(want)
+    want = tostring(want or ''):lower();
+    if (#want < 3) then return 'meeb lists find: give 3 or more letters of a name shown in the list'; end
+    local all, starts = {}, {};
+    pcall(U.game_window_ids, all);
+    for id in pairs(all) do
+        local win = U.game_window_addr(id);
+        local okl, page = pcall(U.game_window_list, id);
+        local okr, rows = pcall(read, id);
+        if (win ~= nil and okl and page ~= nil and page > 0 and page < 64 and okr and rows ~= nil and #rows == 0) then
+            starts[#starts + 1] = { id, win };
+        end
+    end
+    if (#starts == 0) then return 'meeb lists find: no open list without row texts (open the member list first)'; end
+    local lines, hits, seen, blocks = {}, 0, {}, 0;
+    for _, st in ipairs(starts) do
+        local q = { { st[2], st[1]:gsub(' ', '') .. '.win', 0 } };
+        local cls = rd32(st[2] + 0x0C);
+        if (ptr_ok(cls)) then q[#q + 1] = { cls, st[1]:gsub(' ', '') .. '.cls', 0 }; end
+        local h = 1;
+        while (h <= #q and blocks < 6000 and hits < 40) do
+            local p, path, d = q[h][1], q[h][2], q[h][3];
+            h = h + 1;
+            if (not seen[p] and can_read(p, 0x400)) then
+                seen[p] = true;
+                blocks = blocks + 1;
+                local okb, blk = pcall(ffi.string, ffi.cast('const char*', p), 0x400);
+                if (okb) then
+                    local low, from = blk:lower(), 1;
+                    while (hits < 40) do
+                        local at = low:find(want, from, true);
+                        if (at == nil) then break; end
+                        hits = hits + 1;
+                        local a0 = math.max(1, at - 8);
+                        local ctx = blk:sub(a0, at + #want + 24):gsub('[^\32-\126]', '.');
+                        lines[#lines + 1] = ('%s+0x%X (%08X) "%s"'):format(path, at - 1, p + at - 1, ctx);
+                        from = at + 1;
+                    end
+                    if (d < 4) then
+                        for o = 0, 0x400 - 4, 4 do
+                            local np = rd32(p + o);
+                            if (ptr_ok(np) and not seen[np]) then q[#q + 1] = { np, ('%s[0x%X]'):format(path, o), d + 1 }; end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local path = addon.path .. '\\listfind.txt';
+    local f = io.open(path, 'w');
+    if (f ~= nil) then
+        f:write(('find "%s": %d hits in %d blocks\n'):format(want, hits, blocks), table.concat(lines, '\n'), '\n');
+        f:close();
+    end
+    return ('meeb lists find "%s": %d hits in %d blocks, written to %s'):format(want, hits, blocks, (f ~= nil) and path or 'nowhere');
+end
+
 local dump_at = nil;
 function M.update()
     if (dump_at ~= nil and os.clock() >= dump_at) then
@@ -420,6 +480,10 @@ function M.command(arg, arg2)
         end
         local ok, m = pcall(dump);
         return ok and m or ('meeb lists dump: ' .. tostring(m));
+    end
+    if (arg == 'find') then
+        local ok, m = pcall(find_text, arg2);
+        return ok and m or ('meeb lists find: ' .. tostring(m));
     end
     if ((arg == 'off' or arg == 'on') and arg2 ~= nil) then
         local g = arg2:lower();
