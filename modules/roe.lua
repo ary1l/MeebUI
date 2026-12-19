@@ -123,11 +123,20 @@ local function words(s)
     for w in s:lower():gsub('%p+', ' '):gmatch('%S+') do out[#out + 1] = w; end
     return out;
 end
+-- The game shortens names with a dot ("Subjugation: Sovereign Behem. (UC)", "Vanq.", "Suc."): a word you type
+-- matches a shortened word it starts with, so "behemoth" finds "Behem." (dev 12-18: hard to find Sovereign Behemoth)
+local function short_hit(name_low, w)
+    for t in name_low:gmatch('(%w+)%.') do
+        if (#t >= 2 and #w > #t and w:sub(1, #t) == t) then return true; end
+    end
+    return false;
+end
 local function score(q, name)
     local have = { };
     for _, w in ipairs(words(name)) do have[w] = true; end
+    local low = name:lower();
     local n, hit = 0, 0;
-    for _, w in ipairs(q) do n = n + 1; if (have[w]) then hit = hit + 1; end end
+    for _, w in ipairs(q) do n = n + 1; if (have[w] or short_hit(low, w)) then hit = hit + 1; end end
     return (n > 0) and (hit / n) or 0;
 end
 -- { { id, name, score } } best first; all: every word must match
@@ -446,7 +455,7 @@ local function filtered()
     for id, name in pairs(mapping()) do
         local n, ok = name:lower(), true;
         for _, w in ipairs(want) do
-            if (not n:find(w, 1, true) and tostring(id) ~= w) then ok = false; break; end
+            if (not n:find(w, 1, true) and not short_hit(n, w) and tostring(id) ~= w) then ok = false; break; end
         end
         if (ok) then out[#out + 1] = id; end
     end
