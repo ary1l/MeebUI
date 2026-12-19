@@ -1,3 +1,27 @@
+## MeebUI next
+
+**EXPERIMENTAL: meeb menus and meebChat.** Both are off by default. Turning either on now shows a box that has to be clicked through (Turn on / Keep off) before it runs, asked once per character. Some meeb menus may not match the game yet; untick one (Game UI page) or `/mchat off` to get the game's own back at once. Reports with a screenshot help (`/mui bug`).
+
+**New**
+- Target bar, action bar, action strip and skillchain panel: Slim (off by default), one line each with the fill behind the text. Your box on the target bar: Fixed size (opt in), so it never grows and shrinks.
+- Party list: buffs under each member (opt in, Party list > Buffs > Under each member, 1-2 lines); while a member acts, the action shows on the second line.
+- Text edge (Off / Shadow / Outline, off by default) for meebChat and meeb menus' rows; the lit row in meeb menus is clearer.
+- Odyssey resistance row: elements with the same value share one number.
+- meeb menus (experimental): Search > Area, Search Results, Linkshell Members and the Linkshell Member menu, the Mount list, the KO box, a Chat row in Commands, Gil in meeb Equipment, augments in Equipment's slot lists (with MeebSwap), Temporary Items in Items (orange, first), worn and bazaar items dimmed, steady Items description, meeb Check movable, Status pages open in Status' place, meeb Conquest remembers the last conquest figures per character and hides the Region Info map.
+- Settings: Home tiles back; Edit layout button on every page; Move windows bar larger and easier to see.
+- Treasure pool: Lot all / Pass all go one at a time and lots now take.
+
+**Fixed**
+- meeb Commands no longer jumps while engaged (it followed the game's menu, which rides the log's top edge).
+- meeb Commands leaves Up / Down to another game menu that has the keys.
+- Absorb-TP row: only a monster's Absorb-TP is shown.
+- Action bars: newer weapon skills read as weapon skills (Origin showed as Avalanche Axe).
+- meebChat: [xN] is only the battle log's attack-round count (double / triple attack); AAEV docked in the log keeps its spot while the log hides; colour examples use made-up names; the typing bar follows the mode picked in the game's Chat menu and shows letters typed after an auto-translate phrase.
+- RoE: completed and repeatable objectives set again; search finds the game's shortened words ('behemoth' finds 'Sovereign Behem.').
+- Party list: Panels off means no border on the lists; lists kept on screen no longer slide while moving them.
+- Timer panel: a moved content window goes back where the game had it.
+- Before MeebUI writes into a game window it checks the layout; if a game update changed it, the game's own menus stay.
+
 ## MeebUI 0.99.12
 
 **New**
