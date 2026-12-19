@@ -673,35 +673,23 @@ local function native_row(name, row, n)
         print(('meeb %s: %s. Use the game\'s menu for now and tell the dev.'):format(name, why));
     end
 end
--- The game's Chat row (dev 12-19: meeb Commands had none). Found by its help line in the game's command menu
--- (playermo button +0x40 "Open input window. Press right directional button to change chat modes.", dumps 12-19), so
--- meeb shows Chat only where the game's menu has it. Its button number (+0x3A) is what game_pick takes.
-local rd32m, rd16m, rd8m = ashita.memory.read_uint32, ashita.memory.read_uint16, ashita.memory.read_uint8;
-local function chat_button()
-    local win = U.game_window_addr('playermo');
-    if (win == nil) then return nil; end
-    local node, seen = rd32m(win + 0x14), 0;
-    while (node ~= nil and node >= 0x10000 and node < 0xFFFF0000 and seen < 64) do
-        seen = seen + 1;
-        local ob = rd32m(node + 0x10);
-        if (rd8m(node + 0x14) == 0 and ob ~= nil and ob >= 0x10000 and ob < 0xFFFF0000 and rd16m(ob) == 1) then
-            local hp = rd32m(ob + 0x40);
-            if (hp ~= nil and hp >= 0x10000 and hp < 0xFFFF0000) then
-                local okh, h = pcall(ashita.memory.read_string, hp, 17);
-                if (okh and h == 'Open input window') then return rd16m(ob + 0x3A); end
-            end
-        end
-        local nxt = rd32m(node);
-        if (nxt == node) then break; end
-        node = nxt;
-    end
-    return nil;
+-- The game's Chat row (dev 12-19: meeb Commands had none). The game's command menu, not engaged, has Chat as its
+-- first row, except with a monster targeted, where Attack takes that row and Chat isn't there (dev's shots 12-19:
+-- monster: Attack, Magic, Abilities, Trust, Items, Check; player: Chat, Magic, Abilities, Trust, Items, Trade, Check).
+-- It keeps all ten rows' buttons whether shown or not (dumps 12-19), so the shown rows can't be read from them.
+-- A monster: spawn flags 0x10, as the cast check below.
+local CHAT_ROW = 1;
+local function mob_target()
+    local ok, idx = pcall(function () local tg = mm:GetTarget(); return tg:GetTargetIndex(tg:GetIsSubTargetActive()); end);
+    if (not ok or (idx or 0) == 0) then return false; end
+    local okf, fl = pcall(function () return mm:GetEntity():GetSpawnFlags(idx); end);
+    return okf and fl ~= nil and bit.band(fl, 0x10) ~= 0;
 end
 local function entries()
     local t = {};
     -- Chat first, as the game's menu (dev 12-19 shot: Chat, Magic, Abilities, ...): Enter opens the game's input line;
     -- Right hands the game's menu the keys on its Chat row, so Right again there opens its chat modes
-    if (chat_button() ~= nil) then t[#t + 1] = { 'Chat', 'chat' }; end
+    if (not engaged() and not mob_target()) then t[#t + 1] = { 'Chat', 'chat' }; end
     local function equip()
         t[#t + 1] = { 'Equipment', function ()
             local ok, ew = pcall(require, 'modules/equipwin');
@@ -726,7 +714,8 @@ local function entries()
         t[#t + 1] = { 'Check', function () send('/check <t>'); end };
         return t;
     end
-    if (has_target()) then t[#t + 1] = { 'Attack', function () send('/attack <t>'); end }; end
+    -- Attack only with a monster targeted, as the game's menu (a player targeted shows Chat there, dev's shot 12-19)
+    if (mob_target()) then t[#t + 1] = { 'Attack', function () send('/attack <t>'); end }; end
     t[#t + 1] = { 'Magic', 'ma0' };
     t[#t + 1] = { 'Abilities', 'ab' };
     t[#t + 1] = { 'Trust', 'trust' };
@@ -788,8 +777,8 @@ end
 -- Chat: ok = open the game's input line (its Chat row pressed); else only its cursor moved to Chat and the keys left
 -- to the game's menu (hand.keep) until they leave it and come back, or its cursor leaves the Chat row.
 local function chat_hand(ok)
-    local b = chat_button();
-    if (b == nil or snap.all) then return; end
+    local b = CHAT_ROW;
+    if (snap.all or mob_target()) then return; end
     if (not U.game_pick('playermo', b, true, 'move')) then
         print('[meebui] meeb Commands: the game\'s command menu did not take the Chat row. Use /mui cmd off for the game\'s menu and tell the dev.');
         return;
