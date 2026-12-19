@@ -503,6 +503,9 @@ local EDGE = { ['fe_main '] = true, ['fp_cat  '] = true, ['fp_cat2 '] = true, ['
     -- meeb's Menu) and the next list after a book (mcrselop, 5 rows in the client's layout). Left to the game: the book
     -- names are the player's own.
     ['mcrselec'] = true, ['mcrselop'] = true,
+    -- Macros > Edit Equip.Set's set list (dev's probe 12-18: mcres20 2432,48 to 2544,378, 23 rows, over meeb's Menu);
+    -- left to the game (the set names are the player's own)
+    ['mcres20 '] = true,
     -- Items' sort Options box (Auto, Manual, Recycle Bin; dev 12-17 shot: over meeb's Menu). Both ids have those 3
     -- rows in the client's layout (itmsortw Item Sorting, itmsort2 Item Sorting Options); which one shows isn't probed.
     ['itmsortw'] = true, ['itmsort2'] = true,
