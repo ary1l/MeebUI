@@ -296,7 +296,7 @@ function M.command(a, id)
         local okU, U = pcall(require, 'modules/ui');
         if (not okU or U.each_node == nil) then return 'timer probe: not available'; end
         local rd32, rd16, rd8 = ashita.memory.read_uint32, ashita.memory.read_int16, ashita.memory.read_uint8;
-        local function ok(p) return p ~= nil and p >= 0x10000 and p < 0x7FFF0000; end
+        local function ok(p) return p ~= nil and p >= 0x10000 and p < 0xFFFF0000; end
         local lines, n, hits = {}, 0, 0;
         local okr, rw, rh = pcall(U.game_ref);
         lines[#lines + 1] = ('reference %s x %s'):format(tostring(rw), tostring(rh));
@@ -333,6 +333,20 @@ function M.command(a, id)
                 end
             end
         end);
+        -- dev 12-19: the Izzat window is held at the count window's owner +0x78 (owner +0x70 is its own owner); it went
+        -- missing from this list at a high address (0x8023D4D0, the old filter stopped at 0x7FFF0000)
+        local cw = U.game_window_addr('cnttime ', true);
+        local co = cw and rd32(cw + 0x0C) or 0;
+        local gw = ok(co) and rd32(co + 0x78) or 0;
+        if (ok(gw)) then
+            local res = rd32(gw + 4);
+            local nm = ok(res) and ashita.memory.read_string(res + 0x46, 16) or '?';
+            local line = ('count part window %08X %s vis %d %d pos %d,%d frame %d,%d to %d,%d own %08X'):format(gw, nm,
+                rd8(gw + 0x69), rd8(gw + 0x6A), rd16(gw + 0x52), rd16(gw + 0x54), rd16(gw + 0x3A), rd16(gw + 0x3C),
+                rd16(gw + 0x3E), rd16(gw + 0x40), rd32(gw + 0x0C));
+            print('[meebui] ' .. line);
+            lines[#lines + 1] = line;
+        end
         local path = addon.path .. '\\gaugeprobe.txt';
         local f = io.open(path, 'w');
         if (f ~= nil) then f:write(table.concat(lines, '\n'), '\n'); f:close(); end
@@ -348,7 +362,7 @@ function M.command(a, id)
         local win = U.game_window_addr('cnttime ', true);
         if (win == nil) then return 'timer izzat: no game count window (cnttime) now'; end
         local o = rd32(win + 0x0C);
-        if (o < 0x10000 or o >= 0x7FFF0000 or rd32(o + 8) ~= win or rd32(o + 0x70) < 0x10000) then
+        if (o < 0x10000 or o >= 0xFFFF0000 or rd32(o + 8) ~= win or rd32(o + 0x70) < 0x10000) then
             return ('timer izzat: owner %08X not as expected'):format(o);
         end
         local x1, y1, x2, y2 = rd16(o + 0x8C), rd16(o + 0x8E), rd16(o + 0x90), rd16(o + 0x92);

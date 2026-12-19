@@ -452,9 +452,9 @@ function U.each_node(fn)
     while (node ~= 0 and seen < 256) do
         seen = seen + 1;
         local nxt, win = rd32(node), rd32(node + 0x10);
-        if (win >= 0x10000 and win < 0x7FFF0000) then
+        if (win >= 0x10000 and win < 0xFFFF0000) then
             local res = rd32(win + 4);
-            local name = (res >= 0x10000 and res < 0x7FFF0000) and ashita.memory.read_string(res + 0x46, 16) or nil;
+            local name = (res >= 0x10000 and res < 0xFFFF0000) and ashita.memory.read_string(res + 0x46, 16) or nil;
             local id = (name ~= nil and name:sub(1, 8) == 'menu    ') and name:sub(9, 16) or tostring(name);
             fn(node, win, id, rd8(node + 0x14) ~= 0, rd8(win + 0x70) ~= 0);
         end

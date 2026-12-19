@@ -77,7 +77,7 @@ local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAuto
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground,
     ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoSavedSettings);
 
-local function ptr_ok(p) return p ~= nil and p >= 0x10000 and p < 0x7FFF0000; end
+local function ptr_ok(p) return p ~= nil and p >= 0x10000 and p < 0xFFFF0000; end
 
 -- A game text at p (char*): printable ASCII kept, auto-translate (0xFD .. 0xFD) and colour codes dropped,
 -- a two-byte character as '?'. At most 96 bytes.
