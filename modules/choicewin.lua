@@ -54,7 +54,9 @@ local PANEL_BG = theme.u32(14, 12, 6, 200);
 -- n int16 glyphs at p as text: 0..0x5F printable ASCII, colours dropped, two-byte characters '?'.
 -- Two-byte characters by glyph number, filled from what the game shows (dev 12-18: a battlefield list's star read
 -- '?'); one not known yet is named once in chat with its number, so it can be added.
-local GLYPH = {};
+local GLYPH = {
+    [0x60] = '',   -- drawn as nothing in the game's list (dev's shots 12-18: "Equipment for purchase." / "Learn about Sheol: Gaol." read '.?')
+};
 local told_glyph = {};
 local function glyphs(p, n)
     local t = {};
