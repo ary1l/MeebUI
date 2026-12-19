@@ -365,6 +365,13 @@ local function stats(pl)
             f4(theme.U.MP) };
         rows[#rows + 1] = { 'TP', tp, f4(tpc) };
     end
+    -- gil, as the game's Equipment page shows it (dev 12-19: meeb menus showed it nowhere): Inventory slot 0's count
+    -- (slot 0 holds gil: XiPackets 0x001C, as modules/bagwin.lua)
+    local okg, gil = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(0, 0).Count; end);
+    if (okg and tonumber(gil) ~= nil) then
+        local g = tostring(math.floor(tonumber(gil))):reverse():gsub('(%d%d%d)', '%1,'):reverse():gsub('^,', '');
+        rows[#rows + 1] = { 'Gil', g };
+    end
     local w1 = U.stat_grid('##meq_core', nil, rows, 2, imgui.CalcTextSize('Defense'));
     rows = {};
     for i, st in ipairs(STATS) do   -- base, then gear and buffs in green (red when lowered)
