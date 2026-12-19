@@ -372,21 +372,8 @@ local function push(ch, p, plain, via, g)
             end
         end
     end
-    -- the same line again within 3 s: one line with [x2], [x3] at the end
-    local prev = lines[last];
-    -- a battle log line that already ends in its own swing count ('... [x2]') stays a line of its own: a second
-    -- [x2] after it read as one count (dev 12-16: '2 shadows absorbed by ... [x2] [x2]')
-    if (prev ~= nil and prev.ch == ch and prev.plain0 == plain and os.time() - prev.t <= 3
-        and plain:find('%[x%d+%]%s*$') == nil) then
-        prev.rep = (prev.rep or 1) + 1;
-        local np = { };
-        for k = 1, #prev.p0 do np[k] = prev.p0[k]; end
-        np[#np + 1], np[#np + 2] = (' [x%d]'):format(prev.rep), u32(CH[ch].text);
-        prev.p, prev.plain, prev.key = np, plain .. (' [x%d]'):format(prev.rep), nil;
-        prev.bare = strip_stamp(prev.p, prev.plain);
-        last_add = os.clock();
-        return;
-    end
+    -- Repeated lines are no longer merged into one with [x2]: [xN] is the battle log's count of attack rounds
+    -- (double / triple attack), and a merged '[x2]' read as that (dev 12-18). Each repeat is its own line, as the game.
     last = last + 1;
     lines[last] = { t = os.time(), ch = ch, p = p, plain = plain, via = via, bare = strip_stamp(p, plain), g = g,
         p0 = p, plain0 = plain };
