@@ -214,6 +214,7 @@ local meritwin = require('modules/meritwin'); -- meeb Merits: merits and job poi
 local stpick = require('modules/stpick'); -- which target pick is up (bar.lua mode frames)
 local poolhide = require('modules/poolhide'); -- the game's treasure pool window hidden (alpha builds only, /meebui poolhide)
 local menulift = require('modules/menulift'); -- game menus above meebChat (alpha builds only, /meebui lift)
+local expgate  = require('modules/expgate');  -- the opt-in box for the experimental parts (meeb menus, meebChat)
 local goomchat = require('modules/goomchat'); -- meebChat: MeebUI's own chat window in place of the game's log (alpha; off until turned on)
 local hivemind = require('modules/hivemind'); -- Hivemind: tells and linkshell lines between your characters (off until turned on)
 require('modules/einherjar');                  -- Einherjar Entry Gate: /ejenter /ejlamps /ejexit, lamp trades
@@ -390,6 +391,8 @@ local function adopt_bar(s)
         if (not (gui.open[1] and gui.page == 'roe')) then gui.show_page('roe'); end
     end
     menulook.set_cfg(s);   -- and the meeb menus' look
+    expgate.set_cfg(s);    -- and the experimental opt-in (meeb menus, meebChat)
+    expgate.set_chat_hook(function () goomchat.set_bar(s); end);
     timers.set_cfg(s);     -- and meebTimers'
     snap.set_cfg(s);       -- and which windows are attached to which (snap_links)
     sortie.set_cfg(s);     -- and the Sortie radar's
@@ -911,33 +914,33 @@ ashita.events.register('d3d_present', 'thud_pool_draw', guard('Treasure pool win
 end));
 ashita.events.register('d3d_present', 'thud_vclock_draw', guard('meeb clock', function () vclock.render(gui.open[1] and gui.page == 'party'); end));
 if (ALPHA_BUILD or MEEB_MENUS) then -- the meeb menus: alpha builds only
-    ashita.events.register('d3d_present', 'thud_cmd_draw', guard('meeb Commands', function () cmdmenu.render(); end));
-    ashita.events.register('d3d_present', 'thud_equip_draw', guard('meeb equipment', function () equipwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_list_draw', guard('meeb list', function () listwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_ki_draw', guard('meeb Key items', function () kiwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_main_draw', guard('meeb main menu', function () mainwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_check_draw', guard('meeb Check', function () checkwin.render(); end));
+    ashita.events.register('d3d_present', 'thud_cmd_draw', guard('meeb Commands', function () if (expgate.menus_ok()) then cmdmenu.render(); else pcall(cmdmenu.restore); end end));
+    ashita.events.register('d3d_present', 'thud_equip_draw', guard('meeb equipment', function () if (expgate.menus_ok()) then equipwin.render(); else pcall(equipwin.restore); end end));
+    ashita.events.register('d3d_present', 'thud_list_draw', guard('meeb list', function () if (expgate.menus_ok()) then listwin.render(); else pcall(listwin.restore); end end));
+    ashita.events.register('d3d_present', 'thud_ki_draw', guard('meeb Key items', function () if (expgate.menus_ok()) then kiwin.render(); else pcall(kiwin.restore); end end));
+    ashita.events.register('d3d_present', 'thud_main_draw', guard('meeb main menu', function () if (expgate.menus_ok()) then mainwin.render(); else pcall(mainwin.restore); end end));
+    ashita.events.register('d3d_present', 'thud_check_draw', guard('meeb Check', function () if (expgate.menus_ok()) then checkwin.render(); else pcall(checkwin.restore); end end));
     menulift.set_chat(goomchat);
     ashita.events.register('d3d_present', 'thud_lift_draw', guard('meeb menu lift', function () menulift.render(); end));
     ashita.events.register('d3d_present', 'thud_netbar_draw', guard('meeb Network bar', function () netbar.render(); end));
     ashita.events.register('d3d_present', 'thud_hideplug_tick', guard('meebhide plugin', function () hideplug.tick(); end));
     ashita.events.register('d3d_present', 'thud_points_draw', guard('meeb Points', function () points.render(); end));
     ashita.events.register('d3d_present', 'thud_conq_draw', guard('meeb Conquest', function () conqwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_mapwin_draw', guard('meeb Map', function () mapwin.render(); end));
+    ashita.events.register('d3d_present', 'thud_mapwin_draw', guard('meeb Map', function () if (expgate.menus_ok()) then mapwin.render(); else pcall(mapwin.restore); end end));
     ashita.events.register('d3d_present', 'thud_merit_draw', guard('meeb Merits', function () meritwin.render(); end));
     ashita.events.register('d3d_present', 'thud_ctimer_draw', guard('Content timer', function () ctimer.render(); end));
     ashita.events.register('d3d_present', 'thud_actbar_draw', guard('meeb action bar', function () actbar.render(); end));
     ashita.events.register('d3d_present', 'thud_stpick_draw', guard('meeb Switch Target pick', function () stpick.update(); end));
     ashita.events.register('d3d_present', 'thud_trade_draw', guard('meeb Trade frame', function () tradewin.render(); end));
     ashita.events.register('d3d_present', 'thud_poolhide_draw', guard('meeb pool hide', function () poolhide.render(); end));
-    ashita.events.register('d3d_present', 'thud_bag_draw', guard('meeb Bags', function () bagwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_stat_draw', guard('meeb Status', function () statwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_items_draw', guard('meeb Items', function () itemwin.render(); end));
-    ashita.events.register('d3d_present', 'thud_yesno_draw', guard('meeb Yes/No', function () yesnowin.render(); end));
+    ashita.events.register('d3d_present', 'thud_bag_draw', guard('meeb Bags', function () if (expgate.menus_ok()) then bagwin.render(); end end));
+    ashita.events.register('d3d_present', 'thud_stat_draw', guard('meeb Status', function () if (expgate.menus_ok()) then statwin.render(); else pcall(statwin.restore); end end));
+    ashita.events.register('d3d_present', 'thud_items_draw', guard('meeb Items', function () if (expgate.menus_ok()) then itemwin.render(); else pcall(itemwin.restore); end end));
+    ashita.events.register('d3d_present', 'thud_yesno_draw', guard('meeb Yes/No', function () if (expgate.menus_ok()) then yesnowin.render(); else pcall(yesnowin.restore); end end));
     ashita.events.register('d3d_present', 'thud_winlog', guard('Window log', function () winlog.update(); end));
-    ashita.events.register('d3d_present', 'thud_invite_draw', guard('meeb party invite', function () invitewin.render(); end));
-    ashita.events.register('d3d_present', 'thud_choice_draw', guard('meeb Choices', function () choicewin.render(); end));
-    ashita.events.register('d3d_present', 'thud_lists_draw', guard('meeb lists', function () mirrorwin.update(); mirrorwin.render(); end));
+    ashita.events.register('d3d_present', 'thud_invite_draw', guard('meeb party invite', function () if (expgate.menus_ok()) then invitewin.render(); end end));
+    ashita.events.register('d3d_present', 'thud_choice_draw', guard('meeb Choices', function () if (expgate.menus_ok()) then choicewin.render(); else pcall(choicewin.restore); end end));
+    ashita.events.register('d3d_present', 'thud_lists_draw', guard('meeb lists', function () if (expgate.menus_ok()) then mirrorwin.update(); mirrorwin.render(); else pcall(mirrorwin.restore); end end));
 end
 ashita.events.register('d3d_present', 'thud_sortie_draw', guard('Sortie radar', function () sortie.render(gui.open[1] and gui.page == 'content'); end));
 ashita.events.register('d3d_present', 'thud_map_draw',    guard('Minimap', function () minimap.render(); end));
@@ -946,6 +949,7 @@ ashita.events.register('d3d_present', 'thud_timers_draw', guard('Timers', functi
 end));
 ashita.events.register('d3d_present', 'thud_hotbar_draw', guard('Hotbars', function () hotbar.render(gui.open[1]); end));
 ashita.events.register('d3d_present', 'thud_goomchat_draw', guard('meebChat', function () goomchat.render(); end));
+ashita.events.register('d3d_present', 'thud_exp_draw', guard('Experimental opt-in', function () expgate.render(); end));
 ashita.events.register('d3d_present', 'thud_aaev_draw', guard('AAEV', function () aaev.render(); end));
 ashita.events.register('d3d_present', 'thud_gui_draw',  guard('Settings window', function () gui.render(cfg, bar, ring, aaev, party); end));
 ashita.events.register('d3d_present', 'thud_report_draw', guard('Bug report window', function () report.render(); end));

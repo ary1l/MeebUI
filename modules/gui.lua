@@ -1130,7 +1130,7 @@ local GU_MENUS = {
 local function gu_menus(c)
     W.section('meeb menus', 'Drawn in place of the game\'s own menus while they are open. The game keeps its keys; '
         .. 'Escape closes them as usual. Hover a name for what it does.');
-    W.warn('Experimental: some menus may not match the game yet. Untick one to get the game\'s own back.');
+    W.warn('EXPERIMENTAL: some menus may not match the game yet. Untick one to get the game\'s own back. Turning one on asks you to confirm once.');
     local fs = imgui.GetFontSize();
     if (imgui.BeginTable('##gu_menus', 3, ImGuiTableFlags_SizingFixedFit)) then
         imgui.TableSetupColumn('Menu');

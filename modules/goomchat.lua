@@ -659,7 +659,8 @@ function M.set_cfg(s)
 end
 function M.set_bar(b)
     bar_cfg = b;
-    if (b ~= nil and b.goomchat_on) then M.start(); else M.stop(); end
+    -- (only after this character said yes to it being experimental: modules/expgate.lua)
+    if (b ~= nil and b.goomchat_on and b.exp_ok_chat == true) then M.start(); else M.stop(); end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1932,7 +1933,7 @@ function M.page(pg)
     if (pg == 1) then
     W.section('meebChat', 'MeebUI\'s own chat window in place of the game\'s chat log. /mchat opens this page; /mchat on, off, show, '
         .. 'hide; /mchat help lists the rest.');
-    W.warn('Experimental: off by default. /mchat off gives you the game\'s chat back.');
+    W.warn('EXPERIMENTAL: off by default. Turning it on asks you to confirm once; /mchat off gives you the game\'s chat back.');
     local v = { bar_cfg ~= nil and bar_cfg.goomchat_on == true };
     if (imgui.Checkbox('Use meebChat##gc_on', v) and bar_cfg ~= nil) then
         bar_cfg.goomchat_on = v[1];
