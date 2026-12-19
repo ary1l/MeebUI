@@ -96,6 +96,11 @@ local cache = { count = -1, t = -10 };   -- the bag rows last found
 local cfg = nil;
 local hidden = {};        -- ids hidden now
 local told = {};          -- 'id:game:ours' named in chat this session
+-- a count that doesn't match for a moment: moving an item into a bag reaches memory a few frames before the game's
+-- list takes it (dev 12-19, Mog Wardrobe 3: 58 rows vs 59, the extra always the item just moved), so for GRACE s the
+-- last matching rows stay drawn and nothing is said; only a lasting mismatch gives the game's window back
+local GRACE = 0.8;
+local mism, good = {}, {};
 local out = {};
 local moved = false;
 local last_row, P_OPEN = {}, { true };
@@ -623,7 +628,16 @@ render_lists = function ()
             if ((count or 0) > 0) then rows, title = rows_for(id, count); end
             if (rows == nil and (count or 0) == 0) then
                 give_back(id);
+            elseif (rows == nil and good[id] ~= nil and os.clock() - (mism[id] or os.clock()) < GRACE) then
+                mism[id] = mism[id] or os.clock();
+                local okr, row = pcall(U.game_window_row, id);
+                pcall(U.game_windows_vis, { [id] = true }, 0);
+                pcall(U.game_windows_cursor, { [id] = true }, 0);
+                hidden[id] = true;
+                draw(id, good[id].rows, good[id].title, okr and row or nil, { out[2], out[3] });
             elseif (rows == nil) then
+                mism[id] = mism[id] or os.clock();
+                if (os.clock() - mism[id] < GRACE) then give_back(id); goto next_id; end
                 give_back(id);
                 local k = ('%s:%d:%d'):format(id, count, title or 0);
                 -- the shop window with no matching merchant list is Bazaar > Set Prices (the game fills it with your
@@ -689,13 +703,16 @@ render_lists = function ()
                     pcall(U.game_windows_vis, { [id] = true }, 0);
                     pcall(U.game_windows_cursor, { [id] = true }, 0);
                     hidden[id] = true;
+                    mism[id], good[id] = nil, { rows = rows, title = title };
                     draw(id, rows, title, row, { out[2], out[3] });   -- (a bag's list and Inventory both show)
                 end
             end
         else
             give_back(id);
+            mism[id], good[id] = nil, nil;
             if (id == 'inventor') then inv_bad, inv_t = false, nil; end   -- closed: the next open checks again
         end
+        ::next_id::
     end
     pcall(place_count);
 end
