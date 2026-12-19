@@ -162,6 +162,14 @@ end
 local function rows_for(id, count)
     if (SHOP[id]) then
         if (#shop == count) then return shop, 'Shop'; end
+        -- another player's bazaar (View Wares; dev 12-19: the check line repeated as its list filled): never ours
+        local okt, other = pcall(function ()
+            local mm = AshitaCore:GetMemoryManager();
+            local tg = mm:GetTarget();
+            local idx = tg:GetTargetIndex(tg:GetIsSubTargetActive());
+            return idx ~= nil and idx >= 0x400 and idx < 0x700 and idx ~= mm:GetParty():GetMemberTargetIndex(0);
+        end);
+        if (okt and other) then return nil, #shop; end
         local okb, b = pcall(bazaar_rows, count);
         if (okb and b ~= nil) then return b, 'Bazaar'; end
         return nil, #shop;

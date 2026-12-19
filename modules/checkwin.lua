@@ -27,6 +27,7 @@ local WANT = { ['inspect '] = true };
 -- is the item box the game shows for the slot its cursor is on (named in modules/equipwin.lua); its text is drawn here.
 local MOVE = { ['inspect '] = true, ['iteminfo'] = true };
 local mout = {};
+local SHOPW, sout = { ['shop    '] = true }, {};
 local cfg = nil;
 local out = {};
 local was_open = false;
@@ -150,6 +151,10 @@ function M.render()
     if (cfg.main_replace ~= true) then M.restore(); return; end
     local ok, n = pcall(U.game_windows, WANT, out, false, true);
     if (not ok or n == 0) then M.restore(); return; end
+    -- View Wares: the bazaar's list ('shop    ') opens over Check, and the item box is that list's: the game's own
+    -- windows back while it is open (dev 12-19: meeb Check drew over a player's bazaar list)
+    local oks, ns = pcall(U.game_windows, SHOPW, sout, false, true);
+    if (oks and ns > 0) then M.restore(); return; end
     pcall(U.game_windows_vis, WANT, 0);   -- every frame while open, as meeb Equipment
     was_open = true;
     local fx, fy = out[2], out[3];
