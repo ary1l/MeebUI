@@ -69,6 +69,9 @@ function M.packet_in(e)
     local mode, flags = u32(d, 0x04), d:byte(0x24 + 1);
     M.last = { clk = os.clock(), at = os.time(), mode = mode, flags = flags, len = #d, data = d:sub(0x29, math.min(#d, 0x28 + 128)) };
     if (mode == 0) then t_end, bars = nil, nil; return; end
+    -- neither the timer nor the bars in use: the content ended (dev's dump 12-18 after a battlefield win: mode 0x1,
+    -- flags 0x00, all zero; the count stayed up)
+    if (bit.band(flags, 0x03) == 0) then t_end, bars = nil, nil; return; end
     if (bit.band(flags, 0x02) ~= 0) then bars = read_bars(mode, d); end
     if (bit.band(flags, 0x01) == 0) then return; end            -- bars only: the timer stands as it was
     local ts, dur, warn = u32(d, 0x08), u32(d, 0x0C), u32(d, 0x10);
