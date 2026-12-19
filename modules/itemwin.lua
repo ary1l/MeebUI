@@ -593,6 +593,24 @@ render_lists = function ()
                         :format(id:gsub('%s+$', ''), count, title or 0));
                     -- which of meeb's rows the game may leave out (dev 12-18: one more row than the game's in a
                     -- wardrobe; the cause isn't known): the bag, its size, items with flags, the last item read
+                    -- dev 12-19 in Apollyon: 92 rows, 77 found, so the temporary items were not counted: what bag 3
+                    -- holds (each slot 0 .. size, so a slot outside the 1 .. size - 1 read shows) and its size
+                    if (id == 'inventor') then
+                        pcall(function ()
+                            local inv = AshitaCore:GetMemoryManager():GetInventory();
+                            local mx = inv:GetContainerCountMax(3) or 0;
+                            local f, n = {}, 0;
+                            for i = 0, math.max(mx, 81) do
+                                local it = inv:GetContainerItem(3, i);
+                                if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
+                                    n = n + 1;
+                                    if (#f < 6) then f[#f + 1] = ('%s @%d'):format(item_name(it.Id), i); end
+                                end
+                            end
+                            print(('[MeebUI] meeb Items: Temporary Items size %d, %d items (%s); Inventory %d items, size %d')
+                                :format(mx, n, table.concat(f, ', '), #bag_rows(inv, 0), inv:GetContainerCountMax(0) or 0));
+                        end);
+                    end
                     if (id == 'bank    ' and bank_pick ~= nil and BANK[bank_pick] ~= nil) then
                         pcall(function ()
                             local inv = AshitaCore:GetMemoryManager():GetInventory();
