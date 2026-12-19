@@ -1153,6 +1153,10 @@ local function gu_menus(c)
         end
         imgui.EndTable();
     end
+    check(c, 'bar', 'Hide game menus before they show##gui_menu_prehide', 'menu_prehide');
+    W.hover('Needs the meebhide plugin. A game menu a meeb menu has replaced once is kept hidden from its first frame '
+        .. 'the next time it opens, so it no longer flashes. If no meeb menu takes it, the game\'s own shows a quarter '
+        .. 'second later. Experimental.');
     check(c, 'bar', 'Commands lists A to Z##gui_cmd_az', 'cmd_az');
     W.hover('Magic, Abilities, Weapon Skills and Items in meeb Commands sorted by name. Off: the game\'s own order.');
     W.section('Look', 'Every meeb menu at once.');
@@ -1932,6 +1936,10 @@ local function top_strip(aaev, aaev_on, chat_on, party)
     if (imgui.Button('Commands##gui_cmdsbtn')) then G.page, G.q[1] = 'cmds', ''; end
     W.hover('Every slash command, by module, with a Find box.');
     imgui.SameLine();
+    -- dev 12-19: Edit layout (Move windows, /mui move) from every page, not only Home
+    if (imgui.Button(snap.all and 'Done editing##gui_layout_top' or 'Edit layout##gui_layout_top')) then snap.toggle(); end
+    W.hover('Drag any MeebUI window to move it; they snap to each other and the screen edges. Also /mui move.');
+    imgui.SameLine();
     imgui.PushItemWidth(-1);
     if (imgui.InputTextWithHint ~= nil) then imgui.InputTextWithHint('##gui_find', 'Search every option', G.q, 48);
     else imgui.InputText('##gui_find', G.q, 48); end
@@ -2167,7 +2175,7 @@ local function page_home(cfg, party)
         if (k ~= 'map' or cfg.map ~= nil) then n_sw = n_sw + 1; if (f(cfg)) then n_on = n_on + 1; end end
     end
     imgui.TextDisabled(('%d of %d switches on'):fmt(n_on, n_sw));
-    if (imgui.Button(snap.all and 'Done moving windows##gui_layout' or 'Move windows##gui_layout')) then snap.toggle(); end
+    if (imgui.Button(snap.all and 'Done editing layout##gui_layout' or 'Edit layout##gui_layout')) then snap.toggle(); end
     W.hover('Unlocks every MeebUI window at once: target bar, timers, party list, hotbars, minimap. A window you drag '
         .. 'snaps to the edges of the others and of the screen; hold Shift to place it freely. Let go flush on an edge, it '
         .. 'stays attached and moves when that window grows; drag it off to detach. The timers show sample timers meanwhile. '

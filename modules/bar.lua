@@ -217,6 +217,7 @@ local default_cfg = T{
     lift_menus         = false, -- the game's menus that meebChat covers move up above it (modules/menulift.lua, alpha)
     bag_fs = 100,               -- meeb Bags text size, % of MeebUI's (modules/bagwin.lua)
     menu_op = 60,               -- meeb menus: panel opacity % (modules/menulook.lua)
+    menu_prehide = false,       -- meeb menus: the game's menus hidden before they draw (needs meebhide; dev 12-19), opt in
     menu_list_op = 25,          -- meeb menus: the rows' own box over the panel, % (menulook child_push)
     menu_text = 'theme',        -- meeb menus: row text 'theme' (tinted), 'white' or 'accent' (menulook text)
     menu_icons = true,          -- meeb menus: an icon before each row (main menu, Commands, Items)

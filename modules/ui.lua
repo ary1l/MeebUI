@@ -288,6 +288,7 @@ pcall(ffi.cdef, 'typedef void (__thiscall* meebui_win_move_f)(uint32_t, int32_t,
 pcall(ffi.cdef, 'void* GetModuleHandleA(const char* name);');
 pcall(ffi.cdef, 'void* GetProcAddress(void* mod, const char* name);');
 local NH = { names = {}, mod = 0, fn = nil, frame = 0 };   -- names: id -> frame of the last hide asked
+local PRE;   -- pre-hide state (U.prehide, set below)
 local function nh_api()
     local okl, loaded = pcall(function () return AshitaCore:GetPluginManager():IsLoaded('meebhide'); end);
     if (not okl or not loaded) then
@@ -323,6 +324,7 @@ function U.native_hide(id, on)
         local f = nh_api();
         if (f == nil) then return false; end
         if (f.set(id, 1) >= 0) then NH.names[id] = NH.frame; end
+        if (not PRE.skip[id]) then PRE.learn[id] = true; end
         return true;
     end
     if (not NH.names[id]) then return false; end
@@ -335,9 +337,49 @@ end
 -- Whether meebhide is loaded and hiding (for windows that cover the game's art themselves, as meeb Equipment's COVER).
 function U.native_hide_on() return nh_api() ~= nil; end
 
+-- Pre-hide (Game UI > meeb menus: "Hide game menus before they show", menu_prehide, off by default; dev 12-19: the
+-- game's menus flashed for a frame before meeb took over). Needs meebhide. A window meeb has hidden once this session
+-- is hidden by name again as soon as it closes, so its next opening draws nothing; when it opens and no meeb menu
+-- takes it within 0.25 s (a list meeb can't read), it is given back. The game's HUD and chat windows are never.
+PRE = { on = false, learn = {}, armed = {}, open_at = {},
+    skip = { ['inline  '] = true, ['logwindo'] = true, ['logwin2 '] = true, ['fulllog '] = true, ['buff    '] = true,
+        ['partywin'] = true, ['netstat '] = true, ['helpwind'] = true, ['titlewin'] = true, ['cnttime '] = true,
+        ['gaugewin'] = true, ['targetwi'] = true, ['fep     '] = true } };
+function U.prehide(on)
+    on = (on == true);
+    if (on == PRE.on) then return; end
+    PRE.on = on;
+    if (not on) then
+        local f = nh_api();
+        for id in pairs(PRE.armed) do if (f ~= nil and not NH.names[id]) then f.set(id, 0); end end
+        PRE.armed, PRE.open_at = {}, {};
+    end
+end
+local function pre_tick()
+    local f = nh_api();
+    if (f == nil) then return; end
+    local now = os.clock();
+    for id in pairs(PRE.learn) do
+        local okw, win = pcall(U.game_window_addr, id);
+        if (not okw or win == nil) then
+            PRE.open_at[id] = nil;
+            if (not PRE.armed[id] and not NH.names[id]) then
+                if (f.set(id, 1) >= 0) then PRE.armed[id] = true; end
+            end
+        else
+            PRE.open_at[id] = PRE.open_at[id] or now;
+            if (PRE.armed[id]) then
+                if (NH.names[id]) then PRE.armed[id] = nil;   -- a meeb menu took it: hidden as usual from here
+                elseif (now - PRE.open_at[id] > 0.25) then f.set(id, 0); PRE.armed[id] = nil; end
+            end
+        end
+    end
+end
+
 local nh_tick = 0;
 ashita.events.register('d3d_present', 'meebui_ui_nativehide', function ()
     NH.frame = NH.frame + 1;
+    if (PRE.on) then pcall(pre_tick); end
     if (next(NH.names) == nil) then return; end
     nh_tick = nh_tick + 1;
     if (nh_tick < 15) then return; end
@@ -351,6 +393,7 @@ ashita.events.register('d3d_present', 'meebui_ui_nativehide', function ()
 end);
 ashita.events.register('unload', 'meebui_ui_nativehide_unload', function ()
     for id in pairs(NH.names) do U.native_hide(id, false); end
+    pcall(U.prehide, false);
     pcall(U.mouse_restore);
 end);
 
