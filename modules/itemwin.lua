@@ -52,6 +52,7 @@ local BANK_NAME = { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog 
     'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6', 'Mog Wardrobe 7',
     'Mog Wardrobe 8' };
 local bank_pick = nil;
+local TRADE_WINS, trade_out = { ['trade   '] = true, ['handover'] = true }, {};   -- trading: the selected item is stale
 -- items that can't be moved, by the item's Flags (as MeebSwap gcmove.lua): worn, a worn linkshell, in your bazaar
 local STUCK = { [5] = 'worn', [19] = 'worn', [25] = 'bazaar' };
 -- Inventory's rows that can't go into the wardrobe open beside it, as the game greys them (dev 12-18 shot: a full
@@ -297,6 +298,8 @@ local function ordered_rows(rows, row)
     local okv, sel = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId(); end);
     local okf, f = pcall(U.focus_id);
     if (okf and f ~= '' and f ~= 'inventor') then okv = false; end   -- another list's item (inv_matches)
+    local okt, nt = pcall(U.game_windows, TRADE_WINS, trade_out, false, true);
+    if (okt and (nt or 0) > 0) then okv = false; end   -- trading: the selected item is stale (inv_matches)
     if (okv and sel ~= nil and sel ~= 0 and sel ~= 65535 and row ~= nil) then
         for i = 0, #ORDERS - 1 do
             local n = (use_order - 1 + i) % #ORDERS + 1;
@@ -333,6 +336,11 @@ local function inv_matches(rows, row)
     -- the check waits until Inventory has focus
     local okf, f = pcall(U.focus_id);
     if (okf and f ~= '' and f ~= 'inventor') then inv_t = nil; return true; end
+    -- while trading (a player's or an NPC's trade window open) the game's selected item isn't the lit row's: it kept
+    -- the item last picked in Items (dev 12-18: game's item Panacea, meeb's row 1 Holy Water, and meeb's list matched
+    -- the game's). Not checked then.
+    local okt, nt = pcall(U.game_windows, TRADE_WINS, trade_out, false, true);
+    if (okt and (nt or 0) > 0) then inv_t = nil; return true; end
     local sel = AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId();
     if (sel == nil or sel == 0 or sel == 65535 or row == nil or rows[row] == nil or rows[row].id == sel) then
         inv_t = nil;
