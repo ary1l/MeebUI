@@ -39,6 +39,7 @@ local M = {};
 -- orange, then Inventory's (dev's screenshot 12-18). rows_for joins the two when the counts add up.
 local BAGS = { 0, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 };
 local TEMP_COL = { 1.0, 0.62, 0.25, 1 };
+local STUCK_COL = { 0.55, 0.55, 0.6, 1 };   -- worn / in bazaar: can't be moved
 local BAG_NAME = { [0] = 'Inventory', [3] = 'Temporary Items', [5] = 'Mog Satchel', [6] = 'Mog Sack', [7] = 'Mog Case', [8] = 'Wardrobe',
     [10] = 'Wardrobe 2', [11] = 'Wardrobe 3', [12] = 'Wardrobe 4', [13] = 'Wardrobe 5', [14] = 'Wardrobe 6',
     [15] = 'Wardrobe 7', [16] = 'Wardrobe 8' };
@@ -50,7 +51,14 @@ local BANK = { [1] = 1, [2] = 9, [3] = 4, [4] = 5, [5] = 6, [6] = 7, [7] = 8, [8
 local BANK_NAME = { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog Sack', 'Mog Case', 'Mog Wardrobe',
     'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6', 'Mog Wardrobe 7',
     'Mog Wardrobe 8' };
-local bank_pick = nil;   -- the last storage list row picked (BANK's key)
+local bank_pick = nil;
+-- items that can't be moved, by the item's Flags (as MeebSwap gcmove.lua): worn, a worn linkshell, in your bazaar
+local STUCK = { [5] = 'worn', [19] = 'worn', [25] = 'bazaar' };
+local function movable(r)
+    local o = {};
+    for _, v in ipairs(r) do if (v.stuck == nil) then o[#o + 1] = v; end end
+    return o;
+end   -- the last storage list row picked (BANK's key)
 local SHOP = { ['shop    '] = true };
 -- While meeb Shop is drawn: the game's item box and gil box under it are hidden (meeb Shop shows the description and
 -- the gil), and the help bar (dev's shop probe 12-17: iteminfo 130,240 and money 16,240 overlapped meeb Shop; the help
@@ -94,7 +102,8 @@ local function bag_rows(inv, b)
     for i = 1, max - 1 do
         local it = inv:GetContainerItem(b, i);
         if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
-            rows[#rows + 1] = { id = it.Id, n = it.Count or 1, slot = i, bag = b, tmp = (b == 3) or nil };
+            rows[#rows + 1] = { id = it.Id, n = it.Count or 1, slot = i, bag = b, tmp = (b == 3) or nil,
+                stuck = STUCK[it.Flags or 0] };
         end
     end
     return rows;
@@ -160,6 +169,10 @@ local function rows_for(id, count)
         if (c ~= nil) then
             local r = bag_rows(inv, c);
             if (#r == count) then return r, BANK_NAME[b]; end
+            -- the game leaves worn pieces out of a wardrobe's list while you move things (dev 12-18: game 31 rows,
+            -- MeebUI 32, one worn)
+            local m = movable(r);
+            if (#m == count) then return m, BANK_NAME[b]; end
         end
         -- else the one storage bag whose item count is the game's row count (two or more: the game's look stays)
         local hit, hb, hr = 0, nil, nil;
@@ -427,7 +440,8 @@ local function draw(id, rows, title, row, rect)
         local lit = nil;
         for n, e in ipairs(rows) do
             local nm, res = iname(e.id);
-            local right = (e.bz and ((e.price or 0) > 0 and (tostring(e.price) .. 'g') or ''))
+            -- worn / bazaar pieces: dimmed with the reason, as they can't be moved (dev 12-18)
+            local right = (e.stuck ~= nil and not SHOP[id]) and e.stuck or (e.bz and ((e.price or 0) > 0 and (tostring(e.price) .. 'g') or ''))
                 or SHOP[id] and (tostring(e.price) .. 'g') or ((e.n or 1) > 1 and ('x' .. e.n) or '');
             local on = (row == n);
             if (on) then lit = res; end
@@ -436,9 +450,10 @@ local function draw(id, rows, title, row, rect)
             ML.sel_push();
             ML.lit(on, false, w);
             local iw = ML.icon(nil, res);
-            if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL); end   -- Temporary Items in orange, as the game
+            if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL);   -- Temporary Items in orange, as the game
+            elseif (e.stuck ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
             local picked = imgui.Selectable(nm .. '##gitem_' .. n, on, 0, { w - theme.px(60) - iw, 0 });
-            if (e.tmp) then imgui.PopStyleColor(1); end
+            if (e.tmp or e.stuck ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (picked and not snap.all and not SHOP[id]) then
                 pcall(U.game_pick, id, n);
