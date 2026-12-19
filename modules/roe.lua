@@ -80,8 +80,11 @@ local function push(pid, id)
     if (not sending) then sending = true; send_next(); end
 end
 
+-- A completed one is sent too: repeatable objectives keep their completed mark and the game takes them again (dev
+-- 12-18: "Subjugation: Sovereign Behem. (UC)" read 'Setting 0 of 1' while the game's own menu set it). The game turns
+-- down one that can't be taken; the next 0x0111 shows what is set.
 local function accept(id)
-    if (id == nil or done[id] or active[id] ~= nil or auto(id)) then return false; end
+    if (id == nil or active[id] ~= nil or auto(id)) then return false; end
     push(0x10C, id);
     active[id] = 0;       -- until the next 0x0111 says otherwise
     return true;
@@ -177,7 +180,6 @@ end
 local function free() return MAX - count(active); end
 
 function R.add(id)
-    if (done[id]) then err(('%d %s: already completed.'):fmt(id, name_of(id))); return; end
     if (active[id] ~= nil) then err(('%d %s: already set.'):fmt(id, name_of(id))); return; end
     if (auto(id)) then err(('%d %s: the game sets it.'):fmt(id, name_of(id))); return; end
     if (free() <= 0) then err('No free objective slot.'); return; end
@@ -207,7 +209,7 @@ end
 local function set_ids(prof, label)
     local need, remove = { }, { };
     for _, id in ipairs(prof) do
-        if (active[id] == nil and not done[id] and not auto(id)) then need[#need + 1] = id; end
+        if (active[id] == nil and not auto(id)) then need[#need + 1] = id; end
     end
     local slots = free();
     if (cfg.clearall) then
@@ -560,7 +562,7 @@ function R.page()
     local pick = selected();
     local fresh, hid = 0, 0;   -- picked ones that take a slot (not set, done or set by the game); picked but not listed
     for _, id in ipairs(pick) do
-        if (active[id] == nil and not done[id] and not auto(id)) then fresh = fresh + 1; end
+        if (active[id] == nil and not auto(id)) then fresh = fresh + 1; end
         if (not vis[id]) then hid = hid + 1; end
     end
     -- (tester 12-17: picks from an earlier search stayed picked out of sight and counted: say so on the line)
@@ -579,12 +581,13 @@ function R.page()
     if (imgui.Button(('Set now##roe_pset'))) then
         local n = 0;
         for _, id in ipairs(pick) do
-            if (active[id] ~= nil or done[id] or auto(id)) then ui.sel[id] = nil;   -- nothing to set: unpick
+            if (active[id] ~= nil or auto(id)) then ui.sel[id] = nil;   -- nothing to set: unpick
             elseif (free() > 0 and accept(id)) then n = n + 1; ui.sel[id] = nil; end
         end   -- picks still picked are the ones that didn't fit
         say(('Setting %d of %d picked (%d slots were free).'):fmt(n, #pick, n + free()));
     end
-    W.hover('Done ones, set ones and ones the game sets are skipped; stops when the 30 slots are full.');
+    W.hover('Set ones and ones the game sets are skipped; stops when the 30 slots are full. Completed ones are sent too '
+        .. '(repeatable ones can be set again; the game turns down the rest).');
     imgui.SameLine();
     if (imgui.Button('Set on all##roe_pall') and #pick > 0) then
         if (R.set_all(pick, 'Picked')) then ui.sel = { }; end   -- set here: done with the picks
