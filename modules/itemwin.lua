@@ -175,11 +175,24 @@ local function rows_for(id, count)
             local r = bag_rows(inv, c);
             if (#r == count) then return r, BANK_NAME[b]; end
         end
-        -- else the one storage bag whose item count is the game's row count (two or more: the game's look stays)
+        -- else the one storage bag whose item count is the game's row count. Several (full wardrobes, 80 each: dev's
+        -- /wardrobe 12-18 opened one with no storage list): the ones holding the game's selected item, while this list
+        -- has the keys; still several or none: the game's look stays
+        local sel = nil;
+        local okf, f = pcall(U.focus_id);
+        if (okf and f == 'bank    ') then
+            local oks, v = pcall(function () return inv:GetSelectedItemId(); end);
+            if (oks and v ~= nil and v ~= 0 and v ~= 65535) then sel = v; end
+        end
         local hit, hb, hr = 0, nil, nil;
         for k, bag in pairs(BANK) do
             local r = bag_rows(inv, bag);
-            if (#r == count) then hit, hb, hr = hit + 1, k, r; end
+            local ok = (#r == count);
+            if (ok and sel ~= nil) then
+                ok = false;
+                for _, v in ipairs(r) do if (v.id == sel) then ok = true; break; end end
+            end
+            if (ok) then hit, hb, hr = hit + 1, k, r; end
         end
         if (hit == 1) then bank_pick = hb; return hr, BANK_NAME[hb]; end
         return nil, (c ~= nil) and #bag_rows(inv, c) or 0;
@@ -198,7 +211,11 @@ local function rows_for(id, count)
             for _, v in ipairs(r0) do rows[#rows + 1] = v; end
         end
     end
-    for _, b in ipairs(rows == nil and BAGS or {}) do
+    -- beside a storage bag's list (a moogle's or /wardrobe's), Items' list is Inventory's (dev's shot 12-18: another
+    -- bag of the same count was drawn as it, titled Mog Case): no other bag
+    local okb, bw = pcall(U.game_window_addr, 'bank    ');
+    local bags = (okb and bw ~= nil) and { 0 } or BAGS;
+    for _, b in ipairs(rows == nil and bags or {}) do
         local r = bag_rows(inv, b);
         if (first == nil) then first = #r; end
         if (#r == count) then rows, title, bag = r, BAG_NAME[b], b; break; end
