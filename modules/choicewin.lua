@@ -52,11 +52,21 @@ local NOBORDER = ((ashita.interface_version or 0) >= 4.3) and 0 or false;
 local PANEL_BG = theme.u32(14, 12, 6, 200);
 
 -- n int16 glyphs at p as text: 0..0x5F printable ASCII, colours dropped, two-byte characters '?'.
+-- Two-byte characters by glyph number, filled from what the game shows (dev 12-18: a battlefield list's star read
+-- '?'); one not known yet is named once in chat with its number, so it can be added.
+local GLYPH = {};
+local told_glyph = {};
 local function glyphs(p, n)
     local t = {};
     for i = 0, math.min(n, 127) - 1 do
         local g = rd16(p + 2 * i);
-        if (g >= 0x60) then t[#t + 1] = '?';
+        if (g >= 0x60 and GLYPH[g] ~= nil) then t[#t + 1] = GLYPH[g];
+        elseif (g >= 0x60) then
+            t[#t + 1] = '?';
+            if (not told_glyph[g]) then
+                told_glyph[g] = true;
+                print(('[MeebUI] meeb Choices: a character MeebUI can\'t show yet (glyph %d / 0x%X) shows as ?; tell the dev which one it is in the game\'s list.'):format(g, g));
+            end
         elseif (g >= 0) then t[#t + 1] = string.char(g + 0x20); end
     end
     return table.concat(t);
