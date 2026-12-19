@@ -1472,10 +1472,23 @@ local CMD_CH = {
     ['/unity'] = 'unity', ['/em'] = 'emote', ['/emote'] = 'emote',
 };
 local function at_region(inner) return inner:find('\129\121', 1, true) and '' or ('\239\39' .. inner .. '\239\40'); end
+-- Each phrase (FD .. FD, 6 bytes as the game writes them) parsed on its own and the typed text around it kept as is:
+-- parsed whole, the line came back cut after the phrase, so letters typed after one never showed on the bar (dev 12-18;
+-- the game's own line had them)
 local function at_parse(cm, s)
     if (not s:find('\253', 1, true)) then return s; end
-    local ok, r = pcall(cm.ParseAutoTranslate, cm, s, true);
-    return (ok and type(r) == 'string') and r or s;
+    local out, i = { }, 1;
+    while (i <= #s) do
+        local a = s:find('\253', i, true);
+        if (a == nil) then out[#out + 1] = s:sub(i); break; end
+        out[#out + 1] = s:sub(i, a - 1);
+        local b = (s:byte(a + 5) == 253) and (a + 5) or s:find('\253', a + 1, true);
+        if (b == nil) then break; end   -- a phrase still being written: nothing to show for it yet
+        local ok, r = pcall(cm.ParseAutoTranslate, cm, s:sub(a, b), true);
+        out[#out + 1] = (ok and type(r) == 'string' and r ~= '') and r or '{?}';
+        i = b + 1;
+    end
+    return table.concat(out);
 end
 local function pieces_w(p)
     local w = 0;
