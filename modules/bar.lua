@@ -1957,8 +1957,18 @@ function C.act(data, win_id)
     if not ok or not on then return nil end
     local ok2, e = pcall(acts.state, data.sid)
     if ok2 and e then return e, acts end
+    -- settings open on the Target bar page (C.prev): a sample action on the sample panels, to see the look
+    if C.prev and (data.sid == C.PREVIEW_SID or data.sid == C.FOCUS_SID) then
+        local d = C.DEMO[where]
+        local now = os.clock()
+        d.t0 = now - (now % 3)
+        return d, acts
+    end
     return nil
 end
+C.FOCUS_SID = -2
+C.DEMO = { target = { kind = 'ws', name = 'Sample Skill', state = 'go', t0 = 0, len = 2.5 },
+    focus = { kind = 'ma', name = 'Cure IV', state = 'go', t0 = 0, len = 2.5 } }
 -- dev 12-18 in game: text on the HP bar was too cramped to read. Now a pop-up strip at full text size, only while
 -- the target / focus acts: just above the panel (cfg.actbar_pop_below: under it), panel-wide, on the foreground
 -- draw list so nothing moves: action name (> its target) in the action's colour, the state at the right, a fill
@@ -2116,6 +2126,14 @@ local function draw_bar(data, win_id, pos_x, pos_y, bar_h, is_sub, force_blue, m
         local base = imgui.GetCursorPosX()
         imgui.SetCursorPosX(base + PANEL_PADDING)
         if not slim then imgui.SetCursorPosY(imgui.GetCursorPosY() + TOP_PADDING) end
+        -- Slim (dev 12-18: "HP bar and text all in same line"): the HP fill drawn behind the name line, faded so the
+        -- text reads over it, and no bar row under it
+        if slim and not data.is_real_npc then
+            local sx, sy = imgui.GetCursorScreenPos()
+            if not is_sub then rcache.bar_dx = sx - pos_x end
+            local bc = data.bar_color or 0
+            if dl then theme.bar(dl, sx, sy, bar_width, imgui.GetFontSize(), data.hp_frac or 0, (bc % 0x1000000) + 120 * 0x1000000) end
+        end
 
         if show_distance and not data.is_self then
             imgui.TextColored(data.dist_color, data.dist_str)
@@ -2193,11 +2211,13 @@ local function draw_bar(data, win_id, pos_x, pos_y, bar_h, is_sub, force_blue, m
         -- ImGui's "SetCursorPos to extend window boundaries" check (the NPC panel below submits nothing).
         local cx, cy = imgui.GetCursorScreenPos()
         cx = cx + PANEL_PADDING
-        if not is_sub then rcache.bar_dx = cx - pos_x end
+        if not is_sub and not slim then rcache.bar_dx = cx - pos_x end
 
         -- Non-mob NPCs have no HP to show: name line only, no empty bar. npc_pad = the height the bar row
         -- would have taken (bar + item spacing), so the docked chart under main does not jump.
-        if data.is_real_npc then
+        if slim then
+            -- (the fill is behind the name line: no row)
+        elseif data.is_real_npc then
             npc_pad = bar_h + math.max(0, imgui.GetCursorPosY() - line_y - imgui.GetFontSize())
         else
             imgui.SetCursorPosX(imgui.GetCursorPosX() + PANEL_PADDING)
@@ -2280,7 +2300,7 @@ end
 function C.h_main_est()
     local st = imgui.GetStyle()
     if cfg ~= nil and cfg.bar_slim == true then
-        return math.floor(2 * DEBUFF_PAD[2] + imgui.GetFontSize() + st.ItemSpacing.y + rcache.bh + 0.5)
+        return math.floor(2 * DEBUFF_PAD[2] + imgui.GetFontSize() + 0.5)
     end
     return math.floor(2 * st.WindowPadding.y + TOP_PADDING + imgui.GetFontSize() + st.ItemSpacing.y + rcache.bh + 0.5)
 end
@@ -3025,6 +3045,7 @@ end
 -- The Target bar page's sample: a claimed mob at 64%, 12.3 away, with five debuffs (status ids from
 -- timerdata.lua's debuff list: paralysis, slow, blindness, silence, dia) kept ticking in mobdebuff.
 local PREVIEW_SID = 0x7FFFFFF0
+C.PREVIEW_SID = PREVIEW_SID
 local PREVIEW_DEBUFFS = { { 4, 95 }, { 13, 170 }, { 5, 60 }, { 6, 25 }, { 134, 9 } }
 local preview_cache = nil
 -- Test mode (M.test: the Target bar > Debuffs tab's tick, off as soon as the Target bar page is left; also on while
@@ -3524,12 +3545,20 @@ function M.focus(arg)
     F.cache = {}
     return 'Focus target: ' .. F.name .. '. /mui focus again on it (or /mui focus clear) to drop it.'
 end
+-- settings open on the Target bar page with no focus picked: a sample one (dev 12-18: couldn't see the focus panel there)
+C.FOCUS_SAMPLE = { raw_name = 'Sample Focus', display_name = 'Sample Focus', is_mob = false, is_pc = true, is_npc = false,
+    is_real_npc = false, is_self = false, sid = C.FOCUS_SID, dist_str = '8.0' }
 function C.draw_focus(fx, fy)
     local F, entity = C.F, mgr.entity
     if not entity then return end
-    local idx = C.focus_idx(entity, os.clock())
+    local sample = C.prev and not C.focus_live()
+    local idx = sample and 0 or C.focus_idx(entity, os.clock())
     local data = (idx ~= 0) and parse_target_data(idx, F.cache, false, entity, mgr.targ) or nil
-    if data then
+    if sample then
+        data = C.FOCUS_SAMPLE
+        data.name_color, data.dist_color = C.PC_PARTY, C.DIST_NEAR
+        if data.hp_pct ~= 82 then apply_hp(data, 82) end
+    elseif data then
         if cfg.show_distance or cfg.show_height then refresh_pos(data, idx, entity) end
         F.last_hpp, F.is_mob = data.hp_pct, data.is_mob
     else
@@ -3564,7 +3593,7 @@ function C.draw_focus(fx, fy)
     if F.db then
         draw_debuff_row(data, fx, fy + (rcache.h_focus or 0), rcache.bw, '##thud_focus_db', 'h_debuff_focus', false)
     end
-    F.pb = (not F.db) and C.focus_pbuffs(fx, fy + (rcache.h_focus or 0)) or false
+    F.pb = (not F.db and not sample) and C.focus_pbuffs(fx, fy + (rcache.h_focus or 0)) or false
 end
 -- A party member in focus: their buffs and debuffs under the panel, as the party list has them (0x0076, your own
 -- party only; times where the party list knows them). Debuffs first, then buffs, one line, smaller to fit.
@@ -3680,7 +3709,7 @@ end
 -- on this frame: the self bar (Panels > Self bar) / focus target (Panels > Focus target, and one picked)
 function C.shown(k)
     if k == 'selfbar' then return cfg.selfbar_on == true end
-    if k == 'focus' then return cfg.focus_on == true and C.focus_live() end
+    if k == 'focus' then return cfg.focus_on == true and (C.focus_live() or C.prev == true) end
     return true
 end
 -- each one's height in the stack: the self bar with your box under it, the focus panel with its mob's debuff row
@@ -3722,6 +3751,7 @@ end
 function M.render(preview, odyssey)
     if not is_game_active() then return end
     C.act_pend = nil -- (a strip left by a frame that ended early)
+    C.prev = (preview == true) or (M.test == true) or (snap.all == true)
     pop_w() -- a detached panel's width left swapped in by an error last frame
 
     local now = os.clock()
