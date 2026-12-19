@@ -486,8 +486,9 @@ local function tab_tb_mobinfo(c)
         end
     end
     check(c, 'bar', 'Slim: one line each##thud_bar_slim', 'bar_slim');
-    W.hover('The meeb action bar, the action strip and the skillchain / magic burst panel as one thin line each: '
-        .. 'the fill drawn behind the text, little padding.');
+    W.hover('The meeb action bar, the action strip and the skillchain / magic burst panel as one thin line each '
+        .. '(the fill drawn behind the text), and the target bar\'s panels with little padding. The HP bar\'s own '
+        .. 'height is Bar height on the Layout tab.');
     imgui.TextDisabled('Others\' casts fill by the spell\'s base cast time (their Fast Cast can\'t be seen).');
 end
 

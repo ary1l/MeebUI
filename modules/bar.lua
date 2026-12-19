@@ -2106,12 +2106,16 @@ end
 
 local function draw_bar(data, win_id, pos_x, pos_y, bar_h, is_sub, force_blue, menu_text, bar_width, show_distance, show_height)
     local panel_col, accent = panel_colors(data, force_blue)
+    -- Slim (dev 12-18: the target bar vertically thinner too): 2 px above / below, no top gap
+    local slim = (cfg.bar_slim == true)
+    if slim then imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, DEBUFF_PAD) end
     local opened, dl, win_h = begin_panel(win_id, pos_x, pos_y, panel_col, accent)
+    if slim then imgui.PopStyleVar(1) end
     local npc_pad = 0
     if opened then
         local base = imgui.GetCursorPosX()
         imgui.SetCursorPosX(base + PANEL_PADDING)
-        imgui.SetCursorPosY(imgui.GetCursorPosY() + TOP_PADDING)
+        if not slim then imgui.SetCursorPosY(imgui.GetCursorPosY() + TOP_PADDING) end
 
         if show_distance and not data.is_self then
             imgui.TextColored(data.dist_color, data.dist_str)
@@ -2275,6 +2279,9 @@ end
 -- target panel is drawn.
 function C.h_main_est()
     local st = imgui.GetStyle()
+    if cfg ~= nil and cfg.bar_slim == true then
+        return math.floor(2 * DEBUFF_PAD[2] + imgui.GetFontSize() + st.ItemSpacing.y + rcache.bh + 0.5)
+    end
     return math.floor(2 * st.WindowPadding.y + TOP_PADDING + imgui.GetFontSize() + st.ItemSpacing.y + rcache.bh + 0.5)
 end
 local timers_mod
