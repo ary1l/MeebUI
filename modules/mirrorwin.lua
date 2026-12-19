@@ -440,6 +440,12 @@ local function find_text(want)
                         local a0 = math.max(1, at - 8);
                         local ctx = blk:sub(a0, at + #want + 24):gsub('[^\32-\126]', '.');
                         lines[#lines + 1] = ('%s+0x%X (%08X) "%s"'):format(path, at - 1, p + at - 1, ctx);
+                        -- (the class instance's hits: the bytes round the name, to see a row's layout and its step)
+                        if (path:find('.cls', 1, true) and can_read(p + at - 1 - 0x20, 0xA0)) then
+                            local hx = {};
+                            for o = -0x20, 0x7F, 4 do hx[#hx + 1] = ('%08X'):format(rd32(p + at - 1 + o)); end
+                            lines[#lines + 1] = '    -20..+7F: ' .. table.concat(hx, ' ');
+                        end
                         from = at + 1;
                     end
                     if (d < 4) then
@@ -450,6 +456,16 @@ local function find_text(want)
                     end
                 end
             end
+        end
+    end
+    -- (dev 12-19 find: link12's names sit under cls +0x38, at its +0x2C / +0x48: that block, to find the row list)
+    for _, st in ipairs(starts) do
+        local cls = rd32(st[2] + 0x0C);
+        local b = ptr_ok(cls) and rd32(cls + 0x38) or 0;
+        if (can_read(b, 0x80)) then
+            local hx = {};
+            for o = 0, 0x7F, 4 do hx[#hx + 1] = ('%08X'):format(rd32(b + o)); end
+            lines[#lines + 1] = ('%s cls+0x38 = %08X +00..+7F: %s'):format(st[1], b, table.concat(hx, ' '));
         end
     end
     local path = addon.path .. '\\listfind.txt';
