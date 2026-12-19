@@ -1542,7 +1542,7 @@ end
 -- over the rest of the width; text shrinks to fit the width and the strip height.
 local strip_cache = { };
 -- Dropped first when the line is too wide; LAST, ACC/CRIT and MULTI always stay.
-local STRIP_DROP = { 'MAX', 'RDS', 'TH', 'AVG', 'WS' };
+local STRIP_DROP = { 'MAX', 'RDS', 'TH', 'AVG', 'WS', 'MULTI', 'ACC/CRIT' };   -- LAST stays (dev 12-18: cut off on a narrow bar)
 local STRIP_GAP = 12;   -- px between cells (packed left, not spread)
 
 -- Strip cells: LAST | AVG | ACC/CRIT (zone-wide) | MULTI (DA/TA/QA) | WS (last) | MAX / TH / RDS if shown.
@@ -1645,6 +1645,13 @@ local function draw_strip(log_type)
                         table.remove(cells, i);
                     end
                 end
+            end
+            -- LAST alone still too wide: smaller text (not below 0.6) rather than cut off
+            local fit = (cells.total or 0) + math.max(0, #cells - 1) * STRIP_GAP;
+            if (fit > avail and fit > 0 and avail > 0) then
+                scale = math.max(0.6, scale * avail / fit);
+                set_font_scale(scale);
+                measure_row(cells);
             end
             lc.cells, lc.scale, lc.avail = cells, scale, avail;
             lc.tlog, lc.v, lc.zv, lc.cv, lc.w, lc.h = tlog, tlog.v, zv, ver.cfg, strip.w, strip.h;
