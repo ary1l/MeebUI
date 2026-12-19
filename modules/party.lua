@@ -2597,8 +2597,15 @@ local function drawSetup()
         local L = S[listKeys[li]];
         if (li == 0 or not S.hideAlliance) then
             local w, h = listSize(li);
+            -- your row hidden (Move windows, not setup): the box covers what is drawn, a row lower and a row shorter
+            -- (dev 12-19: the outline still showed the removed slot); L keeps the list's own top
+            local off = 0;
+            if (li == 0 and S.hideSelf and not setup) then
+                off = (S.lowfi and PL.h or P.h) * L.scale * theme.ui_scale;
+                h = math.max(theme.px(8), h - off);
+            end
             if (not dragInit[li]) then
-                imgui.SetNextWindowPos({ L.x, L.y }, ImGuiCond_Always);
+                imgui.SetNextWindowPos({ L.x, L.y + off }, ImGuiCond_Always);
                 dragInit[li] = true;
             end
             hilite.snap.pre(listKeys[li]);   -- while dragged: where it snaps (grouped: the lists move together, not snapped to each other)
@@ -2611,7 +2618,7 @@ local function drawSetup()
                     hilite.snap.label(lx, ly, (li == 0) and 'party list' or ('alliance party ' .. (li + 1)));
                 end
                 local x, y = imgui.GetWindowPos();
-                x, y = floor(x), floor(y);
+                x, y = floor(x), floor(y - off);
                 if (x ~= L.x or y ~= L.y) then
                     dragInit.moved = true;
                     local dx, dy = x - L.x, y - L.y;
@@ -2965,7 +2972,14 @@ local function present()
                         end
                         hilite.add(L.x, hy, w, hh);
                     end
-                    if (sn) then hilite.snap.note(listKeys[li], S.group and 'party' or nil, L.x, L.y, w, h); end
+                    if (sn) then
+                        local sy, shh = L.y, h;
+                        if (li == 0 and S.hideSelf and not setup) then
+                            local rh = (S.lowfi and PL.h or P.h) * L.scale * theme.ui_scale;
+                            sy, shh = L.y + rh, h - rh;
+                        end
+                        hilite.snap.note(listKeys[li], S.group and 'party' or nil, L.x, sy, w, shh);
+                    end
                 end
             end
         end

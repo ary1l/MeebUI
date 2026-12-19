@@ -551,16 +551,31 @@ function S.move_bar()
     imgui.SetNextWindowPos(BAR_POS, ImGuiCond_Always, BAR_PIV);
     if (S.front_ok()) then imgui.SetNextWindowFocus(); end
     local nc, nv = W.style_push();
+    -- dev 12-19 (a tester): the bar was too small to notice with everything else on screen. Now larger text, a
+    -- pulsing accent frame round the bar and a thin one round the whole screen, so Move windows reads as a mode.
+    local fp = theme.font_push(1.35);
+    local acc = W.accent();
+    local pulse = 0.55 + 0.45 * math.abs(math.sin(os.clock() * 3));
+    local col = imgui.GetColorU32({ acc[1], acc[2], acc[3], pulse });
     if (imgui.Begin('##meebui_move_bar', { true }, BAR_FLAGS)) then
-        imgui.TextColored(W.accent(), 'Moving MeebUI windows');
+        imgui.TextColored(acc, 'MOVING MEEBUI WINDOWS');
         imgui.SameLine();
-        imgui.TextDisabled('drag to snap  -  let go on an edge to attach (green line)  -  Shift: no snap');
+        imgui.Text('drag to snap  -  let go on an edge to attach (green line)  -  Shift: no snap');
         imgui.SameLine();
-        if (imgui.Button('Done##meebui_move_done')) then
+        if (imgui.Button('  Done  ##meebui_move_done')) then
             S.toggle();
             print(chat.header(addon.name):append(chat.message('Move windows off: each window is back to its own lock.')));
         end
+        local fdl = imgui.GetForegroundDrawList();
+        local wx, wy = imgui.GetWindowPos();
+        local ww, wh = imgui.GetWindowSize();
+        local t = math.max(2, theme.px(3));
+        V1[1], V1[2], V2[1], V2[2] = wx - t, wy - t, wx + ww + t, wy + wh + t;
+        DL.AddRect(fdl, V1, V2, col, 6, 0, t);
+        V1[1], V1[2], V2[1], V2[2] = 1, 1, ((d and d.x) or 1280) - 1, ((d and d.y) or 720) - 1;
+        DL.AddRect(fdl, V1, V2, col, 0, 0, math.max(2, theme.px(2)));
     end
+    theme.font_pop(fp);
     imgui.End();
     W.style_pop(nc, nv);
 end

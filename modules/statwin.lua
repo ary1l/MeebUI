@@ -409,9 +409,21 @@ end
 -- 12-18: Currencies beside Status was big and cluttered; "render on top of status and hide status when its active")
 local function draw_page(id, sx, sy)
     imgui.SetNextWindowPos({ sx, sy }, ImGuiCond_Always);
+    -- moves as Status does (Move windows), the same saved place: the page sits where Status is (dev 12-19: the
+    -- Profile page couldn't be moved)
+    snap.raise('stat');
+    snap.pre('stat', true);
     local fp = theme.font_push((tonumber(cfg.stat_fs) or 100) / 100);
     if (imgui.Begin('##meebui_stat_page', P_OPEN, FLAGS)) then
+        snap.post('stat', snap.all);
+        snap.grab('stat');
         local wx, wy = imgui.GetWindowPos();
+        if (snap.dragging('stat')) then
+            if (wx ~= cfg.stat_x or wy ~= cfg.stat_y) then cfg.stat_x, cfg.stat_y, moved = wx, wy, true; end
+        elseif (moved) then
+            moved = false;
+            pcall(settings.save, 'bar');
+        end
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title((id == 'evitem  ' and cur ~= nil and cur.page == 2) and 'Currencies 2' or PAGES[id]);
