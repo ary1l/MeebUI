@@ -142,12 +142,15 @@ local function read(id)
             end
             if (s ~= nil and s ~= '') then
                 rows[#rows + 1] = { rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E), rd16(ob + 0x30), s };
+            elseif (rd16(ob + 0x2E) ~= 88) then
+                pics[#pics + 1] = { rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E), rd16(ob + 0x30), nil, blank = true };
             end
         end
         local nxt = rd32(node);
         if (nxt == node) then break; end
         node = nxt;
     end
+    if (#rows == 0 and id == 'link12  ') then M.ls_rows(win, pics, rows); end
     local p = PIC[id];
     if (#rows == 0 and p ~= nil and #pics == #p.help) then
         table.sort(pics, function (a, b) return a[3] < b[3]; end);
@@ -318,6 +321,34 @@ local function can_read(p, len)
     end);
     return ok and r == true;
 end
+-- Linkshell member list (link12): its row buttons carry no text (dumps 12-19). Dev's /meebui lists find 12-19: the
+-- members are records 0x4C apart, the first at (class instance +0x38) +0x2C, each with its name (16 bytes) at +4; the
+-- next record's name followed Shaymin's 0x4C on. Row i of the window is record top + i (U.game_window_list). Any name
+-- that doesn't read as a name leaves the list the game's own.
+M.LS = { step = 0x4C, name = 4 };
+function M.ls_rows(win, btns, rows)
+    local cls = rd32(win + 0x0C);
+    local b = ptr_ok(cls) and rd32(cls + 0x38) or 0;
+    local first = ptr_ok(b) and rd32(b + 0x2C) or 0;
+    if (not ptr_ok(first)) then return; end
+    local okl, page, top, count = pcall(U.game_window_list, 'link12  ');
+    if (not okl or page == nil or top == nil or count == nil or count < 1 or count > 128 or top < 0 or top >= count) then return; end
+    local bl = {};
+    for _, r in ipairs(btns) do if (r.blank) then bl[#bl + 1] = r; end end
+    table.sort(bl, function (a, c) return a[3] < c[3]; end);
+    local out = {};
+    for i, r in ipairs(bl) do
+        local k = top + i - 1;
+        if (k >= count) then break; end
+        local np = first + k * M.LS.step + M.LS.name;
+        if (not can_read(np, 16)) then return; end
+        local okn, nm = pcall(ffi.string, ffi.cast('const char*', np));
+        if (not okn or nm == nil or #nm < 3 or #nm > 15 or not nm:match('^%a+$')) then return; end
+        out[#out + 1] = { r[1], r[2], r[3], r[4], r[5], nm };
+    end
+    for _, r in ipairs(out) do rows[#rows + 1] = r; end
+end
+
 local function runs(p, len, tag, out, cap)
     if (not can_read(p, len)) then return; end
     local i, start = 0, nil;
