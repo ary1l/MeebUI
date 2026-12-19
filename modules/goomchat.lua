@@ -1502,6 +1502,7 @@ local function hex(b) return ((b or ''):sub(1, 40):gsub('.', function (c) return
 local function input_bar(cm, fs)
     local ok, open = pcall(cm.IsInputOpen, cm);
     if (not ok or open == nil or open == 0) then return; end   -- any open state: the game's own line is hidden meanwhile
+    if (not typing) then return; end   -- a game menu's text box (the macro editor): not chat (render's typing)
     local okr, raw = pcall(cm.GetInputTextRaw, cm);
     raw = (okr and type(raw) == 'string') and raw or '';
     local okd, disp = pcall(cm.GetInputTextDisplay, cm);
@@ -1709,7 +1710,9 @@ function M.render()
     local cm = AshitaCore:GetChatManager();
     local ok, inp = pcall(cm.IsInputOpen, cm);   -- 0 closed (ChatInputOpenStatus)
     if (ok and inp ~= nil and inp ~= 0) then last_add = os.clock(); end
-    typing = cfg.input_bar ~= false and ok and inp ~= nil and inp ~= 0;
+    -- (a game menu's text box takes the same input line: the macro editor's lines showed on the typing bar, a tester
+    -- 12-19. The bar only while no game menu has the keys: focus none, the chat line or the log, as numpad +.)
+    typing = cfg.input_bar ~= false and ok and inp ~= nil and inp ~= 0 and plus_kept();
     if (rect_wn == nil or not imgui.IsMouseDown(0)) then pick_anchor(); end   -- kept while a window is dragged
     read_fep(ok and inp ~= nil and inp ~= 0);
     pcall(M.fep_move);
