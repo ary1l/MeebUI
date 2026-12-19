@@ -1495,13 +1495,22 @@ function RB.under_lines()
     if (S.buffUnder ~= true or not S.showBuffs) then return 0; end
     return math.max(1, math.min(2, floor(tonumber(S.buffUnderLines) or 1)));
 end
+-- Buffs under each member on 2 lines (dev 12-19): while the member acts, the action shows on the second line in place
+-- of its buffs. Returns that line's centre y, else nil (RB.skip2 set for drawUnder).
+function RB.actLine(d, oy, baseH, s, cap)
+    RB.skip2 = false;
+    if (RB.under_lines() ~= 2 or RB.act(d) == nil) then return nil; end
+    RB.skip2 = true;
+    local bs = math.min(S.buffSize, cap) * s;
+    return oy + baseH * s + s + bs * 1.5;
+end
 function RB.under(cap) local n = RB.under_lines(); return (n > 0) and (n * math.min(S.buffSize, cap) + 2) or 0; end
 function RB.drawUnder(list, ox, oy, baseH, W, s, cap, sid)
     local b, d = list.b, list.d;
     local bk, dk = list.bk or LB.nok, list.dk or LB.nok;
     local bs = math.min(S.buffSize, cap) * s;
     local per = math.max(1, floor(W * s / bs));
-    local lines = RB.under_lines();
+    local lines = RB.skip2 and 1 or RB.under_lines();
     LB[1].n, LB[2].n, LB.sid = 0, 0, sid or 0;
     local n = 0;
     for i = 1, #d + #b do
@@ -1663,7 +1672,7 @@ function RB.actText(R, d, rightX, cy, h, s, m, belowRight, belowY)
     if (not okf) then f = 0; end
     local fh = math.max(2, floor(2 * s + 0.5));
     local A = package.loaded['modules/actbar'];
-    if (belowRight ~= nil and A ~= nil and A.party_below ~= nil and A.party_below()) then
+    if (belowRight ~= nil and (R.forceBelow or (A ~= nil and A.party_below ~= nil and A.party_below()))) then
         -- dev 12-18 in game: a small pop-up just under the name while they act, on a dark plate over the top of
         -- their HP row (the numbers it covers hide meanwhile); nothing moves. Too wide for the row: the state goes.
         local ph = gdiH(h);
@@ -1851,8 +1860,10 @@ local function layParty(R, d, ox, oy, s, sel, sub, c)
         put(R, 'zone', d.zoneName or zoneName(d.zone), nx, hy + 6 * s, fsz(10, s), 0xFF909090, nil, true);
     end
 
+    local ay = RB.actLine(d, oy, RB.BASE.P, s, 32);
     if (S.showBuffs and d.inZone and d.buffs ~= nil) then drawBuffs(RB.own(d), ox, oy, P.h, W, s, 32, d.sid); end
-    RB.actText(R, d, nx + bw * s, oy + 8 * s, fsz(10, s), s, m, nx + bw * s);
+    if (ay ~= nil) then R.forceBelow = true; RB.actText(R, d, ox + W * s, ay, fsz(10, s), s, m, ox + W * s, ay);
+    else R.forceBelow = nil; RB.actText(R, d, nx + bw * s, oy + 8 * s, fsz(10, s), s, m, nx + bw * s); end
     addHit(ox, oy, W * s, P.h * s, R.nmL, d);
 end
 
@@ -1961,8 +1972,13 @@ local function layPartyLo(R, d, ox, oy, s, sel, sub, c)
         R.hp.on, R.mp.on, R.tp.on, R.dist.on = false, false, false, false;
         put(R, 'zone', d.zoneName or zoneName(d.zone), ox + 14 * s, cy2, f10, 0xFF909090, nil, true);
     end
+    local ay = RB.actLine(d, oy, RB.BASE.PL, s, 16);
     if (S.showBuffs and d.inZone and d.buffs ~= nil) then drawBuffs(RB.own(d), ox, oy, PL.h, PL.w, s, 16, d.sid); end
-    RB.actText(R, d, arx, cy1, room and f9 or f10, s, rangeMult(d), ox + PL.w * s, room and (oy + 24 * s) or nil);
+    if (ay ~= nil) then R.forceBelow = true; RB.actText(R, d, ox + PL.w * s, ay, f10, s, rangeMult(d), ox + PL.w * s, ay);
+    else
+        R.forceBelow = nil;
+        RB.actText(R, d, arx, cy1, room and f9 or f10, s, rangeMult(d), ox + PL.w * s, room and (oy + 24 * s) or nil);
+    end
     addHit(ox, oy, PL.w * s, PL.h * s, R.nmL, d);
 end
 
