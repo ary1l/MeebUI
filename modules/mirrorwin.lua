@@ -28,7 +28,7 @@ local M = {};
 local TITLE = {
     ['link1   '] = 'Linkshell', ['link2   '] = 'Linkshell Members', ['link3   '] = 'Linkshell Member',
     ['link4   '] = 'Linkshell', ['link5   '] = 'Linkshell', ['link7   '] = 'Linkshell Administration',
-    ['link8   '] = 'Linkshell Invitations', ['link9   '] = 'Linkshell Invitation', ['link10  '] = 'Linkshell',
+    ['link8   '] = 'Linkshell Invitations', ['link9   '] = 'Linkshell Member', ['link10  '] = 'Linkshell',
     ['link12  '] = 'Linkshell Members', ['link13  '] = 'Linkshell',
     ['levelsyn'] = 'Level Sync',
     ['missionm'] = 'Missions', ['miss00  '] = 'Missions',
@@ -114,6 +114,9 @@ local PIC = {
     -- link4: an equipped pearl's menu (dev's shot + dump 12-18: Link List, Unequip).
     ['link4   '] = { help = { 'Display members currently linked to this group.',
         'Activate link and participate in linkshell chat.' }, labels = { 'Link List', 'Unequip' } },
+    -- link9: a member's menu from the member list (dev's dump 12-19: two picture buttons, Tell and Kick by their help)
+    ['link9   '] = { help = { 'Send a chat message directly to this member.', 'Remove this member from linkshell group.' },
+        labels = { 'Tell', 'Kick' } },
     ['link13  '] = { help = { 'Activate Linkshell item and participate in its chat channel.',
         'Activate Linkshell item and participate in its chat channel.', 'Dispose of this linkshell.' },
         labels = { 'Set as No.1', 'Set as No.2', 'Drop' } },
@@ -122,7 +125,7 @@ local BUF = {};
 local function read(id)
     local win = U.game_window_addr(id);
     if (win == nil) then return nil; end
-    local rows, node, seen, pics = {}, rd32(win + 0x14), 0, {};
+    local rows, node, seen, pics, blanks = {}, rd32(win + 0x14), 0, {}, {};
     while (ptr_ok(node) and seen < 128) do
         seen = seen + 1;
         local ob = rd32(node + 0x10);
@@ -143,14 +146,14 @@ local function read(id)
             if (s ~= nil and s ~= '') then
                 rows[#rows + 1] = { rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E), rd16(ob + 0x30), s };
             elseif (rd16(ob + 0x2E) ~= 88) then
-                pics[#pics + 1] = { rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E), rd16(ob + 0x30), nil, blank = true };
+                blanks[#blanks + 1] = { rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E), rd16(ob + 0x30), nil, blank = true };
             end
         end
         local nxt = rd32(node);
         if (nxt == node) then break; end
         node = nxt;
     end
-    if (#rows == 0 and id == 'link12  ') then M.ls_rows(win, pics, rows); end
+    if (#rows == 0 and id == 'link12  ') then M.ls_rows(win, blanks, rows); end
     local p = PIC[id];
     if (#rows == 0 and p ~= nil and #pics == #p.help) then
         table.sort(pics, function (a, b) return a[3] < b[3]; end);
