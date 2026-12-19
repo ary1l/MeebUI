@@ -912,13 +912,21 @@ local function keys(ents)
 end
 
 local last_w, last_h = 0, 0;   -- the menu's size last frame (to keep it off meebChat)
+local anchor = { open_at = nil, x = nil, y = nil };   -- where the game's menu was when it opened
 local function draw(native)
     local d = imgui.GetIO().DisplaySize;
     -- no dark patch over the game's menu place any more: with the menu hidden it was the black box left behind this
     -- one (dev in game 12-13)
     local ex, ey = tonumber(cfg.cmd_x), tonumber(cfg.cmd_y);
     if (ex == nil or ey == nil) then
-        if (native) then ex, ey = math.floor(out[2] * d.x), math.floor(out[3] * d.y);
+        -- the game's own menu sits on its log's top edge and moves as the log grows and shrinks (dev 12-19: a tester's
+        -- meeb Commands jumped up and down as lines came in): its place is taken once when the menu opens and kept
+        -- while it stays open. A place saved in Move windows stays put always.
+        if (native) then
+            if (anchor.open_at ~= opened_at or anchor.x == nil) then
+                anchor.open_at, anchor.x, anchor.y = opened_at, math.floor(out[2] * d.x), math.floor(out[3] * d.y);
+            end
+            ex, ey = anchor.x, anchor.y;
         else ex, ey = math.floor(d.x * 0.02), math.floor(d.y * 0.55); end
     end
     -- over a meebChat window: moved above it, or right of it when there's no room above (modules/offchat.lua)
