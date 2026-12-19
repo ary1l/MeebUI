@@ -12,6 +12,7 @@
 
 require('common');
 local imgui = require('imgui');
+local settings = require('settings');
 local bit   = require('bit');
 local theme = require('modules/theme');
 local ML    = require('modules/menulook');   -- the meeb menus' shared look: panel opacity, title, row icons
@@ -32,6 +33,7 @@ local cfg = nil;
 local out = {};
 local was_open = false;
 local P_OPEN = { true };
+local moved = false;
 local chk = { uid = nil, idx = nil, job = { 0, 0 }, lvl = { 0, 0 }, eq = {} };
 local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG',
     'SMN', 'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' };
@@ -77,11 +79,23 @@ end
 
 local function draw(x, y)
     local sz, gap = theme.px(34), theme.px(3);
+    -- movable in Move windows (dev 12-19), saved as main_check_x / _y; else where the game's Check opens
+    local sx, sy = tonumber(cfg.main_check_x), tonumber(cfg.main_check_y);
+    if (sx ~= nil and sy ~= nil) then x, y = sx, sy; end
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    snap.pre('check', true);
     local fp = theme.font_push((tonumber(cfg.main_fs) or 100) / 100);
     pcall(snap.raise, 'check');
     if (imgui.Begin('##meebui_check', P_OPEN, FLAGS)) then
+        snap.post('check', snap.all);
+        snap.grab('check');
         local wx, wy = imgui.GetWindowPos();
+        if (snap.dragging('check')) then
+            if (wx ~= cfg.main_check_x or wy ~= cfg.main_check_y) then cfg.main_check_x, cfg.main_check_y, moved = wx, wy, true; end
+        elseif (moved) then
+            moved = false;
+            pcall(settings.save, 'bar');
+        end
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         local ok, nm = pcall(function () return AshitaCore:GetMemoryManager():GetEntity():GetName(chk.idx or 0); end);
@@ -137,7 +151,7 @@ local function draw(x, y)
         end
         local okf, f = pcall(U.focus_id);
         local here = okf and f == 'inspect ';
-        if (imgui.Selectable(((cur == 17 and here) and '> ' or '') .. 'View Wares##gcheck_wares', cur == 17)
+        if (ML.selectable(((cur == 17 and here) and '> ' or '') .. 'View Wares##gcheck_wares', cur == 17)
                 and here and not snap.all) then
             pcall(U.game_pick, 'inspect ', 17, false, cur == 17 and 'ok' or 'move');
         end
