@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.13
 
 **EXPERIMENTAL: meeb menus and meebChat.** Both are off by default. Turning either on now shows a box that has to be clicked through (Turn on / Keep off) before it runs, asked once per character. Some meeb menus may not match the game yet; untick one (Game UI page) or `/mchat off` to get the game's own back at once. Reports with a screenshot help (`/mui bug`).
 
