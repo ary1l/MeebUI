@@ -50,6 +50,7 @@ local BANK = { [1] = 1, [2] = 9, [3] = 4, [4] = 5, [5] = 6, [6] = 7, [7] = 8, [8
 local BANK_NAME = { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog Sack', 'Mog Case', 'Mog Wardrobe',
     'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6', 'Mog Wardrobe 7',
     'Mog Wardrobe 8' };
+local bank_pick = nil;   -- the last storage list row picked (BANK's key)
 local SHOP = { ['shop    '] = true };
 -- While meeb Shop is drawn: the game's item box and gil box under it are hidden (meeb Shop shows the description and
 -- the gil), and the help bar (dev's shop probe 12-17: iteminfo 130,240 and money 16,240 overlapped meeb Shop; the help
@@ -147,13 +148,25 @@ local function rows_for(id, count)
         return nil, #shop;
     end
     if (id == 'bank    ') then
+        -- the bag picked in the storage list ('storage2'); that list can close once a bag is picked (dev's shot 12-18
+        -- at a moogle: bank open, storage2 gone, the game's look stayed), so the last pick is kept
         local okb, b = pcall(U.game_window_row, 'storage2');
-        local c = okb and b and BANK[b] or nil;
+        if (okb and b ~= nil and BANK[b] ~= nil) then bank_pick = b; else b = bank_pick; end
         local inv = AshitaCore:GetMemoryManager():GetInventory();
-        if (c == nil or inv == nil) then return nil, 0; end
-        local r = bag_rows(inv, c);
-        if (#r == count) then return r, BANK_NAME[b]; end
-        return nil, #r;
+        if (inv == nil) then return nil, 0; end
+        local c = b and BANK[b] or nil;
+        if (c ~= nil) then
+            local r = bag_rows(inv, c);
+            if (#r == count) then return r, BANK_NAME[b]; end
+        end
+        -- else the one storage bag whose item count is the game's row count (two or more: the game's look stays)
+        local hit, hb, hr = 0, nil, nil;
+        for k, bag in pairs(BANK) do
+            local r = bag_rows(inv, bag);
+            if (#r == count) then hit, hb, hr = hit + 1, k, r; end
+        end
+        if (hit == 1) then bank_pick = hb; return hr, BANK_NAME[hb]; end
+        return nil, (c ~= nil) and #bag_rows(inv, c) or 0;
     end
     local now = os.clock();
     if (cache.count == count and now - cache.t < 0.25) then return cache.rows, cache.title; end   -- (bags: 4 reads a second)
