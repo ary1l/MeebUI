@@ -156,7 +156,7 @@ local function draw(title, opts, cur, top, win, rect, info)
             local on = (i - 1 == cur);
             ML.sel_push();   -- the lit row: soft accent bar, as meeb Commands (menulook)
             ML.lit(on, false, imgui.GetContentRegionAvail() or w);
-            local hit = imgui.Selectable(text .. '##gchoice_' .. i, on);
+            local hit = ML.selectable(text .. '##gchoice_' .. i, on);
             ML.sel_pop();
             if (hit and not snap.all) then
                 local button = i - top;   -- the game's row on its page, from 1

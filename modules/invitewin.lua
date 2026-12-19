@@ -92,7 +92,7 @@ function M.render()
         local pick = nil;
         for i, row in ipairs({ { 'Join', true }, { 'Decline', false } }) do
             ML.sel_push();
-            local hit = imgui.Selectable(row[1] .. '##ginvite_' .. i, false, 0, { w, 0 });
+            local hit = ML.selectable(row[1] .. '##ginvite_' .. i, false, 0, { w, 0 });
             ML.sel_pop();
             if (hit and not snap.all) then pick = row; end
         end

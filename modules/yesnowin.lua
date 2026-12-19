@@ -131,7 +131,7 @@ local function draw(id, text, win, rect)
             if (i == 2) then imgui.SameLine(0, theme.px(8)); end
             ML.sel_push();   -- the lit choice: soft accent bar, as meeb Commands (menulook)
             ML.lit(on, false, bw);
-            local hit = imgui.Selectable(name .. '##gyesno_' .. i, on, 0, { bw, 0 });
+            local hit = ML.selectable(name .. '##gyesno_' .. i, on, 0, { bw, 0 });
             ML.sel_pop();
             if (hit and not snap.all and not SHOP[id]) then pcall(U.game_pick, id, i, true); end
         end
@@ -206,7 +206,7 @@ local function draw_dead(win, rect)
         ML.prompt('Knocked out', 'Time left  ' .. left, w);
         ML.sel_push();
         ML.lit(rd16(win + 0x4C) == 1, false, w);
-        local hit = imgui.Selectable('Back to Home Point##gdead', rd16(win + 0x4C) == 1, 0, { w, 0 });
+        local hit = ML.selectable('Back to Home Point##gdead', rd16(win + 0x4C) == 1, 0, { w, 0 });
         ML.sel_pop();
         if (hit and not snap.all) then pcall(U.game_pick, DEAD, 1, true); end
     end

@@ -181,7 +181,7 @@ local function jp_body(pl, mj)
         local spent = call(pl, 'GetJobPointsSpent', j) or 0;
         local label = ('%s  %d'):format(job_abbr(j), spent);
         ML.lit(j == job, false, lw);
-        if (imgui.Selectable(label .. '##mjp_' .. j, j == job, 0, { lw, 0 })) then pick = j; end
+        if (ML.selectable(label .. '##mjp_' .. j, j == job, 0, { lw, 0 })) then pick = j; end
     end
     ML.sel_pop();
     imgui.EndGroup();
@@ -259,7 +259,7 @@ function M.render()
             local w = (imgui.CalcTextSize(name));
             if (type(w) == 'table') then w = w.x or w[1]; end
             ML.lit(page == i, false, w);
-            if (imgui.Selectable(name .. '##mmer_page' .. i, page == i, 0, { w, 0 })) then page = i; end
+            if (ML.selectable(name .. '##mmer_page' .. i, page == i, 0, { w, 0 })) then page = i; end
         end
         ML.sel_pop();
         imgui.Separator();

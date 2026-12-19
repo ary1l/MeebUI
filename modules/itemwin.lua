@@ -397,7 +397,7 @@ local function draw_buysell(row)
         for n, nm in ipairs({ 'Buy', 'Sell' }) do
             ML.sel_push();
             ML.lit(row == n, false, w);
-            imgui.Selectable(nm .. '##shopmain' .. n, row == n, 0, { w, 0 });
+            ML.selectable(nm .. '##shopmain' .. n, row == n, 0, { w, 0 });
             ML.sel_pop();
         end
     end
@@ -485,7 +485,7 @@ local function draw(id, rows, title, row, rect)
             local iw = ML.icon(nil, res);
             if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL);   -- Temporary Items in orange, as the game
             elseif (e.stuck ~= nil or block ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
-            local picked = imgui.Selectable(nm .. '##gitem_' .. n, on, 0, { w - theme.px(60) - iw, 0 });
+            local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { w - theme.px(60) - iw, 0 });
             if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (picked and not snap.all and not SHOP[id]) then

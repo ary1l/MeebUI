@@ -70,10 +70,35 @@ function M.sel_push()
     local a = M.accent();
     imgui.PushStyleColor(ImGuiCol_Text, M.text());
     imgui.PushStyleColor(ImGuiCol_Header, { 0, 0, 0, 0 });
-    imgui.PushStyleColor(ImGuiCol_HeaderHovered, { a[1], a[2], a[3], 0.14 });
-    imgui.PushStyleColor(ImGuiCol_HeaderActive, { a[1], a[2], a[3], 0.26 });
+    -- (dev 12-19: the row under the mouse should stand out more: 0.14 / 0.26 before)
+    imgui.PushStyleColor(ImGuiCol_HeaderHovered, { a[1], a[2], a[3], 0.26 });
+    imgui.PushStyleColor(ImGuiCol_HeaderActive, { a[1], a[2], a[3], 0.40 });
 end
 function M.sel_pop() imgui.PopStyleColor(4); end
+-- imgui.Selectable with the meeb menus' text edge under its label (Game UI > meeb menus > Look > Row text edge, off
+-- by default; dev 12-19: easier to read): a dark copy 1 px down-right (shadow) or on four sides (outline).
+local SE_O, SE_4 = { { 1, 1 } }, { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+local SEV = { 0, 0 };
+function M.selectable(label, sel, flags, size)
+    local m = cfg and cfg.menu_text_edge;
+    if (m == 'shadow' or m == 'outline') then
+        local txt = tostring(label):match('^(.-)##') or tostring(label);
+        if (txt ~= '') then
+            local x, y = imgui.GetCursorScreenPos();
+            local px = math.max(1, math.floor(theme.ui_scale + 0.5));
+            local c = theme.u32(0, 0, 0, 215);
+            local dl = imgui.GetWindowDrawList();
+            for _, o in ipairs((m == 'outline') and SE_4 or SE_O) do
+                SEV[1], SEV[2] = x + o[1] * px, y + o[2] * px;
+                theme.DL.AddText(dl, SEV, c, txt);
+            end
+        end
+    end
+    if (size ~= nil) then return imgui.Selectable(label, sel == true, flags or 0, size); end
+    if (flags ~= nil) then return imgui.Selectable(label, sel == true, flags); end
+    if (sel ~= nil) then return imgui.Selectable(label, sel == true); end
+    return imgui.Selectable(label);
+end
 function M.lit(on, dim, w)
     if (not on) then return; end
     local x, y = imgui.GetCursorScreenPos();
@@ -83,10 +108,14 @@ function M.lit(on, dim, w)
     local m = dim and 0.5 or 1;
     local dl = imgui.GetWindowDrawList();
     LIT_A[1], LIT_A[2], LIT_B[1], LIT_B[2] = x - 2, y - pad, x + w + 2, y + h + pad;
-    LIT_C[1], LIT_C[2], LIT_C[3], LIT_C[4] = a[1], a[2], a[3], 0.30 * m;
+    -- the lit row (dev 12-19: should be clearer): fill 0.42 (was 0.30), a thin accent frame round it, and a 4 px accent
+    -- bar at its left (was 2)
+    LIT_C[1], LIT_C[2], LIT_C[3], LIT_C[4] = a[1], a[2], a[3], 0.42 * m;
     theme.DL.AddRectFilled(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), h * 0.3);
-    LIT_B[1] = x;
-    LIT_C[4] = 0.95 * m;
+    LIT_C[4] = 0.75 * m;
+    theme.DL.AddRect(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), h * 0.3, 0, 1);
+    LIT_A[1], LIT_B[1] = x - 4, x;
+    LIT_C[4] = 1.0 * m;
     theme.DL.AddRectFilled(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), 1);
 end
 

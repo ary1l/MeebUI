@@ -189,7 +189,7 @@ local function draw()
             ML.sel_push();
             ML.lit(on, dim, w);
             local iw = ML.icon(name);
-            if (imgui.Selectable(name .. '##gmain_' .. i, on, 0, { w - iw, 0 })
+            if (ML.selectable(name .. '##gmain_' .. i, on, 0, { w - iw, 0 })
                     and here and not snap.all) then
                 -- as meeb Choices: a click moves the game's cursor to the row; a click on the lit row picks it (Enter)
                 if (vmap ~= nil) then pcall(U.game_pick, id, vmap[i], true, on and 'ok' or 'move');
@@ -241,7 +241,7 @@ local function draw_sub(sid)
             local dim = on and not here;
             ML.sel_push();
             ML.lit(on, dim, w);
-            if (imgui.Selectable(name .. '##gmsub_' .. i, on, 0, { w, 0 }) and not snap.all) then
+            if (ML.selectable(name .. '##gmsub_' .. i, on, 0, { w, 0 }) and not snap.all) then
                 -- picks the row in the game, as Enter on it (ui.lua game_pick)
                 if (vmap ~= nil) then pcall(U.game_pick, sid, vmap[i], true); else pcall(U.game_pick, sid, i + off); end
             end
@@ -394,7 +394,7 @@ local function solo_draw(id, sub, x, y)
             local lv = sub.lv and job_lv(i) or nil;
             if (lv ~= nil and lv > 0) then name = ('%-13s L%d'):format(name, lv); end
             if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end
-            if (imgui.Selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 })
+            if (ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 })
                     and here and not snap.all) then
                 pcall(U.game_pick, id, i, false, on and 'ok' or 'move');   -- as Choices: move, or pick the lit row
             end

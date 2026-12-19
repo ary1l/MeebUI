@@ -444,13 +444,13 @@ local function item_menu(e, n)
     if (not imgui.BeginPopupContextItem('##gcmd_ctx_' .. n)) then return; end
     imgui.TextDisabled(e.name .. ((e.n and e.n > 1) and ('  x' .. e.n) or ''));
     local tg = (e.res and e.res.Targets) or 0;
-    if (bit.band(tg, 0x01) ~= 0 and imgui.Selectable('Use (self)##gcmd_ctx_me')) then
+    if (bit.band(tg, 0x01) ~= 0 and ML.selectable('Use (self)##gcmd_ctx_me')) then
         send(('/item "%s" <me>'):format(e.name));
     end
     if (bit.band(tg, 0xFC) ~= 0) then
         local has = target_set();
         if (not has) then imgui.BeginDisabled(); end
-        if (imgui.Selectable('Use (target)##gcmd_ctx_t')) then send(('/item "%s" <t>'):format(e.name)); end
+        if (ML.selectable('Use (target)##gcmd_ctx_t')) then send(('/item "%s" <t>'):format(e.name)); end
         if (not has) then imgui.EndDisabled(); end
     end
     local okd, ew = pcall(require, 'modules/equipwin');
@@ -467,7 +467,7 @@ local function item_menu(e, n)
         -- meeb Items' rows know their bag and slot: Move to and Drop right here (dev 12-17: opening meeb Bags from the
         -- menu was "redundant and silly")
         bw.actions(e, e.where or 'items');
-    elseif (imgui.Selectable('Open meeb Bags (move, drop)##gcmd_ctx_bag')) then
+    elseif (ML.selectable('Open meeb Bags (move, drop)##gcmd_ctx_bag')) then
         if (bw ~= nil) then bw.open = true; end
     end
     imgui.EndPopup();
@@ -554,7 +554,7 @@ local function draw_list(c, w, h)
             local csw = imgui.CalcTextSize(cs) or 0;
             ML.sel_push();
             ML.lit(key, false, room);
-            if (imgui.Selectable('##gcmd_e' .. n, key, 0, { room, 0 })) then use(e); end
+            if (ML.selectable('##gcmd_e' .. n, key, 0, { room, 0 })) then use(e); end
             ML.sel_pop();
             if (key and kb.scroll) then imgui.SetScrollHereY(0.5); kb.scroll = false; end
             if (imgui.IsItemHovered()) then tip(e); hover_e = e; elseif (key and hover_e == nil) then hover_e = e; end
@@ -578,7 +578,7 @@ local function draw_list(c, w, h)
             ML.sel_push();
             if (grey) then imgui.PushStyleColor(ImGuiCol_Text, GREY); end
             ML.lit(key, false, imgui.GetContentRegionAvail() or (w - sz));
-            if (imgui.Selectable(label, key)) then use(e); end
+            if (ML.selectable(label, key)) then use(e); end
             if (grey) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (key and kb.scroll) then imgui.SetScrollHereY(0.5); kb.scroll = false; end
@@ -968,7 +968,7 @@ local function draw(native)
             ML.sel_push();
             ML.lit(open or key, dim, bw);
             local iw = ML.icon(e[1]);
-            if (imgui.Selectable(e[1] .. '##gcmd_' .. e[1], open or key, 0, { bw - iw, 0 })) then
+            if (ML.selectable(e[1] .. '##gcmd_' .. e[1], open or key, 0, { bw - iw, 0 })) then
                 if (not snap.all) then pick(act); end
             end
             ML.sel_pop();

@@ -1165,6 +1165,12 @@ local function gu_menus(c)
     W.hover('How see-through the meeb menus are. The Look tab\'s Panels options (colour, border, corners) apply too.');
     slider(c, 'bar', 'List background##gui_menu_list_op', 'menu_list_op', 0, 100, '%.0f%%', true);
     W.hover('How dark the box behind a menu\'s rows is (Magic, Abilities, Items...), over the panel. 0: just the panel.');
+    do   -- dev 12-19: easier to read over bright places
+        local EDGES = { { 'off', 'Off' }, { 'shadow', 'Shadow' }, { 'outline', 'Outline' } };
+        local pk = W.choice_row('Row text edge', EDGES, c.menu_text_edge or 'off', 'gui_menu_edge');
+        W.hover('A dark shadow or outline round the meeb menus\' row text.');
+        if (pk ~= nil) then c.menu_text_edge = pk; pcall(settings.save, 'bar'); end
+    end
     do   -- row text colour (dev 12-18)
         local TXT_OPTS = { { 'theme', 'Theme tint' }, { 'white', 'White' }, { 'accent', 'Theme accent' } };
         local cur = c.menu_text or 'theme';

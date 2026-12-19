@@ -273,7 +273,7 @@ local function draw(id, rows, cur, rect, focused, more)
             ML.lit(on, not focused, w);
             local rx, ry = imgui.GetCursorScreenPos();
             if (r[1] == cur) then dr.liy = ry; end
-            local hit = imgui.Selectable(r[6] .. '##' .. key .. '_' .. i, on, 0, { w, 0 });
+            local hit = ML.selectable(r[6] .. '##' .. key .. '_' .. i, on, 0, { w, 0 });
             ML.sel_pop();
             if (more ~= nil and ((i == 1 and more[1]) or (i == #rows and more[2]))) then
                 more_mark(rx, ry, w, i == 1 and more[1]);
@@ -288,7 +288,7 @@ local function draw(id, rows, cur, rect, focused, more)
         end
         if (id == 'quest01 ' and roe_on() and quest_roe()) then
             ML.sel_push();
-            if (imgui.Selectable('Open MeebUI RoE##' .. key .. '_roe', false, 0, { w, 0 }) and not snap.all) then
+            if (ML.selectable('Open MeebUI RoE##' .. key .. '_roe', false, 0, { w, 0 }) and not snap.all) then
                 pcall(M.on_roe);
             end
             ML.sel_pop();

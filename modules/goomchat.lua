@@ -127,6 +127,7 @@ M.defaults = T{
     dock_aaev = true,      -- AAEV's strip sits inside the bottom of meebChat's lowest window (room kept for it)
     input_bar = true,      -- while typing: meebChat's own bar shows what you type (the game still does the typing)
     input_win = 'auto',    -- the window the typing bar sits in: 'auto' = the lowest one, '1'-'4' = that window
+    text_edge = 'off',     -- 'off' | 'shadow' (dark copy 1 px down-right) | 'outline' (dark copies round it); dev 12-19
     glyphs    = true,      -- battle log lines: an action glyph in place of the mark (needs Send chat to meebChat only)
     x = 20, y = 520, w = 620, h = 300,
     x2 = 660, y2 = 520, w2 = 460, h2 = 300,   -- window 2 (shown while a tab is in it)
@@ -878,6 +879,23 @@ local function draw_glyph(dl, kind, x, y, s)
     end
 end
 
+-- Text edge (Window tab > Text edge, off by default; dev 12-19: easier to read over the game): a dark copy under each
+-- piece of line text, 1 px down-right (shadow) or on four sides (outline), at the line's own opacity.
+local EDGE_O = { { 1, 1 } };
+local EDGE_4 = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+local EV = { 0, 0 };
+local function edge_text(dl, font, fs, x, y, col, txt)
+    local m = cfg.text_edge;
+    if (m ~= 'shadow' and m ~= 'outline') then return; end
+    local a = bit.rshift(col, 24);
+    if (a < 8) then return; end
+    local c = math.floor(a * 0.85) * 0x1000000;
+    local px = math.max(1, math.floor(theme.ui_scale + 0.5));
+    for _, o in ipairs((m == 'outline') and EDGE_4 or EDGE_O) do
+        EV[1], EV[2] = x + o[1] * px, y + o[2] * px;
+        if (font ~= nil) then DL.AddText(dl, font, fs, EV, c, txt); else DL.AddText(dl, EV, c, txt); end
+    end
+end
 local function draw_body(dl, x, y, w, h, fs, wn)
     local ws = WIN[wn];
     local ti = cur_tab(wn);
@@ -909,6 +927,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 local ox = x;
                 if (l.ts ~= nil) then
                     V1[1], V1[2] = ox, top;
+                    edge_text(dl, nil, fs, ox, top, A(DIM), l.ts);
                     DL.AddText(dl, V1, A(DIM), l.ts);
                     ox = ox + tw(l.ts) + fs * 0.5;
                 end
@@ -929,6 +948,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                         if (GLYPH[ops[k + 3]] ~= nil) then draw_glyph(dl, ops[k + 3], x + ops[k], top + ops[k + 1] + theme.px(1) + (fs - gs) / 2, gs); end
                     else
                         V1[1], V1[2] = x + ops[k], top + ops[k + 1];
+                        edge_text(dl, (ops.jp ~= nil and ops.jp[k]) and jp_font or nil, fs, V1[1], V1[2], A(ops[k + 3]), ops[k + 2]);
                         if (ops.jp ~= nil and ops.jp[k]) then DL.AddText(dl, jp_font, fs, V1, A(ops[k + 3]), ops[k + 2]);
                         else DL.AddText(dl, V1, A(ops[k + 3]), ops[k + 2]); end
                     end
@@ -1977,6 +1997,10 @@ function M.page(pg)
         imgui.SameLine();
     end
     imgui.NewLine();
+    local edges = { { 'off', 'Off' }, { 'shadow', 'Shadow' }, { 'outline', 'Outline' } };
+    local ep = W.choice_row('Text edge', edges, cfg.text_edge or 'off', 'gc_edge', imgui.GetFontSize() * 7);
+    W.hover('A dark shadow or outline round the lines\' text, easier to read over bright places.');
+    if (ep ~= nil) then cfg.text_edge = ep; save(); end
     num('Text size %##gc_fs', 'fs', 60, 200, 100, 'Of MeebUI\'s text size.');
     num('Max lines##gc_maxl', 'max_lines', 0, 60, 0, 'Window height in lines. 0: the height you drag it to.');
     num('Expanded lines##gc_expl', 'expand_lines', 5, 120, 40, 'Lines shown while expanded (the arrow at the tabs\' right, or /mchat expand). Its bottom edge stays put.');
