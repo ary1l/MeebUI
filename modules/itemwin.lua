@@ -54,10 +54,15 @@ local BANK_NAME = { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog 
 local bank_pick = nil;
 -- items that can't be moved, by the item's Flags (as MeebSwap gcmove.lua): worn, a worn linkshell, in your bazaar
 local STUCK = { [5] = 'worn', [19] = 'worn', [25] = 'bazaar' };
-local function movable(r)
-    local o = {};
-    for _, v in ipairs(r) do if (v.stuck == nil) then o[#o + 1] = v; end end
-    return o;
+-- Inventory's rows that can't go into the wardrobe open beside it, as the game greys them (dev 12-18 shot: a full
+-- wardrobe, 80/80; items that aren't weapons or armour, ItemType 4 / 5, as modules/bagwin.lua): their reason.
+local WARDROBE = { [8] = true, [10] = true, [11] = true, [12] = true, [13] = true, [14] = true, [15] = true, [16] = true };
+local function to_wardrobe_block(e, res, target)
+    if (target == nil) then return nil; end
+    if (target.full) then return 'full'; end
+    local ty = (res ~= nil and res.Type) or 0;
+    if (ty ~= 4 and ty ~= 5) then return 'not gear'; end
+    return nil;
 end   -- the last storage list row picked (BANK's key)
 local SHOP = { ['shop    '] = true };
 -- While meeb Shop is drawn: the game's item box and gil box under it are hidden (meeb Shop shows the description and
@@ -169,10 +174,6 @@ local function rows_for(id, count)
         if (c ~= nil) then
             local r = bag_rows(inv, c);
             if (#r == count) then return r, BANK_NAME[b]; end
-            -- the game leaves worn pieces out of a wardrobe's list while you move things (dev 12-18: game 31 rows,
-            -- MeebUI 32, one worn)
-            local m = movable(r);
-            if (#m == count) then return m, BANK_NAME[b]; end
         end
         -- else the one storage bag whose item count is the game's row count (two or more: the game's look stays)
         local hit, hb, hr = 0, nil, nil;
@@ -409,6 +410,7 @@ local function place_count()
     end
 end
 
+local wardrobe_target = nil;   -- { full } while a wardrobe's list is open beside Inventory (this frame)
 local function draw(id, rows, title, row, rect)
     local d = imgui.GetIO().DisplaySize;
     local key = SHOP[id] and 'shopl' or ((id == 'bank    ') and 'bankl' or 'items');
@@ -440,8 +442,10 @@ local function draw(id, rows, title, row, rect)
         local lit = nil;
         for n, e in ipairs(rows) do
             local nm, res = iname(e.id);
-            -- worn / bazaar pieces: dimmed with the reason, as they can't be moved (dev 12-18)
-            local right = (e.stuck ~= nil and not SHOP[id]) and e.stuck or (e.bz and ((e.price or 0) > 0 and (tostring(e.price) .. 'g') or ''))
+            -- worn / bazaar pieces (and, beside an open wardrobe, inventory items that can't go in): dimmed with the
+            -- reason, as the game greys them (dev 12-18)
+            local block = (id == 'inventor') and to_wardrobe_block(e, res, wardrobe_target) or nil;
+            local right = (e.stuck ~= nil and not SHOP[id]) and e.stuck or block or (e.bz and ((e.price or 0) > 0 and (tostring(e.price) .. 'g') or ''))
                 or SHOP[id] and (tostring(e.price) .. 'g') or ((e.n or 1) > 1 and ('x' .. e.n) or '');
             local on = (row == n);
             if (on) then lit = res; end
@@ -451,9 +455,9 @@ local function draw(id, rows, title, row, rect)
             ML.lit(on, false, w);
             local iw = ML.icon(nil, res);
             if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL);   -- Temporary Items in orange, as the game
-            elseif (e.stuck ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
+            elseif (e.stuck ~= nil or block ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
             local picked = imgui.Selectable(nm .. '##gitem_' .. n, on, 0, { w - theme.px(60) - iw, 0 });
-            if (e.tmp or e.stuck ~= nil) then imgui.PopStyleColor(1); end
+            if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (picked and not snap.all and not SHOP[id]) then
                 pcall(U.game_pick, id, n);
@@ -532,6 +536,16 @@ render_lists = function ()
     local oke, ne = pcall(U.game_windows, EQUIP, out, false, true);
     local equip = oke and ne > 0;
     for _, id in ipairs(IDS) do
+        if (id == 'inventor') then   -- (bank comes first in IDS: its pick is this frame's)
+            wardrobe_target = nil;
+            local c = bank_pick and BANK[bank_pick] or nil;
+            if (hidden['bank    '] and c ~= nil and WARDROBE[c]) then
+                local inv = AshitaCore:GetMemoryManager():GetInventory();
+                local okb, r = pcall(bag_rows, inv, c);
+                local size = inv and (inv:GetContainerCountMax(c) or 0) or 0;
+                wardrobe_target = { full = okb and size > 1 and #r >= size - 1 };
+            end
+        end
         local ok, n = false, 0;
         if (not (equip and id == 'inventor')) then ok, n = pcall(U.game_windows, { [id] = true }, out, false, true); end   -- true: still open while hidden
         local okl, page, top, count = pcall(U.game_window_list, id);
