@@ -24,7 +24,8 @@
 
     Buttons (lot / pass, lot all / pass all) send what the client sends from its own treasure menu:
       0x041 ........ XiPackets GP_CLI_COMMAND_TROPHY_ENTRY (size 0x08): 0x04 TrophyItemIndex, 0x05 PropertyItemIndex.
-                     PropertyItemIndex sent as 0, as XIUI treasurepool/actions.lua does.
+                     PropertyItemIndex: the first empty inventory slot from 1, as the client (0, as XIUI sends,
+                     took no lot here, dev 12-18).
       0x042 ........ XiPackets GP_CLI_COMMAND_TROPHY_ABSENCE (size 0x06, sent padded to 8 as XIUI does):
                      0x04 TrophyItemIndex.
       injected with AshitaCore:GetPacketManager():AddOutgoingPacket(id, bytes) (Ashita v4 IPacketManager).
@@ -134,7 +135,24 @@ local outq, outbusy = {}, false;
 local function send_next()
     local j = table.remove(outq, 1);
     if (j == nil) then outbusy = false; return; end
-    AshitaCore:GetPacketManager():AddOutgoingPacket(j[1], { j[1], 0x04, 0x00, 0x00, j[2], 0x00, 0x00, 0x00 });
+    -- 0x041 PropertyItemIndex (+0x05): the inventory slot the item would go to, the first empty one from 1 (XiPackets:
+    -- the client's gcItemOneSpeaceGet, slot 0 being gil). meeb sent 0 and the server took no lot (dev 12-18: passes
+    -- worked, lots didn't). No empty slot: the lot isn't sent (the game refuses a lot with a full inventory).
+    local prop = 0;
+    if (j[1] == 0x41) then
+        local inv = AshitaCore:GetMemoryManager():GetInventory();
+        local max = (inv ~= nil) and (inv:GetContainerCountMax(0) or 0) or 0;
+        for i = 1, max do
+            local it = inv:GetContainerItem(0, i);
+            if (it == nil or it.Id == 0) then prop = i; break; end
+        end
+        if (prop == 0) then
+            print('[MeebUI] Treasure pool: your inventory is full, so the lot was not sent.');
+            (function () send_next(); end):once(0.3);
+            return;
+        end
+    end
+    AshitaCore:GetPacketManager():AddOutgoingPacket(j[1], { j[1], 0x04, 0x00, 0x00, j[2], prop, 0x00, 0x00 });
     (function () send_next(); end):once(0.3);
 end
 local function send(id, slot)
