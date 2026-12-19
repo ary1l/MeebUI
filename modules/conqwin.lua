@@ -127,11 +127,19 @@ local function packet_071(d)
     end
 end
 
-function M.packet_in(e)
-    if (e.id == 0x071) then if (e.data ~= nil and #e.data > 0x05) then packet_071(e.data); end return; end
-    if (e.id ~= 0x05E) then return; end
-    local d = e.data;
-    if (d == nil or #d < 0x98) then return; end
+-- The last 0x05E is kept in conqcache_<name>.txt (time, then the bytes in hex), read back on the first frame in game:
+-- the game asks for it only now and then, so after a reload meeb had nothing while the game showed its own copy
+-- (tester's screenshot 12-18, outside a conquest area: "Not read yet" with the map up).
+local saved_at = nil;   -- os.time of the cached packet while the shown data came from the file
+local cache_tried = false;
+local function me()
+    local ok, n = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberName(0); end);
+    return (ok and n ~= nil and n ~= '') and n or nil;
+end
+local function cache_path(n) return ('%s\\conqcache_%s.txt'):format(addon.path, n); end
+
+local function parse_05e(d)
+    if (d == nil or #d < 0x98) then return false; end
     local t = { owner = {}, rank = {} };
     for i = 1, #REGIONS do t.owner[i] = d:byte(0x1A + 4 * (i - 1) + 3 + 1); end
     t.bars = { d:byte(0x86 + 1), d:byte(0x87 + 1), d:byte(0x88 + 1), d:byte(0x94 + 1) };
@@ -152,6 +160,36 @@ function M.packet_in(e)
         besg = b;
     end
     data = t;
+    return true;
+end
+
+function M.packet_in(e)
+    if (e.id == 0x071) then if (e.data ~= nil and #e.data > 0x05) then packet_071(e.data); end return; end
+    if (e.id ~= 0x05E) then return; end
+    if (not parse_05e(e.data)) then return; end
+    saved_at = nil;
+    cache_tried = true;
+    local n = me();
+    if (n == nil) then return; end
+    local f = io.open(cache_path(n), 'w');
+    if (f ~= nil) then
+        f:write(tostring(os.time()), '\n', (e.data:gsub('.', function (c) return ('%02X'):format(c:byte()); end)), '\n');
+        f:close();
+    end
+end
+
+local function cache_load()
+    if (cache_tried or data ~= nil) then return; end
+    local n = me();
+    if (n == nil) then return; end
+    cache_tried = true;
+    local f = io.open(cache_path(n), 'r');
+    if (f == nil) then return; end
+    local t, hex = tonumber(f:read('*l') or ''), f:read('*l') or '';
+    f:close();
+    if (t == nil or #hex < 2 * 0x98 or hex:find('[^0-9A-F]')) then return; end
+    local d = hex:gsub('..', function (h) return string.char(tonumber(h, 16)); end);
+    if (parse_05e(d)) then saved_at = t; end
 end
 
 local function place()
@@ -175,6 +213,9 @@ local function lines()
     end
     local head = { { 'Conquest', GOLD }, { ('  tally in %d day%s'):format(data.days, data.days == 1 and '' or 's'), DIM } };
     out[#out + 1] = head;
+    if (saved_at ~= nil) then
+        out[#out + 1] = { { ('Saved %s; the game sends new figures now and then.'):format(os.date('%b %d %H:%M', saved_at)), DIM } };
+    end
     local order = {};
     for n = 1, 3 do if (data.rank[n] >= 1 and data.rank[n] <= 3) then order[#order + 1] = n; end end
     table.sort(order, function (a, b) return data.rank[a] < data.rank[b]; end);
@@ -310,6 +351,7 @@ function M.render()
     if (cfg == nil or cfg.conq_on ~= true) then placed = false; dup_vis(nil, 1); return; end
     local pl = AshitaCore:GetMemoryManager():GetPlayer();
     if (pl == nil or pl:GetLoginStatus() ~= 2) then placed = false; return; end
+    cache_load();
     local pg = open_page();
     -- closed: dup_hidden is kept, so turning meeb Conquest off (or a page with no data) shows the game's again even
     -- if the game reuses its windows on the next open
