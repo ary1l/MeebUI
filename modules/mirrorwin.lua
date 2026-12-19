@@ -207,13 +207,35 @@ local function quest_roe()   -- a quest01 page opened from an RoE row of quest00
     return q ~= nil and ROE_ROW[rd16(q + 0x4C)] == true;
 end
 
+-- drawn this frame: [id] = { x, y, w, h, at, liy (the lit row's top) }; PARENT: the meeb list a menu opens from
+M.drawn = {};
+local PARENT = { ['link9   '] = 'link12  ' };
 -- more: { up, down } when the game's list scrolls (rows above / below the page shown), else nil
 local function draw(id, rows, cur, rect, focused, more)
     local d = imgui.GetIO().DisplaySize;
     local key = 'lists_' .. id:gsub(' ', '');
     local pos = cfg.lists_pos and cfg.lists_pos[id] or nil;
     local ex, ey = pos and tonumber(pos[1]) or nil, pos and tonumber(pos[2]) or nil;
-    if (ex == nil or ey == nil) then ex, ey = math.floor(rect[1] * d.x), math.floor(rect[2] * d.y); end
+    if (ex == nil or ey == nil) then
+        ex, ey = math.floor(rect[1] * d.x), math.floor(rect[2] * d.y);
+        -- dev 12-19: the member menu (link9) opened at the game's spot, top right under meeb Menu. A menu opened
+        -- from a meeb list goes beside that list at its lit row; any other one that would land on meeb Menu goes
+        -- to its left. (Only with no place saved: a dragged list keeps its place.)
+        local now, gap = os.clock(), theme.px(6);
+        local pr = M.drawn[PARENT[id] or ''];
+        local mine = M.drawn[id];
+        local w = mine and mine.w or theme.px(240);
+        if (pr ~= nil and now - pr.at < 0.5) then
+            ex, ey = math.floor(pr.x + pr.w + gap), math.floor(pr.liy or pr.y);
+        else
+            local m = snap.rect('main');
+            local h = mine and mine.h or theme.px(80);
+            if (m ~= nil and m.at ~= nil and now - m.at < 0.5 and ex < m.x + m.w and ex + w > m.x and ey < m.y + m.h
+                and ey + h > m.y) then
+                ex = math.max(0, math.floor(m.x - w - gap));
+            end
+        end
+    end
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
     snap.raise(key);
     snap.pre(key, true);
@@ -239,11 +261,15 @@ local function draw(id, rows, cur, rect, focused, more)
             if (type(tw) == 'table') then tw = tw.x or tw[1]; end
             if (tw ~= nil and tw + theme.px(24) > w) then w = tw + theme.px(24); end
         end
+        local dr = M.drawn[id] or {};
+        M.drawn[id] = dr;
+        dr.x, dr.y, dr.w, dr.h, dr.at, dr.liy = wx, wy, ww, wh, os.clock(), nil;
         for i, r in ipairs(rows) do
             local on = focused and (r[1] == cur);
             ML.sel_push();
             ML.lit(on, not focused, w);
             local rx, ry = imgui.GetCursorScreenPos();
+            if (r[1] == cur) then dr.liy = ry; end
             local hit = imgui.Selectable(r[6] .. '##' .. key .. '_' .. i, on, 0, { w, 0 });
             ML.sel_pop();
             if (more ~= nil and ((i == 1 and more[1]) or (i == #rows and more[2]))) then
