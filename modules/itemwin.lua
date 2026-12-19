@@ -360,6 +360,40 @@ local function draw_buysell(row)
     theme.font_pop(fp);
 end
 
+-- The game's count box ('itemctrl', "Set the number of items": moving a stack between bags; dev's probe 12-18 at
+-- 16,240 to 128,296) opens under meeb's lists, where it can't be seen or used. While it is open it is moved under
+-- the lowest meeb list drawn this moment, at their left edge, with the game's own move (once per placement).
+local drawn = {};          -- key -> { x, y, w, h, clock } of meeb's lists as drawn
+local count_set = {};      -- win -> 'x,y' we moved it to
+local function place_count()
+    local okw, win = pcall(U.game_window_addr, 'itemctrl');
+    if (not okw or win == nil) then return; end
+    local now, left, bottom = os.clock(), nil, nil;
+    for _, r in pairs(drawn) do
+        if (now - r[5] < 0.2) then
+            left = (left == nil) and r[1] or math.min(left, r[1]);
+            bottom = (bottom == nil) and (r[2] + r[4]) or math.max(bottom, r[2] + r[4]);
+        end
+    end
+    if (left == nil) then return; end
+    local okr, rw, rh = pcall(U.game_ref);
+    local d = imgui.GetIO().DisplaySize;
+    if (not okr or rw == nil or rw <= 0 or rh == nil or rh <= 0 or d.x <= 0 or d.y <= 0) then return; end
+    local okf, ok2, l, t = pcall(U.game_window_frame, win);
+    if (not okf or not ok2 or l == nil) then return; end
+    local tl = math.floor(left * rw / d.x);
+    local tt = math.floor((bottom + theme.px(6)) * rh / d.y);
+    if (l == tl and t == tt) then return; end
+    local okp, x, y = pcall(U.game_window_pos, win);
+    if (not okp or x == nil) then return; end
+    local nx, ny = x + (tl - l), y + (tt - t);
+    local k = nx .. ',' .. ny;
+    if (count_set[win] ~= k) then
+        pcall(U.game_window_move, win, nx, ny);
+        count_set[win] = k;
+    end
+end
+
 local function draw(id, rows, title, row, rect)
     local d = imgui.GetIO().DisplaySize;
     local key = SHOP[id] and 'shopl' or ((id == 'bank    ') and 'bankl' or 'items');
@@ -381,6 +415,7 @@ local function draw(id, rows, title, row, rect)
             pcall(settings.save, 'bar');
         end
         local ww, wh = imgui.GetWindowSize();
+        drawn[key] = { wx, wy, ww, wh, os.clock() };
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
         if (SHOP[id] and title == 'Shop') then ML.title(('%s  (%d)   %s gil'):format(title, #rows, gil()));
         else ML.title(('%s  (%d)'):format(title, #rows)); end
@@ -521,6 +556,7 @@ render_lists = function ()
             if (id == 'inventor') then inv_bad, inv_t = false, nil; end   -- closed: the next open checks again
         end
     end
+    pcall(place_count);
 end
 
 -- 0x03C: a shop's items (XiPackets GP_SERV_SHOP_LIST); a new list when its offset is 0
