@@ -2942,7 +2942,15 @@ local function present()
                 if (on) then
                     local L = S[listKeys[li]];
                     local w, h = listSize(li);
-                    if (hl) then hilite.add(L.x, L.y, w, h); end
+                    if (hl) then
+                        -- your row hidden: outline what is drawn, a row lower and a row shorter (dev 12-18)
+                        local hy, hh = L.y, h;
+                        if (li == 0 and S.hideSelf and not setup) then
+                            local rh = (S.lowfi and PL.h or P.h) * L.scale * theme.ui_scale;
+                            hy, hh = L.y + rh, h - rh;
+                        end
+                        hilite.add(L.x, hy, w, hh);
+                    end
                     if (sn) then hilite.snap.note(listKeys[li], S.group and 'party' or nil, L.x, L.y, w, h); end
                 end
             end
