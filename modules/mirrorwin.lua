@@ -44,6 +44,9 @@ local TITLE = {
     -- Search's filter lists (menus thread's split, 12-17): picks only, the search itself is the game's
     ['acoption'] = 'Search', ['scsibori'] = 'Search Filters', ['searchjo'] = 'Jobs', ['searchra'] = 'Races',
     ['searchna'] = 'Nations',
+    -- Search Results (dev's probe 12-19: 'scresult' 16,48 to 382,296, 15 rows a page of 36). A row's text read as the
+    -- other lists' (job / name columns not checked in game: /mui lists dump shows what reads)
+    ['scresult'] = 'Search Results',
     -- Synthesis > History's recipe list (XIUI+ id, not probed) and Communication > Emote List (dev's probe 12-17)
     ['cmbhlst '] = 'Synthesis History', ['emote   '] = 'Emotes',
 };
