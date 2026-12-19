@@ -552,6 +552,26 @@ render_lists = function ()
                     told[k] = true;
                     print(('[MeebUI] meeb Items: the game\'s %s list has %d rows, MeebUI found %d; the game\'s window stays.')
                         :format(id:gsub('%s+$', ''), count, title or 0));
+                    -- which of meeb's rows the game may leave out (dev 12-18: one more row than the game's in a
+                    -- wardrobe; the cause isn't known): the bag, its size, items with flags, the last item read
+                    if (id == 'bank    ' and bank_pick ~= nil and BANK[bank_pick] ~= nil) then
+                        pcall(function ()
+                            local inv = AshitaCore:GetMemoryManager():GetInventory();
+                            local c = BANK[bank_pick];
+                            local r = bag_rows(inv, c);
+                            local f = {};
+                            for _, v in ipairs(r) do
+                                local it = inv:GetContainerItem(c, v.slot);
+                                if (it ~= nil and (it.Flags or 0) ~= 0) then
+                                    f[#f + 1] = ('%s (slot %d, flags %d)'):format(item_name(v.id), v.slot, it.Flags);
+                                end
+                            end
+                            local last = r[#r];
+                            print(('[MeebUI] meeb Items: %s, size %d; with flags: %s; last: %s (slot %d)'):format(BANK_NAME[bank_pick],
+                                inv:GetContainerCountMax(c) or 0, (#f > 0) and table.concat(f, ', ') or 'none',
+                                last and item_name(last.id) or '-', last and last.slot or 0));
+                        end);
+                    end
                 end
             else
                 local okr, row = pcall(U.game_window_row, id);
