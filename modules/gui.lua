@@ -473,14 +473,17 @@ local function tab_tb_mobinfo(c)
             .. 'under it hides meanwhile). Off: on the name line, beside the name. Low-fi alliance rows always use beside.');
     end
     check(c, 'bar', 'Target##thud_actbar_target', 'actbar_target');
-    W.hover('Your target\'s action (a mob readying a skill, a player casting) as a strip just above its panel, full '
-        .. 'text size, while it acts. Nothing moves: it covers what sits there for those seconds.');
+    W.hover('Your target\'s action (a mob readying a skill, a player casting) on its own panel, after its name, with '
+        .. 'a thin fill under it. Its debuffs on that line step aside while it acts. No added height.');
     check(c, 'bar', 'Focus##thud_actbar_focus', 'actbar_focus');
-    W.hover('The focus target\'s action, the same strip on its panel.');
+    W.hover('The focus target\'s action, the same way on its panel.');
     if (c.actbar_target == true or c.actbar_focus == true) then
-        check(c, 'bar', '  Target / focus strip below the bar##thud_actbar_pbelow2', 'actbar_pop_below');
-        W.hover('Where the Target and Focus action strip shows. On: just under the target bar (and the focus panel). '
-            .. 'Off: just above it.');
+        check(c, 'bar', '  Strip over the panel instead##thud_actbar_strip', 'actbar_strip');
+        W.hover('The earlier look: a strip of its own above the target bar (and the focus panel), with who acts.');
+        if (c.actbar_strip == true) then
+            check(c, 'bar', '  Strip below the bar##thud_actbar_pbelow2', 'actbar_pop_below');
+            W.hover('On: the strip goes under the target bar and the focus panel. Off: above them.');
+        end
     end
     imgui.TextDisabled('Others\' casts fill by the spell\'s base cast time (their Fast Cast can\'t be seen).');
 end

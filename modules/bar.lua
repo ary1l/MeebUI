@@ -206,6 +206,7 @@ local default_cfg = T{
     actbar_party_below = true,  -- party list: as a small pop-up under the name (false: beside the name)
     actbar_target      = false, -- target bar: the target's action as a pop-up strip on the panel's edge
     actbar_focus       = false, -- focus panel: the focus target's action, the same way
+    actbar_strip       = false, -- target / focus: the old strip over the panel instead of the name line (dev 12-18)
     actbar_pop_below   = false, -- target / focus pop-up under the panel (false: above it)
     actbar_x = -1, actbar_y = -1, actbar_w = 260, -- its spot (-1: below the middle) and width (px, scaled)
     fold_events        = false, -- target bar: the Absorb-TP row waits while a skillchain window shows (one row)
@@ -1958,6 +1959,56 @@ end
 -- the target / focus acts: just above the panel (cfg.actbar_pop_below: under it), panel-wide, on the foreground
 -- draw list so nothing moves: action name (> its target) in the action's colour, the state at the right, a fill
 -- along its bottom. It covers what sits there for those few seconds.
+-- The action on the target / focus panel's name line, after the name (C.act / draw_bar): "Action > target" in the
+-- action's colour (target grey), the state at the right end, a thin fill in the gap under the line; fades out with
+-- acts.tail as the strip does.
+function C.act_inline(dl, e, acts, sid, x, y, w)
+    if w < theme.px(30) then return end
+    local okl, name, st = pcall(acts.label, e)
+    if not okl or name == nil then return end
+    local c = (e.state == 'stop' and acts.COL.stop) or acts.COL[e.kind] or acts.COL.ws
+    local fl, ta = 0, 1
+    if acts.tail then
+        local okt, f1, a1 = pcall(acts.tail, e, os.clock())
+        if okt then fl, ta = f1, a1 or 1 end
+    end
+    if ta <= 0.01 then return end
+    if fl == 1 then c = { 255, 255, 255 } end
+    local a8 = math.floor(255 * ta)
+    local col = theme.u32(c[1], c[2], c[3], a8)
+    local fs = imgui.GetFontSize()
+    local right = st or ''
+    local rw = (right ~= '') and text_w(right) or 0
+    local room = w - ((rw > 0) and (rw + theme.px(6)) or 0)
+    if room < theme.px(24) then right, rw, room = '', 0, w end
+    local left = fit_text(name, room)
+    theme.text_outlined(dl, x, y, col, left)
+    local tn
+    if e.tgt ~= nil and e.tgt ~= sid and left == name then
+        local A = package.loaded['modules/actbar']
+        if A and A.name_of then
+            local okn, n = pcall(A.name_of, e.tgt)
+            if okn then tn = n end
+        end
+    end
+    local used = text_w(left)
+    if tn and tn ~= '' then
+        local arrow = ' > '
+        local rest = room - used - text_w(arrow)
+        local tt = (rest > theme.px(16)) and fit_text(tn, rest) or ''
+        if tt ~= '' then
+            theme.text_outlined(dl, x + used, y, theme.u32(185, 185, 185, a8), arrow)
+            theme.text_outlined(dl, x + used + text_w(arrow), y, theme.u32(225, 225, 225, a8), tt)
+            used = used + text_w(arrow) + text_w(tt)
+        end
+    end
+    if rw > 0 then
+        local sc = (e.state == 'stop' or e.miss) and theme.u32(255, 110, 110, a8) or theme.u32(235, 235, 235, a8)
+        theme.text_outlined(dl, x + w - rw, y, sc, right)
+    end
+    local fh = math.max(2, theme.px(2))
+    theme.bar(dl, x, y + fs, w, fh, acts.frac(e, os.clock()), col)
+end
 function C.act_pop_h()
     return imgui.GetFontSize() + 2 * theme.px(3) + math.max(3, theme.px(3))
 end
@@ -2092,11 +2143,20 @@ local function draw_bar(data, win_id, pos_x, pos_y, bar_h, is_sub, force_blue, m
         local pill_w = pill and (text_w(pill) + 2 * pad) or 0
         local line_y = imgui.GetCursorPosY()
         local name_w = base + bar_width - imgui.GetCursorPosX() - (pill and (pill_w + SP) or 0)
-        local name_s = fit_text(data.display_name, name_w)
+        -- dev 12-18: the target's action goes in its own panel, on the name line after the name, pushing its inline
+        -- debuffs off while it acts (no strip, no added height); Action bars > "Strip over the target bar" for the old one
+        local act_e, act_m
+        if cfg.actbar_strip ~= true and not data.is_real_npc then act_e, act_m = C.act(data, win_id) end
+        local name_s = fit_text(data.display_name, act_e and math.floor(name_w * 0.5) or name_w)
         local nx, ny = imgui.GetCursorScreenPos()
         imgui.TextColored(data.name_color, name_s)
-        -- the mob's debuffs in the space after its name (C.db_inline; else their own row)
-        data.db_in = C.db_inline(data, dl, nx + text_w(name_s) + SP, ny, name_w - text_w(name_s) - SP)
+        if act_e then
+            data.db_in = C.db_would_inline(data)   -- (pushed off: no row of their own meanwhile either)
+            if dl then pcall(C.act_inline, dl, act_e, act_m, data.sid, nx + text_w(name_s) + SP, ny, name_w - text_w(name_s) - SP) end
+        else
+            -- the mob's debuffs in the space after its name (C.db_inline; else their own row)
+            data.db_in = C.db_inline(data, dl, nx + text_w(name_s) + SP, ny, name_w - text_w(name_s) - SP)
+        end
         if pill then
             imgui.SameLine(base + PANEL_PADDING + bar_width - pill_w + pad)
             local tx, ty = imgui.GetCursorScreenPos()
@@ -2131,7 +2191,7 @@ local function draw_bar(data, win_id, pos_x, pos_y, bar_h, is_sub, force_blue, m
         end
     end
     local act_e, act_m
-    if opened and not data.is_real_npc then act_e, act_m = C.act(data, win_id) end
+    if opened and cfg.actbar_strip == true and not data.is_real_npc then act_e, act_m = C.act(data, win_id) end
     local awx, awy, aww, awh
     if act_e then
         awx, awy = imgui.GetWindowPos()
@@ -2164,6 +2224,8 @@ function C.db_inline(data, dl, x, y, w)
     return mobdebuff.draw_inline(dl, data.sid, x, y, w, math.min(rcache.icon or 18, fs + 2), math.max(6, theme.px(8)),
         fs, data.raw_name, cfg.debuff_times ~= false)
 end
+-- the debuffs would be on the name line (C.db_inline's test, without drawing them)
+function C.db_would_inline(data) return cfg.debuff_inline ~= false and debuff_shown(data) and true or false end
 -- the mob's own debuff row is wanted (debuffs not on its name line)
 function C.db_row(data) return debuff_shown(data) and not data.db_in end
 local function draw_debuff_row(data, px, top, bar_width, win_id, hkey, force_blue)
