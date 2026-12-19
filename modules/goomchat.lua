@@ -507,13 +507,24 @@ end
 -- unload MeebUI ("packet_in: attempt to call a nil value" at login). Registered after the battle log (meebui.lua
 -- requires chatlog first), so its text_in still runs before meebChat's.
 ashita.events.register('text_in', 'goomui_goomchat_text', function (e) if (on and cfg ~= nil) then wrapped(e); end end);
+-- numpad + is kept from the game only while no game menu has the keys: in a menu it moves between the menu's lists
+-- (Items' sort Options, a moogle's bag and Inventory; dev 12-18: "using + to get to other nested menus doesn't work").
+-- Focus none, the chat line or the log: kept (it would open the log meebChat hides).
+local PLUS_FREE = { [''] = true, ['inline  '] = true, ['logwindo'] = true, ['logwin2 '] = true, ['fulllog '] = true };
+local function plus_kept()
+    local okU, U = pcall(require, 'modules/ui');
+    if (not okU or U.focus_id == nil) then return true; end
+    local okf, f = pcall(U.focus_id);
+    if (not okf or f == nil) then return true; end
+    return PLUS_FREE[f] == true;
+end
 -- numpad + / - (the game's keys for growing and shrinking its log) wake meebChat too.
 -- key_state: DirectInput's key array, one byte per DIK scan code (DIK_ADD 0x4E, DIK_SUBTRACT 0x4A)
 ashita.events.register('key_state', 'goomui_goomchat_keys', function (e)
     if (not on or cfg == nil or e.data_raw == nil) then return; end
     local k = ffi.cast('uint8_t*', e.data_raw);
     if (k[0x4E] ~= 0 or k[0x4A] ~= 0) then last_add = os.clock(); end
-    if (cfg.hide_window == true) then k[0x4E] = 0; end   -- held numpad + (repeat) kept from the game
+    if (cfg.hide_window == true and k[0x4E] ~= 0 and plus_kept()) then k[0x4E] = 0; end   -- held numpad + (repeat) kept from the game
 end);
 -- numpad + opens the game's log (and its arrow) while meebChat hides it: the press is kept from the game.
 -- key_data = DirectInput GetDeviceData, the initial press; key_state only covers the held repeat
@@ -562,7 +573,10 @@ local function paste()
     return true;
 end
 ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
-    if (e.key == 0x4E and on and cfg ~= nil and cfg.hide_window == true) then e.blocked = true; last_add = os.clock(); end
+    if (e.key == 0x4E and on and cfg ~= nil and cfg.hide_window == true) then
+        last_add = os.clock();
+        if (plus_kept()) then e.blocked = true; end
+    end
     if ((e.key == 0x1C or e.key == 0x9C) and e.down) then npc_go(); end   -- Enter / numpad Enter: the game goes on
     if (e.key == 0x2F and e.down and on) then
         local okk, ctl = pcall(function () return bit.band(ffi.load('user32').GetKeyState(0x11), 0x8000) ~= 0; end);
