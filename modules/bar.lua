@@ -2627,7 +2627,10 @@ function ab.sheol_draw(px, py, s, data, force_blue, joined)   -- joined: on the 
         -- the whole line's width at the bar's text size, then the size it is drawn at
         local need = text_w(s.type) + text_w('CJ') + 2 * pad + sep
         for i = 1, 3 do need = need + sep + text_w(ab.sheol_short[i]) + gap + text_w(s.w[i][2]) end
-        for i = 1, 8 do need = need + sep + dot + gap + text_w(s.e[i][2]) end
+        -- dev 12-19: elements with the same value share one number, their dots side by side ("combine like#")
+        local eg = ab.sheol_groups(s)
+        local dg = math.max(1, theme.px(2))
+        for _, g in ipairs(eg) do need = need + sep + #g * dot + (#g - 1) * dg + gap + text_w(g.v) end
         -- dev 12-18: the CJ pill was cut off on a narrow bar (gaps kept full size, floor 70 %). Gaps shrink with
         -- the text now, down to 55 %, and the pill never sits on the last value (placed after it if needed).
         local m = (need > bw) and math.max(0.55, bw / need) or 1
@@ -2635,6 +2638,7 @@ function ab.sheol_draw(px, py, s, data, force_blue, joined)   -- joined: on the 
         if fp then
             fs, dot = imgui.GetFontSize(), math.floor(dot * m + 0.5)
             gap, sep, pad = math.max(1, math.floor(gap * m + 0.5)), math.max(3, math.floor(sep * m + 0.5)), math.max(2, math.floor(pad * m + 0.5))
+            dg = math.max(1, math.floor(dg * m + 0.5))
         end
         imgui.SetCursorPosX(base)
         imgui.SetCursorPosY(imgui.GetCursorPosY() + TOP_PADDING)
@@ -2646,18 +2650,19 @@ function ab.sheol_draw(px, py, s, data, force_blue, joined)   -- joined: on the 
             imgui.SameLine(0, gap)
             imgui.TextColored(w[3], w[2])
         end
-        for i = 1, 8 do
-            local e = s.e[i]
-            imgui.SameLine(0, sep)
-            local dx, dy = imgui.GetCursorScreenPos()
-            if dl then
-                local y1 = dy + math.floor((fs - dot) / 2)
-                theme.frect(dl, dx, y1, dx + dot, y1 + dot, imgui.GetColorU32(mark.elem_f4[e[4]] or mark.white), dot / 2)
+        for _, g in ipairs(eg) do
+            for k, e in ipairs(g) do
+                imgui.SameLine(0, (k == 1) and sep or dg)
+                local dx, dy = imgui.GetCursorScreenPos()
+                if dl then
+                    local y1 = dy + math.floor((fs - dot) / 2)
+                    theme.frect(dl, dx, y1, dx + dot, y1 + dot, imgui.GetColorU32(mark.elem_f4[e[4]] or mark.white), dot / 2)
+                end
+                imgui.Dummy({ dot, fs })
+                if imgui.IsItemHovered() then imgui.SetTooltip(tostring(e[4] or e[1]) .. ' ' .. tostring(e[2])) end
             end
-            imgui.Dummy({ dot, fs })
-            if imgui.IsItemHovered() then imgui.SetTooltip(tostring(e[4] or e[1])) end
             imgui.SameLine(0, gap)
-            imgui.TextColored(e[3], e[2])
+            imgui.TextColored(g.c, g.v)
         end
         local pill_w = imgui.CalcTextSize('CJ') + 2 * pad
         imgui.SameLine(0, sep + pad)
@@ -2678,6 +2683,19 @@ function ab.sheol_draw(px, py, s, data, force_blue, joined)   -- joined: on the 
     end
     imgui.End()
     return win_h
+end
+-- the eight elements grouped by value, in the order each value first shows; kept on the row's table (one per mob)
+function ab.sheol_groups(s)
+    if s.eg then return s.eg end
+    local out, at = {}, {}
+    for i = 1, 8 do
+        local e = s.e[i]
+        local g = at[e[2]]
+        if g == nil then g = { v = e[2], c = e[3] }; at[e[2]] = g; out[#out + 1] = g end
+        g[#g + 1] = e
+    end
+    s.eg = out
+    return out
 end
 ab.cj_on, ab.cj_off, ab.cj_off_f4 = theme.u32(90, 210, 100), theme.u32(235, 90, 90), {0.92, 0.35, 0.35, 1.0}
 
