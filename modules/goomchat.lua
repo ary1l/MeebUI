@@ -487,7 +487,20 @@ local KIND = { [0x00] = { 'say', 'Say' }, [0x01] = { 'shout', 'Shout' }, [0x04] 
     [0x05] = { 'ls1', 'Linkshell' }, [0x08] = { 'emote', 'Emote' }, [0x18] = { 'ls1', 'Linkshell' },
     [0x1A] = { 'shout', 'Yell' }, [0x1B] = { 'ls2', 'Linkshell 2' }, [0x21] = { 'unity', 'Unity' },
     [0x22] = { 'system', 'Assist (J)' }, [0x23] = { 'system', 'Assist (E)' } };
+KIND[-1] = { 'tell', 'Tell' };   -- (Tell picked in the game's Chat menu; a tell line is its own packet, not 0x00B5)
 local def_kind, last_slash = nil, 0;
+-- The game's Chat menu (Commands > Chat, window 'chatctrl', dev's dump 12-19: 7 rows, cursor 1 = the top) sets the
+-- default mode: Say, Tell, Party, Linkshell, Linkshell 2, Unity, Shout, top to bottom (dev's shot 12-19). Read on Enter.
+local CHAT_ROW = { 0x00, -1, 0x04, 0x05, 0x1B, 0x21, 0x01 };
+local function chat_menu_pick()
+    local okU, U = pcall(require, 'modules/ui');
+    if (not okU or U.focus_id == nil) then return; end
+    local okf, f = pcall(U.focus_id);
+    if (not okf or f ~= 'chatctrl') then return; end
+    local okc, row = pcall(U.game_window_cursor, 'chatctrl');
+    local k = okc and CHAT_ROW[tonumber(row) or 0] or nil;
+    if (k ~= nil) then def_kind = k; end
+end
 local function chat_out(e)
     if (e.id == 0x005B) then npc_go(e); return; end
     if (e.id ~= 0x00B5 or e.injected or e.size < 0x06) then return; end
@@ -577,7 +590,10 @@ ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
         last_add = os.clock();
         if (plus_kept()) then e.blocked = true; end
     end
-    if ((e.key == 0x1C or e.key == 0x9C) and e.down) then npc_go(); end   -- Enter / numpad Enter: the game goes on
+    if ((e.key == 0x1C or e.key == 0x9C) and e.down) then
+        npc_go();   -- Enter / numpad Enter: the game goes on
+        pcall(chat_menu_pick);   -- a mode picked in the game's Chat menu
+    end
     if (e.key == 0x2F and e.down and on) then
         local okk, ctl = pcall(function () return bit.band(ffi.load('user32').GetKeyState(0x11), 0x8000) ~= 0; end);
         if (okk and ctl) then
@@ -1534,14 +1550,9 @@ local function input_bar(cm, fs)
     local label = (ch ~= nil) and CH[ch].name or nil;
     local guess = false;
     if (cmd == nil and def_kind ~= nil) then ch, label = KIND[def_kind][1], KIND[def_kind][2]; end
-    -- not learnt yet this session: last login's mode with a "?", else a grey "Chat ?" (the mode shows after one
-    -- plain line is sent)
-    if (cmd == nil and def_kind == nil) then
-        local lk = tonumber(cfg.last_kind);
-        if (lk ~= nil and KIND[lk] ~= nil) then ch, label = KIND[lk][1], KIND[lk][2] .. ' ?';
-        else ch, label = 'say', 'Chat ?'; end
-        guess = true;
-    end
+    -- nothing picked or sent yet this session: Say, the game's mode at every login (dev 12-19: "logout and back in
+    -- would give you /s back"); the Chat menu's pick or a plain line sent changes it
+    if (cmd == nil and def_kind == nil) then ch, label = 'say', 'Say'; end
     local base = u32(CH[ch or 'say'].text);
     local p, plain = pieces(s, base);
     if (plain == '' and raw ~= '') then p = pieces(at_parse(cm, raw), base); end   -- display buffer gave no text
