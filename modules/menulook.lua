@@ -116,7 +116,7 @@ local BY_NAME = {
     ['Status'] = 'master_level', ['Equipment'] = 'gear_swap', ['Magic'] = 'magic_burst', ['Items'] = 'clean_bags',
     ['Abilities'] = 'skillchain', ['Party'] = 'invite_6', ['Trade'] = 'auto_trade', ['Linkshell'] = 'send_all',
     ['Missions'] = 'omen_mission', ['Bazaar'] = 'bazaar_shop', ['Macros'] = 'macro_mirror',
-    ['Help Desk'] = 'survival_guide', ['Communication'] = 'accept_invite', ['Shut Down'] = 'stop_pause',
+    ['Help Desk'] = 'survival_guide', ['Communication'] = 'accept_invite', ['Chat'] = 'accept_invite', ['Shut Down'] = 'stop_pause',
     ['Attack'] = 'engage_all', ['Disengage'] = 'disengage', ['Trust'] = 'trust_squad', ['Check'] = 'check_target',
     ['Switch Target'] = 'cycle_target', ['Mount'] = 'mount_all', ['Mog House'] = 'reload_ui', ['Treasure'] = 'auto_loot',
     -- the main menu's other rows (dev 12-16: "fill in missing icons"), nearest picture in the same pack

@@ -673,8 +673,35 @@ local function native_row(name, row, n)
         print(('meeb %s: %s. Use the game\'s menu for now and tell the dev.'):format(name, why));
     end
 end
+-- The game's Chat row (dev 12-19: meeb Commands had none). Found by its help line in the game's command menu
+-- (playermo button +0x40 "Open input window. Press right directional button to change chat modes.", dumps 12-19), so
+-- meeb shows Chat only where the game's menu has it. Its button number (+0x3A) is what game_pick takes.
+local rd32m, rd16m, rd8m = ashita.memory.read_uint32, ashita.memory.read_uint16, ashita.memory.read_uint8;
+local function chat_button()
+    local win = U.game_window_addr('playermo');
+    if (win == nil) then return nil; end
+    local node, seen = rd32m(win + 0x14), 0;
+    while (node ~= nil and node >= 0x10000 and node < 0xFFFF0000 and seen < 64) do
+        seen = seen + 1;
+        local ob = rd32m(node + 0x10);
+        if (rd8m(node + 0x14) == 0 and ob ~= nil and ob >= 0x10000 and ob < 0xFFFF0000 and rd16m(ob) == 1) then
+            local hp = rd32m(ob + 0x40);
+            if (hp ~= nil and hp >= 0x10000 and hp < 0xFFFF0000) then
+                local okh, h = pcall(ashita.memory.read_string, hp, 17);
+                if (okh and h == 'Open input window') then return rd16m(ob + 0x3A); end
+            end
+        end
+        local nxt = rd32m(node);
+        if (nxt == node) then break; end
+        node = nxt;
+    end
+    return nil;
+end
 local function entries()
     local t = {};
+    -- Chat first, as the game's menu (dev 12-19 shot: Chat, Magic, Abilities, ...): Enter opens the game's input line;
+    -- Right hands the game's menu the keys on its Chat row, so Right again there opens its chat modes
+    if (chat_button() ~= nil) then t[#t + 1] = { 'Chat', 'chat' }; end
     local function equip()
         t[#t + 1] = { 'Equipment', function ()
             local ok, ew = pcall(require, 'modules/equipwin');
@@ -758,10 +785,25 @@ local function handoff(act)
         .. 'the game\'s menu and tell the dev.'):format(row, tostring(cur), tostring(n), (okf and f ~= '') and f or 'none'));
     return true;
 end
+-- Chat: ok = open the game's input line (its Chat row pressed); else only its cursor moved to Chat and the keys left
+-- to the game's menu (hand.keep) until they leave it and come back, or its cursor leaves the Chat row.
+local function chat_hand(ok)
+    local b = chat_button();
+    if (b == nil or snap.all) then return; end
+    if (not U.game_pick('playermo', b, true, 'move')) then
+        print('[meebui] meeb Commands: the game\'s command menu did not take the Chat row. Use /mui cmd off for the game\'s menu and tell the dev.');
+        return;
+    end
+    if (ok) then pcall(U.game_pick, 'playermo', b, true, 'ok'); end
+    hand.on, hand.t, hand.keep, hand.left, hand.btn = true, os.clock(), not ok, false, b;
+    cat = nil;
+    pcall(MK.release, 'cmd');
+end
 function M.handed() return hand.on; end
 
 -- an entry picked (click, Enter, pad confirm): its function, or its list opened / closed
 local function pick(act)
+    if (act == 'chat') then chat_hand(true); return; end
     if (HAND[act] ~= nil and handoff(act)) then return; end
     if (type(act) == 'function') then act();
     else cat = (cat == act) and nil or act; filter[1] = ''; view.key = nil; end
@@ -833,7 +875,9 @@ local function keys(ents)
             -- as the game's menu (dev 12-16): Right on an entry with a list (Magic, Abilities, ...) opens it and
             -- goes in; on one that only acts (Attack, Check, ...) it does nothing
             local e = (kb.col == 'left') and ents[kb.row] or nil;
-            if (e ~= nil and HAND[e[2]] ~= nil and not snap.all and handoff(e[2])) then
+            if (e ~= nil and e[2] == 'chat') then
+                chat_hand(false);
+            elseif (e ~= nil and HAND[e[2]] ~= nil and not snap.all and handoff(e[2])) then
                 -- (the game's own Magic / Abilities menu has it now)
             elseif (e ~= nil and type(e[2]) ~= 'function' and not snap.all) then
                 if (cat ~= e[2]) then cat = e[2]; filter[1] = ''; view.key = nil; end
@@ -1058,8 +1102,14 @@ function M.render()
     -- handed to the game's own Magic / Abilities menu: stand aside until its command menu has the keys again
     if (hand.on) then
         local okf, f = pcall(U.focus_id);
-        if (okf and f == 'playermo' and os.clock() - hand.t > 0.3) then
-            hand.on = false;
+        if (okf and f ~= 'playermo') then hand.left = true; end
+        local back = okf and f == 'playermo' and os.clock() - hand.t > 0.3;
+        if (back and hand.keep and not hand.left) then
+            -- Right on Chat: the game's menu keeps the keys while its cursor stays on Chat
+            back = U.game_window_cursor('playermo') ~= hand.btn;
+        end
+        if (back) then
+            hand.on, hand.keep = false, false;
             kb.col = 'left';
         else
             pcall(U.game_windows_vis, HIDE, 1);
