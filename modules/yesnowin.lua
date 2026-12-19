@@ -174,6 +174,23 @@ function M.set_cfg(t) cfg = t; end
 
 function M.command(arg)
     if (cfg == nil) then return nil; end
+    if (arg == 'probe') then   -- why an open yes/no stays the game's (dev 12-18: the raise question 'resynus' did)
+        print(('meeb Yes/No: %s.'):format(cfg.yesno_replace and 'on' or 'off'));
+        for _, id in ipairs(IDS) do
+            local win = U.game_window_addr(id);
+            if (win ~= nil) then
+                local ctl = rd32(win + 0x0C);
+                local ok = ctl ~= nil and ctl >= 0x10000;
+                local key = ok and (ashita.memory.read_string(ctl + 0x20, 16) or '') or '';
+                local okq, text = pcall(question, id);
+                print(('  %s win %08X ctl %08X ctl+8 %s key "%s" cb %08X text %08X -> %s'):format(id, win, ctl or 0,
+                    ok and ((rd32(ctl + 0x08) == win) and 'ok' or ('%08X'):format(rd32(ctl + 0x08))) or '-',
+                    key:gsub('%z', '.'), ok and rd32(ctl + 0x14) or 0, ok and rd32(ctl + 0x1C) or 0,
+                    (okq and text ~= nil) and ('"' .. tostring(text):sub(1, 40) .. '"') or 'not read'));
+            end
+        end
+        return nil;
+    end
     if (arg == 'reset') then
         cfg.yesno_x, cfg.yesno_y = nil, nil;
         pcall(snap.detach, 'yesno');
