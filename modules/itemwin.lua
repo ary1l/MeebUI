@@ -35,8 +35,10 @@ local snap  = require('modules/snap');
 
 local M = {};
 
--- 3: Temporary Items (Limbus, Abyssea... dev 12-18), right after Inventory
-local BAGS = { 0, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 };
+-- Temporary Items (bag 3: Limbus, Abyssea...) are no list of their own: the game's Items list shows them first, in
+-- orange, then Inventory's (dev's screenshot 12-18). rows_for joins the two when the counts add up.
+local BAGS = { 0, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 };
+local TEMP_COL = { 1.0, 0.62, 0.25, 1 };
 local BAG_NAME = { [0] = 'Inventory', [3] = 'Temporary Items', [5] = 'Mog Satchel', [6] = 'Mog Sack', [7] = 'Mog Case', [8] = 'Wardrobe',
     [10] = 'Wardrobe 2', [11] = 'Wardrobe 3', [12] = 'Wardrobe 4', [13] = 'Wardrobe 5', [14] = 'Wardrobe 6',
     [15] = 'Wardrobe 7', [16] = 'Wardrobe 8' };
@@ -85,9 +87,12 @@ end
 local function bag_rows(inv, b)
     local rows = {};
     local max = inv:GetContainerCountMax(b) or 0;
+    if (b == 3 and max < 80) then max = 80; end   -- (Temporary Items: its size may not be set; Ashita keeps 81 slots a bag)
     for i = 1, max do
         local it = inv:GetContainerItem(b, i);
-        if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then rows[#rows + 1] = { id = it.Id, n = it.Count or 1, slot = i }; end
+        if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
+            rows[#rows + 1] = { id = it.Id, n = it.Count or 1, slot = i, bag = b, tmp = (b == 3) or nil };
+        end
     end
     return rows;
 end
@@ -155,7 +160,16 @@ local function rows_for(id, count)
     local inv = AshitaCore:GetMemoryManager():GetInventory();
     if (inv == nil) then return nil, 0; end
     local first, rows, title, bag = nil, nil, nil, nil;
-    for _, b in ipairs(BAGS) do
+    -- Temporary Items first, then Inventory (the game's Items list)
+    local tmp = bag_rows(inv, 3);
+    if (#tmp > 0) then
+        local r0 = bag_rows(inv, 0);
+        if (#tmp + #r0 == count) then
+            rows, title, bag = tmp, BAG_NAME[0], 0;
+            for _, v in ipairs(r0) do rows[#rows + 1] = v; end
+        end
+    end
+    for _, b in ipairs(rows == nil and BAGS or {}) do
         local r = bag_rows(inv, b);
         if (first == nil) then first = #r; end
         if (#r == count) then rows, title, bag = r, BAG_NAME[b], b; break; end
@@ -223,17 +237,28 @@ local ORDERS = {
 };
 local use_order = 1;
 local function ordered_rows(rows, row)
+    -- Temporary Items stay on top in their own order; only Inventory's part is sorted
+    local tmp, rest = {}, {};
+    for _, v in ipairs(rows) do if (v.tmp) then tmp[#tmp + 1] = v; else rest[#rest + 1] = v; end end
+    local function by(n)
+        local r = ORDERS[n](rest);
+        if (#tmp == 0) then return r; end
+        local o = {};
+        for _, v in ipairs(tmp) do o[#o + 1] = v; end
+        for _, v in ipairs(r) do o[#o + 1] = v; end
+        return o;
+    end
     local okv, sel = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId(); end);
     local okf, f = pcall(U.focus_id);
     if (okf and f ~= '' and f ~= 'inventor') then okv = false; end   -- another list's item (inv_matches)
     if (okv and sel ~= nil and sel ~= 0 and sel ~= 65535 and row ~= nil) then
         for i = 0, #ORDERS - 1 do
             local n = (use_order - 1 + i) % #ORDERS + 1;
-            local r = ORDERS[n](rows);
+            local r = by(n);
             if (r[row] ~= nil and r[row].id == sel) then use_order = n; return r; end
         end
     end
-    return ORDERS[use_order](rows);
+    return by(use_order);
 end
 -- the first rows in resource id order, for the chat line when no order matches
 local function rid_preview(rows)
@@ -361,7 +386,9 @@ local function draw(id, rows, title, row, rect)
             ML.sel_push();
             ML.lit(on, false, w);
             local iw = ML.icon(nil, res);
+            if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL); end   -- Temporary Items in orange, as the game
             local picked = imgui.Selectable(nm .. '##gitem_' .. n, on, 0, { w - theme.px(60) - iw, 0 });
+            if (e.tmp) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (picked and not snap.all and not SHOP[id]) then
                 pcall(U.game_pick, id, n);
@@ -370,7 +397,7 @@ local function draw(id, rows, title, row, rect)
             if (not SHOP[id] and id ~= 'bank    ' and res ~= nil) then
                 local cm = package.loaded['modules/cmdmenu'];
                 if (cm ~= nil and cm.item_menu ~= nil) then
-                    local bg = (id == 'inventor' or not SHOP[id]) and cache.bag or nil;
+                    local bg = (id == 'inventor' or not SHOP[id]) and (e.bag or cache.bag) or nil;
                     local it = (bg ~= nil and e.slot ~= nil) and AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(bg, e.slot) or nil;
                     pcall(cm.item_menu, { name = nm, n = e.n, res = res, bag = (it ~= nil and it.Id == e.id) and bg or nil,
                         slot = e.slot, count = e.n, flags = it and it.Flags or 0, id = e.id, where = 'items' }, 'it' .. n);
