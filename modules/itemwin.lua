@@ -52,6 +52,21 @@ local BANK_NAME = { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog 
     'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6', 'Mog Wardrobe 7',
     'Mog Wardrobe 8' };
 local bank_pick = nil;
+local desc_h = {};   -- [list key] = { h = the description room's height, at = last drawn }
+-- typed /wardrobe, /wardrobe2 .. /wardrobe8 open a wardrobe's list with no storage list to read the pick from (dev
+-- 12-19: /wardrobe2 showed the Mog Case picked earlier). The bag row (BANK) is taken from the command; a pick is
+-- dropped once the list closes, so an old one never names the next list.
+local BANK_OUT = { ['bank    '] = true };
+local bank_out = {};
+local bank_seen = false;   -- the bag list was open last frame
+ashita.events.register('command', 'meebui_items_wardrobe', function (e)
+    local c = (e.command or ''):lower():match('^%s*(/%S+)');
+    local n = c and c:match('^/wardrobe(%d?)$');
+    if (n ~= nil) then
+        n = (n == '') and 1 or tonumber(n);
+        if (n ~= nil and n >= 1 and n <= 8) then bank_pick = 6 + n; end   -- BANK rows 7 .. 14: Wardrobe .. Wardrobe 8
+    end
+end);
 local TRADE_WINS, trade_out = { ['trade   '] = true, ['handover'] = true }, {};   -- trading: the selected item is stale
 -- items that can't be moved, by the item's Flags (as MeebSwap gcmove.lua): worn, a worn linkshell, in your bazaar
 local STUCK = { [5] = 'worn', [19] = 'worn', [25] = 'bazaar' };
@@ -516,6 +531,9 @@ local function draw(id, rows, title, row, rect)
         imgui.EndChild();
         local bw = package.loaded['modules/bagwin'];
         if (bw ~= nil and bw.drop_popup ~= nil) then pcall(bw.drop_popup, 'items'); end
+        -- the description's room: at least the name and 5 lines, and never shorter than the tallest one shown since
+        -- the list opened, so the window doesn't jump up and down from item to item (dev 12-19)
+        local dy0 = imgui.GetCursorPosY();
         if (lit ~= nil) then
             local okd, ew = pcall(require, 'modules/equipwin');
             local t = (okd and type(ew.desc) == 'function') and ew.desc(lit) or '';
@@ -527,6 +545,14 @@ local function draw(id, rows, title, row, rect)
             if (t ~= '') then imgui.Text(t); end
             imgui.PopTextWrapPos();
         end
+        local now = os.clock();
+        local dh = desc_h[key];
+        if (dh == nil or now - dh.at > 1) then dh = { h = imgui.GetTextLineHeightWithSpacing() * 6 }; desc_h[key] = dh; end
+        dh.at = now;
+        local used = imgui.GetCursorPosY() - dy0;
+        if (used > dh.h) then dh.h = used; end
+        local pad = dh.h - used - imgui.GetStyle().ItemSpacing.y;
+        if (pad > 0) then imgui.Dummy({ 1, pad }); end
     end
     imgui.End();
     theme.font_pop(fp);
@@ -569,6 +595,10 @@ function M.render()
 end
 
 render_lists = function ()
+    local okbo, nbo = pcall(U.game_windows, BANK_OUT, bank_out, false, true);
+    -- the bag list just closed: its pick goes (a /wardrobeN typed while it was closed is kept until its list opens)
+    if (okbo and nbo == 0 and bank_seen) then bank_pick = nil; end
+    if (okbo) then bank_seen = (nbo > 0); end
     -- the Equipment menu opens the item list too (modules/equipwin.lua hides it): not ours then
     local oke, ne = pcall(U.game_windows, EQUIP, out, false, true);
     local equip = oke and ne > 0;
