@@ -1985,26 +1985,39 @@ function C.act_pop(e, acts, sid, wx, wy, ww, wh, y_at)
     local y = y_at or ((cfg.actbar_pop_below == true) and (wy + wh + gap) or (wy - gap - h))
     theme.plate(fdl, wx, y, wx + ww, y + h, C.PANEL_BG, 'bar', ta)
     theme.bar(fdl, wx + pad, y + vp + fs + theme.px(3), ww - 2 * pad, fh, acts.frac(e, os.clock()), col)
-    local tn
-    if e.tgt ~= nil and e.tgt ~= sid then
-        local A = package.loaded['modules/actbar']
-        if A and A.name_of then
+    local tn, an
+    local A = package.loaded['modules/actbar']
+    if A and A.name_of then
+        if e.tgt ~= nil and e.tgt ~= sid then
             local okn, n = pcall(A.name_of, e.tgt)
             if okn then tn = n end
         end
+        -- dev 12-18: who is acting too ("Temenos Cryptonberry: Words of Bane > Shaymin"), since more than one mob
+        -- can be at it; cut before the action's name is
+        local oka, n = pcall(A.name_of, sid)
+        if oka then an = n end
     end
     local right = st or ''
     local rw = (right ~= '') and text_w(right) or 0
     local room = ww - 2 * pad - rw - ((rw > 0) and theme.px(12) or 0)
+    local x0 = wx + pad
+    if an and an ~= '' then
+        local ap = fit_text(an, math.floor(math.min(room - text_w(name) - text_w(': '), room * 0.5)))
+        if ap ~= '' then
+            ap = ap .. ': '
+            theme.text_outlined(fdl, x0, y + vp, theme.u32(235, 235, 235, math.floor(255 * ta)), ap)
+            x0, room = x0 + text_w(ap), room - text_w(ap)
+        end
+    end
     local left = fit_text(name, room)
-    theme.text_outlined(fdl, wx + pad, y + vp, col, left)
+    theme.text_outlined(fdl, x0, y + vp, col, left)
     if tn and tn ~= '' and left == name then
         local arrow = '  >  '
         local rest = room - text_w(left) - text_w(arrow)
         local tt = (rest > 0) and fit_text(tn, rest) or ''
         if tt ~= '' then
             local dim = theme.u32(185, 185, 185, math.floor(255 * ta))
-            local ax = wx + pad + text_w(left)
+            local ax = x0 + text_w(left)
             theme.text_outlined(fdl, ax, y + vp, dim, arrow)
             theme.text_outlined(fdl, ax + text_w(arrow), y + vp, theme.u32(225, 225, 225, math.floor(255 * ta)), tt)
         end
