@@ -1982,7 +1982,15 @@ local function settleTexts()
     end
 end
 
+-- crash marker names for each part of a tick (report 35, 12-18: an unload during the tick, part unknown)
+K.cr = { read = {}, lay = {} };   -- (in K: the file is at Lua's 200-locals limit)
+for i = 0, 17 do
+    K.cr.read[i] = ('party list: member %d read'):format(i);
+    K.cr.lay[i] = ('party list: member %d layout'):format(i);
+end
+
 local function fullTick(party, c)
+    crumb.step('party list: icon trim');
     settleTexts();
     F.nR, F.nI, F.nHit, F.nO, F.nBuf = 0, 0, 0, 0, 0;
     F.budget, F.iconBudget = K.fontBudget, K.iconBudget;
@@ -1993,6 +2001,7 @@ local function fullTick(party, c)
         local now = ashita.time.get_tick64();
         if (now >= F.selfNext) then -- GetBuffs() builds a new table: cap rate
             F.selfNext = now + (S.lowfi and 1000 or 250);
+            crumb.step('party list: own buffs');
             updateSelfBuffs();
         end
     end
@@ -2019,6 +2028,7 @@ local function fullTick(party, c)
                 if (setup) then
                     d = fakes[idx];
                 else
+                    crumb.step(K.cr.read[idx]);
                     readMember(party, idx, c.myZone, entity);
                     d = D;
                     if (idx == 0) then d.buffs = selfShown; elseif (idx < 6) then d.buffs = shownBuffs[d.sid]; end
@@ -2027,6 +2037,7 @@ local function fullTick(party, c)
                 local sel = d.tidx ~= 0 and d.tidx == c.tMain;
                 local sub = (c.stIdx == idx) or (d.tidx ~= 0 and d.tidx == c.tSub);
                 local R = getRow(idx);
+                crumb.step(K.cr.lay[idx]);
                 if (S.lowfi) then
                     if (li == 0) then layPartyLo(R, d, L.x, L.y + ty + n * PL.h * s, s, sel, sub, c);
                     else layAllyLo(R, d, L.x, L.y + ty + n * AL.h * s, s, sel, sub, c); end
@@ -2049,8 +2060,10 @@ local function fullTick(party, c)
                 rw, rh = (li == 0) and pW() or aW(), (li == 0) and P.h or A.h;
             end
             local rows = S.fixedRows and 6 or n; -- Fixed size: the panel keeps 6 rows' height
+            crumb.step('party list: panel plate');
             plateFill(pi, L.x - 4 * s, L.y - 3 * s, (rw + 8) * s, rows * rh * s + ty + 4 * s);
         end
+        crumb.step('party list: title');
         RB.title(li, L, s, S.titles and n > 0);
     end
 end
@@ -2204,6 +2217,7 @@ local function tick()
     crumb.step('party list: update (party / target reads)');
     ctx.myZone = party:GetMemberZone(0);
     ctx.tMain, ctx.tSub, ctx.stIdx = getTargets();
+    crumb.step('party list: update (alliance leaders)');
     ctx.l1 = party:GetAlliancePartyLeaderServerId1();
     ctx.l2 = party:GetAlliancePartyLeaderServerId2();
     ctx.l3 = party:GetAlliancePartyLeaderServerId3();
