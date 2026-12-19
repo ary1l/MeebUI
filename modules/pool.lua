@@ -128,8 +128,19 @@ end
 ------------------------------------------------------------
 -- lot / pass (outgoing)
 ------------------------------------------------------------
+-- One at a time, 0.3 s apart: Lot all / Pass all sent every slot's packet in one frame and none took (dev 12-18);
+-- the game's own menu acts on one item at a time.
+local outq, outbusy = {}, false;
+local function send_next()
+    local j = table.remove(outq, 1);
+    if (j == nil) then outbusy = false; return; end
+    AshitaCore:GetPacketManager():AddOutgoingPacket(j[1], { j[1], 0x04, 0x00, 0x00, j[2], 0x00, 0x00, 0x00 });
+    (function () send_next(); end):once(0.3);
+end
 local function send(id, slot)
-    AshitaCore:GetPacketManager():AddOutgoingPacket(id, { id, 0x04, 0x00, 0x00, slot, 0x00, 0x00, 0x00 });
+    for _, j in ipairs(outq) do if (j[1] == id and j[2] == slot) then return; end end   -- (already queued)
+    outq[#outq + 1] = { id, slot };
+    if (not outbusy) then outbusy = true; send_next(); end
 end
 local function lot(slot)  if (not fake()) then send(0x41, slot); end end
 local function pass(slot) if (not fake()) then send(0x42, slot); end end

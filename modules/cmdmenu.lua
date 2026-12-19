@@ -706,6 +706,15 @@ local function entries()
     t[#t + 1] = { 'Items', 'item' };
     equip();
     if (pc_target()) then t[#t + 1] = { 'Trade', trade }; end
+    -- Treasure above Check, as the game's own menu shows it while the pool holds something (dev 12-18). Its row in
+    -- the game's menu: the last, or the one before Check (as engaged); not checked in game out of combat
+    if (pool_any()) then
+        t[#t + 1] = { 'Treasure', function ()
+            local _, have = U.game_window_cursor('playermo');
+            have = tonumber(have) or 0;
+            native_row('Treasure', has_target() and (have - 1) or have, have)();
+        end };
+    end
     if (has_target()) then t[#t + 1] = { 'Check', function () send('/check <t>'); end }; end
     return t;
 end
