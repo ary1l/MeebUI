@@ -297,6 +297,63 @@ function M.restore() for id in pairs(hidden) do give_back(id); end end
 
 function M.set_cfg(t) cfg = t; end
 
+-- Where a list's row texts live when its buttons carry none (link12 / scresult, dump 12-19: +40 / +44 empty, the rows
+-- drawn as columns): printable runs of 4+ characters inside the window's class instance (win +0x0C) and the window
+-- itself, and inside the blocks their pointer fields point at, one level down. Written under the window in the dump.
+local ffi = require('ffi');
+pcall(ffi.cdef, [[
+typedef struct { uint32_t BaseAddress, AllocationBase, AllocationProtect, RegionSize, State, Protect, Type; } MEEB_MBI;
+size_t __stdcall VirtualQuery(uint32_t lpAddress, MEEB_MBI* lpBuffer, size_t dwLength);
+]]);
+local mbi = nil;
+-- p .. p + len committed and readable (a stray number that looks like a pointer would crash the read)
+local function can_read(p, len)
+    if (not ptr_ok(p)) then return false; end
+    local ok, r = pcall(function ()
+        mbi = mbi or ffi.new('MEEB_MBI');
+        if (ffi.C.VirtualQuery(p, mbi, ffi.sizeof('MEEB_MBI')) == 0) then return false; end
+        local pr = mbi.Protect;
+        if (mbi.State ~= 0x1000 or pr == 0x01 or bit.band(pr, 0x100) ~= 0) then return false; end
+        return p + len <= mbi.BaseAddress + mbi.RegionSize;
+    end);
+    return ok and r == true;
+end
+local function runs(p, len, tag, out, cap)
+    if (not can_read(p, len)) then return; end
+    local i, start = 0, nil;
+    while (i <= len) do
+        local c = (i < len) and rd8(p + i) or 0;
+        local pr = c ~= nil and c >= 0x20 and c < 0x7F;
+        if (pr and start == nil) then start = i;
+        elseif (not pr and start ~= nil) then
+            if (i - start >= 4 and #out < cap) then
+                local t = {};
+                for k = start, math.min(i, start + 48) - 1 do t[#t + 1] = string.char(rd8(p + k)); end
+                out[#out + 1] = ('    %s+0x%X "%s"'):format(tag, start, table.concat(t));
+            end
+            start = nil;
+        end
+        i = i + 1;
+    end
+end
+local function deep(win, out)
+    local cap = #out + 300;
+    local bases = { { 'win', win, 0x200 } };
+    local cls = rd32(win + 0x0C);
+    if (ptr_ok(cls)) then bases[#bases + 1] = { 'cls', cls, 0x800 }; end
+    for _, b in ipairs(bases) do
+        if (not can_read(b[2], b[3])) then goto next; end
+        runs(b[2], b[3], b[1], out, cap);
+        for o = 0, b[3] - 4, 4 do
+            local q = rd32(b[2] + o);
+            if (q ~= win and q ~= cls and can_read(q, 0x400)) then
+                runs(q, 0x400, ('%s[0x%X]'):format(b[1], o), out, cap);
+            end
+        end
+        ::next::
+    end
+end
+
 -- Every open game window's buttons, texts and list state to <addon>\listrows.txt.
 local function dump()
     local all, lines = {}, {};
@@ -327,6 +384,12 @@ local function dump()
                 local nxt = rd32(node);
                 if (nxt == node) then break; end
                 node = nxt;
+            end
+            -- a list whose rows read no text: where its texts are (see deep)
+            local okr, rows = pcall(read, id);
+            if (okl and page ~= nil and page > 0 and page < 64 and okr and rows ~= nil and #rows == 0) then
+                lines[#lines + 1] = '  texts near it:';
+                pcall(deep, win, lines);
             end
         end
     end
