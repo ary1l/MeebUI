@@ -370,7 +370,7 @@ local function stats(pl)
     local okg, gil = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(0, 0).Count; end);
     if (okg and tonumber(gil) ~= nil) then
         local g = tostring(math.floor(tonumber(gil))):reverse():gsub('(%d%d%d)', '%1,'):reverse():gsub('^,', '');
-        rows[#rows + 1] = { 'Gil', g };
+        rows[#rows + 1] = { 'Gil', g, { 1.0, 0.82, 0.3, 1 } };   -- gold (dev 12-19)
     end
     local w1 = U.stat_grid('##meq_core', nil, rows, 2, imgui.CalcTextSize('Defense'));
     rows = {};
