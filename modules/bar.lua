@@ -1958,7 +1958,10 @@ end
 -- the target / focus acts: just above the panel (cfg.actbar_pop_below: under it), panel-wide, on the foreground
 -- draw list so nothing moves: action name (> its target) in the action's colour, the state at the right, a fill
 -- along its bottom. It covers what sits there for those few seconds.
-function C.act_pop(e, acts, sid, wx, wy, ww, wh)
+function C.act_pop_h()
+    return imgui.GetFontSize() + 2 * theme.px(3) + math.max(3, theme.px(3))
+end
+function C.act_pop(e, acts, sid, wx, wy, ww, wh, y_at)
     local okl, name, st = pcall(acts.label, e)
     if not okl or name == nil then return end
     local fdl = imgui.GetForegroundDrawList()
@@ -1979,7 +1982,7 @@ function C.act_pop(e, acts, sid, wx, wy, ww, wh)
     -- and a thin fill bar inset under the text; no side stub.
     local pad, vp, fh, gap = theme.px(8), theme.px(4), math.max(3, theme.px(3)), theme.px(3)
     local h = vp + fs + theme.px(3) + fh + vp
-    local y = (cfg.actbar_pop_below == true) and (wy + wh + gap) or (wy - gap - h)
+    local y = y_at or ((cfg.actbar_pop_below == true) and (wy + wh + gap) or (wy - gap - h))
     theme.plate(fdl, wx, y, wx + ww, y + h, C.PANEL_BG, 'bar', ta)
     theme.bar(fdl, wx + pad, y + vp + fs + theme.px(3), ww - 2 * pad, fh, acts.frac(e, os.clock()), col)
     local tn
@@ -2122,7 +2125,12 @@ local function draw_bar(data, win_id, pos_x, pos_y, bar_h, is_sub, force_blue, m
         aww, awh = imgui.GetWindowSize()
     end
     imgui.End()
-    if act_e and awx then pcall(C.act_pop, act_e, act_m, data.sid, awx, awy, aww, awh) end
+    if act_e and awx then
+        -- the target's strip waits for the end of the frame: it goes on top of the panels stacked over the target
+        -- panel (skillchain, debuffs, your rows...), not over them (dev 12-18 shot: it covered the skillchain panel)
+        if win_id == '##thud_main' then C.act_pend = { act_e, act_m, data.sid, awx, awy, aww, awh }
+        else pcall(C.act_pop, act_e, act_m, data.sid, awx, awy, aww, awh) end
+    end
     return win_h, npc_pad
 end
 
@@ -3619,6 +3627,7 @@ end
 
 function M.render(preview, odyssey)
     if not is_game_active() then return end
+    C.act_pend = nil -- (a strip left by a frame that ended early)
     pop_w() -- a detached panel's width left swapped in by an error last frame
 
     local now = os.clock()
@@ -4069,6 +4078,24 @@ function M.render(preview, odyssey)
                 SL.advance(rcache.h_menu)
             end
         end
+    end
+
+    -- the target's action strip (C.act_pop): over the whole up stack (a slot of its own, like the panels above), or
+    -- under everything below the target panel
+    if C.act_pend then
+        local q = C.act_pend
+        C.act_pend = nil
+        local h = C.act_pop_h() + DEBUFF_GAP
+        local ay
+        if cfg.actbar_pop_below == true then
+            ay = top0 + rcache.h_main + rcache.h_below + DEBUFF_GAP
+        else
+            ay = SL.slot(h)
+            SL.advance(h)
+            if not SL.down then ay = ay + DEBUFF_GAP end
+            if ay < 0 then ay = top0 + rcache.h_main + rcache.h_below + DEBUFF_GAP end   -- no room above the stack
+        end
+        pcall(C.act_pop, q[1], q[2], q[3], q[4], q[5], q[6], q[7], ay)
     end
 
     draw_drag_handles() -- (none while locked)
