@@ -114,6 +114,7 @@ local default_cfg = T{
     self_attach   = false,    -- that box drawn on the target panel's own plate (false: a box of its own, apart)
     selfbar_meeble = true,    -- the self bar: the theme's mascot (Meeble) at its left; a click opens the set editor
     self_rows     = 2,
+    self_lock     = false,    -- your box keeps one size: buffs line, then debuffs + recasts line, room held when empty (dev 12-18)
     selfbar_job   = true,     -- the self bar: your main / sub job and levels on its top line (dev 12-16: name gone, job a toggle)
     selfbar_btn_gear = false, -- the self bar: a Gear button (meeb Equipment); opt in (dev 12-16)
     selfbar_btn_bags = false, -- the self bar: a Bags button (meeb Bags); opt in
@@ -2320,6 +2321,8 @@ local function self_list(preview, test)
     SELF_L.b = timers_mod.self_buffs(preview, test)
     SELF_L.d = timers_mod.self_debuffs(preview, test)
     SELF_L.r = timers_mod.self_recasts(preview, test)
+    -- Fixed size (cfg.self_lock): the box stays up with nothing in it, so the bar never grows or shrinks
+    if C.self_locked() and not (SELF_L.b or SELF_L.d or SELF_L.r) then SELF_L.b = C.NO_B end
     local h = 0
     if cfg.self_join ~= false then
         return (SELF_L.b or SELF_L.d or SELF_L.r) and (rcache.h_selfj + DEBUFF_GAP) or 0
@@ -2365,6 +2368,26 @@ SELF_LN.group = function(dl, k, x, y, w, size, times_on, kinds, list)
         x, w = x + kw, w - kw
     end
     timers_mod.draw_self_row(dl, list or SELF_L[k], x, y, w, size, times_on, k)
+end
+-- Fixed size (dev 12-18: "the bar continually grows and shrinks", wanted at its size in Move windows): two lines
+-- always, buffs on the first, your debuffs and recasts sharing the second, each line held at its full height empty
+C.NO_B = {}
+function C.self_locked()
+    return cfg.self_lock == true and cfg.self_join ~= false and cfg.timers_on ~= false
+end
+SELF_LN.locked = function(w, tdb, sg)
+    local st, LH, tile_w = SELF_LN.st, SELF_LN.st.lh, SELF_LN.tile_w
+    local B, D, R = SELF_L.b, SELF_L.d, SELF_L.r
+    LH[1] = SELF_LN.row_h(tdb) + st.pp * 2
+    LH[2] = math.max(SELF_LN.row_h(tdb), SELF_LN.row_h(true)) + st.pp * 2
+    if B and #B > 0 then SELF_LN.add('b', 1, 0, math.min(w, tile_w('b', #B, tdb)), tdb) end
+    local wd = (D and #D > 0) and tile_w('d', #D, tdb) or 0
+    local wr = (R and #R > 0) and tile_w('r', #R, true) or 0
+    local room = w - ((wd > 0 and wr > 0) and sg or 0)
+    local f = (wd + wr > room and wd + wr > 0) and (room / (wd + wr)) or 1
+    if wd > 0 then SELF_LN.add('d', 2, 0, math.floor(wd * f), tdb) end
+    if wr > 0 then local cw = math.floor(wr * f); SELF_LN.add('r', 2, w - cw, cw, true) end
+    return 2
 end
 -- joined: drawn on the target panel's own plate (rcache.join_dn / join_up), so no plate of its own
 -- own: under the self bar (the bar carries the mascot): no label
@@ -2413,7 +2436,9 @@ local function draw_self_box(px, top, joined, own)
             per = math.floor((avail - kw_of('b') - strip - pp * 2 + gap_i) / (size + gap_i))
             if per >= 4 then one = true; wb = tile_w('b', per, tdb) else per = nil end
         end
-        if one then
+        if C.self_locked() then
+            line = SELF_LN.locked(w, tdb, sg)
+        elseif one then
             line = 1; LH[1] = 0
             local x = 0
             if B then

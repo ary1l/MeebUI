@@ -366,6 +366,9 @@ local function tab_tb_you(c, bar)
         W.hover('Height of your HP, MP and TP bars. 0: as the target bar, or a text line when numbers are inside.');
         slider(c, 'bar', 'Box rows##thud_selfrows', 'self_rows', 1, 4, '%.0f', true);
         W.hover('Most lines your box takes. More icons than fit: smaller icons, and the frame shows the time left.');
+        check(c, 'bar', 'Fixed size##thud_selflock', 'self_lock');
+        W.hover('Your box keeps one size, as in Move windows: buffs on the first line, your debuffs and recasts on the '
+            .. 'second, with room held when they are empty, so the bar never grows or shrinks.');
         local P = package.loaded['modules/party'];
         if (P ~= nil and P.hide_self ~= nil) then
             local hv = { P.hide_self() };
