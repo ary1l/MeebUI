@@ -229,15 +229,17 @@ local NAMED = {
 local NAME_OF = { };
 for _, e in ipairs(NAMED) do NAME_OF[e[1]] = e; end
 
--- party / alliance member names for the examples (slot 0-17), else nil
+-- made-up names for the examples (dev 12-19: the real party's names showed there): party, alliance 2, alliance 3
+local SAMPLE = { [0] = { 'Jimmy', 'Jane', 'Joss', 'Jade', 'Jules', 'Jinx' },
+    [6] = { 'Bimmy', 'Bree', 'Bo', 'Bex', 'Blair', 'Byrd' }, [12] = { 'Timmy', 'Tess', 'Tam', 'Toby', 'Tali', 'Tuck' } };
 local function member(i)
-    local ok, n = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberName(i); end);
-    return (ok and type(n) == 'string' and n ~= '') and n or nil;
+    local g = (i >= 12) and 12 or ((i >= 6) and 6 or 0);
+    return SAMPLE[g][i - g + 1];
 end
 
 -- each row's short example: { text, colour key or nil } pieces (the row's own key is the part it colours)
 local function example(key)
-    local me = member(0) or 'You';
+    local me = member(0);
     local slot = (key:match('^p%d$') and 0) or (key:match('^al%d$') and 6) or (key:match('^a2%d$') and 12) or nil;
     if (slot ~= nil) then
         local d = tonumber(key:sub(-1));
