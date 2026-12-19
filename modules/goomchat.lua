@@ -1352,7 +1352,15 @@ local function render_win(wn)
     end
     if (idle and mode == 'hide') then
         alpha = alpha * math.max(0, 1 - (spent - idle_s) / 2);
-        if (alpha <= 0.01) then return; end
+        if (alpha <= 0.01) then
+            -- hidden: AAEV docked in it keeps its spot at the window's bottom (dev 12-19: it jumped up)
+            if (wn == rect_wn and cfg.dock_aaev ~= false and strip_req.h > 0 and os.clock() - strip_req.at < 0.25) then
+                local pad = theme.px(8);
+                strip_box[1], strip_box[2], strip_box[3], strip_box.at = cfg[X] + pad, cfg[Y] + cfg[Ht] - pad - strip_req.h,
+                    cfg[Wd] - pad * 2, os.clock();
+            end
+            return;
+        end
     end
     local pushed = theme.font_push((tonumber(cfg.fs) or 100) / 100);
     -- heights from a line count: chrome (padding, tabs) + rows (see layout / draw_body)
