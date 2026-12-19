@@ -558,8 +558,13 @@ end
 function U.game_window_row(id)
     local cur = U.game_window_cursor(id);
     if (cur == nil) then return nil; end
-    local okl, page, top = pcall(U.game_window_list, id);
-    if (okl and page ~= nil) then return top + cur, page, top; end
+    local okl, page, top, count = pcall(U.game_window_list, id);
+    -- only a list that reads sane: other windows can show numbers there (dumps 12-18: helpwind 'page 24 top 9857',
+    -- partywin 'page 31624'), which put the row far off (dev 12-18: the Moogle menu lit no row)
+    if (okl and page ~= nil and page > 0 and page <= 64 and top ~= nil and top >= 0 and count ~= nil
+            and count <= 1024 and top < math.max(count, 1)) then
+        return top + cur, page, top;
+    end
     return cur;
 end
 
