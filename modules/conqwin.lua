@@ -276,15 +276,23 @@ local PAGES = {
       ready = function () return colo ~= nil; end },
 };
 
+-- The Region Info map: tester's probe 12-18 (Region Info > Conquest, map up) listed only 'region  ', 'cnqframe' (the
+-- Region Info Menu, focus) and 'conq3pts' open, so the map is the 'cnqframe' window. Hidden with a page's own boxes
+-- while meeb Conquest shows that page (keys still go to it; only its look goes). Rides conq_on, off by default.
+for _, pg in ipairs(PAGES) do
+    pg.hide = { cnqframe = true };
+    for k in pairs(pg.wins) do pg.hide[k] = true; end
+end
+
 local dup_hidden = nil;   -- the page whose game windows MeebUI hid
 local function dup_vis(page, v)
     if (not okU or U.game_windows_vis == nil) then return; end
     if (v == 0) then
-        if (dup_hidden ~= nil and dup_hidden ~= page) then pcall(U.game_windows_vis, dup_hidden.wins, 1); end
-        pcall(U.game_windows_vis, page.wins, 0);
+        if (dup_hidden ~= nil and dup_hidden ~= page) then pcall(U.game_windows_vis, dup_hidden.hide, 1); end
+        pcall(U.game_windows_vis, page.hide, 0);
         dup_hidden = page;
     elseif (dup_hidden ~= nil) then
-        pcall(U.game_windows_vis, dup_hidden.wins, 1);
+        pcall(U.game_windows_vis, dup_hidden.hide, 1);
         dup_hidden = nil;
     end
 end
