@@ -2004,6 +2004,8 @@ local function plateSet(j, x, y, w, h, c)
     F.RX[j], F.RY[j], F.RW[j], F.RH[j], F.RC[j] = floor(x), floor(y), floor(w + 0.5), floor(h + 0.5), c;
 end
 local function plateFill(i, x, y, w, h)
+    -- Look > Panels > Apply to > Party list off: no plate (dev 12-19: a border showed with it off)
+    if (theme.panel_fx == nil or theme.panel_fx.party ~= true) then return; end
     local bg = theme.panel_bg_argb;
     if (bg ~= nil) then
         if (theme.panel_style == 'clear') then bg = theme.scale_alpha(bg, 0.45); end
@@ -2416,12 +2418,20 @@ local function filter_picker()
     imgui.InputText('Search##pl_fq', pick_q, 48);
     imgui.PopItemWidth();
     imgui.SameLine();
-    imgui.TextDisabled(S.whitelist and 'Tick to show' or 'Tick to hide');
+    imgui.TextDisabled(S.whitelist and 'type a buff\'s name, tick it to show it' or 'type a buff\'s name, tick it to hide it');
     local q = (pick_q[1] or ''):lower();
     -- the list only while it has something in it (ticked ones, or a search): no empty box
     local any = (q ~= '');
     if (not any) then for _, e in ipairs(statuses()) do if (filtered(e.id)) then any = true; break; end end end
-    if (not any) then return; end
+    if (not any) then
+        -- (dev 12-19: where the list is and how to add one wasn't clear)
+        imgui.PushTextWrapPos(imgui.GetCursorPosX() + fs * 30);
+        imgui.TextDisabled(S.whitelist and 'None ticked yet. Ticked buffs are listed here.'
+            or 'None hidden yet. Type a name in Search (e.g. Haste): matches show here; tick one to hide it. '
+            .. 'Hidden buffs stay listed here.');
+        imgui.PopTextWrapPos();
+        return;
+    end
     imgui.BeginChild('##pl_fl', { 0, fs * 9 }, ((ashita.interface_version or 0) >= 4.3) and ImGuiChildFlags_Borders or true);
     local shown = 0;
     local function row(e, on)
@@ -2573,6 +2583,7 @@ function RB.prioPicker()
     local fs, pr = imgui.GetFontSize(), S.priority;
     imgui.Text('Show first');
     W.hover('These come first on every row, in this order, before the rest (game order). Type a name to add one.');
+    if (#pr == 0) then imgui.TextDisabled('None yet. Type a name in the box below (e.g. Doom), then click it to add it.'); end
     local act, at = nil, nil;
     for i = 1, #pr do
         local id = tonumber(pr[i]) or 0;
