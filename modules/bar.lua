@@ -209,6 +209,7 @@ local default_cfg = T{
     actbar_strip       = false, -- target / focus: the old strip over the panel instead of the name line (dev 12-18)
     actbar_pop_below   = false, -- target / focus pop-up under the panel (false: above it)
     actbar_x = -1, actbar_y = -1, actbar_w = 260, -- its spot (-1: below the middle) and width (px, scaled)
+    bar_slim           = false, -- thinner action strip and skillchain panel (dev 12-18), opt in
     fold_events        = false, -- target bar: the Absorb-TP row waits while a skillchain window shows (one row)
     mode_frames        = false, -- target bar: a frame colour per mode (MF below), opt in
     net_hide_native    = false, -- the game's Network box (top right) hidden (modules/poolhide.lua, alpha)
@@ -1847,7 +1848,10 @@ local function draw_sc_panel(win_id, px, py, bar_width, prop, step, left, ab_s, 
     if ab_s then bar_width = math.max(theme.px(80), full_w - text_w('ATP ' .. ab_s) - 3 * SP) end
     local els = mobmarks.ELEMENTS[prop] or mark.none
     local e1 = els[1] or 'Light'
+    local slim = (cfg.bar_slim == true)
+    if slim then imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, DEBUFF_PAD) end   -- 2 px above / below (dev 12-18)
     local opened, dl, win_h = begin_panel(win_id, px, py, mark.sc_panel[e1] or C.PANEL_BG, mark.elem[e1])
+    if slim then imgui.PopStyleVar(1) end
     if opened then
         local base = imgui.GetCursorPosX()
         local pad, fs = theme.px(4), imgui.GetFontSize()
@@ -2032,10 +2036,18 @@ function C.act_pop(e, acts, sid, wx, wy, ww, wh, y_at)
     -- opacity from the Look page), the name in the action's colour, "> target" in grey, the state at the right,
     -- and a thin fill bar inset under the text; no side stub.
     local pad, vp, fh, gap = theme.px(8), theme.px(4), math.max(3, theme.px(3)), theme.px(3)
-    local h = vp + fs + theme.px(3) + fh + vp
+    local tg = theme.px(3)   -- text to fill
+    local slim = (cfg.bar_slim == true)   -- (dev 12-18: "everything on 1 line": the fill behind the text)
+    if slim then vp, tg, fh = theme.px(2), 0, 0 end
+    local h = vp + fs + tg + fh + vp
     local y = y_at or ((cfg.actbar_pop_below == true) and (wy + wh + gap) or (wy - gap - h))
     theme.plate(fdl, wx, y, wx + ww, y + h, C.PANEL_BG, 'bar', ta)
-    theme.bar(fdl, wx + pad, y + vp + fs + theme.px(3), ww - 2 * pad, fh, acts.frac(e, os.clock()), col)
+    if slim then
+        theme.bar(fdl, wx + pad, y + vp, ww - 2 * pad, fs, acts.frac(e, os.clock()),
+            theme.u32(c[1], c[2], c[3], math.floor(110 * ta)))
+    else
+        theme.bar(fdl, wx + pad, y + vp + fs + tg, ww - 2 * pad, fh, acts.frac(e, os.clock()), col)
+    end
     local tn, an
     local A = package.loaded['modules/actbar']
     if A and A.name_of then

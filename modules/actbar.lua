@@ -140,7 +140,12 @@ function M.render()
     local w = theme.px(tonumber(cfg.actbar_w) or 260);
     imgui.SetNextWindowSize({ w, 0 }, ImGuiCond_Always);
     p_open[1] = true;
-    if (imgui.Begin('##meebui_actbar', p_open, flags)) then
+    -- slim (dev 12-18: "everything on 1 line"): one text line, the fill drawn behind it, little padding
+    local slim = (cfg.bar_slim == true);
+    if (slim) then imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { theme.px(8), theme.px(2) }); end
+    local began = imgui.Begin('##meebui_actbar', p_open, flags);
+    if (slim) then imgui.PopStyleVar(1); end
+    if (began) then
         snap.post('actbar', true);
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
@@ -178,6 +183,12 @@ function M.render()
             return (n > 1) and (s:sub(1, n) .. '..') or '';
         end
         local nm = fit(name, room);
+        local fc = (e.state == 'stop' and fl ~= 1) and acts.COL.stop or c;
+        if (slim) then   -- the fill behind the line
+            local lx, ly = imgui.GetCursorScreenPos();
+            local fs = imgui.GetFontSize();
+            theme.bar(dl, lx, ly, ww - 2 * pw, fs, frac, theme.u32(fc[1], fc[2], fc[3], math.floor(110 * ta)));
+        end
         imgui.TextColored(f4(c, ta), nm);
         if (tgt ~= nil and nm == name) then
             local rest = room - imgui.CalcTextSize(nm) - 2 * sp - imgui.CalcTextSize('->');
@@ -192,13 +203,14 @@ function M.render()
             imgui.SameLine(ww - stw - pw);
             imgui.TextColored(f4(sc, ta), st);
         end
-        -- the fill
-        local bh = math.max(theme.px(6), math.floor(imgui.GetFontSize() * 0.45));
-        local bx, by = imgui.GetCursorScreenPos();
-        local bw = ww - 2 * imgui.GetStyle().WindowPadding.x;
-        local fc = (e.state == 'stop' and fl ~= 1) and acts.COL.stop or c;
-        theme.bar(dl, bx, by, bw, bh, frac, theme.u32(fc[1], fc[2], fc[3], math.floor(235 * ta)));
-        imgui.Dummy({ bw, bh });
+        -- the fill (slim: drawn behind the line above)
+        if (not slim) then
+            local bh = math.max(theme.px(6), math.floor(imgui.GetFontSize() * 0.45));
+            local bx, by = imgui.GetCursorScreenPos();
+            local bw = ww - 2 * imgui.GetStyle().WindowPadding.x;
+            theme.bar(dl, bx, by, bw, bh, frac, theme.u32(fc[1], fc[2], fc[3], math.floor(235 * ta)));
+            imgui.Dummy({ bw, bh });
+        end
 
         if (demo and imgui.IsWindowHovered()) then
             imgui.SetTooltip('meeb action bar: your spells, items, weapon skills and abilities.\nDrag it where you like.');
