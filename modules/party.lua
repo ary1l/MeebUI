@@ -2335,6 +2335,10 @@ local function clampLists()
         local w, h = listSize(li);
         L.x = math.max(0, math.min(L.x, floor(sw - w - 2)));
         L.y = math.max(0, math.min(L.y, floor(sh - h - 2)));
+        -- the Move windows boxes go where the clamp put the lists; else next frame the box (still where it was) reads
+        -- as moved, and with the lists grouped all three moved again, every frame (dev 12-19: the alliance lists fell
+        -- to the screen's bottom once buffs under each member made the party list taller than its room)
+        dragInit[li] = false;
     end
 end
 
