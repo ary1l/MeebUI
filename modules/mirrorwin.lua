@@ -47,6 +47,8 @@ local TITLE = {
     -- Search Results (dev's probe 12-19: 'scresult' 16,48 to 382,296, 15 rows a page of 36). A row's text read as the
     -- other lists' (job / name columns not checked in game: /mui lists dump shows what reads)
     ['scresult'] = 'Search Results',
+    -- Search > Area's region list (dev's probe 12-17: 16,690 to 382,778, 5 rows a page of 52; rows carry no text)
+    ['arealist'] = 'Search Area',
     -- Synthesis > History's recipe list (XIUI+ id, not probed) and Communication > Emote List (dev's probe 12-17)
     ['cmbhlst '] = 'Synthesis History', ['emote   '] = 'Emotes',
 };
@@ -57,7 +59,7 @@ for id in pairs(TITLE) do
         or (id:match('^quest') or id == 'quset   ') and 'quests' or id:match('^auc') and 'auction'
         or (id == 'wepsort ' or id == 'armsort ') and 'auction' or (id == 'guide00 ' or id == 'faqmain ') and 'help'
         or (id == 'friend  ' or id == 'blkmain ') and 'friends' or (id == 'titlehan') and 'titles'
-        or (id == 'acoption' or id:match('^sc') or id:match('^search')) and 'search'
+        or (id == 'acoption' or id == 'arealist' or id:match('^sc') or id:match('^search')) and 'search'
         or (id == 'cmbhlst ') and 'synthesis' or (id == 'emote   ') and 'emotes' or 'moghouse';
     GROUP[id] = g;
 end
@@ -154,6 +156,7 @@ local function read(id)
         node = nxt;
     end
     if (#rows == 0 and id == 'link12  ') then M.ls_rows(win, blanks, rows); end
+    if (#rows == 0 and id == 'arealist') then M.area_rows(win, blanks, rows); end
     local p = PIC[id];
     if (#rows == 0 and p ~= nil and #pics == #p.help) then
         table.sort(pics, function (a, b) return a[3] < b[3]; end);
@@ -373,6 +376,36 @@ function M.ls_rows(win, btns, rows)
         if (not can_read(np, 16)) then return; end
         local okn, nm = pcall(ffi.string, ffi.cast('const char*', np));
         if (not okn or nm == nil or #nm < 3 or #nm > 15 or not nm:match('^%a+$')) then return; end
+        out[#out + 1] = { r[1], r[2], r[3], r[4], r[5], nm };
+    end
+    for _, r in ipairs(out) do rows[#rows + 1] = r; end
+end
+
+-- Search > Area (arealist): its rows carry no text either. Dev's /meebui lists find jeuno 12-19: (class instance +0x38)
+-- is an array of 0x54-byte entries, each with a pointer at +0x28 to its name; entry 6 pointed at "Jeuno" and entries
+-- 3, 4, 5 at the three names just before it, packed one after another as the game's region order has them (San d'Oria,
+-- Bastok, Windurst). Row i of the window is entry top + i, as with the LS members (not checked in game). Any entry
+-- whose name doesn't read leaves the list the game's own.
+M.AREA = { step = 0x54, name = 0x28 };
+function M.area_rows(win, btns, rows)
+    local cls = rd32(win + 0x0C);
+    local b = ptr_ok(cls) and rd32(cls + 0x38) or 0;
+    if (not ptr_ok(b)) then return; end
+    local okl, page, top, count = pcall(U.game_window_list, 'arealist');
+    if (not okl or page == nil or top == nil or count == nil or count < 1 or count > 128 or top < 0 or top >= count) then return; end
+    local bl = {};
+    for _, r in ipairs(btns) do if (r.blank) then bl[#bl + 1] = r; end end
+    table.sort(bl, function (a, c) return a[3] < c[3]; end);
+    local out = {};
+    for i, r in ipairs(bl) do
+        local k = top + i - 1;
+        if (k >= count) then break; end
+        local e = b + k * M.AREA.step;
+        if (not can_read(e, M.AREA.step)) then return; end
+        local np = rd32(e + M.AREA.name);
+        if (not can_read(np, 32)) then return; end
+        local okn, nm = pcall(ffi.string, ffi.cast('const char*', np));
+        if (not okn or nm == nil or #nm < 2 or #nm > 31 or not nm:match('^[%w][%w%s%p]*$')) then return; end
         out[#out + 1] = { r[1], r[2], r[3], r[4], r[5], nm };
     end
     for _, r in ipairs(out) do rows[#rows + 1] = r; end
