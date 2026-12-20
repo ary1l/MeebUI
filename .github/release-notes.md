@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.14
 
 **Fixed**
 - MeebUI could unload during a fight (often right after a raise or reraise) with party action bars on: looking up the name of a player outside your party read past the end of the game's entity list. It no longer does.
