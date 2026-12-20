@@ -1139,6 +1139,10 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
         reset_spots();
     elseif (sub == 'ja0') then
         nomacro.move_command(args[3]);
+    elseif ((sub == 'move' or sub == 'layout') and args[3] == 'why') then
+        snap.why_till = os.clock() + 60;
+        if (not snap.all) then snap.toggle(); end
+        say('Move windows on. For a minute, a click on a MeebUI window prints why it did or didn\'t start moving.');
     elseif (sub == 'move' or sub == 'layout') then
         say(snap.toggle() and 'Move windows on: drag any MeebUI window, it snaps to the others and the screen edges (Shift: no snap). Done on the bar at the top, or /meebui move again.'
             or 'Move windows off: each window is back to its own lock.');

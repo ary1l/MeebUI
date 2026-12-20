@@ -394,6 +394,17 @@ function S.post(id, movable, g, x, y, w, h)
     note(id, g, x, y, w, h);
     local r = rects[id];
     if (r ~= nil and r.at ~= nil) then r.dx, r.dy = wx - x, wy - y; end
+    if (S.why_till ~= nil and os.clock() < S.why_till and imgui.IsMouseClicked(0)) then
+        -- /meebui move why: each window under a click says why a drag did or didn't start (dev 12-20: target bar,
+        -- hotbar and gear grid didn't move while the minimap did)
+        local mx, my = imgui.GetMousePos();
+        local ww, wh = imgui.GetWindowSize();
+        if (mx >= wx and my >= wy and mx <= wx + ww and my <= wy + wh) then
+            print(('[meebui] move why: %s  movable %s  hovered %s  item %s  drag %s  held %s  all %s'):format(tostring(id),
+                tostring(movable), tostring(imgui.IsWindowHovered()), tostring(imgui.IsAnyItemHovered()),
+                tostring(drag and drag.id), tostring(S.held()), tostring(S.all)));
+        end
+    end
     if (not movable or drag ~= nil or S.held()) then return; end
     if (imgui.IsMouseClicked(0) and imgui.IsWindowHovered() and not imgui.IsAnyItemHovered()) then
         local mx, my = imgui.GetMousePos();
