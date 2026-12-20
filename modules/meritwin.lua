@@ -17,8 +17,8 @@
 *                         GetJobPointsSpent / GetCapacityPoints by job (as modules/statwin.lua).
 *   names ............... modules/meritdata.lua (from LandSandBoat's data files; see there).
 *   windows (auto) ...... meritcat, merit1, merit2, merit3, levmerit, meritinf, merit2ca, levmeri2, jbpcat, from the
-*                         client's window table as listed by XIUI+ (docs/native-window-ids.md). Not seen with
-*                         /meebui winlog yet.
+*                         client's window table as listed by XIUI+ (docs/native-window-ids.md). Seen with
+*                         /meebui winlog (dev 12-20): meritcat, merit1, levmerit, meritinf (+ persona, level, bluehelp).
 * Untested in game.
 --]]
 
@@ -51,6 +51,12 @@ local GAME = {
     ['meritinf'] = true, ['merit2ca'] = true, ['levmeri2'] = true, ['jbpcat  '] = true,
 };
 local game_out = {};
+-- hidden with them: the windows the game opens beside its merit menus (dev's /meebui winlog 12-20, Merit Points
+-- open: persona 16,16, level 16,208 (with levmerit), bluehelp 130,240 (the description)). Only hidden while a merit
+-- menu is open, so elsewhere they show as usual.
+local HIDE = {};
+for k in pairs(GAME) do HIDE[k] = true; end
+for _, k in ipairs({ 'persona ', 'level   ', 'bluehelp' }) do HIDE[k] = true; end
 local native_hidden = false;   -- the game's merit menus hidden by us
 
 -- what the server sent: merits[index] = { count, next }; jp[job][index] = { level, next }
@@ -456,8 +462,8 @@ function M.render()
     -- shown beside the game's merit menus: those menus hidden meanwhile (dev 12-20 'doesnt hide native game merits
     -- screen'); merit_replace false keeps them. Back when meeb Merits closes or the menus do.
     local hide = show and auto and cfg.merit_replace ~= false;
-    if (hide) then pcall(U.game_windows_vis, GAME, 0); native_hidden = true;
-    elseif (native_hidden) then pcall(U.game_windows_vis, GAME, 1); native_hidden = false; end
+    if (hide) then pcall(U.game_windows_vis, HIDE, 0); native_hidden = true;
+    elseif (native_hidden) then pcall(U.game_windows_vis, HIDE, 1); native_hidden = false; end
     if (not show) then placed = false; return; end
     local mm = AshitaCore:GetMemoryManager();
     local pl = mm and mm:GetPlayer();
@@ -505,7 +511,7 @@ end
 
 function M.set_cfg(t) cfg = t; placed = false; end
 function M.restore()
-    if (native_hidden) then pcall(U.game_windows_vis, GAME, 1); native_hidden = false; end
+    if (native_hidden) then pcall(U.game_windows_vis, HIDE, 1); native_hidden = false; end
 end
 
 function M.command(arg, words)
