@@ -758,6 +758,7 @@ ashita.events.register('unload', 'thud_unload', function ()
     pcall(itemwin.restore);  -- and its item / shop lists
     pcall(yesnowin.restore); -- and its yes/no questions
     pcall(choicewin.restore); -- and its NPC choice list
+    pcall(meritwin.restore); -- and its merit menus
     pcall(mirrorwin.restore); -- and its Linkshell / Level Sync / Missions / Quests lists
     pcall(listwin.restore);  -- the game's spell / ability lists show again
     pcall(kiwin.restore);    -- the game's key item window shows again

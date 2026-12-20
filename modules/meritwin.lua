@@ -51,6 +51,7 @@ local GAME = {
     ['meritinf'] = true, ['merit2ca'] = true, ['levmeri2'] = true, ['jbpcat  '] = true,
 };
 local game_out = {};
+local native_hidden = false;   -- the game's merit menus hidden by us
 
 -- what the server sent: merits[index] = { count, next }; jp[job][index] = { level, next }
 local merits, jp = {}, {};
@@ -432,7 +433,7 @@ end
 
 local function game_open()
     if (U.game_windows == nil) then return false; end
-    local ok, n = pcall(U.game_windows, GAME, game_out, false, false);
+    local ok, n = pcall(U.game_windows, GAME, game_out, false, true);   -- (true: hidden by us still counts as open)
     return ok and (n or 0) > 0;
 end
 
@@ -456,6 +457,11 @@ function M.render()
     local auto = (cfg.merit_auto == true and game_open());
     if (not auto) then dismissed = false; end
     local show = M.open or (auto and not dismissed);
+    -- shown beside the game's merit menus: those menus hidden meanwhile (dev 12-20 'doesnt hide native game merits
+    -- screen'); merit_replace false keeps them. Back when meeb Merits closes or the menus do.
+    local hide = show and auto and cfg.merit_replace ~= false;
+    if (hide) then pcall(U.game_windows_vis, GAME, 0); native_hidden = true;
+    elseif (native_hidden) then pcall(U.game_windows_vis, GAME, 1); native_hidden = false; end
     if (not show) then placed = false; return; end
     local mm = AshitaCore:GetMemoryManager();
     local pl = mm and mm:GetPlayer();
@@ -502,6 +508,9 @@ function M.render()
 end
 
 function M.set_cfg(t) cfg = t; placed = false; end
+function M.restore()
+    if (native_hidden) then pcall(U.game_windows_vis, GAME, 1); native_hidden = false; end
+end
 
 function M.command(arg, words)
     if (cfg == nil) then return nil; end
