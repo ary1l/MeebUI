@@ -241,14 +241,24 @@ function Z.describe(P, only)
     return table.concat(n, ', ')
 end
 
+-- tables keyed by window, zone, id... (absent = none): replaced whole, so the paster's own entries don't stay
+-- (dev 12-20: Shay's layout pasted kept this character's snap_links.goomchat2, so meebChat 2 stayed attached)
+local MAPS = { snap_links = true, solo_pos = true, sortie_idx = true, zooms = true, marks_off = true,
+    glyph_col = true, hide = true, filters = true, zoneline_overrides = true, profiles = true, owners = true }
+local function has_num_key(t)
+    for k in pairs(t) do if type(k) == 'number' then return true end end
+    return false
+end
+
 -- dst takes src's values; a value of another type than the one there is skipped (tables go in key by key)
 local function merge(dst, src)
     for k, v in pairs(src) do
         local cur = dst[k]
         if type(v) == 'table' then
             if type(cur) == 'table' then
-                -- a list (tabs, channels): replaced whole, so no stale entries are left past its end
-                if #v > 0 or #cur > 0 then dst[k] = T(v) else merge(cur, v) end
+                -- a list (tabs, channels) or a map: replaced whole, so no stale entries are left
+                if #v > 0 or #cur > 0 or MAPS[k] or has_num_key(v) or has_num_key(cur) then dst[k] = T(v)
+                else merge(cur, v) end
             elseif cur == nil then dst[k] = T(v) end
         elseif cur == nil or type(cur) == type(v) then
             dst[k] = v

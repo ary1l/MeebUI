@@ -227,10 +227,12 @@ end
 local EF_TXT = { [0x27] = '{', [0x28] = '}', [0x1F] = '[Fire]', [0x20] = '[Ice]', [0x21] = '[Wind]',
     [0x22] = '[Earth]', [0x23] = '[Lightning]', [0x24] = '[Water]', [0x25] = '[Light]', [0x26] = '[Dark]' };
 local AT_OPEN, AT_CLOSE = nil, nil;
-local function pieces(s, base)
+-- start: the colour a code earlier in the same message left (a code holds past a line break); returns that colour
+-- at the end too
+local function pieces(s, base, start)
     if (AT_OPEN == nil) then AT_OPEN, AT_CLOSE = u32({ 90, 215, 90 }), u32({ 240, 90, 90 }); end
     local out, plain, n = { }, { }, 0;
-    local buf, col = { }, base;
+    local buf, col = { }, start or base;
     local function flush()
         if (#buf == 0) then return; end
         local t = table.concat(buf);
@@ -298,7 +300,7 @@ local function pieces(s, base)
         end
     end
     flush();
-    return out, table.concat(plain);
+    return out, table.concat(plain), col;
 end
 M.pieces = pieces;
 
@@ -444,8 +446,10 @@ local function text_in(e)
     if (ch == 'say' and (msg:find('earns a merit point', 1, true) or msg:find('earns a job point', 1, true))) then ch = 'system'; end
     local base = u32(CH[ch].text);
     local was = last;
+    local col = base;   -- one message's lines: a colour code holds past a line break, as in the game's log
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
-        local p, plain = pieces(part, base);
+        local p, plain;
+        p, plain, col = pieces(part, base, col);
         if (plain:find('%S')) then push(ch, p, plain); end
     end
     -- a tell from someone: the sender the server named in its chat packet just before (tell_from), kept on the line
@@ -471,8 +475,10 @@ function M.take_combat(mode, msg, g)
     end
     local ch = (mode == 131) and 'system' or 'combat';   -- battle log lines go to Combat, points and chains to System
     local base = u32(CH[channel_of(mode)].text);
+    local col = base;
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
-        local p, plain = pieces(part, base);
+        local p, plain;
+        p, plain, col = pieces(part, base, col);
         if (plain:find('%S')) then push(ch, p, plain, nil, g); end
     end
     return true;
