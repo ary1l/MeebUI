@@ -343,6 +343,9 @@ local function npc_go(e)
 end
 local seen = { };           -- tab index -> last line number seen (unread counts)
 local last_add = 0;         -- os.clock() of the newest line (fade)
+-- numpad + then Enter, as with the game's log (dev 12-20): + puts the keys on meebChat's log (a frame round the window
+-- the typing bar sits in), Enter then expands it or puts it back, Escape lets go. Only while the game's log is hidden.
+local log_focus, log_focus_wn, want_expand, want_back = false, nil, false, false;
 
 -- A line that already starts with its own time ([13:05:23], from the battle log or Ashita's timestamp addon): the
 -- same pieces without it (bare). meebChat always shows bare, so its Time setting alone decides (Off: no time).
@@ -591,10 +594,29 @@ local function paste()
     pcall(cm.SetInputText, cm, (raw:sub(1, caret) .. text .. raw:sub(caret + 1)):sub(1, 150));
     return true;
 end
+local function chat_open()
+    local ok, open = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
+    return ok and open ~= nil and open ~= 0;
+end
 ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
     if (e.key == 0x4E and on and cfg ~= nil and cfg.hide_window == true) then
         last_add = os.clock();
-        if (plus_kept()) then e.blocked = true; end
+        if (plus_kept()) then
+            e.blocked = true;
+            if (e.down and not chat_open()) then log_focus = true; end
+        end
+    end
+    -- the log has the keys: Enter expands / puts back, Escape lets go (a game menu or the chat line opened: let go)
+    if (log_focus and e.down) then
+        if (not on or cfg == nil or cfg.hide_window ~= true or chat_open() or not plus_kept()) then
+            log_focus = false;
+        elseif (e.key == 0x1C or e.key == 0x9C) then
+            want_expand, e.blocked = true, true;
+            return;
+        elseif (e.key == 0x01) then
+            log_focus, want_back, e.blocked = false, true, true;
+            return;
+        end
     end
     if ((e.key == 0x1C or e.key == 0x9C) and e.down) then
         npc_go();   -- Enter / numpad Enter: the game goes on
@@ -1447,6 +1469,10 @@ local function render_win(wn)
             if (mx > wx + e and mx < wx + ww - e and my > wy + e and my < wy + wh - e) then snap.grab(ws.id); end
         end
         local dl = imgui.GetWindowDrawList();
+        if (log_focus and wn == log_focus_wn) then   -- numpad +: the log has the keys
+            V1[1], V1[2], V2[1], V2[2] = wx + 1, wy + 1, wx + ww - 1, wy + wh - 1;
+            DL.AddRect(dl, V1, V2, theme.u32(240, 210, 120, 230), 4, 0, theme.px(1.5));
+        end
         local cut = fep_cut(wx, wy, ww, wh);   -- the auto-translate list open over it: stop above the list
         local pb = cut or (wy + wh);
         if (pb - wy > theme.px(12)) then
@@ -1750,6 +1776,14 @@ function M.render()
     test_hide_tick();
     if (not on or cfg == nil) then return; end
     reply_tick();
+    if (log_focus or want_expand or want_back) then   -- numpad + then Enter / Escape (key_data above)
+        local wn = input_wn();
+        log_focus_wn = log_focus and wn or nil;
+        local ws = wn and WIN[wn] or nil;
+        if (ws ~= nil and want_expand) then ws.big = not ws.big; last_add = os.clock(); end
+        if (ws ~= nil and want_back) then ws.big = false; end
+        want_expand, want_back = false, false;
+    end
     log_window(cfg.hide_window == true);   -- each frame while on: the game shows them again on its own
     inline_window(cfg.input_bar ~= false and not hidden);
     if (npc_wait ~= nil and imgui.IsMouseClicked(0)) then   -- a click goes on too

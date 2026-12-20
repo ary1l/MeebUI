@@ -272,7 +272,7 @@ Max lines sets the height in lines; Place and size types X, Y, width and height 
 its bottom edge kept, or fade out. Action glyphs (on by default, with "Send chat to meebChat only") start
 each battle log line with a small picture of the action in place of the C mark. AAEV set to "Under chat log" sits flush under meebChat's main window.
 Channel marks: click each mark to show or hide it (combat is off by default). The settings page has tabs Window, Tabs, Battle log, Filters and Colours; the battle log's settings live here now (/bmod opens them). A count of repeated hits or spikes shows at the end of the line as [x2].
-The same line again within 3 seconds is shown once with [x2]. Battle log > Hide start lines (on by default) drops the "starts casting" and "readies" lines of players; monsters' readies still show. Typing, or numpad + / -, wakes an idle meebChat.
+The same line again within 3 seconds is shown once with [x2]. Battle log > Hide start lines (on by default) drops the "starts casting" and "readies" lines of players; monsters' readies still show. Typing, or numpad + / -, wakes an idle meebChat. With "Hide the game's chat log" on, numpad + puts the keys on the log (a gold frame), then Enter expands it or puts it back, as with the game's log; Escape lets go.
 
 | Command | |
 |---|---|
