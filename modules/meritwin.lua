@@ -1,7 +1,7 @@
 --[[
 * MeebUI: meeb Merits (alpha, /meebui merits). One window with every merit you have spent, your main job's merit
-* groups, and each job's job points: all at once, where the game shows them one category at a time. Read only:
-* raising or lowering still happens in the game's own Merit Points and Job Points menus, which stay as they are.
+* groups, and each job's job points. A merit's - / + lowers or raises it, a job point's Raise (clicked twice) spends
+* job points on it: the same packets as the game's own menus (see Raising and lowering below).
 * /meebui merits auto: shows it beside those menus while they are open (off by default).
 *
 * Sources:
@@ -59,6 +59,7 @@ local who = nil;      -- the character the data is for
 local page = 1;       -- 1 merits, 2 job points
 local pick = nil;     -- the job shown on the job points page (nil: main job)
 local cat_pick = nil; -- the merit group shown on the merits page (its first id; nil: the first group)
+local pending_till = 0;  -- a raise / lower sent: the next waits until the server's reply or this time
 local dismissed = false;   -- closed while the game's menus are open (auto): back the next time they open
 
 local function u16(d, o) return d:byte(o + 1) + d:byte(o + 2) * 256; end
@@ -86,6 +87,7 @@ function M.packet_in(e)
             end
         end
         have_merits = true;
+        pending_till = 0;
     elseif (e.id == 0x08D) then
         local n = math.min(64, math.floor((#d - 4) / 4));
         for i = 0, n - 1 do
@@ -96,6 +98,7 @@ function M.packet_in(e)
                 jp[job] = jp[job] or {};
                 jp[job][idx] = { bit.band(bit.rshift(v, 26), 0x3F), bit.band(bit.rshift(v, 16), 0x3FF) };
                 have_jp = true;
+                pending_till = 0;
             end
         end
     end
@@ -129,9 +132,114 @@ local function merit_row(id, all)
     local c = m and m[1] or 0;
     if (c == 0 and not all) then return nil; end
     local name = D.MERIT[id] or ('Merit ' .. id);
-    if (c == 0) then return { name, 0, DIM }; end
-    if (m[2] == 0) then return { name, c, GOLD }; end   -- maxed: the level in gold (the word 'max' on every row was noise)
-    return { name, c, nil, ('next %d'):format(m[2]) };
+    if (c == 0) then return { name, 0, DIM, id = id, next = m and m[2] or nil }; end
+    if (m[2] == 0) then return { name, c, GOLD, id = id, next = 0 }; end   -- maxed: the level in gold
+    return { name, c, nil, ('next %d'):format(m[2]), id = id, next = m[2] };
+end
+
+------------------------------------------------------------
+-- Raising and lowering (dev 12-20). Client packets, XiPackets world/client 0x00BE / 0x00BF / 0x00C0 (atom0s), the
+-- same as AlgarDude's BigSpender (Windower) sends:
+--   0x0BE (12 bytes): 0x04 = 3 (edit), 0x05 = 1 raise / 0 lower, 0x06 uint16 = the merit's index >> 1 (BigSpender
+--                     sends res id / 2; the index 0x08C reports, e.g. 0x40 Max HP, is that res id), 0x08 uint32 0
+--   0x0BF (8 bytes):  0x04 uint16 = category (5 bits) | job << 5, as 0x08D reports them (D.JP's key)
+--   0x0C0 (4 bytes):  no content: the job point list, as opening the game's Job Points menu asks for it
+-- Checks before a send, as BigSpender's: idle, engaged or resting (status 0 / 1 / 33); merits from main job level 75;
+-- job points for another job than your main only in a Mog House; the cost within the points you have. One change
+-- at a time: the next waits for the server's reply (0x08C / 0x08D) or 3 s.
+------------------------------------------------------------
+local function head(id, size) local h = bit.bor(id, bit.lshift(size / 4, 9)); return bit.band(h, 0xFF), bit.rshift(h, 8); end
+local function send(id, size, body)
+    local a, b = head(id, size);
+    local t = { a, b, 0x00, 0x00 };
+    for _, v in ipairs(body) do t[#t + 1] = v; end
+    AshitaCore:GetPacketManager():AddOutgoingPacket(id, t);
+end
+local function idle_ok()
+    local mm = AshitaCore:GetMemoryManager();
+    local ok, st = pcall(function ()
+        local i = mm:GetParty():GetMemberTargetIndex(0);
+        return mm:GetEntity():GetStatus(i);
+    end);
+    if (not ok or st == nil) then return true; end
+    return st == 0 or st == 1 or st == 33;
+end
+local function in_mog()
+    local ok, r = pcall(function () return require('modules/zl/client').in_mog(); end);
+    return ok and r == true;
+end
+-- why a change can't be sent now (nil: it can)
+local function merit_why(pl, r, raise)
+    if (os.clock() < pending_till) then return 'Waiting for the game to answer the last change.'; end
+    if (not idle_ok()) then return 'Only while idle, engaged or resting.'; end
+    if ((call(pl, 'GetMainJobLevel') or 0) < 75) then return 'Merits from main job level 75.'; end
+    if (raise) then
+        if (r.next == 0) then return 'Already at its most.'; end
+        if (r.next == nil) then return 'Its cost shows after your next zone.'; end
+        if ((call(pl, 'GetMeritPoints') or 0) < r.next) then return ('Needs %d merit points.'):format(r.next); end
+    elseif ((tonumber(r[2]) or 0) <= 0) then return 'Not raised.'; end
+    return nil;
+end
+local function jp_why(pl, job, mj, e)
+    if (os.clock() < pending_till) then return 'Waiting for the game to answer the last change.'; end
+    if (not idle_ok()) then return 'Only while idle, engaged or resting.'; end
+    if (job ~= mj and not in_mog()) then return 'Another job\'s job points: only in your Mog House.'; end
+    if (e[1] >= 20) then return 'Already at its most.'; end
+    if ((call(pl, 'GetJobPoints', job) or 0) < e[2]) then return ('Needs %d job points.'):format(e[2]); end
+    return nil;
+end
+local function merit_send(id, raise)
+    local v = bit.rshift(id, 1);
+    send(0x0BE, 12, { 0x03, raise and 1 or 0, bit.band(v, 0xFF), bit.rshift(v, 8), 0, 0, 0, 0 });
+    pending_till = os.clock() + 3;
+end
+local function jp_send(job, idx)
+    local v = bit.bor(idx, bit.lshift(job, 5));
+    send(0x0BF, 8, { bit.band(v, 0xFF), bit.rshift(v, 8), 0, 0 });
+    pending_till = os.clock() + 3;
+end
+local jp_asked = 0;
+local function jp_ask()
+    if (os.clock() - jp_asked < 10) then return; end
+    jp_asked = os.clock();
+    send(0x0C0, 4, {});
+end
+
+-- a group's rows with their buttons: kind 'm' (merits: - and +) or 'j' (job points: Raise, clicked twice, as job
+-- points spent can't be taken back)
+local function rows_ui(kind, title, rows, pl, job, mj)
+    local W = require('modules/widgets');
+    if (title ~= nil) then imgui.TextColored(BLUE, title); end
+    local fs = imgui.GetFontSize();
+    local nw = 0;
+    for _, r in ipairs(rows) do
+        local w = imgui.CalcTextSize(r[1]);
+        if (type(w) == 'table') then w = w.x or w[1]; end
+        nw = math.max(nw, w);
+    end
+    for i, r in ipairs(rows) do
+        imgui.PushID(kind .. i);
+        local c = r[3] or { 0.9, 0.9, 0.9, 1 };
+        imgui.TextColored(c, r[1]);
+        imgui.SameLine(nw + fs * 1.5);
+        imgui.TextColored(c, tostring(r[2]));
+        imgui.SameLine(nw + fs * 3.2);
+        imgui.TextColored(DIM, r[4] or '');
+        imgui.SameLine(nw + fs * 8.5);
+        if (kind == 'm') then
+            local why_dn, why_up = merit_why(pl, r, false), merit_why(pl, r, true);
+            if (imgui.SmallButton(' - ') and why_dn == nil) then merit_send(r.id, false); end
+            if (imgui.IsItemHovered()) then imgui.SetTooltip(why_dn or ('Lower ' .. r[1] .. ' one level.')); end
+            imgui.SameLine();
+            if (imgui.SmallButton(' + ') and why_up == nil) then merit_send(r.id, true); end
+            if (imgui.IsItemHovered()) then imgui.SetTooltip(why_up or ('Raise ' .. r[1] .. (r.next and (' for ' .. r.next .. ' merit points.') or '.'))); end
+        else
+            local why = jp_why(pl, job, mj, r.e);
+            if (W.confirm('Raise', 'mjp_up' .. job .. '_' .. r.id) and why == nil) then jp_send(job, r.id); end
+            if (imgui.IsItemHovered()) then imgui.SetTooltip(why or ('Spend ' .. r.e[2] .. ' job points on ' .. r[1] .. ' (click twice; job points spent stay spent).')); end
+        end
+        imgui.PopID();
+    end
 end
 
 local function merits_body(pl, mj)
@@ -187,7 +295,7 @@ local function merits_body(pl, mj)
         imgui.EndGroup();
         imgui.SameLine(0, fs);
         imgui.BeginGroup();
-        U.stat_grid('##mmer_' .. cur[1][1], cur[1][2], cur[2], 1);
+        rows_ui('m', cur[1][2], cur[2], pl, nil, mj);
         imgui.EndGroup();
     end
     local v = { all };
@@ -223,20 +331,20 @@ local function jp_body(pl, mj)
     U.stat_grid('##mjp_tot', job_abbr(job) .. ((job == mj) and '  (main job)' or ''), rows, 1);
     local t = jp[job];
     if (t == nil) then
-        imgui.TextDisabled(have_jp and 'Not sent for this job yet.' or 'Shows once the game sends them:');
-        if (not have_jp) then imgui.TextDisabled('open the game\'s Job Points menu once.'); end
+        jp_ask();   -- the list, as the game's Job Points menu asks for it (0x0C0)
+        imgui.TextDisabled(have_jp and 'Not sent for this job yet.' or 'Asking the game for your job points...');
     else
         rows = {};
         for idx = 0, 31 do
             local e = t[idx];
             if (e ~= nil) then
                 local name = D.JP[job * 32 + idx] or ('Job point ' .. (idx + 1));
-                if (e[1] >= 20) then rows[#rows + 1] = { name, e[1], GOLD };
-                elseif (e[1] == 0) then rows[#rows + 1] = { name, 0, DIM, ('next %d'):format(e[2]) };
-                else rows[#rows + 1] = { name, e[1], nil, ('next %d'):format(e[2]) }; end
+                if (e[1] >= 20) then rows[#rows + 1] = { name, e[1], GOLD, id = idx, e = e };
+                elseif (e[1] == 0) then rows[#rows + 1] = { name, 0, DIM, ('next %d'):format(e[2]), id = idx, e = e };
+                else rows[#rows + 1] = { name, e[1], nil, ('next %d'):format(e[2]), id = idx, e = e }; end
             end
         end
-        U.stat_grid('##mjp_list', 'Categories', rows, 1);
+        rows_ui('j', 'Categories', rows, pl, job, mj);
     end
     imgui.EndGroup();
 end
