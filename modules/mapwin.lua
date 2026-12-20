@@ -25,13 +25,15 @@ local okU, U   = pcall(require, 'modules/ui');
 local M = {};
 
 local GAME = { mapframe = true };
-local LIST = { maplist = true };
+local LIST = { ['maplist '] = true };   -- ids are 8 characters, space padded
 local game_out = {};
 local aside = false;   -- Change Map used: the game's map until it closes
 local function list_open()
     if (not okU or U.game_windows == nil) then return false; end
     local ok, n = pcall(U.game_windows, LIST, game_out, false, false);
-    return ok and (n or 0) > 0;
+    if (ok and (n or 0) > 0) then return true; end
+    local okf, id = pcall(U.focus_id);   -- or it holds focus
+    return okf and id == 'maplist ';
 end
 local function game_map_open()
     if (not okU or U.game_windows == nil) then return false; end
