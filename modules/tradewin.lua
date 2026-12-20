@@ -43,7 +43,9 @@ local NATIVE = { ['fe_main '] = 'Trust Ascension', ['fp_cat  '] = 'Alter Ego Poi
     ['beseige1'] = 'Besieged', ['campsan '] = 'Campaign', ['coloresu'] = 'Colonization', ['blkmain '] = 'Blacklist',
     ['guide00 '] = 'Tutorial', ['faqmain '] = 'Help', ['bankmenu'] = 'Storage', ['post1   '] = 'Delivery',
     ['jobcsel '] = 'Job Selection', ['rmlo1   '] = 'Mog House Layout', ['plnt1   '] = 'Gardening', ['roomlist'] = 'Room List',
-    ['auc1    '] = 'Auction', ['guildsho'] = 'Guild Shop', ['automato'] = 'Automaton' };
+    ['auc1    '] = 'Auction', ['guildsho'] = 'Guild Shop', ['automato'] = 'Automaton',
+    -- the count box when moving a stack (dev's probe 12-18/20: itemctrl, under meeb's bag lists, game look; dev 12-20)
+    ['itemctrl'] = 'Count' };
 -- a native list's second window, opening over or under the one with the tab: thinner frame, no tab (it would cover it).
 -- link5 the linkshell list and link12 a shell's members (under link6); sccompar / sccomite / sccomls Edit Comment's
 -- second lists (over comgenre); Party's second lists prty4 / prty5 (and prty5us/fr/de, Languages)
