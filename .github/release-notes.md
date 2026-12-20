@@ -1,3 +1,10 @@
+## MeebUI next
+
+**Fixed**
+- MeebUI could unload during a fight (often right after a raise or reraise) with party action bars on: looking up the name of a player outside your party read past the end of the game's entity list. It no longer does.
+- meeb Items (experimental): moving gear into a wardrobe no longer makes the list fall back to the game's for a moment; a piece in a wardrobe's last slot (80) is listed; the bag and Items lists stay where they opened instead of moving with the game's log; "not gear" and other marks show in full.
+- meeb Yes/No (experimental): the raise question ("Allow yourself to be revived?") is drawn meeb style too.
+
 ## MeebUI 0.99.13
 
 **EXPERIMENTAL: meeb menus and meebChat.** Both are off by default. Turning either on now shows a box that has to be clicked through (Turn on / Keep off) before it runs, asked once per character. Some meeb menus may not match the game yet; untick one (Game UI page) or `/mchat off` to get the game's own back at once. Reports with a screenshot help (`/mui bug`).
