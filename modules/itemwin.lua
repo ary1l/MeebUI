@@ -154,28 +154,36 @@ local function bazaar_rows(count)
         local ix = eq and eq.Index or 0;
         if (ix ~= 0 and bit.rshift(ix, 8) == 0) then worn[bit.band(ix, 0xFF)] = true; end
     end
-    local all, noex, sell = {}, {}, {};
-    for i = 1, (inv:GetContainerCountMax(0) or 0) - 1 do
-        local it = inv:GetContainerItem(0, i);
-        if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
-            local r = { id = it.Id, n = it.Count or 1, price = it.Price or 0, bz = true };
-            all[#all + 1] = r;
-            local ri = res:GetItemById(it.Id);
-            if (ri ~= nil and bit.band(ri.Flags or 0, 0x4000) == 0) then
-                noex[#noex + 1] = r;
-                if (not worn[i]) then sell[#sell + 1] = r; end
+    -- read to size - 1, then through slot size too (dev 12-20: game 45 rows, carried 44, as Inventory's list in
+    -- Apollyon 12-19: the slot past size - 1 can hold an item); the read whose count is the game's is drawn
+    local function sets(upto)
+        local all, noex, sell = {}, {}, {};
+        local max = inv:GetContainerCountMax(0) or 0;
+        for i = 1, upto and max or (max - 1) do
+            local it = inv:GetContainerItem(0, i);
+            if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
+                local r = { id = it.Id, n = it.Count or 1, price = it.Price or 0, bz = true };
+                all[#all + 1] = r;
+                local ri = res:GetItemById(it.Id);
+                if (ri ~= nil and bit.band(ri.Flags or 0, 0x4000) == 0) then
+                    noex[#noex + 1] = r;
+                    if (not worn[i]) then sell[#sell + 1] = r; end
+                end
             end
         end
+        return all, noex, sell;
     end
-    local k = ('%d:%d:%d:%d'):format(count, #all, #noex, #sell);
+    local all, noex, sell = sets(false);
+    local all2, noex2, sell2 = sets(true);
+    local k = ('%d:%d:%d:%d:%d'):format(count, #all, #all2, #noex, #sell);
     if (not baz_told[k]) then
         baz_told[k] = true;
-        print(('[MeebUI] meeb Bazaar check: game %d rows; carried %d, not Ex %d, not Ex and not worn %d.')
-            :format(count, #all, #noex, #sell));
+        print(('[MeebUI] meeb Bazaar check: game %d rows; carried %d (%d through slot size), not Ex %d, not Ex and not worn %d.')
+            :format(count, #all, #all2, #noex, #sell));
     end
-    if (#sell == count) then return sell; end
-    if (#noex == count) then return noex; end
-    if (#all == count) then return all; end
+    for _, t in ipairs({ sell, noex, all, sell2, noex2, all2 }) do
+        if (#t == count) then return t; end
+    end
     return nil;
 end
 
