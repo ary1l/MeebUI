@@ -1813,7 +1813,7 @@ function M.render()
             last_add = os.clock();
         end
         local ws = log_focus_wn and WIN[log_focus_wn] or nil;
-        if (ws ~= nil and want_expand) then ws.big = not ws.big; last_add = os.clock(); end
+        if (ws ~= nil and want_expand) then ws.big = not ws.big; ws.kbig = ws.big or nil; last_add = os.clock(); end
         if (want_back) then for _, w in ipairs(WIN) do w.big = false; end end   -- Escape: every expanded window back
         if (ws ~= nil and want_scroll ~= nil) then   -- (applied in the line walk, where the top is known)
             local pg = math.max(1, #(ws.vis or {}) - 1);
@@ -1823,7 +1823,12 @@ function M.render()
         want_expand, want_back, want_next, want_scroll = false, false, false, nil;
         if (not log_focus) then log_focus_wn = nil; end
     end
-    if (not log_focus) then log_focus_wn, want_next = nil, false; end
+    if (not log_focus) then
+        log_focus_wn, want_next = nil, false;
+        -- the keys left the log any other way (a game menu, the chat line, the setting): what Enter expanded goes back
+        -- too (dev 12-20: "sometimes leaves it expanded still")
+        for _, w in ipairs(WIN) do if (w.kbig) then w.big, w.kbig = false, nil; end end
+    end
     log_window(cfg.hide_window == true);   -- each frame while on: the game shows them again on its own
     inline_window(cfg.input_bar ~= false and not hidden);
     if (npc_wait ~= nil and imgui.IsMouseClicked(0)) then   -- a click goes on too
