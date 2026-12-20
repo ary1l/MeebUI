@@ -1,6 +1,6 @@
 addon.name    = 'meebui';
 addon.author  = 'aryl';
-addon.version = '0.99.16';
+addon.version = '0.99.17';
 -- true only in dev / alpha builds (.github/workflows/dev.yml sets it): the diagnostic commands (DIAG) work there only
 local TEST_BUILD = false;
 -- true only in alpha builds (dev.yml sets it on the alpha branch): the meeb menus (Commands, equipment, Magic /
