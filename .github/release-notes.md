@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.15
 
 **New**
 - meeb Merits (`/mui merits`): one merit group at a time from a list on the left; - / + raise and lower merits, Raise (clicked twice) spends job points; `/mui merits up|down <merit> [n]`, `/mui merits jp [job] <job point> [n]`, `/mui merits stop`. Shown beside the game's merit menus, it hides them.
