@@ -215,6 +215,7 @@ local default_cfg = T{
     fold_events        = false, -- target bar: the Absorb-TP row waits while a skillchain window shows (one row)
     mode_frames        = false, -- target bar: a frame colour per mode (MF below), opt in
     net_hide_native    = false, -- the game's Network box (top right) hidden (modules/poolhide.lua, alpha)
+    block_num5         = false, -- numpad 5 kept from the game, no first-person switch (modules/num5.lua, alpha)
     lift_menus         = false, -- the game's menus that meebChat covers move up above it (modules/menulift.lua, alpha)
     bag_fs = 100,               -- meeb Bags text size, % of MeebUI's (modules/bagwin.lua)
     menu_op = 60,               -- meeb menus: panel opacity % (modules/menulook.lua)

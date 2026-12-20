@@ -192,6 +192,7 @@ local menulook = require('modules/menulook'); -- the meeb menus' shared look (pa
 local crumb    = require('modules/crumb');  -- crash marker: names the step a native crash happened in
 local hotbar   = require('modules/hotbar');
 local snap     = require('modules/snap');    -- /meebui move: every MeebUI window unlocked, snapping together
+local num5     = require('modules/num5');    -- numpad 5 kept from the game (first person), opt in
 local goomswap = require('modules/goomswap'); -- MeebSwap's gear grid snaps with them (its rect through a file)
 local timers   = require('modules/timers');  -- meebTimers: own buffs / debuffs (Timers page)  -- hotbars: bars, palettes, key binds (Hotbars page)
 local starter  = require('modules/starter');
@@ -395,6 +396,7 @@ local function adopt_bar(s)
     expgate.set_chat_hook(function () goomchat.set_bar(s); end);
     timers.set_cfg(s);     -- and meebTimers'
     snap.set_cfg(s);       -- and which windows are attached to which (snap_links)
+    num5.set_cfg(s);       -- and numpad 5 (block_num5)
     sortie.set_cfg(s);     -- and the Sortie radar's
     if (type(s.theme) == 'string' and theme.RENAMED[s.theme] ~= nil) then s.theme = theme.RENAMED[s.theme]; end -- (a replaced preset: saved under its new name next save)
     apply_theme(s.theme);

@@ -2,6 +2,7 @@
 
 **New**
 - Hotbars and crossbar: Hide when idle (off by default; 10 s, 30 s or 1 min), back when you use a slot, hold a crossbar trigger, Ctrl or Alt, move the mouse over a bar or engage.
+- Game UI > Keys: Numpad 5 doesn't switch to first person (off by default).
 
 **Fixed**
 - meeb Bazaar's Set Prices list: an item in Inventory's last slot is read, so the list matches the game's.

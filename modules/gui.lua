@@ -1242,6 +1242,10 @@ local function gu_menus(c)
     W.hover('MeebUI\'s treasure pool shows in its place. /mui poolhide');
     check(c, 'bar', 'Hide the game\'s Network box##gui_nethide', 'net_hide_native');
     W.hover('The connection box at the top right (arrows, %, S and R). /mui nethide');
+    W.section('Keys');
+    check(c, 'bar', 'Numpad 5 doesn\'t switch to first person##gui_num5', 'block_num5');
+    W.hover('Off by default. On: numpad 5 is kept from the game, so it no longer switches the camera between first and '
+        .. 'third person. Typing a 5 in the chat line still works.');
     W.section('Frames on the game\'s windows');
     check(c, 'bar', 'meeb frame on the game\'s trade window##gui_tradeframe', 'trade_frame');
     W.hover('A frame and title (mascot, Trade, who you trade with) round the game\'s trade window and its gil box. '
