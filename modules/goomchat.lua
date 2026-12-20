@@ -344,8 +344,9 @@ end
 local seen = { };           -- tab index -> last line number seen (unread counts)
 local last_add = 0;         -- os.clock() of the newest line (fade)
 -- numpad + then Enter, as with the game's log (dev 12-20): + puts the keys on meebChat's log (a frame round the window
--- the typing bar sits in), Enter then expands it or puts it back, Escape lets go. Only while the game's log is hidden.
-local log_focus, log_focus_wn, want_expand, want_back = false, nil, false, false;
+-- the typing bar sits in), + again steps to the next window on screen, Enter expands it or puts it back, Escape lets
+-- go. Only while the game's log is hidden.
+local log_focus, log_focus_wn, want_expand, want_back, want_next = false, nil, false, false, false;
 
 -- A line that already starts with its own time ([13:05:23], from the battle log or Ashita's timestamp addon): the
 -- same pieces without it (bare). meebChat always shows bare, so its Time setting alone decides (Off: no time).
@@ -603,7 +604,9 @@ ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
         last_add = os.clock();
         if (plus_kept()) then
             e.blocked = true;
-            if (e.down and not chat_open()) then log_focus = true; end
+            if (e.down and not chat_open()) then
+                if (log_focus) then want_next = true; else log_focus = true; end
+            end
         end
     end
     -- the log has the keys: Enter expands / puts back, Escape lets go (a game menu or the chat line opened: let go)
@@ -1777,13 +1780,21 @@ function M.render()
     if (not on or cfg == nil) then return; end
     reply_tick();
     if (log_focus or want_expand or want_back) then   -- numpad + then Enter / Escape (key_data above)
-        local wn = input_wn();
-        log_focus_wn = log_focus and wn or nil;
-        local ws = wn and WIN[wn] or nil;
+        if (log_focus_wn == nil or WIN[log_focus_wn] == nil) then log_focus_wn = input_wn(); end
+        if (want_next and log_focus_wn ~= nil) then   -- + again: the next window drawn last frame (ws.r), round
+            for k = 1, #WIN - 1 do
+                local n = (log_focus_wn - 1 + k) % #WIN + 1;
+                if (WIN[n].r ~= nil) then log_focus_wn = n; break; end
+            end
+            last_add = os.clock();
+        end
+        local ws = log_focus_wn and WIN[log_focus_wn] or nil;
         if (ws ~= nil and want_expand) then ws.big = not ws.big; last_add = os.clock(); end
         if (ws ~= nil and want_back) then ws.big = false; end
-        want_expand, want_back = false, false;
+        want_expand, want_back, want_next = false, false, false;
+        if (not log_focus) then log_focus_wn = nil; end
     end
+    if (not log_focus) then log_focus_wn, want_next = nil, false; end
     log_window(cfg.hide_window == true);   -- each frame while on: the game shows them again on its own
     inline_window(cfg.input_bar ~= false and not hidden);
     if (npc_wait ~= nil and imgui.IsMouseClicked(0)) then   -- a click goes on too

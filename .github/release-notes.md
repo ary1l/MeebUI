@@ -1,7 +1,7 @@
 ## MeebUI next
 
 **New**
-- meebChat: numpad + then Enter expands the log (Enter again puts it back), as with the game's log. Escape lets go.
+- meebChat: numpad + then Enter expands the log (Enter again puts it back), as with the game's log; + again steps to the next chat window. Escape lets go.
 
 ## MeebUI 0.99.17
 
