@@ -680,6 +680,11 @@ public:
             {
                 if (_stricmp(arg.c_str(), "hook") == 0)
                 {
+                    // dev 12-20 in Odyssey: switching to hook mode crashed the game at once. Off until it is understood.
+                    print("mode hook is disabled: it crashed the game (12-20). Staying in mode d3d.");
+                }
+                else if (false)
+                {
                     if (hook_prim())
                     {
                         g_hookMode = true;
