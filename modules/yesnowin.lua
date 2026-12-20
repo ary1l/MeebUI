@@ -34,6 +34,7 @@ local out = {};
 local moved = false;
 local P_OPEN = { true };
 local texts = {};   -- [raw] = decoded
+local FIXED = { ['resynus '] = 'Allow yourself to be revived?' };   -- yes/no windows with no text of their own
 local render_dead;  -- the game's KO box (below)
 
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
@@ -50,6 +51,9 @@ local function question(id)
     if (ashita.memory.read_string(ctl + 0x20, 16) ~= 'menu    ' .. id) then return nil; end
     if (rd32(ctl + 0x14) == 0) then return nil; end
     local p = rd32(ctl + 0x1C);
+    -- a question the game draws as its own picture, no text (the raise question, dev's probe 12-19: resynus, text
+    -- 00000000, the box reading "Allow yourself to be revived?")
+    if ((p == nil or p < 0x10000) and FIXED[id] ~= nil) then return FIXED[id], win; end
     if (p == nil or p < 0x10000) then return nil; end
     local raw = ashita.memory.read_string(p, 512) or '';
     raw = raw:match('^([^%z]*)') or '';
