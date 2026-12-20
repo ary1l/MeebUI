@@ -145,9 +145,12 @@ end
 --                     sends res id / 2; the index 0x08C reports, e.g. 0x40 Max HP, is that res id), 0x08 uint32 0
 --   0x0BF (8 bytes):  0x04 uint16 = category (5 bits) | job << 5, as 0x08D reports them (D.JP's key)
 --   0x0C0 (4 bytes):  no content: the job point list, as opening the game's Job Points menu asks for it
--- Checks before a send, as BigSpender's: idle, engaged or resting (status 0 / 1 / 33); merits from main job level 75;
--- job points for another job than your main only in a Mog House; the cost within the points you have. One change
--- at a time: the next waits for the server's reply (0x08C / 0x08D) or 3 s.
+-- Checks before a send: in a Mog House or Rent-a-Room, for merits and job points alike (bg-wiki Merit Points: "Inside
+-- the Mog House (or Rent-a-Room), a player is able to spend and cancel merit points"; Job Points: "allocated by
+-- selecting the appropriate menu inside a Mog House"; LandSandBoat's 0x0BE / 0x0BF handlers refuse outside one);
+-- idle, engaged or resting (status 0 / 1 / 33, as BigSpender); merits from main job level 75; the cost within the
+-- points you have, where it is known (a merit never raised has no cost sent yet: the server checks it). One change at
+-- a time: the next waits for the server's reply (0x08C / 0x08D) or 3 s.
 ------------------------------------------------------------
 local function head(id, size) local h = bit.bor(id, bit.lshift(size / 4, 9)); return bit.band(h, 0xFF), bit.rshift(h, 8); end
 local function send(id, size, body)
@@ -172,19 +175,19 @@ end
 -- why a change can't be sent now (nil: it can)
 local function merit_why(pl, r, raise)
     if (os.clock() < pending_till) then return 'Waiting for the game to answer the last change.'; end
+    if (not in_mog()) then return 'Merits change only in your Mog House (or a Rent-a-Room).'; end
     if (not idle_ok()) then return 'Only while idle, engaged or resting.'; end
     if ((call(pl, 'GetMainJobLevel') or 0) < 75) then return 'Merits from main job level 75.'; end
     if (raise) then
         if (r.next == 0) then return 'Already at its most.'; end
-        if (r.next == nil) then return 'Its cost shows after your next zone.'; end
-        if ((call(pl, 'GetMeritPoints') or 0) < r.next) then return ('Needs %d merit points.'):format(r.next); end
+        if (r.next ~= nil and (call(pl, 'GetMeritPoints') or 0) < r.next) then return ('Needs %d merit points.'):format(r.next); end
     elseif ((tonumber(r[2]) or 0) <= 0) then return 'Not raised.'; end
     return nil;
 end
 local function jp_why(pl, job, mj, e)
     if (os.clock() < pending_till) then return 'Waiting for the game to answer the last change.'; end
+    if (not in_mog()) then return 'Job points are spent only in your Mog House (or a Rent-a-Room).'; end
     if (not idle_ok()) then return 'Only while idle, engaged or resting.'; end
-    if (job ~= mj and not in_mog()) then return 'Another job\'s job points: only in your Mog House.'; end
     if (e[1] >= 20) then return 'Already at its most.'; end
     if ((call(pl, 'GetJobPoints', job) or 0) < e[2]) then return ('Needs %d job points.'):format(e[2]); end
     return nil;
@@ -495,6 +498,7 @@ function M.render()
         end
         ML.sel_pop();
         imgui.Separator();
+        if (not in_mog()) then imgui.TextDisabled('Raising and lowering: in your Mog House only.'); end
         if (page == 1) then merits_body(pl, mj); else jp_body(pl, mj); end
         if (ML.close('##mmer_close')) then
             M.open = false;

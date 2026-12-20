@@ -187,8 +187,8 @@ Merits and job points in one window. Changes send what the game's own menus send
 | `/meebui merits stop` | stop a run after the change already sent |
 | `/meebui merits auto` | open beside the game's Merit Points and Job Points menus |
 
-Names: any part of the name that fits only one. Only while idle, engaged or resting; merits from main job level 75;
-another job's job points only in your Mog House. A run stops when the game doesn't take a change.
+Names: any part of the name that fits only one. Only in your Mog House (or a Rent-a-Room), as the game allows (bg-wiki),
+while idle, engaged or resting; merits from main job level 75. A run stops when the game doesn't take a change.
 
 ## Vanish
 
