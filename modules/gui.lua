@@ -441,7 +441,7 @@ local function tab_tb_mobinfo(c)
     W.hover('Own panel right above the target panel: the last skillchain on that mob, its level, step, burst elements '
         .. 'and the 10 s burst window left. Another weapon skill on it ends the window.');
     check(c, 'bar', 'Absorb-TP row', 'show_absorb');
-    W.hover('While your target has one: the last Absorb-TP on it (anyone\'s), TP drained, weapon skills on it since, '
+    W.hover('While your target has one: the last Absorb-TP your party or alliance landed on it, TP drained, weapon skills on it since, '
         .. 'time since. Above its debuff row. Forgotten when the mob dies or you zone.');
     if (c.show_absorb ~= false and c.show_sc ~= false) then
         check(c, 'bar', 'Share a row with the skillchain window (alpha)##thud_fold', 'fold_events');

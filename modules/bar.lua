@@ -2593,7 +2593,7 @@ local function draw_self_row(e, list, px, top)
     if win_h and win_h > 0 then rcache[e.h] = win_h end
 end
 
--- Absorb-TP row (modules/absorb.lua): the last Absorb-TP that landed on your target, anyone's: TP drained, weapon
+-- Absorb-TP row (modules/absorb.lua): the last Absorb-TP your party or alliance landed on your target: TP drained, weapon
 -- skills on it since, time since at the right edge. In the target panel's colours (one block with it and its debuff
 -- row). First of the extra panels: right above the main debuff row (up), under it (down). Strings rebuilt only when
 -- their value changes.
