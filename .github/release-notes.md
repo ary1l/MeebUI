@@ -1,3 +1,20 @@
+## MeebUI next
+
+**New**
+- meeb Merits (`/mui merits`): one merit group at a time from a list on the left; - / + raise and lower merits, Raise (clicked twice) spends job points; `/mui merits up|down <merit> [n]`, `/mui merits jp [job] <job point> [n]`, `/mui merits stop`. Shown beside the game's merit menus, it hides them.
+- Self bar: One line (off by default): job, role icons and Bags at the end of the HP / MP / TP line.
+- Party list: Member frames (off by default), a plate round each member's row.
+- Move windows: meeb Yes/No and meeb Choices show a sample box to place them; `/mui move why` says why a window won't move.
+
+**Fixed**
+- Pasted settings (Copy / Paste settings) bring the other character's window layout whole, chat windows and snapped windows included.
+- meebChat: Backspace after an auto-translate phrase; the Super Kupower lines all in one colour.
+- Target cursor on a Mog House door or furniture (the game's own arrow shows there).
+- meeb Items: storage bags at a moogle listed in the game's order.
+- Recast list: names and icons for Diffusion, Unbridled Learning and others the game's lookup missed.
+- meebhide: an update in the same game session no longer fails to rename the loaded plugin; mode hook off (crashed in Odyssey).
+- The item count box at a moogle gets the meeb frame.
+
 ## MeebUI 0.99.14
 
 **Fixed**
