@@ -279,7 +279,7 @@ local function tab_tb_debuffs(c, bar)
     check(c, 'bar', 'Show debuffs on the targeted mob', 'show_debuffs');
     check(c, 'bar', 'Next to the mob\'s name##thud_dbinl', 'debuff_inline');
     W.hover('On the name line, after the name, as tall as the text: no row of their own, so the bar is shorter. '
-        .. 'Timers go over the icons. When they don\'t fit there (a long name, many debuffs) they get their own row.');
+        .. 'Timers go beside each icon. When they don\'t fit there (a long name, many debuffs) they get their own row.');
     local x = label_col('Mob\'s row', 'Your row', 'Icon size', 'Colour');
     local pick = W.choice_row('Mob\'s row', SIDE_ITEMS, (c.debuffs_below == true) and 'below' or 'above', 'thud_dbside', x);
     if (pick ~= nil) then c.debuffs_below = (pick == 'below'); settings.save('bar'); end
