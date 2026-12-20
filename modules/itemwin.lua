@@ -204,6 +204,9 @@ local function rows_for(id, count)
         local c = b and BANK[b] or nil;
         if (c ~= nil) then
             local r = bag_rows(inv, c);
+            -- through slot size too, when that gives the game's count (dev 12-19, Mog Wardrobe size 80: the game listed
+            -- 74, 1 .. 79 read 73; the piece in slot 80 was left out)
+            if (#r ~= count) then local r2 = bag_rows(inv, c, true); if (#r2 == count) then r = r2; end end
             if (#r == count) then return r, BANK_NAME[b]; end
         end
         -- else the one storage bag whose item count is the game's row count. Several (full wardrobes, 80 each: dev's
@@ -218,6 +221,7 @@ local function rows_for(id, count)
         local hit, hb, hr = 0, nil, nil;
         for k, bag in pairs(BANK) do
             local r = bag_rows(inv, bag);
+            if (#r ~= count) then local r2 = bag_rows(inv, bag, true); if (#r2 == count) then r = r2; end end
             local ok = (#r == count);
             if (ok and sel ~= nil) then
                 ok = false;
@@ -613,9 +617,9 @@ render_lists = function ()
             local c = bank_pick and BANK[bank_pick] or nil;
             if (hidden['bank    '] and c ~= nil and WARDROBE[c]) then
                 local inv = AshitaCore:GetMemoryManager():GetInventory();
-                local okb, r = pcall(bag_rows, inv, c);
+                local okb, r = pcall(bag_rows, inv, c, true);   -- (slots 1 .. size: a full 80 holds slot 80)
                 local size = inv and (inv:GetContainerCountMax(c) or 0) or 0;
-                wardrobe_target = { full = okb and size > 1 and #r >= size - 1 };
+                wardrobe_target = { full = okb and size > 1 and #r >= size };
             end
         end
         local ok, n = false, 0;
