@@ -471,12 +471,23 @@ local function place_count()
     end
 end
 
+local anchor = {};   -- key -> { x, y, t }: a list's place, latched when it opened (no saved place)
 local wardrobe_target = nil;   -- { full } while a wardrobe's list is open beside Inventory (this frame)
 local function draw(id, rows, title, row, rect)
     local d = imgui.GetIO().DisplaySize;
     local key = SHOP[id] and 'shopl' or ((id == 'bank    ') and 'bankl' or 'items');
     local ex, ey = tonumber(cfg[key .. '_x']), tonumber(cfg[key .. '_y']);
-    if (ex == nil or ey == nil) then ex, ey = math.floor(rect[1] * d.x), math.floor(rect[2] * d.y); end
+    if (ex == nil or ey == nil) then
+        -- no saved place: the game's window's place when the list opened, kept while it stays open (the game moves
+        -- its bag list up and down with each item's description; dev 12-19 at a moogle, Mog Wardrobe)
+        local now, a = os.clock(), anchor[key];
+        if (a == nil or now - a.t > 0.5) then
+            a = { x = math.floor(rect[1] * d.x), y = math.floor(rect[2] * d.y) };
+            anchor[key] = a;
+        end
+        a.t = now;
+        ex, ey = a.x, a.y;
+    end
     local w = theme.px(280);
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
     snap.raise(key);
@@ -517,7 +528,10 @@ local function draw(id, rows, title, row, rect)
             local iw = ML.icon(nil, res);
             if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL);   -- Temporary Items in orange, as the game
             elseif (e.stuck ~= nil or block ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
-            local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { w - theme.px(60) - iw, 0 });
+            -- the right column as wide as its text ('not gear' was cut to 'not g', dev 12-19)
+            local rw = (right ~= '') and (imgui.CalcTextSize(right) + theme.px(6)) or 0;
+            rw = math.max(theme.px(60), rw);
+            local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { w - rw - iw, 0 });
             if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (picked and not snap.all and not SHOP[id]) then
@@ -534,7 +548,7 @@ local function draw(id, rows, title, row, rect)
                 end
             end
             if (on and row ~= last_row[key]) then imgui.SetScrollHereY(0.5); end
-            if (right ~= '') then imgui.SameLine(w - theme.px(56)); imgui.TextDisabled(right); end
+            if (right ~= '') then imgui.SameLine(w - rw + theme.px(4)); imgui.TextDisabled(right); end
         end
         last_row[key] = row;
         imgui.EndChild();
