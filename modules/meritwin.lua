@@ -269,8 +269,10 @@ function M.render()
         local ww, wh = imgui.GetWindowSize();
         -- a reading window: never as see-through as the menus can be (dev 12-20: the lists were hard to read over
         -- the game and meebChat at the menus' 60%)
-        local op = math.max(tonumber(cfg.menu_op) or 60, 90);
-        theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, theme.u32(14, 12, 6, math.floor(op * 2.55 + 0.5)), 'cmd');
+        -- (theme.plate scales by the panel see-through, 0.4 on a tinted look: a solid base under it first)
+        local dl = imgui.GetWindowDrawList();
+        theme.DL.AddRectFilled(dl, { wx, wy }, { wx + ww, wy + wh }, theme.u32(14, 12, 6, 230), 4);
+        theme.plate(dl, wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title('Merits and Job Points');
         -- the two pages, as lit rows side by side
         local fs = imgui.GetFontSize();
