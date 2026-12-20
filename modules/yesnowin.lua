@@ -42,20 +42,42 @@ local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAuto
     ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoSavedSettings);
 local PANEL_BG = theme.u32(14, 12, 6, 200);
 
+-- p .. p + len committed and readable (VirtualQuery, as mirrorwin's can_read): a window torn down while it is read
+-- (the KO box and the raise question as a reraise lands, dev 12-19: MeebUI unloaded each time) leaves pointers to
+-- freed memory, and a read there is a native crash no pcall catches
+local ffi = require('ffi');
+pcall(ffi.cdef, [[
+typedef struct { uint32_t BaseAddress, AllocationBase, AllocationProtect, RegionSize, State, Protect, Type; } MEEB_MBI;
+size_t __stdcall VirtualQuery(uint32_t lpAddress, MEEB_MBI* lpBuffer, size_t dwLength);
+]]);
+local mbi = nil;
+local function can_read(p, len)
+    if (p == nil or p < 0x10000 or p >= 0xFFFF0000) then return false; end
+    local ok, r = pcall(function ()
+        mbi = mbi or ffi.new('MEEB_MBI');
+        if (ffi.C.VirtualQuery(p, mbi, ffi.sizeof('MEEB_MBI')) == 0) then return false; end
+        local pr = mbi.Protect;
+        if (mbi.State ~= 0x1000 or pr == 0x01 or bit.band(pr, 0x100) ~= 0) then return false; end
+        return p + len <= mbi.BaseAddress + mbi.RegionSize;
+    end);
+    return ok and r == true;
+end
+
 -- The pending question of yes/no window id: its text, or nil when not this class's or none is pending.
 local function question(id)
     local win = U.game_window_addr(id);
-    if (win == nil) then return nil; end
+    if (win == nil or not can_read(win, 0x50)) then return nil; end
     local ctl = rd32(win + 0x0C);
-    if (ctl == nil or ctl < 0x10000 or rd32(ctl + 0x08) ~= win) then return nil; end
+    if (not can_read(ctl, 0x40) or rd32(ctl + 0x08) ~= win) then return nil; end
     if (ashita.memory.read_string(ctl + 0x20, 16) ~= 'menu    ' .. id) then return nil; end
     if (rd32(ctl + 0x14) == 0) then return nil; end
     local p = rd32(ctl + 0x1C);
     -- a question the game draws as its own picture, no text (the raise question, dev's probe 12-19: resynus, text
     -- 00000000, the box reading "Allow yourself to be revived?")
     if ((p == nil or p < 0x10000) and FIXED[id] ~= nil) then return FIXED[id], win; end
-    if (p == nil or p < 0x10000) then return nil; end
-    local raw = ashita.memory.read_string(p, 512) or '';
+    local len = can_read(p, 512) and 512 or (can_read(p, 64) and 64 or nil);
+    if (len == nil) then return nil; end
+    local raw = ashita.memory.read_string(p, len) or '';
     raw = raw:match('^([^%z]*)') or '';
     local t = texts[raw];
     if (t == nil) then
@@ -220,6 +242,7 @@ end
 render_dead = function ()
     local ok, n = pcall(U.game_windows, { [DEAD] = true }, out, false, true);
     local win = (ok and n > 0) and U.game_window_addr(DEAD) or nil;
+    if (win ~= nil and not can_read(win, 0x50)) then win = nil; end
     if (win == nil) then
         dead.at, dead.unknown = nil, false;
         give_back(DEAD);
