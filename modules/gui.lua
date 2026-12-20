@@ -354,6 +354,9 @@ local function tab_tb_you(c, bar)
         imgui.SameLine();
         check(c, 'bar', 'Bags##thud_sbbags', 'selfbar_btn_bags');
         W.hover('Opens / closes meeb Bags.');
+        check(c, 'bar', 'One line##thud_sboneline', 'selfbar_oneline');
+        W.hover('Your job, role icons and Bags at the right end of the HP / MP / TP line instead of a line of their own: '
+            .. 'the self bar one line shorter.');
         if (c.selfbar_btn_bags == true) then
             check(c, 'bar', 'Bags button fills as your inventory fills##thud_sbbagfill', 'selfbar_bag_fill');
             W.hover('The Bags button\'s frame draws round it as your inventory fills: amber at 90%, red when full.');

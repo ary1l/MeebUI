@@ -118,6 +118,7 @@ local default_cfg = T{
     selfbar_job   = true,     -- the self bar: your main / sub job and levels on its top line (dev 12-16: name gone, job a toggle)
     selfbar_btn_gear = false, -- the self bar: a Gear button (meeb Equipment); opt in (dev 12-16)
     selfbar_btn_bags = false, -- the self bar: a Bags button (meeb Bags); opt in
+    selfbar_oneline = false,  -- the self bar: job, role icons and Bags at the right end of the bars' line (dev 12-20)
     selfbar_bag_fill = true,  -- that button's frame fills as your inventory fills (dev 12-16)
     selfbar_compact = true,   -- the self bar: HP/MP/TP numbers inside their bars (one row), not over them
     selfbar_height = 10,      -- the self bar's HP/MP/TP bar height (px at 100%); 0: as the target bar (dev 12-17: "less thicc")
@@ -3414,7 +3415,7 @@ function C.draw_selfbar(sx, sy)
             local pw, ph
             if C.gui and C.gui.mascot_tex then mid, pw, ph = C.gui.mascot_tex() end
             if mid and (ph or 0) > 0 then
-                mh = math.floor(imgui.GetTextLineHeight() * 2.1 + 0.5)
+                mh = math.floor(imgui.GetTextLineHeight() * ((cfg.selfbar_oneline == true) and 1.3 or 2.1) + 0.5)   -- (one line: as tall as it)
                 mw = math.floor(mh * pw / ph + 0.5)
                 moff = mw + theme.px(6)
                 bw = bw - moff
@@ -3448,7 +3449,10 @@ function C.draw_selfbar(sx, sy)
         bg.w, bg.h = text_w('Bags') + theme.px(10), gm.h
         bg.x, bg.y = gm.on and (gm.x - theme.px(4) - bg.w) or (gm.x + gm.w - bg.w), gm.y
         bg.on = cfg.selfbar_btn_bags == true
-        if bg.on and dl then
+        -- One line (cfg.selfbar_oneline, dev 12-20: the self bar a line shorter): job, role icons and Bags at the
+        -- right end of the bars' line instead of a line of their own
+        local oneline = cfg.selfbar_oneline == true
+        if bg.on and dl and not oneline then
             C.sb_btn(dl, bg, 'Bags')
             if cfg.selfbar_bag_fill ~= false then
                 local u, m = C.sb_inv()
@@ -3457,13 +3461,14 @@ function C.draw_selfbar(sx, sy)
         end
         local roles = C.sb_roles(party)
         -- job and role icons centred in the room left of the Bags button (dev 12-17)
-        do
+        if not oneline then
             local ih = math.floor(imgui.GetTextLineHeight() * 0.78 + 0.5)
             local tw = (job ~= '') and text_w(job) or 0
             if roles then for i = 1, #roles do tw = tw + ih + ((i == 1 and job ~= '') and SP or ((i > 1) and theme.px(4) or 0)) end end
             local room = (bg.on and bg.x or (lx + bw)) - lx
             if tw > 0 and room > tw then imgui.SetCursorPosX(base + PANEL_PADDING + math.floor((room - tw) / 2)) end
         end
+        local function job_items()
         if job ~= '' then
             -- each job in its own colour (theme.JOB_F4, as MeebSwap's HUD and the party list), the '/' dim; at the
             -- right end after your name, else at the start of the line
@@ -3483,7 +3488,20 @@ function C.draw_selfbar(sx, sy)
                 C.sb_role_icon(r)
             end
         end
-        if job == '' and not roles and (gm.on or bg.on) then imgui.Dummy({ 1, imgui.GetTextLineHeight() }) end   -- the buttons' line
+        end
+        if not oneline then
+            job_items()
+            if job == '' and not roles and (gm.on or bg.on) then imgui.Dummy({ 1, imgui.GetTextLineHeight() }) end   -- the buttons' line
+        end
+        -- (one line) the room the job, its role icons and Bags take at the bars' right end
+        local rw = 0
+        if oneline then
+            local ih = math.floor(imgui.GetTextLineHeight() * 0.78 + 0.5)
+            rw = (job ~= '') and text_w(job) or 0
+            if roles then for i = 1, #roles do rw = rw + ih + ((i == 1 and job ~= '') and SP or theme.px(4)) end end
+            if bg.on then rw = rw + bg.w + ((rw > 0) and theme.px(4) or 0) end
+            if rw > 0 then rw = rw + theme.px(6) end
+        end
         -- the numbers over their bars, side by side: HP, MP (jobs with none: left out), TP
         local hp, hpp = party:GetMemberHP(0) or 0, party:GetMemberHPPercent(0) or 0
         local mp, mpp = party:GetMemberMP(0) or 0, party:GetMemberMPPercent(0) or 0
@@ -3502,7 +3520,8 @@ function C.draw_selfbar(sx, sy)
             local has_mp = (mp > 0 or mpp > 0)
             local g = theme.px(6)
             local n = has_mp and 3 or 2
-            local w = math.floor((bw - (n - 1) * g) / n)
+            local bars_w = bw - rw
+            local w = math.floor((bars_w - (n - 1) * g) / n)
             local by = cy + fh + gap
             -- numbers: over the bar, or (compact) inside it, after the bar is drawn
             local ny, nx = cy, 0
@@ -3518,8 +3537,23 @@ function C.draw_selfbar(sx, sy)
                 x = x + w + g
             end
             local tc = C.sb_tp_col(tp)
-            theme.bar(dl, x, by, bw - (x - cx), bh, math.min(tp, 3000) / 3000, tc)
+            theme.bar(dl, x, by, bars_w - (x - cx), bh, math.min(tp, 3000) / 3000, tc)
             C.sb_num(dl, x + nx, ny, tc, tp, inbar)
+            if oneline and rw > 0 then
+                local lh = imgui.GetTextLineHeight()
+                if bg.on then
+                    bg.x, bg.y = cx + bw - bg.w, by + math.floor((bh - bg.h) / 2)
+                    C.sb_btn(dl, bg, 'Bags')
+                    if cfg.selfbar_bag_fill ~= false then
+                        local u, m = C.sb_inv()
+                        if m > 0 then C.sb_fill(dl, bg, u / m) end
+                    end
+                end
+                if job ~= '' or roles then
+                    imgui.SetCursorScreenPos({ cx + bars_w + theme.px(6), by + math.floor((bh - lh) / 2) })
+                    job_items()
+                end
+            end
             if mid then   -- the mascot, centred on the bar's two lines
                 local mx = select(1, imgui.GetWindowPos()) + base - moff + PANEL_PADDING
                 local my = mtop + math.floor(((by + bh) - mtop - mh) / 2)
