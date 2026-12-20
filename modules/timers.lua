@@ -163,6 +163,25 @@ function M.rc_toggle(list, name)
     return list .. name .. '|';
 end
 local rnames = {};
+-- an ability by its recast timer id. rm:GetAbilityByTimerId finds none for some (dev 12-20: Diffusion 184, Unbridled
+-- Learning 81 showed "Recast 184" with no icon), so on a miss every ability is read once and kept by its RecastTimerId
+-- (the first named one per timer; party.lua's crew list does the same in steps).
+local tidmap = nil;   -- timer id -> ability id
+local function ab_by_tid(id)
+    local a = rm:GetAbilityByTimerId(id);
+    if (a ~= nil and a.Name[1] ~= nil and a.Name[1] ~= '') then return a; end
+    if (tidmap == nil) then
+        tidmap = {};
+        for i = 0, 2048 do
+            local b = rm:GetAbilityById(i);
+            if (b ~= nil and b.RecastTimerId ~= nil and tidmap[b.RecastTimerId] == nil and b.Name[1] ~= nil and b.Name[1] ~= '') then
+                tidmap[b.RecastTimerId] = i;
+            end
+        end
+    end
+    local i = tidmap[id];
+    return i ~= nil and rm:GetAbilityById(i) or nil;
+end
 -- shared timers named for the group, not the first ability found on them
 local RC_NAME = { [231] = 'Stratagems', [195] = 'Quick Draw', [102] = 'Ready', [173] = 'Blood Pact: Rage', [174] = 'Blood Pact: Ward' };
 local function ab_name(id, slot)
@@ -172,7 +191,7 @@ local function ab_name(id, slot)
     local k = 'a' .. id;
     local n = rnames[k];
     if (n == nil) then
-        local a = rm:GetAbilityByTimerId(id);
+        local a = ab_by_tid(id);
         n = (a ~= nil and a.Name[1] ~= nil and a.Name[1] ~= '') and a.Name[1] or ('Recast %d'):fmt(id);
         rnames[k] = n;
     end
@@ -547,7 +566,7 @@ local function rc_icon(r)
     if (r.tid == 0 or r.tid == 254 or r.cat == 'sp') then
         e = hb.tex_from_file('abilities/1hr.png');
     elseif (r.tid ~= nil) then
-        local a = rm:GetAbilityByTimerId(r.tid);
+        local a = ab_by_tid(r.tid);
         e = a and hb.action_icon('ja', a);
     else
         local a = (r.cat ~= 'spells') and rm:GetAbilityByName(r.name, 0) or nil;
