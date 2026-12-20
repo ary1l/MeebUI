@@ -662,6 +662,9 @@ function M.set_cfg(s)
     -- the old Fade (s) setting becomes Hide when idle
     if ((tonumber(cfg.fade) or 0) > 0) then cfg.idle_mode, cfg.idle, cfg.fade = 'hide', cfg.fade, 0; end
     seen = { };
+    -- new settings (a character switch, a pasted layout): each window goes to its saved place again, so the old
+    -- window's rect isn't written over the new one (dev 12-20: Shay's layout pasted on Muunch kept Muunch's chat spots)
+    if (M.unplace ~= nil) then M.unplace(); end
 end
 function M.set_bar(b)
     bar_cfg = b;
@@ -782,6 +785,7 @@ for wn = 2, 4 do
         w = 'w' .. wn, h = 'h' .. wn, scroll = 0, placed = false };
 end
 for wn = 1, #WIN do WIN[wn].ml = 'lines' .. wn; end
+function M.unplace() for wn = 1, #WIN do WIN[wn].placed = false; end end
 -- every window as wide as window wn (Same width)
 function M.same_width(wn)
     if (cfg == nil) then return; end
