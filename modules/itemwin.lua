@@ -318,8 +318,12 @@ local ORDERS = {
     function (rows) return sorted_by(rows, function (v) return v.id; end); end,        -- item id
     function (rows) return rows; end,                                                  -- bag slot
 };
-local use_order = 1;
-local function ordered_rows(rows, row)
+-- per list: Items ('inventor') and a storage bag's list ('bank    ', dev 12-20: the game showed Mog Case sorted, Wind
+-- Crystal, Wind Cluster, Lightning Cluster, Antacid... while meeb showed it in slot order)
+local use_order_of = {};
+local function ordered_rows(rows, row, id)
+    id = id or 'inventor';
+    local use_order = use_order_of[id] or 1;
     -- Temporary Items stay on top in their own order; only Inventory's part is sorted
     local tmp, rest = {}, {};
     for _, v in ipairs(rows) do if (v.tmp) then tmp[#tmp + 1] = v; else rest[#rest + 1] = v; end end
@@ -333,14 +337,14 @@ local function ordered_rows(rows, row)
     end
     local okv, sel = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId(); end);
     local okf, f = pcall(U.focus_id);
-    if (okf and f ~= '' and f ~= 'inventor') then okv = false; end   -- another list's item (inv_matches)
+    if (okf and f ~= '' and f ~= id) then okv = false; end   -- another list's item (inv_matches)
     local okt, nt = pcall(U.game_windows, TRADE_WINS, trade_out, false, true);
     if (okt and (nt or 0) > 0) then okv = false; end   -- trading: the selected item is stale (inv_matches)
     if (okv and sel ~= nil and sel ~= 0 and sel ~= 65535 and row ~= nil) then
         for i = 0, #ORDERS - 1 do
             local n = (use_order - 1 + i) % #ORDERS + 1;
             local r = by(n);
-            if (r[row] ~= nil and r[row].id == sel) then use_order = n; return r; end
+            if (r[row] ~= nil and r[row].id == sel) then use_order_of[id] = n; return r; end
         end
     end
     return by(use_order);
@@ -714,6 +718,7 @@ render_lists = function ()
                 row = okr and row or nil;
                 local okm, same = true, true;
                 if (id == 'inventor' and rows == cache.rows) then rows = ordered_rows(rows, row); end
+                if (id == 'bank    ') then rows = ordered_rows(rows, row, id); end
                 if (id == 'inventor') then okm, same = pcall(inv_matches, rows, row); end
                 if (okm and not same) then
                     give_back(id);
