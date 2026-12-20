@@ -88,7 +88,10 @@ local function name_of(id)
     end
     if (n == nil) then
         local g = bit.band(id, 0xFFF);   -- NPC / mob ids carry their index in the low 12 bits (modules/ring.lua)
-        if (ent:GetServerId(g) == id) then n = ent:GetName(g); end
+        -- only inside the entity table (0x900 entries, as ring / aaev / absorb check): a player's id can give a low
+        -- 12 bits past it, and reading there crashed the game's process (dev 12-19, a party member acting on a
+        -- player after a reraise: MeebUI unloaded during "party list: member 5 layout")
+        if (g < 0x900 and ent:GetServerId(g) == id) then n = ent:GetName(g); end
     end
     if (n == nil) then   -- a player out of the party: their own target, as the game has it
         local t = mm:GetTarget();
