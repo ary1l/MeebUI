@@ -245,6 +245,16 @@ function M.apply(cfg)
     clock_apply(cfg.hide_game_clock);
     local want = { party = cfg.hide_game_party == true, alliance = cfg.hide_game_alliance == true,
         target = cfg.hide_game_target == true };
+    -- a Mog House room object targeted (a door, furniture: target index 0, the target's room callback set, dev 12-20
+    -- '/meebui tinfo'): it isn't an entity, so meeb's cursor has no position for it; the game's frame and its arrow
+    -- show meanwhile (dev picked this, 12-20)
+    if (want.target) then
+        local okr, room = pcall(function ()
+            local t = AshitaCore:GetMemoryManager():GetTarget();
+            return t:GetIsActive(0) ~= 0 and t:GetTargetIndex(0) == 0 and (t:GetMyroomCallback() or 0) ~= 0;
+        end);
+        if (okr and room) then want.target = false; end
+    end
     local want_cast = cfg.hide_game_castinfo == true;
     if (ptrs == nil and (want.party or want.alliance or want.target or want_cast)) then ptrs = resolve(); end
     if (not ptrs) then
