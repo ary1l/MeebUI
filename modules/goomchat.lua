@@ -446,10 +446,8 @@ local function text_in(e)
     if (ch == 'say' and (msg:find('earns a merit point', 1, true) or msg:find('earns a job point', 1, true))) then ch = 'system'; end
     local base = u32(CH[ch].text);
     local was = last;
-    local col = base;   -- one message's lines: a colour code holds past a line break, as in the game's log
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
-        local p, plain;
-        p, plain, col = pieces(part, base, col);
+        local p, plain = pieces(part, base);
         if (plain:find('%S')) then push(ch, p, plain); end
     end
     -- a tell from someone: the sender the server named in its chat packet just before (tell_from), kept on the line
@@ -475,10 +473,8 @@ function M.take_combat(mode, msg, g)
     end
     local ch = (mode == 131) and 'system' or 'combat';   -- battle log lines go to Combat, points and chains to System
     local base = u32(CH[channel_of(mode)].text);
-    local col = base;
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
-        local p, plain;
-        p, plain, col = pieces(part, base, col);
+        local p, plain = pieces(part, base);
         if (plain:find('%S')) then push(ch, p, plain, nil, g); end
     end
     return true;
