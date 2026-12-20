@@ -150,7 +150,7 @@ local function draw(title, opts, cur, top, win, rect, info)
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
         ML.prompt(ML.npc() or 'Choose', title, w);   -- mascot, who asks, the question, a line (meeb look)
-        local shown = rd16(win + 0x58);
+        local shown = (win ~= nil) and rd16(win + 0x58) or 0;   -- (nil: Move windows' sample)
         imgui.BeginChild('##gchoice_rows', { w, math.min(#opts, 8) * imgui.GetTextLineHeightWithSpacing() + 4 }, NOBORDER);
         for i, text in ipairs(opts) do
             local on = (i - 1 == cur);
@@ -202,6 +202,9 @@ function M.render()
         draw(title, opts, cur, top, win, { out[2], out[3] }, info);
     else
         give_back();
+        -- Move windows: a sample, so its place can be set before an NPC asks (dev 12-19: Yes/No and Choices showed
+        -- only while the game asked, too briefly to move)
+        if (snap.all) then draw('Sample question', { 'First choice', 'Second choice', 'Third choice' }, 0, 0, nil, { 0.40, 0.30 }, false); end
     end
 end
 

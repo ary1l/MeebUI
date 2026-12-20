@@ -149,7 +149,7 @@ local function draw(id, text, win, rect)
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
         ML.prompt(ML.npc() or 'Confirm', (text ~= '') and text or 'Are you sure?', w);   -- meeb look
-        local cur = rd16(win + 0x4C);
+        local cur = (win ~= nil) and rd16(win + 0x4C) or 1;   -- (nil: Move windows' sample)
         -- Yes left, No right, as the game's box: the game's keys move with Left / Right (dev 12-17)
         local bw = math.floor((w - theme.px(8)) / 2);
         for i, name in ipairs({ 'Yes', 'No' }) do
@@ -193,6 +193,9 @@ function M.render()
             give_back(id);
         end
     end
+    -- Move windows: a sample, so its place can be set before a question comes (dev 12-19: the raise question showed in
+    -- a bad spot, too briefly to move)
+    if (not shown and snap.all) then draw('comyn   ', 'Sample question: Yes or No?', nil, { 0.40, 0.45 }); end
     pcall(render_dead);
 end
 

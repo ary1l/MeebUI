@@ -1130,20 +1130,23 @@ end
 
 -- On the target panel's name line (Target bar > Debuffs > Next to the name): from x0 rightward in `width` px, icons
 -- `size` px (the line's height) or smaller down to `minsz`; centred on the text line at y0 (`line_h` tall). Times
--- (times_on) in small outlined text over each icon's lower part, the line never taller. Returns false, drawing
+-- (times_on) in small outlined text beside each icon, the line never taller. Returns false, drawing
 -- nothing, when even `minsz` icons do not fit: the caller gives them their own row instead.
 function debuffHandler.draw_inline(dl, sid, x0, y0, width, size, minsz, line_h, mob, times_on)
     if (dl == nil or sid == nil or sid == 0 or width < minsz) then return false; end
     local ids, times, unsure = debuffHandler.GetActiveDebuffs(sid);
     if (ids == nil or #ids == 0) then return false; end
     local n, gap = #ids, 2;
-    local s = size;
-    if (n * (size + gap) - gap > width) then s = math.floor((width + gap) / n) - gap; end
-    if (s < minsz) then return false; end
-    local step = s + gap;
-    local y = y0 + math.floor((line_h - s) / 2);
+    -- times beside each icon, not over it (dev 12-19: over the art they couldn't be read): each cell is the icon and
+    -- room for the widest time ('59m'), so nothing shifts as they count down
     local fp = times_on and theme.font_push(0.72) or false;
     local th = times_on and imgui.GetFontSize() or 0;
+    local tcol = times_on and ((imgui.CalcTextSize('59m') or 0) + 2) or 0;
+    local s = size;
+    if (n * (size + tcol + gap) - gap > width) then s = math.floor((width + gap) / n) - gap - tcol; end
+    if (s < minsz) then theme.font_pop(fp); return false; end
+    local step = s + tcol + gap;
+    local y = y0 + math.floor((line_h - s) / 2);
     for i = 1, n do
         local x = x0 + (i - 1) * step;
         local ic = icon(ids[i]);
@@ -1157,7 +1160,7 @@ function debuffHandler.draw_inline(dl, sid, x0, y0, width, size, minsz, line_h, 
         if (times_on) then
             local t = fmt(times[i] or 0);
             local tw = imgui.CalcTextSize(t) or 0;
-            if (tw <= step + gap) then theme.text_outlined(dl, x + (s - tw) / 2, y + s - th + 1, TXT, t); end
+            theme.text_outlined(dl, x + s + 1, y0 + math.floor((line_h - th) / 2), TXT, t);
         end
         if (ui.mouse_x >= x and ui.mouse_x < x + step and ui.mouse_y >= y and ui.mouse_y < y + s) then
             tooltip(ids[i], times[i], mob, unsure and unsure[ids[i]]);
