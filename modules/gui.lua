@@ -368,7 +368,8 @@ local function tab_tb_you(c, bar)
         W.hover('Most lines your box takes. More icons than fit: smaller icons, and the frame shows the time left.');
         check(c, 'bar', 'Fixed size##thud_selflock', 'self_lock');
         W.hover('Your box keeps one size, as in Move windows: buffs on the first line, your debuffs and recasts on the '
-            .. 'second, with room held when they are empty, so the bar never grows or shrinks.');
+            .. 'second, with room held when they are empty, so the bar never grows or shrinks. With Box rows at 1: '
+            .. 'all on one line, recasts at the right end (icons shrink when they don\'t all fit).');
         local P = package.loaded['modules/party'];
         if (P ~= nil and P.hide_self ~= nil) then
             local hv = { P.hide_self() };

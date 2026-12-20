@@ -2379,6 +2379,22 @@ end
 SELF_LN.locked = function(w, tdb, sg)
     local st, LH, tile_w = SELF_LN.st, SELF_LN.st.lh, SELF_LN.tile_w
     local B, D, R = SELF_L.b, SELF_L.d, SELF_L.r
+    -- Box rows 1 with Fixed size (dev 12-20: the self bar shorter, same icons): one line, buffs from the left, then
+    -- your debuffs, recasts at the right end; each part shrinks to its share of the width when they don't all fit
+    if (tonumber(cfg.self_rows) or 2) <= 1 then
+        LH[1] = math.max(SELF_LN.row_h(tdb), SELF_LN.row_h(true)) + st.pp * 2
+        local wb = (B and #B > 0) and tile_w('b', #B, tdb) or 0
+        local wd = (D and #D > 0) and tile_w('d', #D, tdb) or 0
+        local wr = (R and #R > 0) and tile_w('r', #R, true) or 0
+        local n = (wb > 0 and 1 or 0) + (wd > 0 and 1 or 0) + (wr > 0 and 1 or 0)
+        local room = w - math.max(0, n - 1) * sg
+        local f = (wb + wd + wr > room and wb + wd + wr > 0) and (room / (wb + wd + wr)) or 1
+        local x = 0
+        if wb > 0 then local cw = math.floor(wb * f); SELF_LN.add('b', 1, 0, cw, tdb); x = cw + sg end
+        if wd > 0 then local cw = math.floor(wd * f); SELF_LN.add('d', 1, x, cw, tdb) end
+        if wr > 0 then local cw = math.floor(wr * f); SELF_LN.add('r', 1, w - cw, cw, true) end
+        return 1
+    end
     LH[1] = SELF_LN.row_h(tdb) + st.pp * 2
     LH[2] = math.max(SELF_LN.row_h(tdb), SELF_LN.row_h(true)) + st.pp * 2
     if B and #B > 0 then SELF_LN.add('b', 1, 0, math.min(w, tile_w('b', #B, tdb)), tdb) end
