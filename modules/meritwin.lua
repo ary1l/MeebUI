@@ -242,6 +242,87 @@ local function rows_ui(kind, title, rows, pl, job, mj)
     end
 end
 
+-- Command line (dev 12-20, after BigSpender's //spend): /meebui merits up | down <merit> [n], /meebui merits jp [job]
+-- <job point> [n], /meebui merits stop. Names match without case, a part is enough when only one fits. Each step
+-- is one send, the next after the server's reply, with the same checks as the buttons; a refused step ends the run.
+local queue = nil;   -- { kind 'm' / 'j', id, raise, left, job, name }
+local function qsay(t)
+    local chat = require('chat');
+    print(chat.header('meebui'):append(chat.message('meeb Merits: ' .. t)));
+end
+local function find(names, want)
+    want = want:lower();
+    local exact, part = nil, {};
+    for k, n in pairs(names) do
+        local l = n:lower();
+        if (l == want) then exact = k; end
+        if (l:find(want, 1, true)) then part[#part + 1] = k; end
+    end
+    if (exact ~= nil) then return exact; end
+    if (#part == 1) then return part[1]; end
+    if (#part == 0) then return nil, 'no ' .. want .. ' found.'; end
+    local list = {};
+    for i = 1, math.min(#part, 6) do list[#list + 1] = names[part[i]]; end
+    return nil, want .. ' fits ' .. #part .. ': ' .. table.concat(list, ', ') .. ((#part > 6) and '...' or '') .. '.';
+end
+local function q_step(pl, mj)
+    if (queue == nil or os.clock() < pending_till) then return; end
+    local q = queue;
+    local now_lv;
+    if (q.kind == 'm') then now_lv = merits[q.id] and merits[q.id][1] or 0;
+    else now_lv = jp[q.job] and jp[q.job][q.id] and jp[q.job][q.id][1] or 0; end
+    -- the last send changed nothing (refused: a category cap, no Job Breaker...): the run ends
+    if (q.sent_at ~= nil and now_lv == q.sent_at) then queue = nil; qsay(q.name .. ': the game didn\'t take the last change; stopped.'); return; end
+    if (q.left <= 0) then queue = nil; qsay('done: ' .. q.name .. ' is at ' .. now_lv .. '.'); return; end
+    local why;
+    if (q.kind == 'm') then
+        local m = merits[q.id];
+        local r = { q.name, m and m[1] or 0, id = q.id, next = m and m[2] or nil };
+        why = merit_why(pl, r, q.raise);
+        if (why == nil) then merit_send(q.id, q.raise); end
+    else
+        local e = jp[q.job] and jp[q.job][q.id];
+        if (e == nil) then jp_ask(); why = 'its job points aren\'t known yet: try again in a moment.';
+        else
+            why = jp_why(pl, q.job, mj, e);
+            if (why == nil) then jp_send(q.job, q.id); end
+        end
+    end
+    if (why ~= nil) then queue = nil; qsay(q.name .. ': ' .. why); return; end
+    q.left, q.sent_at = q.left - 1, now_lv;
+end
+function M.cmd_spend(verb, words)
+    if (verb == 'stop') then
+        if (queue == nil) then return 'meeb Merits: nothing to stop.'; end
+        queue = nil;
+        return 'meeb Merits: stopped after the change already sent.';
+    end
+    if (queue ~= nil) then return 'meeb Merits: a run is going (' .. queue.name .. '): /meebui merits stop first.'; end
+    local n = 1;
+    if (#words > 1 and tonumber(words[#words]) ~= nil) then n = math.floor(tonumber(table.remove(words))); end
+    n = math.max(1, math.min(n, 50));
+    if (verb == 'jp') then
+        local pl = AshitaCore:GetMemoryManager():GetPlayer();
+        local job = call(pl, 'GetMainJob');
+        if (#words > 1) then
+            for j = 1, 22 do
+                if (job_abbr(j):lower() == words[1]:lower()) then job = j; table.remove(words, 1); break; end
+            end
+        end
+        local names = {};
+        for idx = 0, 31 do local nm = D.JP[job * 32 + idx]; if (nm ~= nil) then names[idx] = nm; end end
+        local idx, why = find(names, table.concat(words, ' '));
+        if (idx == nil) then return 'meeb Merits: ' .. why; end
+        queue = { kind = 'j', id = idx, job = job, raise = true, left = n, name = job_abbr(job) .. ' ' .. names[idx] };
+        if (jp[job] == nil) then jp_ask(); end
+        return ('meeb Merits: spending job points on %s, %d time%s.'):format(queue.name, n, (n > 1) and 's' or '');
+    end
+    local id, why = find(D.MERIT, table.concat(words, ' '));
+    if (id == nil) then return 'meeb Merits: ' .. why; end
+    queue = { kind = 'm', id = id, raise = (verb == 'up'), left = n, name = D.MERIT[id] };
+    return ('meeb Merits: %s %s, %d time%s.'):format(queue.raise and 'raising' or 'lowering', queue.name, n, (n > 1) and 's' or '');
+end
+
 local function merits_body(pl, mj)
     local rows = {
         { 'Merit points', ('%d / %d'):format(call(pl, 'GetMeritPoints') or 0, call(pl, 'GetMeritPointsMax') or 0) },
@@ -368,6 +449,10 @@ end
 
 function M.render()
     if (cfg == nil) then return; end
+    if (queue ~= nil) then
+        local okq, pl = pcall(function () return AshitaCore:GetMemoryManager():GetPlayer(); end);
+        if (okq and pl ~= nil) then pcall(q_step, pl, call(pl, 'GetMainJob')); end
+    end
     local auto = (cfg.merit_auto == true and game_open());
     if (not auto) then dismissed = false; end
     local show = M.open or (auto and not dismissed);
@@ -418,8 +503,11 @@ end
 
 function M.set_cfg(t) cfg = t; placed = false; end
 
-function M.command(arg)
+function M.command(arg, words)
     if (cfg == nil) then return nil; end
+    if (arg == 'stop' or ((arg == 'up' or arg == 'down' or arg == 'jp') and type(words) == 'table' and #words > 0)) then
+        return M.cmd_spend(arg, words or {});
+    end
     if (arg == 'reset') then
         cfg.merit_x, cfg.merit_y, placed = -1, -1, false;
         pcall(settings.save, 'bar');

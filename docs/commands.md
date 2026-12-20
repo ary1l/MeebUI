@@ -175,6 +175,21 @@ the game sends the list (open Records of Eminence once after login).
 | `/roe settings <clear\|clearprogress\|clearall> [on\|off]` | the options for setting a profile |
 | `/roe blacklist <add\|remove> <id>` | keep list: never removed by clearing |
 
+## meeb Merits
+
+Merits and job points in one window. Changes send what the game's own menus send; job points spent stay spent.
+
+| Command | |
+|---|---|
+| `/meebui merits` | open or close the window (- / + on a merit, Raise on a job point category, clicked twice) |
+| `/meebui merits up <merit> [n]` / `/meebui merits down <merit> [n]` | raise / lower a merit n times (1 at most 50) |
+| `/meebui merits jp [job] <job point> [n]` | spend job points on a category n times (job: your main when left out) |
+| `/meebui merits stop` | stop a run after the change already sent |
+| `/meebui merits auto` | open beside the game's Merit Points and Job Points menus |
+
+Names: any part of the name that fits only one. Only while idle, engaged or resting; merits from main job level 75;
+another job's job points only in your Mog House. A run stops when the game doesn't take a change.
+
 ## Vanish
 
 On when Settings > Vanish > Use Vanish is ticked. Hides other players' models on your screen only; nothing is sent. While

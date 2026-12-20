@@ -1226,7 +1226,7 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
         local m = conqwin.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
     elseif (sub == 'merits') then
-        local m = meritwin.command(args[3] and args[3]:lower() or nil);
+        local m = meritwin.command(args[3] and args[3]:lower() or nil, { unpack(args, 4) });
         if (m ~= nil) then say(m); end
     elseif (sub == 'meebhide') then
         local m = hideplug.command(args[3] and args[3]:lower() or nil);
