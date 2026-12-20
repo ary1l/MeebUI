@@ -3507,6 +3507,9 @@ function C.draw_selfbar(sx, sy)
         local mp, mpp = party:GetMemberMP(0) or 0, party:GetMemberMPPercent(0) or 0
         local tp = party:GetMemberTP(0) or 0
         local fh, gap, bh = imgui.GetFontSize(), theme.px(2), rcache.bh
+        -- (one line: no header line moved the cursor back to the line's start, so it is put there; else the bars
+        -- began twice the mascot's width in and Bags fell past the right edge, dev's shot 12-20)
+        if oneline then imgui.SetCursorPosX(base - moff) end
         local cx, cy = imgui.GetCursorScreenPos()
         cx = cx + PANEL_PADDING + moff
         imgui.SetCursorPosX(imgui.GetCursorPosX() + PANEL_PADDING + moff)
