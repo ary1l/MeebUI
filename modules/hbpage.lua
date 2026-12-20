@@ -179,7 +179,7 @@ local function page_look()
         .. 'leaves the controller to the game meanwhile. Shown while this window is open.');
 
     imgui.Dummy({ 0, imgui.GetFontSize() * 0.3 });
-    local x = math.max(imgui.CalcTextSize('Labels'), imgui.CalcTextSize('Recast')) + imgui.GetFontSize() * 2;
+    local x = math.max(imgui.CalcTextSize('Labels'), imgui.CalcTextSize('Recast'), imgui.CalcTextSize('Hide when idle')) + imgui.GetFontSize() * 2;
     local pick = W.choice_row('Labels', { { 'goomui', 'MeebUI text' }, { 'hover', 'On hover' }, { 'none', 'None' },
         { 'pack', 'Icon\'s own' } }, S.labels, 'hb_labels', x);
     W.hover('MeebUI text: the name on a strip over the bottom of the icon. On hover: icons only, no badges either; the '
@@ -192,6 +192,12 @@ local function page_look()
     imgui.SameLine();
     check('Pulse under 5 s##hb_rflash', S, 'recast_flash');
     W.hover('The recast time pulses in its last 5 seconds.');
+    local ipick = W.choice_row('Hide when idle', { { '0', 'Off' }, { '10', '10 s' }, { '30', '30 s' }, { '60', '1 min' } },
+        tostring(math.floor(tonumber(S.idle_hide) or 0)), 'hb_idle', x);
+    W.hover('As meebChat\'s Hide when idle: the bars hide after this long unused, and come back as you use a slot (key, '
+        .. 'click, controller), hold a crossbar trigger, Ctrl or Alt, move the mouse over where a bar is, or engage. Off: '
+        .. 'always shown.');
+    if (ipick ~= nil) then S.idle_hide = tonumber(ipick) or 0; save(); end
 
     -- Text: sizes (% of the built-in) and colours, every bar (hotbar.lua H.text_look); Theme keeps the built-in
     imgui.Dummy({ 0, imgui.GetFontSize() * 0.3 });

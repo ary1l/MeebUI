@@ -100,6 +100,7 @@ local function defaults()
         item_sharp = true,   -- item pictures at a whole-number scale (the game's 32 px picture, not blurred)
         slot_tips = true,    -- hover a slot: its details
         hide_event = true,   -- bars hidden in events (cutscenes, NPC talk) and with the interface hidden
+        idle_hide = 0,       -- s with no use before the bars hide (0: never), as meebChat's Hide when idle (dev 12-20)
         next_id = 2, next_macro = 1,
         bars = { new_bar(1, 'Main', 4, 10, true) },
         binds = {},          -- binds[main][bar id] = { pal, pals = { { name, slots } }, slots (main job layer), pets = { [pet] = { slots } } }
@@ -1341,6 +1342,7 @@ function M.activate(bar_id, n)
     local b = find_bar(bar_id);
     if (b == nil or not b.on) then return; end
     flash[bar_id .. ':' .. n] = os.clock();
+    F.used_at = os.clock();   -- (Hide when idle: a slot used shows the bars)
     run_binding((slot_binding(b, n)));
 end
 
@@ -2245,6 +2247,33 @@ function M.render(settings_open)
             end
         end
         F.none = none;
+    end
+    -- Hide when idle (S.idle_hide s; dev 12-20 'hide on idle like chatlog'): the bars go after that long with none of:
+    -- the mouse over a bar (its last place), a slot used (key, click, controller), a crossbar trigger held, Ctrl or Alt
+    -- held (the keyboard bars' pages), engaged, a drag, Move windows, the Hotbars page open
+    local idle_s = tonumber(S.idle_hide) or 0;
+    if (idle_s > 0) then
+        local busy = editing or snap.all or drag ~= nil or (pad.mode and pad.mode() ~= 0);
+        if (not busy) then
+            local io = imgui.GetIO();
+            busy = io.KeyCtrl or io.KeyAlt;
+        end
+        if (not busy) then
+            local mx, my = imgui.GetMousePos();
+            for _, r in pairs(bar_rect) do
+                if (mx >= r[1] and my >= r[2] and mx <= r[3] and my <= r[4]) then busy = true; break; end
+            end
+        end
+        if (not busy) then
+            local oke, st = pcall(function () return mm:GetEntity():GetStatus(mm:GetParty():GetMemberTargetIndex(0)); end);
+            busy = oke and st == 1;
+        end
+        if (busy or F.used_at == nil) then F.used_at = now; end   -- (first frame: counted from now)
+        if (not busy and now - (F.used_at or 0) > idle_s) then
+            if (not tip.seen) then tip.key = nil; end
+            ui.draw();
+            return;
+        end
     end
     tip.seen = false;
     for _, b in ipairs(S.bars) do

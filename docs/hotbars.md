@@ -41,6 +41,7 @@ Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new char
   dot, to tell same-picture actions apart.
 - **MeebSwap modes:** the bind window's *MeebSwap* list puts a mode command on a slot (`/mset`, `/wm`, `/def` ...).
   The slot shows the mode's value now.
+- *Hide when idle* (Off, 10 s, 30 s, 1 min): the bars hide after that long unused and come back when you use a slot (key, click or controller), hold a crossbar trigger, Ctrl or Alt, move the mouse over a bar's place, or engage.
 - Bars hide in cutscenes and while the game's interface is hidden (*Hide in cutscenes*). A keyboard bar can show,
   dim or hide out of combat; its keys work either way.
 
