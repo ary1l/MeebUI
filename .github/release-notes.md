@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.16
 
 **Fixed**
 - Absorb-TP row: only Absorb-TP cast by you or your party or alliance on a monster shows (not other players', and never a monster's on you).
