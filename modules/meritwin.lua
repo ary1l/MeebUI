@@ -129,7 +129,7 @@ local function merit_row(id, all)
     if (c == 0 and not all) then return nil; end
     local name = D.MERIT[id] or ('Merit ' .. id);
     if (c == 0) then return { name, 0, DIM }; end
-    if (m[2] == 0) then return { name, c, GOLD, 'max' }; end
+    if (m[2] == 0) then return { name, c, GOLD }; end   -- maxed: the level in gold (the word 'max' on every row was noise)
     return { name, c, nil, ('next %d'):format(m[2]) };
 end
 
@@ -147,7 +147,7 @@ local function merits_body(pl, mj)
         return;
     end
     local all = (cfg.merit_all == true);
-    local shown = 0;
+    local groups = {};
     for _, cat in ipairs(D.CATS) do
         -- everyone's groups, then your main job's; other jobs' groups only where you have spent merits
         local mine = (cat[3] == 0 or cat[3] == mj);
@@ -156,12 +156,30 @@ local function merits_body(pl, mj)
             local r = merit_row(id, all and mine);
             if (r ~= nil) then cr[#cr + 1] = r; end
         end
-        if (#cr > 0) then
-            U.stat_grid('##mmer_' .. cat[1], cat[2], cr, 2);
-            shown = shown + 1;
+        if (#cr > 0) then groups[#groups + 1] = { cat, cr }; end
+    end
+    if (#groups == 0) then imgui.TextDisabled('No merits spent yet.'); end
+    -- groups flow into columns no taller than about 60% of the screen (dev 12-20: one long two-wide list ran off
+    -- the bottom of the screen over meebChat), in their order, a group never split
+    local fs = imgui.GetFontSize();
+    local line = fs + theme.px(6);
+    local maxh = math.max(line * 12, imgui.GetIO().DisplaySize.y * 0.6);
+    local cols, h = { {} }, 0;
+    for _, g in ipairs(groups) do
+        local gh = line * (#g[2] + 1.5);
+        if (h > 0 and h + gh > maxh) then cols[#cols + 1] = {}; h = 0; end
+        local c = cols[#cols];
+        c[#c + 1] = g;
+        h = h + gh;
+    end
+    for ci, c in ipairs(cols) do
+        if (#c > 0) then
+            if (ci > 1) then imgui.SameLine(0, fs * 1.2); end
+            imgui.BeginGroup();
+            for _, g in ipairs(c) do U.stat_grid('##mmer_' .. g[1][1], g[1][2], g[2], 1); end
+            imgui.EndGroup();
         end
     end
-    if (shown == 0) then imgui.TextDisabled('No merits spent yet.'); end
     local v = { all };
     if (imgui.Checkbox('Show merits not raised yet##mmer_all', v)) then
         cfg.merit_all = v[1];
@@ -203,7 +221,7 @@ local function jp_body(pl, mj)
             local e = t[idx];
             if (e ~= nil) then
                 local name = D.JP[job * 32 + idx] or ('Job point ' .. (idx + 1));
-                if (e[1] >= 20) then rows[#rows + 1] = { name, e[1], GOLD, 'max' };
+                if (e[1] >= 20) then rows[#rows + 1] = { name, e[1], GOLD };
                 elseif (e[1] == 0) then rows[#rows + 1] = { name, 0, DIM, ('next %d'):format(e[2]) };
                 else rows[#rows + 1] = { name, e[1], nil, ('next %d'):format(e[2]) }; end
             end
@@ -249,7 +267,10 @@ function M.render()
         snap.post('merit', true);
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
-        theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
+        -- a reading window: never as see-through as the menus can be (dev 12-20: the lists were hard to read over
+        -- the game and meebChat at the menus' 60%)
+        local op = math.max(tonumber(cfg.menu_op) or 60, 90);
+        theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, theme.u32(14, 12, 6, math.floor(op * 2.55 + 0.5)), 'cmd');
         ML.title('Merits and Job Points');
         -- the two pages, as lit rows side by side
         local fs = imgui.GetFontSize();
