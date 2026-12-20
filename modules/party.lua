@@ -71,6 +71,7 @@ local defaults = T{
     buffGap      = 6,     -- px between the list edge and the buff icons (raise if big text overlaps)
     buffUnder    = false, -- icons under each member's row instead of beside the list (rows taller; dev 12-19)
     buffUnderLines = 1,   -- icon lines under each row (1-2)
+    rowFrames    = false, -- a faint plate and edge round each member, a small gap between (dev 12-20: rows ran together)
     whitelist    = false,
     filters      = T{ },  -- [buffId] = true
     priority     = T{ },  -- buff ids shown first, in this order (then the rest in game order)
@@ -1505,6 +1506,15 @@ function RB.actLine(d, oy, baseH, s, cap)
     return oy + baseH * s + s + bs * 1.5;
 end
 function RB.under(cap) local n = RB.under_lines(); return (n > 0) and (n * math.min(S.buffSize, cap) + 2) or 0; end
+-- Member frames (S.rowFrames, off by default; dev 12-20: with buffs under each member the rows ran together): a faint
+-- plate and a 1 px edge round each member's row, 2 px apart. Drawn first, so the row draws over it.
+RB.FRAME = { fill = 0x38000000, edge = 0x30FFFFFF };
+function RB.frame(x, y, w, h, s)
+    if (S.rowFrames ~= true) then return; end
+    local g = math.max(1, floor(s + 0.5));
+    rect(x, y + g, w, h - 2 * g, RB.FRAME.fill);
+    box(floor(x), floor(y + g), floor(w + 0.5), floor(h - 2 * g + 0.5), RB.FRAME.edge);
+end
 function RB.drawUnder(list, ox, oy, baseH, W, s, cap, sid)
     local b, d = list.b, list.d;
     local bk, dk = list.bk or LB.nok, list.dk or LB.nok;
@@ -1821,6 +1831,7 @@ local function layParty(R, d, ox, oy, s, sel, sub, c)
     local m = rangeMult(d);
     cacheTexts(R, d);
     lofiOff(R);
+    RB.frame(ox - 3 * s, oy - s, (W + 6) * s, P.h * s, s);
     rowMark(ox - 2 * s, oy - s, (W + 4) * s, P.h * s, s, sel, sub);
 
     local jx, nx = ox + P.jw * s, ox + P.x0 * s;
@@ -1934,6 +1945,7 @@ local function layPartyLo(R, d, ox, oy, s, sel, sub, c)
     local cy1, cy2 = oy + 14 * s, oy + 33 * s;   -- (+5: the 40 px of text centred in the 50 px row)
     local room = RB.room();
     if (room) then cy1, cy2 = oy + 11 * s, oy + 40 * s; end   -- the action's line between them (RB.room)
+    RB.frame(ox - 3 * s, oy - s, (PL.w + 6) * s, PL.h * s, s);
     rowMark(ox - 2 * s, oy - s, (PL.w + 4) * s, PL.h * s, s, sel, sub);
     lofiMark(R, sel, sub, ox + 13 * s, cy1, fsz(16, s));
     put(R, 'name', d.name, ox + 14 * s, cy1, f12, fade(lofiNameColor(d, c), rangeMult(d)), nil, true);
@@ -2879,6 +2891,9 @@ function M.draw_options()
     check('Job colours##pl_jc', 'jobColors');
     W.hover('Main / sub job text in the MeebSwap job colours.');
     check('Leader / quartermaster icons##pl_ls', 'leaderStar');
+    check('Member frames##pl_rf', 'rowFrames');
+    W.hover('A faint plate and edge round each member, with a small gap between, so the rows read apart (most use '
+        .. 'with buffs under each member).');
     check('Titles##pl_ti', 'titles', clampLists);
     W.hover('Party A / B / C at the top of each list. With full alliances, Snap alliances above party re-spaces them.');
     RB.rowEnd();
