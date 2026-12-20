@@ -347,6 +347,11 @@ local last_add = 0;         -- os.clock() of the newest line (fade)
 -- the typing bar sits in), + again steps to the next window on screen, Enter expands it or puts it back, Escape lets
 -- go. Only while the game's log is hidden.
 local log_focus, log_focus_wn, want_expand, want_back, want_next = false, nil, false, false, false;
+-- while the log has the keys (dev 12-20): up / down one line, left a page up, right a page down (arrows, or numpad
+-- 8 2 4 6). DIK: UP 0xC8, DOWN 0xD0, LEFT 0xCB, RIGHT 0xCD, NUMPAD8 0x48, NUMPAD2 0x50, NUMPAD4 0x4B, NUMPAD6 0x4D.
+local LOG_KEYS = { [0xC8] = 1, [0x48] = 1, [0xD0] = -1, [0x50] = -1, [0xCB] = 'up', [0x4B] = 'up', [0xCD] = 'down', [0x4D] = 'down' };
+local want_scroll = nil;
+
 
 -- A line that already starts with its own time ([13:05:23], from the battle log or Ashita's timestamp addon): the
 -- same pieces without it (bare). meebChat always shows bare, so its Time setting alone decides (Off: no time).
@@ -548,6 +553,7 @@ ashita.events.register('key_state', 'goomui_goomchat_keys', function (e)
     local k = ffi.cast('uint8_t*', e.data_raw);
     if (k[0x4E] ~= 0 or k[0x4A] ~= 0) then last_add = os.clock(); end
     if (cfg.hide_window == true and k[0x4E] ~= 0 and plus_kept()) then k[0x4E] = 0; end   -- held numpad + (repeat) kept from the game
+    if (log_focus) then for c in pairs(LOG_KEYS) do k[c] = 0; end end   -- the log's scroll keys, held, kept too
 end);
 -- numpad + opens the game's log (and its arrow) while meebChat hides it: the press is kept from the game.
 -- key_data = DirectInput GetDeviceData, the initial press; key_state only covers the held repeat
@@ -619,8 +625,12 @@ ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
         elseif (e.key == 0x01) then
             log_focus, want_back, e.blocked = false, true, true;
             return;
+        elseif (LOG_KEYS[e.key] ~= nil) then
+            want_scroll, e.blocked = LOG_KEYS[e.key], true;
+            return;
         end
     end
+    if (log_focus and not e.down and LOG_KEYS[e.key] ~= nil) then e.blocked = true; return; end
     if ((e.key == 0x1C or e.key == 0x9C) and e.down) then
         npc_go();   -- Enter / numpad Enter: the game goes on
         pcall(chat_menu_pick);   -- a mode picked in the game's Chat menu
@@ -943,6 +953,16 @@ local function draw_body(dl, x, y, w, h, fs, wn)
     local over = imgui.IsWindowHovered() and hmx >= x and hmx < x + w and hmy >= y and hmy < y + h;
     local width = w;
     local key = width * 1000 + fs + gscale() * 0.01 + (cfg.chips and 0.5 or 0) + (cfg.time == 'long' and 0.25 or (cfg.time == 'short' and 0.125 or 0));
+    -- scrolled up: new lines in this tab push the count up, so the view holds still (dev 12-20)
+    if (ws.scroll > 0 and ws.at_last ~= nil and ws.at_last < last) then
+        for j = math.max(first, ws.at_last + 1), last do
+            if (lines[j] ~= nil and in_tab(tab, lines[j].ch)) then ws.scroll = ws.scroll + 1; end
+        end
+    end
+    ws.at_last = last;
+    local kd = ws.kscroll or 0;   -- numpad + then the arrows (M.render)
+    ws.kscroll = nil;
+    if (kd ~= 0) then ws.scroll = math.max(0, ws.scroll + kd); end
     -- walk up from the newest line in this tab, skipping `scroll` of them, until the space is full
     local by = y + h;
     local skipped = 0;
@@ -997,6 +1017,10 @@ local function draw_body(dl, x, y, w, h, fs, wn)
         i = i - 1;
     end
     imgui.PopClipRect();
+    if (kd > 0 and i < first and by > y) then   -- past the oldest line: back to where the top shows
+        local room = math.floor((by - y) / (fs + theme.px(4)));
+        ws.scroll = math.max(0, ws.scroll - math.min(kd, math.max(1, room)));
+    end
     -- wheel: scroll by lines (3 a notch), within what this tab holds
     if (over) then
         local wheel = imgui.GetIO().MouseWheel or 0;
@@ -1791,7 +1815,12 @@ function M.render()
         local ws = log_focus_wn and WIN[log_focus_wn] or nil;
         if (ws ~= nil and want_expand) then ws.big = not ws.big; last_add = os.clock(); end
         if (ws ~= nil and want_back) then ws.big = false; end
-        want_expand, want_back, want_next = false, false, false;
+        if (ws ~= nil and want_scroll ~= nil) then   -- (applied in the line walk, where the top is known)
+            local pg = math.max(1, #(ws.vis or {}) - 1);
+            ws.kscroll = (want_scroll == 'up') and pg or ((want_scroll == 'down') and -pg or want_scroll);
+            last_add = os.clock();
+        end
+        want_expand, want_back, want_next, want_scroll = false, false, false, nil;
         if (not log_focus) then log_focus_wn = nil; end
     end
     if (not log_focus) then log_focus_wn, want_next = nil, false; end
