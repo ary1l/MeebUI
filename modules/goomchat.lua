@@ -347,9 +347,9 @@ local last_add = 0;         -- os.clock() of the newest line (fade)
 -- the typing bar sits in), + again steps to the next window on screen, Enter expands it or puts it back, Escape lets
 -- go. Only while the game's log is hidden.
 local log_focus, log_focus_wn, want_expand, want_back, want_next = false, nil, false, false, false;
--- while the log has the keys (dev 12-20): up / down one line, left a page up, right a page down (arrows, or numpad
--- 8 2 4 6). DIK: UP 0xC8, DOWN 0xD0, LEFT 0xCB, RIGHT 0xCD, NUMPAD8 0x48, NUMPAD2 0x50, NUMPAD4 0x4B, NUMPAD6 0x4D.
-local LOG_KEYS = { [0xC8] = 1, [0x48] = 1, [0xD0] = -1, [0x50] = -1, [0xCB] = 'up', [0x4B] = 'up', [0xCD] = 'down', [0x4D] = 'down' };
+-- while the log has the keys (dev 12-20): up / down one line, left a page up, right a page down. The arrow keys only:
+-- the numpad stays the game's, for moving (dev 12-20). DIK: UP 0xC8, DOWN 0xD0, LEFT 0xCB, RIGHT 0xCD.
+local LOG_KEYS = { [0xC8] = 1, [0xD0] = -1, [0xCB] = 'up', [0xCD] = 'down' };
 local want_scroll = nil;
 
 
@@ -1814,7 +1814,7 @@ function M.render()
         end
         local ws = log_focus_wn and WIN[log_focus_wn] or nil;
         if (ws ~= nil and want_expand) then ws.big = not ws.big; last_add = os.clock(); end
-        if (ws ~= nil and want_back) then ws.big = false; end
+        if (want_back) then for _, w in ipairs(WIN) do w.big = false; end end   -- Escape: every expanded window back
         if (ws ~= nil and want_scroll ~= nil) then   -- (applied in the line walk, where the top is known)
             local pg = math.max(1, #(ws.vis or {}) - 1);
             ws.kscroll = (want_scroll == 'up') and pg or ((want_scroll == 'down') and -pg or want_scroll);
