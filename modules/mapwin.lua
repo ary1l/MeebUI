@@ -6,11 +6,11 @@
 *
 * Sources:
 *   window ........ 'mapframe' (Map), from the client's window table as listed by XIUI+ (docs/native-window-ids.md).
-*                   Not yet seen with /meebui winlog in game; the game's other map windows (map selection, widescan)
-*                   are left as they are.
+*                   'maplist' (Map > Change Map's list) seen with /meebui winlog in game (dev, 12-20, Al'Taieu).
+*                   Once it shows, meeb Map steps aside and the game's own map is shown until the map is closed, so
+*                   the map picked there is the game's. Widescan's windows are left as they are.
 *   map ........... modules/minimap.lua (its Sources).
-* Not shown: the game's map of another zone or floor picked in its map list (this shows where you are), and the
-*   game's own map markers. Untested in game.
+* Not shown: the game's own map markers.
 --]]
 
 require('common');
@@ -25,7 +25,14 @@ local okU, U   = pcall(require, 'modules/ui');
 local M = {};
 
 local GAME = { mapframe = true };
+local LIST = { maplist = true };
 local game_out = {};
+local aside = false;   -- Change Map used: the game's map until it closes
+local function list_open()
+    if (not okU or U.game_windows == nil) then return false; end
+    local ok, n = pcall(U.game_windows, LIST, game_out, false, false);
+    return ok and (n or 0) > 0;
+end
 local function game_map_open()
     if (not okU or U.game_windows == nil) then return false; end
     local ok, n = pcall(U.game_windows, GAME, game_out, false, true);
@@ -66,8 +73,12 @@ function M.render()
     if (cfg == nil or cfg.mapw_on ~= true) then placed = false; if (hidden) then vis(1); end return; end
     local pl = AshitaCore:GetMemoryManager():GetPlayer();
     if (pl == nil or pl:GetLoginStatus() ~= 2) then placed = false; return; end
+    local list = list_open();
+    local open = game_map_open();
+    if (list) then aside = true; elseif (not open) then aside = false; end
+    if (aside) then placed = false; if (hidden) then vis(1); end return; end
     -- closed: 'hidden' is kept, so if the game reuses its window and meeb has no map next time, it is shown again
-    if (not game_map_open()) then placed = false; return; end
+    if (not open) then placed = false; return; end
     local w = theme.px(tonumber(cfg.mapw_size) or 512);
     local pad, lh = theme.px(6), imgui.GetTextLineHeight();
     place(w + pad * 2);

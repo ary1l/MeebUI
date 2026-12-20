@@ -5,6 +5,7 @@
 - Game UI > Keys: Numpad 5 doesn't switch to first person (off by default).
 
 **Fixed**
+- meeb Map: after Change Map, the game's own map shows (the map you picked) until you close the map.
 - meeb Bazaar's Set Prices list: an item in Inventory's last slot is read, so the list matches the game's.
 
 ## MeebUI 0.99.16
