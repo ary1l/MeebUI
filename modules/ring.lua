@@ -2192,8 +2192,18 @@ local function cursor_anchor(ent, index)
     if (etype == 3) then
         x, h, z = ent:GetLocalPositionX(index), ent:GetLocalPositionZ(index), ent:GetLocalPositionY(index);
     elseif (not is_rendered(ent, index)) then
-        if (etype ~= 0 or ent:GetRenderFlags0(index) ~= 0) then return nil; end
-        x, h, z = ent:GetLastPositionX(index), ent:GetLastPositionZ(index), ent:GetLastPositionY(index);
+        if (etype == 0 and ent:GetRenderFlags0(index) == 0) then
+            x, h, z = ent:GetLastPositionX(index), ent:GetLastPositionZ(index), ent:GetLastPositionY(index);
+        elseif (etype ~= 0) then
+            -- an NPC or object the game doesn't draw as an actor but lets you target (dev 12-20: Mog House
+            -- 'Door: Back to Town' had no cursor, and the game's own arrow is hidden with its target frame): its
+            -- own position, as doors (type 3). Only the held target / sub-target gets here, so nothing stale shows.
+            x, h, z = ent:GetLocalPositionX(index), ent:GetLocalPositionZ(index), ent:GetLocalPositionY(index);
+            if (x ~= x or h ~= h or z ~= z or (x == 0 and h == 0 and z == 0)) then return nil; end
+            return x, h, z, 8;
+        else
+            return nil;
+        end
     end
     if (x ~= nil) then
         if (x ~= x or h ~= h or z ~= z) then return nil; end
