@@ -1548,7 +1548,8 @@ local function pieces_w(p)
     for k = 1, #p, 2 do w = w + (jp(p[k]) and jw(p[k], fs) or tw(p[k])); end
     return w;
 end
-local in_dbg, in_last = false, nil;   -- /mchat indebug: print the input buffers as bytes when they change
+local in_dbg, in_last = false, nil;
+local in_raw, in_raw_at, in_disp, in_disp_at = nil, 0, nil, 0;   -- input_bar: when each buffer last changed   -- /mchat indebug: print the input buffers as bytes when they change
 local function hex(b) return ((b or ''):sub(1, 40):gsub('.', function (c) return ('%02X '):format(c:byte()); end)); end
 local function input_bar(cm, fs)
     local ok, open = pcall(cm.IsInputOpen, cm);
@@ -1563,7 +1564,13 @@ local function input_bar(cm, fs)
     -- The display buffer keeps its 7F 66 phrase markers after the phrase is picked, and then holds only the phrase,
     -- not the letters typed after it (dev's /mchat indebug 12-18: raw FD 02 02 02 05 FD + 'dsdasd...', display
     -- 7F FF 7F 66 'Do you have it?' 7F 66 7F 66 7F 64 7F FF). So once the raw buffer holds a phrase (FD), it wins.
-    local preview = okd and type(disp) == 'string' and disp:find('\127f', 1, true) and not raw:find('\253', 1, true);
+    -- Backspace on a picked phrase turns it back into letters in the raw buffer (FD 02 02 14 19 FD -> 'Balga's Dai')
+    -- while the display buffer keeps the old phrase (dev's indebug 12-20), so the display buffer counts only while it
+    -- changed at or after the raw one did (picking a phrase changes it; typing and deleting don't)
+    if (disp ~= in_disp) then in_disp, in_disp_at = disp, os.clock(); end
+    if (raw ~= in_raw) then in_raw, in_raw_at = raw, os.clock(); end
+    local preview = okd and type(disp) == 'string' and disp:find('\127f', 1, true) and not raw:find('\253', 1, true)
+        and in_disp_at >= in_raw_at;
     if (preview) then
         s = disp:gsub('\127f(.-)\127f', at_region):gsub('\127i(.-)\127d', at_region);
     else
