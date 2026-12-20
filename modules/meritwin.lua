@@ -58,6 +58,7 @@ local have_merits, have_jp = false, false;
 local who = nil;      -- the character the data is for
 local page = 1;       -- 1 merits, 2 job points
 local pick = nil;     -- the job shown on the job points page (nil: main job)
+local cat_pick = nil; -- the merit group shown on the merits page (its first id; nil: the first group)
 local dismissed = false;   -- closed while the game's menus are open (auto): back the next time they open
 
 local function u16(d, o) return d:byte(o + 1) + d:byte(o + 2) * 256; end
@@ -159,26 +160,35 @@ local function merits_body(pl, mj)
         if (#cr > 0) then groups[#groups + 1] = { cat, cr }; end
     end
     if (#groups == 0) then imgui.TextDisabled('No merits spent yet.'); end
-    -- groups flow into columns no taller than about 60% of the screen (dev 12-20: one long two-wide list ran off
-    -- the bottom of the screen over meebChat), in their order, a group never split
-    local fs = imgui.GetFontSize();
-    local line = fs + theme.px(6);
-    local maxh = math.max(line * 12, imgui.GetIO().DisplaySize.y * 0.6);
-    local cols, h = { {} }, 0;
-    for _, g in ipairs(groups) do
-        local gh = line * (#g[2] + 1.5);
-        if (h > 0 and h + gh > maxh) then cols[#cols + 1] = {}; h = 0; end
-        local c = cols[#cols];
-        c[#c + 1] = g;
-        h = h + gh;
-    end
-    for ci, c in ipairs(cols) do
-        if (#c > 0) then
-            if (ci > 1) then imgui.SameLine(0, fs * 1.2); end
-            imgui.BeginGroup();
-            for _, g in ipairs(c) do U.stat_grid('##mmer_' .. g[1][1], g[1][2], g[2], 1); end
-            imgui.EndGroup();
+    -- one group at a time, picked from a list on the left, as the game's menu and the Job Points page do (dev 12-20:
+    -- every group at once filled the screen, 'allow click in per job/group')
+    if (#groups > 0) then
+        local cur = nil;
+        for _, g in ipairs(groups) do if (g[1][1] == cat_pick) then cur = g; end end
+        if (cur == nil) then cur = groups[1]; cat_pick = cur[1][1]; end
+        local fs = imgui.GetFontSize();
+        local lw = 0;
+        for _, g in ipairs(groups) do
+            local w = imgui.CalcTextSize(g[1][2] .. '  00');
+            if (type(w) == 'table') then w = w.x or w[1]; end
+            lw = math.max(lw, w);
         end
+        lw = lw + fs;
+        imgui.BeginGroup();
+        ML.sel_push();
+        for _, g in ipairs(groups) do
+            local sum = 0;
+            for _, r in ipairs(g[2]) do sum = sum + (tonumber(r[2]) or 0); end
+            local on = (g == cur);
+            ML.lit(on, false, lw);
+            if (ML.selectable(('%s  %d##mmer_cat%d'):format(g[1][2], sum, g[1][1]), on, 0, { lw, 0 })) then cat_pick = g[1][1]; end
+        end
+        ML.sel_pop();
+        imgui.EndGroup();
+        imgui.SameLine(0, fs);
+        imgui.BeginGroup();
+        U.stat_grid('##mmer_' .. cur[1][1], cur[1][2], cur[2], 1);
+        imgui.EndGroup();
     end
     local v = { all };
     if (imgui.Checkbox('Show merits not raised yet##mmer_all', v)) then
