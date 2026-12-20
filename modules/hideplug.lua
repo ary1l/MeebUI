@@ -42,9 +42,16 @@ local function put_in()
     local old = readf(dst);
     if (old == new) then return 'same'; end
     if (old ~= nil and loaded()) then
-        os.remove(dst .. '.old');
-        if (not os.rename(dst, dst .. '.old')) then return nil, 'could not rename the loaded plugins\\meebhide.dll'; end
-        if (not writef(dst, new)) then os.rename(dst .. '.old', dst); return nil, 'could not write plugins\\meebhide.dll'; end
+        -- the loaded file is moved aside under a free name: after an earlier update this session, meebhide.dll.old
+        -- is itself the loaded one and can't be removed, so renaming onto it failed (dev 12-20, alpha reloads)
+        local aside = nil;
+        for i = 1, 9 do
+            local p = dst .. ((i == 1) and '.old' or ('.old' .. i));
+            os.remove(p);
+            if (readf(p) == nil) then aside = p; break; end
+        end
+        if (aside == nil or not os.rename(dst, aside)) then return nil, 'could not rename the loaded plugins\\meebhide.dll'; end
+        if (not writef(dst, new)) then os.rename(aside, dst); return nil, 'could not write plugins\\meebhide.dll'; end
         return 'later';
     end
     if (not writef(dst, new)) then return nil, 'could not write plugins\\meebhide.dll'; end
