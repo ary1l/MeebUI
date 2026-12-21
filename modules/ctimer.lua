@@ -58,9 +58,42 @@ local function read_bars(mode, d)
     return nil;
 end
 
+-- Kept in the character's settings (cfg.ctimer_keep: zone, end, warning, bars) so a MeebUI reload inside the content
+-- has its count back (dev 12-21 in Reisenjima: reloaded, the game's count showed, meeb's none: the 0x0075 came before
+-- the load). Given back only in the same zone and while the end is still ahead; a zone change clears it.
+local cfg = nil;
+local keep_saved = 0;
+local function zone_now()
+    local ok, z = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberZone(0); end);
+    return ok and z or nil;
+end
+local function keep(force)
+    if (cfg == nil) then return; end
+    local old = cfg.ctimer_keep;
+    if (t_end == nil and bars == nil) then
+        if (old ~= nil) then cfg.ctimer_keep = nil; pcall(settings.save, 'bar'); end
+        return;
+    end
+    local t_changed = (type(old) ~= 'table') or (old.t_end ~= t_end);
+    cfg.ctimer_keep = { zone = zone_now(), t_end = t_end, t_warn = t_warn, bars = bars };
+    if (force or t_changed or os.clock() - keep_saved > 30) then keep_saved = os.clock(); pcall(settings.save, 'bar'); end
+end
+local function unkeep()
+    local k = (cfg ~= nil) and cfg.ctimer_keep or nil;
+    if (type(k) ~= 'table' or t_end ~= nil or bars ~= nil) then return; end
+    if (k.zone ~= zone_now() or (k.t_end ~= nil and tonumber(k.t_end) ~= nil and k.t_end < os.time())) then return; end
+    t_end, t_warn = tonumber(k.t_end), tonumber(k.t_warn) or 60;
+    if (type(k.bars) == 'table' and #k.bars > 0) then
+        bars = {};
+        for _, b in ipairs(k.bars) do
+            if (type(b) == 'table' and type(b[1]) == 'string') then bars[#bars + 1] = { b[1], tonumber(b[2]), tostring(b[3] or '') }; end
+        end
+        if (#bars == 0) then bars = nil; end
+    end
+end
 function M.packet_in(e)
     if (e.id == 0x00A) then   -- zoning: cleared, unless the content's 0x0075 came with it (just before)
-        if (M.last == nil or os.clock() - M.last.clk > 3) then t_end, bars = nil, nil; end
+        if (M.last == nil or os.clock() - M.last.clk > 3) then t_end, bars = nil, nil; pcall(keep); end
         return;
     end
     if (e.id ~= 0x075) then return; end
@@ -68,15 +101,16 @@ function M.packet_in(e)
     if (#d < 0x25) then return; end
     local mode, flags = u32(d, 0x04), d:byte(0x24 + 1);
     M.last = { clk = os.clock(), at = os.time(), mode = mode, flags = flags, len = #d, data = d:sub(0x29, math.min(#d, 0x28 + 128)) };
-    if (mode == 0) then t_end, bars = nil, nil; return; end
+    if (mode == 0) then t_end, bars = nil, nil; pcall(keep); return; end
     -- neither the timer nor the bars in use: the content ended (dev's dump 12-18 after a battlefield win: mode 0x1,
     -- flags 0x00, all zero; the count stayed up)
-    if (bit.band(flags, 0x03) == 0) then t_end, bars = nil, nil; return; end
+    if (bit.band(flags, 0x03) == 0) then t_end, bars = nil, nil; pcall(keep); return; end
     if (bit.band(flags, 0x02) ~= 0) then bars = read_bars(mode, d); end
-    if (bit.band(flags, 0x01) == 0) then return; end            -- bars only: the timer stands as it was
+    if (bit.band(flags, 0x01) == 0) then pcall(keep); return; end            -- bars only: the timer stands as it was
     local ts, dur, warn = u32(d, 0x08), u32(d, 0x0C), u32(d, 0x10);
-    if (dur == 0) then t_end = nil; return; end
+    if (dur == 0) then t_end = nil; pcall(keep); return; end
     t_end, t_warn = EPOCH + ts + dur, (warn > 0) and warn or 60;
+    pcall(keep);
 end
 function M.bars() return bars; end
 
@@ -96,7 +130,6 @@ function M.text()
     return (h > 0) and ('%d:%02d:%02d'):format(h, m, x) or ('%d:%02d'):format(m, x), warn;
 end
 
-local cfg = nil;
 local placed, moved = false, false;
 local p_open = { true };
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
@@ -215,8 +248,12 @@ function M.draw_bars(dl)
     end
 end
 
+local unkeep_at = 0;
 function M.render()
     pcall(gauges);
+    if (t_end == nil and bars == nil and cfg ~= nil and cfg.ctimer_keep ~= nil and os.clock() - unkeep_at > 1) then
+        unkeep_at = os.clock(); pcall(unkeep);   -- (the zone may not be known yet when set_cfg runs at load)
+    end
     if (cfg == nil or cfg.ctimer_on ~= true) then placed = false; M.restore(); return; end
     local tt, warn = M.text();
     if (tt == nil and bars == nil) then M.restore(); return; end
@@ -250,7 +287,7 @@ function M.render()
     imgui.End();
 end
 
-function M.set_cfg(t) cfg = t; placed = false; end
+function M.set_cfg(t) cfg = t; placed = false; pcall(unkeep); end
 
 -- /mui timer moveoff <id>: a test (dev 12-17, Limbus' Temenos gauge at the top left didn't hide): moves that game
 -- window off screen with the game's own move, or back if it is off. For finding which window draws a gauge.

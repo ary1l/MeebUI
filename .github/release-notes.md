@@ -5,6 +5,7 @@
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
 **Fixed**
+- Content timer: after a MeebUI reload inside Odyssey, Limbus, Reisenjima and the like, the count and bars come back (they were lost until the game sent them again).
 - meebChat: an NPC's number box ("Enter 0 to cancel") shows the game's own line again, so you see the amount you type.
 
 ## MeebUI 0.99.18
