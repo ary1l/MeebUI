@@ -1082,6 +1082,20 @@ end
 function H.spell_on_job(res) return (spell_jobs(res, pstate(os.clock()))); end
 -- its needed buff is up (Unbridled Learning / Wisdom, Addendum, Tabula Rasa, Elemental Seal): meeb Magic dims it else
 function M.spell_buffs_ok(res) local _, ok = spell_jobs(res, pstate(os.clock())); return ok ~= false; end
+-- /mui list spell <name> (dev 12-21: Unbridled spells stayed dimmed with Unbridled Learning up): what the check reads
+function M.spell_probe(res)
+    local ps = pstate(os.clock() + 1);   -- (fresh: past the 0.2 s cache)
+    local lr = res.LevelRequired;
+    local function lv(j) local ok, v = pcall(function () return lr[j + 1]; end); return ok and tostring(v) or '?'; end
+    local ids = {};
+    for id in pairs(ps.buffs) do ids[#ids + 1] = id; end
+    table.sort(ids);
+    local on, ok = spell_jobs(res, ps);
+    return ('%s: Index %s Id %s Requirements 0x%X JobPointMask 0x%X | main %d lv %d needs %s | sub %d lv %d needs %s | '
+        .. 'on job %s, buff ok %s | your buffs: %s'):format(tostring(res.Name and res.Name[1]), tostring(res.Index),
+        tostring(res.Id), res.Requirements or 0, res.JobPointMask or 0, ps.main, ps.mainlv, lv(ps.main), ps.sub, ps.sublv,
+        lv(ps.sub), tostring(on), tostring(ok), table.concat(ids, ' '));
+end
 -- a trust spell: the spell's magic type 8 (Trust; Windower ResourceExtractor MagicType, ISpell.Type), its skill 0
 -- (no magic skill; only trusts have none), or castable by WAR at 1 (tHotBar's check: only trusts are)
 function H.is_trust(res)

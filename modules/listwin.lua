@@ -405,6 +405,15 @@ function M.command(arg, arg2)
         dump_at = os.clock() + math.min(wait, 60);
         return ('list dump in %d seconds: open the game\'s Magic list now.'):format(math.min(wait, 60));
     end
+    if (arg == 'spell') then   -- /mui list spell <name>: the buff check's reading (hotbar.lua spell_probe)
+        local hb = need('modules/hotbar');
+        local name = tostring(arg2 or ''):gsub('_', ' ');
+        local res = AshitaCore:GetResourceManager():GetSpellByName(name, 0);
+        if (res == nil) then return 'list spell: no spell named ' .. name .. ' (spaces as _ or in quotes)'; end
+        if (hb == nil or hb.spell_probe == nil) then return 'list spell: hotbars not loaded.'; end
+        local ok, msg = pcall(hb.spell_probe, res);
+        return tostring(msg);
+    end
     if (arg == 'dump') then   -- open the game's Magic or Abilities list first
         local bar = need('modules/bar');
         if (bar == nil or bar.menu_list_dump == nil) then return 'list dump: target bar module not loaded.'; end
