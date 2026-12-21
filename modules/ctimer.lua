@@ -347,9 +347,15 @@ function M.command(a, id)
             print('[meebui] ' .. line);
             lines[#lines + 1] = line;
         end
+        -- appended, each run under a dated line (dev 12-21: one run with a game menu shut, one with Status open)
         local path = addon.path .. '\\gaugeprobe.txt';
-        local f = io.open(path, 'w');
-        if (f ~= nil) then f:write(table.concat(lines, '\n'), '\n'); f:close(); end
+        local f = io.open(path, 'a');
+        if (f ~= nil) then
+            local okf, fid = pcall(U.focus_id);
+            f:write(('== %s, focus %s\n'):format(os.date('%Y-%m-%d %H:%M:%S'), okf and tostring(fid) or '?'));
+            f:write(table.concat(lines, '\n'), '\n');
+            f:close();
+        end
         return ('timer probe: %d windows, %d content ones (above). Written to %s'):format(n, hits, (f ~= nil) and path or 'nowhere (could not write)');
     end
     if (a == 'izzat') then   -- test (dev 12-19): the Izzat bar stays with every game window moved
