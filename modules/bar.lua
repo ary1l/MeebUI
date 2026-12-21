@@ -964,6 +964,19 @@ local function rebuild_menu_info()
             local rc = mgr.recast
             if rc then local t = rc:GetSpellTimer(sid); raw = (t and t > 0) and t or 0 end
             set_menu_recast(raw, (sp.RecastDelay or 0) / 4)
+            -- off cooldown but its buff isn't up (dev 12-21: Tearing Gust read Ready with no Unbridled Learning)
+            if not menu_cache.on_cd then
+                local hb = package.loaded['modules/hotbar']
+                if type(hb) == 'table' and hb.spell_buffs_ok ~= nil then
+                    local okb, bok = pcall(hb.spell_buffs_ok, sp)
+                    if okb and bok == false then
+                        local idx = sp.Index or sid
+                        menu_cache.recast = (idx >= 736 and idx <= 753) and 'Needs Unbridled' or 'Needs its buff'
+                        menu_cache.recast_color = C.MENU_NOTRDY
+                        menu_cache.last_recast_str_sec = -1   -- (Ready is written again once it is up)
+                    end
+                end
+            end
             return
         end
     end
