@@ -511,11 +511,6 @@ function U.game_window_pos(win)
     if (win == nil or win == 0) then return nil; end
     return rd16(win + 0x52), rd16(win + 0x54);
 end
--- A window's status (CTkMenuCtrlData +0x10, as the /meebui winlog dump: 0xE while closing or put behind a menu).
-function U.game_window_status(win)
-    if (win == nil or win == 0) then return nil; end
-    return rd32(win + 0x10);
-end
 
 -- Move a game window with the game's own move function, only while win is still a node of the open-window list
 -- (closed or not, as XIUI+ also puts closed windows back), so a freed window is never touched. Returns true when
