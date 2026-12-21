@@ -1071,9 +1071,11 @@ local function spell_jobs(res, ps)
     if (not main_ok and not sub_ok) then return false, false; end
     local ok = (main_ok and main_add) or (sub_ok and sub_add);
     if (ok) then
-        if (bit.band(bit.rshift(req, 4), 1) == 1) then ok = ps.buffs[79] == true;
-        elseif (bit.band(bit.rshift(req, 3), 1) == 1) then ok = ps.buffs[377] == true;
-        elseif (res.Index >= 736 and res.Index <= 753) then ok = ps.buffs[485] == true or ps.buffs[505] == true; end
+        -- the Unbridled spells first: they carry a Requirements bit too, so the Elemental Seal / Tabula Rasa test ran
+        -- for them and kept them dimmed with Unbridled Learning up (dev 12-21)
+        if (res.Index ~= nil and res.Index >= 736 and res.Index <= 753) then ok = ps.buffs[485] == true or ps.buffs[505] == true;
+        elseif (bit.band(bit.rshift(req, 4), 1) == 1) then ok = ps.buffs[79] == true;
+        elseif (bit.band(bit.rshift(req, 3), 1) == 1) then ok = ps.buffs[377] == true; end
     end
     return true, ok;
 end
