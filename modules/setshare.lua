@@ -181,8 +181,11 @@ Z.ALIASES = {
     { 'bar', 'MeebUI (Home, Look, target bar, timers, hotbars and more)' }, { 'settings', 'Party list' },
     { 'goomchat', 'meebChat' }, { 'aaev', 'AAEV' }, { 'minimap', 'Minimap' }, { 'ring', 'Rings' },
     { 'zonelines', 'ZoneLines' }, { 'roe', 'RoE' }, { 'vanish', 'Vanish' }, { 'autojoin', 'AutoJoin' },
-    { 'tourist', 'Tourist' }, { 'hivemind', 'Hivemind' },
+    { 'tourist', 'Tourist' }, { 'hivemind', 'Hivemind' }, { 'hotbar', 'Hotbar layout' },
 }
+-- blocks that aren't settings aliases (dev 12-20: the text had no hotbars): get() a table, put(t) ok, why. Set by
+-- meebui.lua. hotbar: the bars, crossbar, places and look (modules/hblayout.lua); the paster keeps its own actions.
+Z.EXTRA = {}
 local NAME = {}
 for _, a in ipairs(Z.ALIASES) do NAME[a[1]] = a[2] end
 function Z.name(alias) return NAME[alias] or alias end
@@ -207,7 +210,9 @@ function Z.export(aliases)
     local n = 0
     for _, a in ipairs(aliases or Z.ALIASES) do
         local alias = (type(a) == 'table') and a[1] or a
-        local s = settings.get(alias)
+        local x = Z.EXTRA[alias]
+        local s
+        if x ~= nil then local ok, v = pcall(x.get); s = ok and v or nil else s = settings.get(alias) end
         if s ~= nil then P.s[alias] = plain(s, 0); n = n + 1 end
     end
     if n == 0 then return nil, 'Nothing to copy.' end
@@ -272,8 +277,12 @@ function Z.apply(P, only)
     for _, a in ipairs(Z.ALIASES) do
         local alias = a[1]
         local src = P.s[alias]
-        local dst = settings.get(alias)
-        if type(src) == 'table' and dst ~= nil and (only == nil or only == alias) then
+        local x = Z.EXTRA[alias]
+        local dst = (x == nil) and settings.get(alias) or nil
+        if x ~= nil and type(src) == 'table' and (only == nil or only == alias) then
+            local ok, done = pcall(x.put, src)
+            if ok and done then n = n + 1 end
+        elseif type(src) == 'table' and dst ~= nil and (only == nil or only == alias) then
             merge(dst, src)
             settings.save(alias)
             settings.reload(alias)

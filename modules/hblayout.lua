@@ -63,17 +63,32 @@ function L.layout_from(dir)
     local txt = H.read_text(('%s%s\\hotbar.lua'):fmt(root, dir));
     local theirs = (txt ~= nil and txt ~= '') and H.parse_text(txt) or nil;
     if (theirs == nil) then return false, 'its hotbar.lua is missing or does not read'; end
+    return L.layout_put(theirs);
+end
+-- A layout (another character's hotbar.lua, or a pasted settings text's) over this character's: its bars and look,
+-- this character's binds and macros kept. Returns ok, why.
+function L.layout_put(theirs)
+    if (type(theirs) ~= 'table') then return false, 'no hotbar layout'; end
+    H.save();
+    local S = H.store();
     local t = H.deep_copy(theirs);
     t.binds, t.macros, t.next_macro = H.deep_copy(S.binds or { }), H.deep_copy(S.macros or { }), S.next_macro or 1;
-    t.next_id = math.max(S.next_id or 2, theirs.next_id or 2);
+    t.next_id = math.max(S.next_id or 2, tonumber(theirs.next_id) or 2);
     local out = { '-- MeebUI hotbars (written by MeebUI; edit in game: /meebui > Hotbars)\nreturn ' };
     H.ser(t, '', out);
     out[#out + 1] = ';\n';
-    local f = io.open(path .. 'hotbar.lua', 'w');
+    local f = io.open(settings.settings_path() .. 'hotbar.lua', 'w');
     if (f == nil) then return false, 'hotbar.lua could not be written'; end
     f:write(table.concat(out));
     f:close();
     return true;
+end
+-- This character's layout for a settings text: hotbar.lua's store without its binds and macros.
+function L.layout_get()
+    H.save();
+    local t = H.deep_copy(H.store());
+    t.binds, t.macros, t.next_macro = nil, nil, nil;
+    return t;
 end
 
 -- Saved job layouts: one shared file per main job (config/addons/meebui/hotbar_jobs/<JOB>.lua) with that job's

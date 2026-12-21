@@ -745,6 +745,11 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     gui.hotbar = hotbar;   -- Hotbars page
 
     hotbar.set_bar(bar);   -- recast helpers
+    -- the settings text (Home > Copy settings) carries the hotbar layout too (dev 12-20); the paster keeps its actions
+    require('modules/setshare').EXTRA.hotbar = {
+        get = function () return hotbar.layout_get ~= nil and hotbar.layout_get() or nil; end,
+        put = function (t) if (hotbar.layout_put == nil) then return false; end return hotbar.layout_put(t); end,
+    };
     settings.register('bar',  'thud_bar_switch',  adopt_bar);
     settings.register('ring', 'thud_ring_switch', adopt_ring);
     settings.register('aaev', 'thud_aaev_switch', adopt_aaev);

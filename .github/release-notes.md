@@ -3,7 +3,7 @@
 **New**
 - meebChat: numpad + then Enter expands the log (Enter again puts it back), as with the game's log; + again steps to the next chat window. The arrow keys scroll (up / down a line, left / right a page); the numpad stays yours for moving. Escape lets go and puts every expanded window back.
 - meebChat: scrolled up, the view holds still while new lines come in.
-- Look > Copy settings: Hotbar layout is a part too (bars, crossbar, their places and look; each character keeps its own actions and macros).
+- Copy settings (Look page, and Home's settings text): Hotbar layout is a part too (bars, crossbar, their places and look; each character keeps its own actions and macros).
 
 ## MeebUI 0.99.17
 
