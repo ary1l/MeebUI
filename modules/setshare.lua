@@ -182,9 +182,13 @@ Z.ALIASES = {
     { 'goomchat', 'meebChat' }, { 'aaev', 'AAEV' }, { 'minimap', 'Minimap' }, { 'ring', 'Rings' },
     { 'zonelines', 'ZoneLines' }, { 'roe', 'RoE' }, { 'vanish', 'Vanish' }, { 'autojoin', 'AutoJoin' },
     { 'tourist', 'Tourist' }, { 'hivemind', 'Hivemind' }, { 'hotbar', 'Hotbar layout' },
+    { 'chatlog', 'Battle log (filters and colours)' },
 }
 -- blocks that aren't settings aliases (dev 12-20: the text had no hotbars): get() a table, put(t) ok, why. Set by
 -- meebui.lua. hotbar: the bars, crossbar, places and look (modules/hblayout.lua); the paster keeps its own actions.
+-- An entry with dst() instead of put: its live tables { [part] = table }, merged as a settings block is, then save().
+-- chatlog: the battle log's settings, filters and colours (modules/chatlog.lua M.data / M.save; dev 12-21: the text
+-- had none). Pasted values are data only, merged into the tables, which chatlog writes itself: never a pasted file.
 Z.EXTRA = {}
 local NAME = {}
 for _, a in ipairs(Z.ALIASES) do NAME[a[1]] = a[2] end
@@ -279,7 +283,15 @@ function Z.apply(P, only)
         local src = P.s[alias]
         local x = Z.EXTRA[alias]
         local dst = (x == nil) and settings.get(alias) or nil
-        if x ~= nil and type(src) == 'table' and (only == nil or only == alias) then
+        if x ~= nil and x.dst ~= nil and type(src) == 'table' and (only == nil or only == alias) then
+            local okd, d = pcall(x.dst)
+            if okd and type(d) == 'table' then
+                for part, t in pairs(d) do
+                    if type(src[part]) == 'table' and type(t) == 'table' then merge(t, src[part]) end
+                end
+                if pcall(x.save) then n = n + 1 end
+            end
+        elseif x ~= nil and type(src) == 'table' and (only == nil or only == alias) then
             local ok, done = pcall(x.put, src)
             if ok and done then n = n + 1 end
         elseif type(src) == 'table' and dst ~= nil and (only == nil or only == alias) then

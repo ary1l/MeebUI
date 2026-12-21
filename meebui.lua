@@ -750,6 +750,20 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
         get = function () return hotbar.layout_get ~= nil and hotbar.layout_get() or nil; end,
         put = function (t) if (hotbar.layout_put == nil) then return false; end return hotbar.layout_put(t); end,
     };
+    -- and the battle log's settings, filters and colours (dev 12-21)
+    require('modules/setshare').EXTRA.chatlog = {
+        get = function ()
+            local s, fl, co = chatlog.data();
+            if (s == nil) then return nil; end
+            return { settings = s, filters = fl, colors = co };
+        end,
+        dst = function ()
+            local s, fl, co = chatlog.data();
+            if (s == nil) then return nil; end
+            return { settings = s, filters = fl, colors = co };
+        end,
+        save = function () chatlog.save('settings'); chatlog.save('filters'); chatlog.save('colors'); end,
+    };
     settings.register('bar',  'thud_bar_switch',  adopt_bar);
     settings.register('ring', 'thud_ring_switch', adopt_ring);
     settings.register('aaev', 'thud_aaev_switch', adopt_aaev);

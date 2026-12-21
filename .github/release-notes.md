@@ -1,3 +1,8 @@
+## MeebUI next
+
+**New**
+- Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
+
 ## MeebUI 0.99.18
 
 **New**
