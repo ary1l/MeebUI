@@ -1,6 +1,7 @@
 ## MeebUI next
 
 **New**
+- meeb Magic and Abilities lists: the lit row's description under the list, as the game's help line shows it.
 - Welcome: Bars has None (every MeebUI bar off; none deleted).
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 

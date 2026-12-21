@@ -319,6 +319,21 @@ local function draw()
             end
         end
         imgui.EndChild();
+        -- the lit row's description, as the game's help line shows it (dev 12-21: the meeb lists had none; Ashita's
+        -- spell / ability resources, Description[1] = English)
+        if (sel ~= nil and sel >= 1 and sel <= n_rows) then
+            local oke, de = pcall(entry, kind, rows[sel] or -1);
+            local r = (oke and de ~= nil) and de.res or nil;
+            local okd, txt = pcall(function () return r ~= nil and r.Description ~= nil and r.Description[1] or nil; end);
+            if (okd and type(txt) == 'string') then
+                txt = txt:gsub('[%c]+', ' '):gsub('^%s+', ''):gsub('%s+$', '');
+                if (txt ~= '') then
+                    imgui.PushTextWrapPos(imgui.GetCursorPosX() + w);
+                    imgui.TextColored({ 0.78, 0.78, 0.82, 1 }, txt);
+                    imgui.PopTextWrapPos();
+                end
+            end
+        end
     end
     imgui.End();
     theme.font_pop(fp);
