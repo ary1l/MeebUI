@@ -1023,9 +1023,14 @@ local function pstate(now)
     local b = PS.buffs;
     for k in pairs(b) do b[k] = nil; end
     if (pl ~= nil) then
+        -- indexed 0 to 32, never type-checked or walked with ipairs (dev's /mui list spell 12-21: 'your buffs:' empty with
+        -- Unbridled Learning up, so every buff test here failed; party.lua / ring.lua read it this way and work)
         local ok, bl = pcall(pl.GetBuffs, pl);
-        if (ok and type(bl) == 'table') then
-            for _, id in ipairs(bl) do if (id ~= nil and id > 0 and id ~= 255) then b[id] = true; end end
+        if (ok and bl ~= nil) then
+            for i = 0, 32 do
+                local okb, id = pcall(function () return bl[i]; end);
+                if (okb and type(id) == 'number' and id > 0 and id ~= 255) then b[id] = true; end
+            end
         end
         PS.main, PS.mainlv, PS.sub, PS.sublv = pl:GetMainJob() or 0, pl:GetMainJobLevel() or 0, pl:GetSubJob() or 0, pl:GetSubJobLevel() or 0;
     end
