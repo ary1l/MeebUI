@@ -175,14 +175,19 @@ local function bazaar_rows(count)
     end
     local all, noex, sell = sets(false);
     local all2, noex2, sell2 = sets(true);
+    for _, t in ipairs({ sell, noex, all, sell2, noex2, all2 }) do
+        if (#t == count) then return t; end
+    end
+    -- no set matched: said once, and only once the game's count has held a second (dev 12-21: someone browsing a
+    -- bazaar filled the list in steps, 12 / 23 / 31 rows, a line each)
+    local now = os.clock();
+    if (baz_told.count ~= count) then baz_told.count, baz_told.at = count, now; return nil; end
+    if (now - baz_told.at < 1) then return nil; end
     local k = ('%d:%d:%d:%d:%d'):format(count, #all, #all2, #noex, #sell);
     if (not baz_told[k]) then
         baz_told[k] = true;
         print(('[MeebUI] meeb Bazaar check: game %d rows; carried %d (%d through slot size), not Ex %d, not Ex and not worn %d.')
             :format(count, #all, #all2, #noex, #sell));
-    end
-    for _, t in ipairs({ sell, noex, all, sell2, noex2, all2 }) do
-        if (#t == count) then return t; end
     end
     return nil;
 end
