@@ -169,8 +169,13 @@ local focus, focus_hov = nil, false;
 -- focus_ci: the bag and slot (container * 256 + index) of a piece from the slot's list (not worn), whose augments
 -- MeebSwap reads on ask (dev 12-18: "selecting equipment ... does not show augments"); nil for worn pieces
 local focus_ci, ask_ci, last_ci = nil, nil, nil;
+-- the slot's list draws after the info box: its hovered / keys-lit piece is kept for the next frame's box, over the
+-- picked slot's worn piece (dev 12-21: Mpaca's Hose lit, the box showed the worn Revelation Brais)
+local list_cur, list_last = nil, nil;
+local ext_ci, ext_t = nil, 0;   -- a piece meeb Items asks about (M.aug_at)
 local function tip(res, hovered, ci)
     if (res == nil) then return; end
+    if (ci ~= nil and (hovered or list_cur == nil)) then list_cur = { res = res, ci = ci, hov = hovered == true }; end
     if (hovered or not focus_hov) then focus, focus_hov, focus_ci = res, hovered == true, ci; end
 end
 
@@ -409,6 +414,7 @@ local function gear_poll()
     local name = party and party:GetMemberName(0) or '';
     if (name == '') then return; end
     local now = os.clock();
+    if (ext_ci ~= nil and now - ext_t < 0.5) then ask_ci = ext_ci; end
     if (now >= gear.ask or ask_ci ~= last_ci) then
         gear.ask, last_ci = now + 1, ask_ci;
         local f = io.open(gear_dir() .. name .. '.want', 'w');
@@ -682,6 +688,7 @@ draw = function (native)
         local stw = stats(pl) or theme.px(300);
         local f = focus or last_focus;
         local fci = (focus ~= nil) and focus_ci or last_fci;
+        if (list_last ~= nil and sel ~= nil and (list_last.hov or not focus_hov)) then f, fci = list_last.res, list_last.ci; end
         ask_ci = fci;
         if (f ~= nil) then
             local _, cy = imgui.GetCursorScreenPos();
@@ -699,6 +706,7 @@ draw = function (native)
         imgui.EndGroup();
         gear_totals(top_w);
         last_focus, last_fci = focus, focus_ci;
+        list_last, list_cur = list_cur, nil;
     end
     imgui.End();
     theme.font_pop(fp);
@@ -709,6 +717,13 @@ function M.restore() if (was_open) then pcall(U.game_windows_vis, HIDE, 1); was_
 
 function M.set_cfg(t) cfg = t; end
 M.desc = desc;   -- an item's description as text (meeb Items / shop use it)
+-- a bag piece's augments (Path / Rank first) from MeebSwap, asked while meeb Items keeps calling this for it (dev 12-21)
+function M.aug_at(c, i)
+    if (c == nil or i == nil) then return nil; end
+    ext_ci, ext_t = c * 256 + i, os.clock();
+    pcall(gear_poll);
+    return gear.augat[ext_ci];
+end
 M.decode = decode;   -- the game's text (Shift-JIS, control bytes) as plain text (meeb Yes/No uses it)
 
 function M.command(arg)

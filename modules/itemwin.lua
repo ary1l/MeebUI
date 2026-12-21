@@ -523,7 +523,7 @@ local function draw(id, rows, title, row, rect)
         ML.child_push();
         imgui.BeginChild('##gitems_list_' .. key, { w, theme.px(260) }, BORDER);
         ML.child_pop();
-        local lit = nil;
+        local lit, lit_e = nil, nil;
         for n, e in ipairs(rows) do
             local nm, res = iname(e.id);
             -- worn / bazaar pieces (and, beside an open wardrobe, inventory items that can't go in): dimmed with the
@@ -532,7 +532,7 @@ local function draw(id, rows, title, row, rect)
             local right = (e.stuck ~= nil and not SHOP[id]) and e.stuck or block or (e.bz and ((e.price or 0) > 0 and (tostring(e.price) .. 'g') or ''))
                 or SHOP[id] and (tostring(e.price) .. 'g') or ((e.n or 1) > 1 and ('x' .. e.n) or '');
             local on = (row == n);
-            if (on) then lit = res; end
+            if (on) then lit, lit_e = res, e; end
             -- a click picks the row in the game's Items window, as Enter on it (ui.lua game_pick: rows on the page
             -- showing only); a shop's rows don't: buying stays on the game's own keys
             ML.sel_push();
@@ -578,6 +578,12 @@ local function draw(id, rows, title, row, rect)
             imgui.PushTextWrapPos(imgui.GetCursorPosX() + w);
             imgui.TextColored(GOLD, (lit.Name and lit.Name[1]) or '');
             if (t ~= '') then imgui.Text(t); end
+            -- augments, Path / Rank (MeebSwap reads them, as meeb Equipment; dev 12-21: Mpaca's Hose rank)
+            local bg = (lit_e ~= nil and not SHOP[id]) and (lit_e.bag or cache.bag) or nil;
+            if (okd and bg ~= nil and lit_e.slot ~= nil and (lit.Slots or 0) ~= 0 and type(ew.aug_at) == 'function') then
+                local oka, a = pcall(ew.aug_at, bg, lit_e.slot);
+                if (oka and a ~= nil) then imgui.TextColored({ 0.55, 0.75, 1, 1 }, a); end
+            end
             imgui.PopTextWrapPos();
         end
         local now = os.clock();

@@ -6,6 +6,8 @@
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
 **Fixed**
+- meeb Equipment: the piece lit or hovered in the slot's list shows in the info box (with its augments and Rank), not the worn one.
+- meeb Items / Bags: gear shows its augments, Path and Rank under the description (read by MeebSwap, as meeb Equipment).
 - meeb Equipment: gear your job or level can't wear is listed for its slot too, grey and after the rest (not clickable), as the game's menu, so its rank and augments still show.
 - meeb Commands Items: every temporary item is listed (Limbus data cards too), as the game's Items list.
 - meeb Magic and Abilities lists: spells and abilities on recast show grey too (charge abilities once no charge is left), as the game greys them.
