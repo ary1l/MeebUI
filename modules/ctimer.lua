@@ -385,6 +385,31 @@ function M.command(a, id)
         if (id == 'back') then M.iz = nil elseif (M.iz == nil or M.iz[1] ~= o) then M.iz = { o, y1 }; end
         return ('%s, y moved %d: now %d,%d to %d,%d'):format(msg, dy, rd16(o + 0x8C), rd16(o + 0x8E), rd16(o + 0x90), rd16(o + 0x92));
     end
+    if (a == 'title') then   -- test (dev 12-21): Limbus' gauge draws at the top left while a game menu is open
+        -- Dev's gaugeprobe 12-21 (Apollyon, meeb Status open, gauge on screen): 'titlewin' moved up to 16,-584, but its
+        -- owner (+0x0C, owner +8 points back at it) still holds a rect 16,16 to 128,46 at owner +0x14..+0x1A (int16
+        -- x1,y1,x2,y2), as the count window's owner did for the Izzat bar. This reads it, and with a number moves its y.
+        local okU, U = pcall(require, 'modules/ui');
+        if (not okU) then return 'timer title: not available'; end
+        local rd32, rd16 = ashita.memory.read_uint32, ashita.memory.read_int16;
+        local win = U.game_window_addr('titlewin', true);
+        if (win == nil) then return 'timer title: no titlewin now'; end
+        local o = rd32(win + 0x0C);
+        if (o < 0x10000 or o >= 0xFFFF0000 or rd32(o + 8) ~= win) then return ('timer title: owner %08X not as expected'):format(o); end
+        local x1, y1, x2, y2 = rd16(o + 0x14), rd16(o + 0x16), rd16(o + 0x18), rd16(o + 0x1A);
+        local msg = ('timer title: rect %d,%d to %d,%d (owner %08X)'):format(x1, y1, x2, y2, o);
+        if (x2 <= x1 or y2 <= y1 or x2 - x1 > 3000 or y2 - y1 > 3000) then return msg .. ', not a rect: nothing moved'; end
+        local dy = tonumber(id);
+        if (id == 'back') then
+            if (M.tr == nil or M.tr[1] ~= o) then return msg .. ', nothing to put back'; end
+            dy = M.tr[2] - y1;
+        end
+        if (dy == nil) then return msg .. '. /mui timer title -600 moves it up, /mui timer title back undoes'; end
+        ashita.memory.write_int16(o + 0x16, y1 + dy);
+        ashita.memory.write_int16(o + 0x1A, y2 + dy);
+        if (id == 'back') then M.tr = nil elseif (M.tr == nil or M.tr[1] ~= o) then M.tr = { o, y1 }; end
+        return ('%s, y moved %d: now %d,%d to %d,%d'):format(msg, dy, rd16(o + 0x14), rd16(o + 0x16), rd16(o + 0x18), rd16(o + 0x1A));
+    end
     if (a == 'dump') then   -- the last content message (0x0075) as it came: for finding where a content keeps its bars
         local l = M.last;
         if (l == nil) then return 'timer dump: no content message (0x0075) since MeebUI loaded. Zone in again, then try.'; end
