@@ -174,7 +174,8 @@ local function tip(res, hovered, ci)
     if (hovered or not focus_hov) then focus, focus_hov, focus_ci = res, hovered == true, ci; end
 end
 
--- Items that fit the slot, for this job and level, in the bags. Rebuilt each frame the list shows (bags change).
+-- Items that fit the slot, in the bags. Rebuilt each frame the list shows (bags change). Ones this job or level can't
+-- wear are listed too, grey and after the rest (e.no), as the game's menu shows them (dev 12-21: Mpaca's Hose on BRD).
 local function choices(inv, slot, job, lvl)
     local list, rm = {}, AshitaCore:GetResourceManager();
     local sbit = bit.lshift(1, slot);
@@ -190,17 +191,21 @@ local function choices(inv, slot, job, lvl)
             local it = inv:GetContainerItem(c, i);
             if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535 and not busy[c * 256 + i]) then
                 local res = rm:GetItemById(it.Id);
-                if (res ~= nil and bit.band(res.Slots or 0, sbit) ~= 0 and bit.band(res.Jobs or 0, jbit) ~= 0
-                    and (res.Level or 0) <= lvl) then
+                if (res ~= nil and bit.band(res.Slots or 0, sbit) ~= 0) then
                     local nm = name_of(res);
                     if (f == '' or nm:lower():find(f, 1, true)) then
-                        list[#list + 1] = { id = it.Id, c = c, i = i, res = res, name = nm };
+                        local no = bit.band(res.Jobs or 0, jbit) == 0 or (res.Level or 0) > lvl;
+                        list[#list + 1] = { id = it.Id, c = c, i = i, res = res, name = nm, no = no };
                     end
                 end
             end
         end
     end
-    table.sort(list, function (a, b) if (a.name ~= b.name) then return a.name < b.name; end return a.c < b.c; end);
+    table.sort(list, function (a, b)
+        if (a.no ~= b.no) then return not a.no; end
+        if (a.name ~= b.name) then return a.name < b.name; end
+        return a.c < b.c;
+    end);
     return list;
 end
 
@@ -281,7 +286,9 @@ local function draw_list(inv, job, lvl, w, h)
             local key = kb.on and kb.col == 'list' and kb.lrow == n;
             local label = (key and '> ' or '') .. e.name .. ((e.c ~= 0) and ('  (' .. (BAG_NAME[e.c] or e.c) .. ')') or '')
                 .. '##geq_it' .. n;
-            if (imgui.Selectable(label, on or key)) then send(sel, e.c, e.i); end
+            if (e.no) then imgui.PushStyleColor(ImGuiCol_Text, { 0.5, 0.5, 0.5, 1 }); end
+            if (imgui.Selectable(label, on or key) and not e.no) then send(sel, e.c, e.i); end
+            if (e.no) then imgui.PopStyleColor(); end
             if (key and kb.scroll) then imgui.SetScrollHereY(0.5); kb.scroll = false; end
             if (imgui.IsItemHovered()) then tip(e.res, true, e.c * 256 + e.i); elseif (key) then tip(e.res, false, e.c * 256 + e.i); end
         end
@@ -325,7 +332,7 @@ local function keys(inv, job, lvl)
                 kb.scroll = true;
             elseif (c == 'left' or c == 'back') then
                 kb.col = 'grid';
-            elseif (c == 'ok' and not snap.all and list[kb.lrow] ~= nil) then
+            elseif (c == 'ok' and not snap.all and list[kb.lrow] ~= nil and not list[kb.lrow].no) then
                 local e = list[kb.lrow];
                 send(sel, e.c, e.i);
             end
