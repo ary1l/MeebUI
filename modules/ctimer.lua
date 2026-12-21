@@ -183,12 +183,31 @@ local function game_vis(v)
     game_hidden = (v == 0);
 end
 function M.restore() if (game_hidden or away['cnttime '] ~= nil or plug_hid['cnttime ']) then game_vis(1); end end
+-- Opening a game menu (meeb Status: dev 12-21 in Apollyon) drew Limbus' gauge at its own place again, though its
+-- windows were still off screen (titlewin 16,-584, gaugewin 16,-552, both status 14, visible 0 0). So when a gauge's
+-- status changes, it is moved again (one pixel and back) for a few frames, which the game's move redraws from.
+-- A try: untested in game.
+local last_st, nudge = {}, {};
+local function renudge(U, id)
+    local a = away[id];
+    if (a == nil or U.game_window_status == nil) then return; end
+    local okw, win = pcall(U.game_window_addr, id, true);
+    if (not okw or win == nil or win ~= a[1]) then return; end
+    local st = U.game_window_status(win);
+    if (st ~= last_st[id]) then last_st[id], nudge[id] = st, 8; end
+    if ((nudge[id] or 0) <= 0) then return; end
+    nudge[id] = nudge[id] - 1;
+    local x, y = a[2] + a[4], a[3] + a[5];
+    pcall(U.game_window_move, win, x, y + 1);
+    pcall(U.game_window_move, win, x, y);
+end
 local function gauges()
     local okU, U = pcall(require, 'modules/ui');
     if (not okU or U.game_window_move == nil) then return; end
     local on = (cfg ~= nil and cfg.ctimer_on == true and cfg.ctimer_gauges_show ~= true);
     for _, id in ipairs(GAUGES) do
-        if (on) then pcall(move_off, U, id); elseif (away[id] ~= nil or plug_hid[id]) then pcall(move_back, U, id); end
+        if (on) then pcall(move_off, U, id); pcall(renudge, U, id);
+        elseif (away[id] ~= nil or plug_hid[id]) then pcall(move_back, U, id); last_st[id], nudge[id] = nil, nil; end
     end
 end
 
