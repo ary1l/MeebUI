@@ -1,6 +1,7 @@
 ## MeebUI next
 
 **New**
+- Welcome: Bars has None (every MeebUI bar off; none deleted).
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
 ## MeebUI 0.99.18

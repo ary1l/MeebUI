@@ -2445,12 +2445,12 @@ local function welcome(cfg, ring, aaev, party)
         if (G.hotbar ~= nil and G.hotbar.layout_kind ~= nil) then
             W.section('Bars');
             local k = G.hotbar.layout_kind();
-            for _, c in ipairs({ { 'hotbar', 'Hotbar (keyboard)' }, { 'crossbar', 'Crossbar (controller)' }, { 'both', 'Both' } }) do
+            for _, c in ipairs({ { 'hotbar', 'Hotbar (keyboard)' }, { 'crossbar', 'Crossbar (controller)' }, { 'both', 'Both' }, { 'none', 'None' } }) do
                 if (W.choice(c[2], k == c[1], 'wl_kind_' .. c[1])) then G.hotbar.set_layout_kind(c[1]); end
                 imgui.SameLine();
             end
             imgui.NewLine();
-            W.hover('The other kind is turned off, not deleted: tick it back on any time on the Hotbars page.');
+            W.hover('The other kind is turned off, not deleted (None: every bar): tick it back on any time on the Hotbars page.');
         end
         if (imgui.Button('Set up hotbars##wl_hb')) then G.show_page('hotbar'); end
         W.hover('Opens the Hotbars page: bind each bar\'s slots, or import your macros.');

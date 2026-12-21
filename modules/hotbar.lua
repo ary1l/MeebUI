@@ -2049,6 +2049,11 @@ function M.layout_kind()
     return (hb and cb) and 'both' or (cb and 'crossbar') or (hb and 'hotbar') or 'none';
 end
 function M.set_layout_kind(kind)
+    if (kind == 'none') then   -- (welcome: no MeebUI bars, dev 12-21) every bar off, none made, none deleted
+        for _, b in ipairs(S.bars) do b.on = false; end
+        save(); rebind();
+        return;
+    end
     local has_cross = false;
     for _, b in ipairs(S.bars) do if (b.cross) then has_cross = true; end end
     if (kind ~= 'hotbar' and not has_cross) then
