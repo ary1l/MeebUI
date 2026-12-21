@@ -389,7 +389,9 @@ local function use(e)
     local cmd = ({ ma = '/ma', ja = '/ja', ws = '/ws', item = '/item', pet = '/pet' })[e.kind];
     if (cmd == nil) then return; end
     local tag = target_of(e.res);
-    if (tag == '<me>' and e.kind ~= 'item' and not CF.try(e.kind, e.res, e.name)) then return; end   -- armed: again casts
+    -- self-only items too (dev 12-21: the game's Items puts its arrow on you first, as Phalanx; meeb used Silent Oil
+    -- at once): first pick arms, the same item again uses it
+    if (tag == '<me>' and not CF.try(e.kind, e.res, e.name)) then return; end   -- armed: again casts / uses
     if (tag ~= '<me>') then CF.cancel(); end
     -- enemy-only (Targets 0x20 and none of 0x01-0x10): meeb's own pick of a monster (modules/mobpick.lua; dev 12-17
     -- on 1476: <st> and <stnpc> both let the arrow reach the Home Point and party members). The cast is still held
