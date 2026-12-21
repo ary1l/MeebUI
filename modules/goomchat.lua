@@ -351,6 +351,7 @@ local log_focus, log_focus_wn, want_expand, want_back, want_next = false, nil, f
 -- the numpad stays the game's, for moving (dev 12-20). DIK: UP 0xC8, DOWN 0xD0, LEFT 0xCB, RIGHT 0xCD.
 local LOG_KEYS = { [0xC8] = 1, [0xD0] = -1, [0xCB] = 'up', [0xCD] = 'down' };
 local want_scroll = nil;
+local any_big = false;   -- a chat window is expanded (M.render): Escape puts it back, frame or not (dev 12-21)
 
 
 -- A line that already starts with its own time ([13:05:23], from the battle log or Ashita's timestamp addon): the
@@ -631,6 +632,11 @@ ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
         end
     end
     if (log_focus and not e.down and LOG_KEYS[e.key] ~= nil) then e.blocked = true; return; end
+    -- Escape with a chat window expanded and nothing else open (no game menu, no chat line): it goes back
+    if (e.key == 0x01 and e.down and any_big and on and not chat_open() and plus_kept()) then
+        want_back, e.blocked = true, true;
+        return;
+    end
     if ((e.key == 0x1C or e.key == 0x9C) and e.down) then
         npc_go();   -- Enter / numpad Enter: the game goes on
         pcall(chat_menu_pick);   -- a mode picked in the game's Chat menu
@@ -1803,6 +1809,7 @@ function M.render()
     test_hide_tick();
     if (not on or cfg == nil) then return; end
     reply_tick();
+    do local b = false; for _, w in ipairs(WIN) do if (w.big) then b = true; end end any_big = b; end
     if (log_focus or want_expand or want_back) then   -- numpad + then Enter / Escape (key_data above)
         if (log_focus_wn == nil or WIN[log_focus_wn] == nil) then log_focus_wn = input_wn(); end
         if (want_next and log_focus_wn ~= nil) then   -- + again: the next window drawn last frame (ws.r), round

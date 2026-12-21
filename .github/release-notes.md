@@ -6,6 +6,7 @@
 
 **Fixed**
 - Content timer: after a MeebUI reload inside Odyssey, Limbus, Reisenjima and the like, the count and bars come back (they were lost until the game sent them again).
+- meebChat: Escape puts an expanded chat window back (with no game menu or chat line open), whichever way it was expanded.
 - meebChat: an NPC's number box ("Enter 0 to cancel") shows the game's own line again, so you see the amount you type.
 
 ## MeebUI 0.99.18
