@@ -56,7 +56,9 @@ local KEEP = { ['inline  '] = true, ['logwindo'] = true, ['logwin2 '] = true, ['
     ['loot    '] = true, ['lootope '] = true,
     -- content timers / gauges pop up on their own (dev's probe 12-18: Izzat's gaugewin was taken in when it opened
     -- with this menu): never this menu's
-    ['gaugewin'] = true, ['cnttime '] = true, ['titlewin'] = true };
+    ['gaugewin'] = true, ['cnttime '] = true, ['titlewin'] = true,
+    -- the game's Network box (modules/poolhide.lua hides it): taken in, it was shown again here and flickered (dev 12-21)
+    ['netstat '] = true, ['netbar  '] = true, ['netmeter'] = true };
 local base, ids, told, out = {}, {}, {}, {};
 local cfg = nil;
 local cat = nil;          -- 'ma', 'ab', 'ja', 'ws', 'trust', 'item'

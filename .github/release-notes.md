@@ -6,6 +6,7 @@
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
 **Fixed**
+- The game's Network box no longer flickers back in the top right while a meeb menu is open, with "hide game Network box" on.
 - Content timer: after a MeebUI reload inside Odyssey, Limbus, Reisenjima and the like, the count and bars come back (they were lost until the game sent them again).
 - meeb Magic: spells that need a buff that isn't up (BLU's Unbridled spells without Unbridled Learning or Wisdom, Addendum, Tabula Rasa, Elemental Seal) are dimmed, as the game greys them.
 - Target bar sitting on a hotbar: drops into the hotbar's place while it's hidden (Hide when idle), and goes back up when it shows.
