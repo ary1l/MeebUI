@@ -865,8 +865,10 @@ local function keys(ents)
             -- every spell, Left on its first page: the kinds of magic (dev 12-17, as the game's menu)
             cat, filter[1], view.key = 'ma', '', nil;
             kb.col, kb.lrow, kb.scroll = 'right', 1, true;
-        elseif ((c == 'left' or c == 'right') and solo_list(cat) and list ~= nil) then
-            -- a list shown alone: Left / Right a page up / down, as the game's lists (dev 12-17)
+        elseif ((c == 'left' or c == 'right') and list ~= nil
+            and (solo_list(cat) or (kb.col == 'right' and has_find(cat)))) then
+            -- a list shown alone: Left / Right a page up / down, as the game's lists (dev 12-17); in Items and Trust
+            -- too once in the list (dev 12-21; Escape goes back to the column)
             local pg = math.max(1, kb.page or 8);
             kb.col = 'right';
             kb.lrow = math.max(1, math.min(#list, kb.lrow + ((c == 'left') and -pg or pg)));

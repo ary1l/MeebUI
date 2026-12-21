@@ -93,6 +93,22 @@ local rm = AshitaCore:GetResourceManager();
 
 local function send(cmd) require('modules/menukeys').send(cmd); end   -- after the Enter that picked it is let go (modules/menukeys.lua M.send)
 local function need(name) local ok, m = pcall(require, name); return ok and m or nil; end
+local function on_recast(e)
+    if (e.res == nil) then return false; end
+    if (e.kind == 'ma') then
+        local okr, t = pcall(function () return mm:GetRecast():GetSpellTimer(e.res.Index); end);
+        return okr and t ~= nil and t > 0;
+    end
+    if (e.kind ~= 'ja') then return false; end
+    local bar = need('modules/bar');
+    if (bar == nil or bar.ability_recast == nil) then return false; end
+    if (bar.ability_charges ~= nil) then
+        local okc, avail = pcall(bar.ability_charges, e.res);
+        if (okc and avail ~= nil) then return avail <= 0; end
+    end
+    local okr, t = pcall(bar.ability_recast, e.res);
+    return okr and t ~= nil and t > 0;
+end
 
 -- a row's entry: { name, res, kind ('ma' / 'ja' / 'ws') }, kept per list kind and id
 local function entry(k, id)
@@ -301,6 +317,9 @@ local function draw()
                     local okb, bok = pcall(h2.spell_buffs_ok, e.res);
                     if (okb and bok == false) then short = true; end
                 end
+                -- on recast: dimmed too, as the game greys it (dev 12-21); a charge ability (Stratagems...) only
+                -- with no charge left
+                if (not short) then short = on_recast(e); end
                 local room = (kind == 'ma') and (colR - colW - sz - theme.px(8)) or (w - sz - theme.px(26));
                 ML.sel_push();
                 if (short) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end

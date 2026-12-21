@@ -6,6 +6,8 @@
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
 **Fixed**
+- meeb Magic and Abilities lists: spells and abilities on recast show grey too (charge abilities once no charge is left), as the game greys them.
+- meeb Commands Items and Trust: Left / Right page up / down once in the list, as the game's lists.
 - The game's Network box no longer flickers back in the top right while a meeb menu is open, with "hide game Network box" on.
 - Content timer: after a MeebUI reload inside Odyssey, Limbus, Reisenjima and the like, the count and bars come back (they were lost until the game sent them again).
 - meeb Magic: spells that need a buff that isn't up (BLU's Unbridled spells without Unbridled Learning or Wisdom, Addendum, Tabula Rasa, Elemental Seal) are dimmed, as the game greys them.
