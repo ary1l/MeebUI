@@ -11,6 +11,7 @@
 - Target bar sitting on a hotbar: drops into the hotbar's place while it's hidden (Hide when idle), and goes back up when it shows.
 - Target bar: a picked spell whose buff isn't up says Needs Unbridled (or Needs its buff) in place of Ready.
 - meeb Commands > Items: a self-only item (Silent Oil, Prism Powder...) waits for a second pick, with you shown as its target, as the game's own Items and self-only spells do (it was used at once).
+- meeb Commands: while a self-only spell or item waits for its second pick, the arrows and numpad move you and the camera, as with the game's own arrow.
 - meebChat: Escape puts an expanded chat window back (with no game menu or chat line open), whichever way it was expanded.
 - meebChat: an NPC's number box ("Enter 0 to cancel") shows the game's own line again, so you see the amount you type.
 

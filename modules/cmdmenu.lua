@@ -824,7 +824,9 @@ local function keys(ents)
     local okf, f = pcall(U.focus_id);
     f = (okf and f ~= nil) and f:gsub('%s+$', '') or '';
     if (f ~= '' and f ~= 'playermo' and f ~= 'inline') then MK.pop('cmd'); pcall(MK.release, 'cmd'); return; end
-    MK.claim('cmd', cat ~= nil, cat ~= nil and kb.find, MP.armed() ~= nil);
+    -- a pick up (meeb's monster pick, or a self-only spell / item armed: modules/confirm.lua): the arrows and numpad are
+    -- the game's again, to run and turn the camera, as with the game's own arrow (dev 12-21)
+    MK.claim('cmd', cat ~= nil, cat ~= nil and kb.find, MP.armed() ~= nil or CF.armed() ~= nil);
     local q, qp = MK.pop('cmd');
     if (q == nil) then return; end
     kb.on = true;
