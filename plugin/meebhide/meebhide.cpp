@@ -27,8 +27,11 @@
 #include <Psapi.h>
 #include <intrin.h>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -177,6 +180,7 @@ namespace
     uintptr_t g_arrowRet[2]{};           // where those two calls return to
     uintptr_t g_listAt   = 0;
     std::string g_why;                    // why the hooks are not in
+    void* g_curMenu[32]{};                // the window each nested menu_draw level is drawing (read by the draw probe)
 
     typedef uint32_t(__fastcall* menu_draw_f)(void* menu, void* edx);
     typedef HRESULT(__fastcall* prim_draw_f)(void* renderer, void* edx, uint32_t a, uint32_t b, uint32_t c, uint32_t d);
@@ -321,6 +325,8 @@ namespace
     uint32_t __fastcall hook_menu_draw(void* menu, void* edx)
     {
         const uint32_t level = g_depth < 32 ? 1u << g_depth : 0;
+        if (g_depth < 32)
+            g_curMenu[g_depth] = menu;
         ++g_depth;
         if (g_enabled && g_hiddenCount)
         {
@@ -563,6 +569,531 @@ namespace
         mouse_restore(true);
         ::ReleaseSRWLockExclusive(&g_lock);
     }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Draw probe (read-only; dev 12-20/21: the Odyssey Izzat bar draws outside every window meebhide can hide).
+    // For N frames every draw that reaches Ashita's four device draw callbacks is noted: call type, primitives, vertex
+    // format, the screen box of its vertices, texture, render target, the window drawing it (if inside menu_draw),
+    // and the game's return addresses found on the stack. Nothing is skipped or changed: each callback returns what
+    // it returned before. No new patch on game code (the vertex reads go through the device and SEH guards).
+    // `/meebhide probe draw ...` arms it; the file goes to config\addons\meebui\drawprobe.txt.
+    // ---------------------------------------------------------------------------------------------------------------
+    enum ProbeKind : uint8_t
+    {
+        kDP = 0,
+        kDIP,
+        kDPUP,
+        kDIPUP
+    };
+    const char* const kKindName[] = {"DrawPrimitive", "DrawIndexedPrimitive", "DrawPrimitiveUP", "DrawIndexedPrimitiveUP"};
+    enum ProbeSpace : uint8_t
+    {
+        kSpaceRhw = 0, // pre-transformed: x,y are back-buffer pixels
+        kSpace3d,      // x,y,z through world*view*projection and the viewport
+        kSpaceShader,  // a vertex shader handle: no box
+        kSpaceUnread   // vertices not read (no FVF position, novb, lock failed)
+    };
+    const char* const kSpaceName[] = {"screen", "3d", "shader", "unread"};
+
+    constexpr uint32_t kProbeMaxHits  = 3000;
+    constexpr uint32_t kProbeMaxAgg   = 1024;
+    constexpr uint32_t kProbeScan     = 6;
+    constexpr uint32_t kProbeBt       = 12;
+    constexpr uint32_t kProbeMaxVerts = 8192;
+    constexpr uint32_t kProbeStack    = 0x4000; // bytes of stack looked at for return addresses
+
+    struct ProbeHit
+    {
+        uint32_t frame, seq;
+        uint8_t kind, space;
+        bool boxOk, dropped;
+        uint32_t ptype, prims, verts, stride, fvf;
+        float box[4];
+        void* tex;
+        uint32_t texW, texH, texFmt;
+        void* rt;
+        uint32_t rtW, rtH;
+        char win[9];
+        uintptr_t scan[kProbeScan];
+        uint32_t scanN;
+        void* bt[kProbeBt];
+        uint32_t btN;
+    };
+    struct ProbeAgg
+    {
+        uint8_t kind, space;
+        uintptr_t c0;
+        char win[9];
+        uint32_t count, prims, firstSeq, inRect;
+        bool boxOk;
+        float box[4];
+        void* tex;
+    };
+
+    IDirect3DDevice8* g_device = nullptr;
+    uint32_t g_probeState      = 0; // 0 idle, 1 armed (starts at the next Present), 2 recording
+    uint32_t g_probeFrames = 1, g_probeFrame = 0, g_probeSeq = 0, g_probeTotal = 0, g_probeOver = 0, g_probeFaults = 0;
+    bool g_probeVb         = true;
+    bool g_probeAll        = false;
+    float g_probeRect[4]   = {0, 0, 800, 320}; // l, t, r, b in back-buffer pixels
+    std::string g_probeHow;
+    std::vector<ProbeHit> g_probeHits;
+    std::vector<ProbeAgg> g_probeAgg;
+
+    uint32_t verts_for(D3DPRIMITIVETYPE pt, uint32_t prims)
+    {
+        switch (pt)
+        {
+            case D3DPT_POINTLIST: return prims;
+            case D3DPT_LINELIST: return prims * 2;
+            case D3DPT_LINESTRIP: return prims + 1;
+            case D3DPT_TRIANGLELIST: return prims * 3;
+            case D3DPT_TRIANGLESTRIP:
+            case D3DPT_TRIANGLEFAN: return prims + 2;
+            default: return 0;
+        }
+    }
+
+    void mat_mul(const float* a, const float* b, float* o)
+    {
+        for (int r = 0; r < 4; ++r)
+            for (int c = 0; c < 4; ++c)
+                o[r * 4 + c] = a[r * 4 + 0] * b[0 * 4 + c] + a[r * 4 + 1] * b[1 * 4 + c] + a[r * 4 + 2] * b[2 * 4 + c] + a[r * 4 + 3] * b[3 * 4 + c];
+    }
+
+    // Box of `count` vertices at `p`, `stride` bytes apart: x,y as they are (rhw) or x,y,z through m (row vectors)
+    // and the viewport. 1 ok, 0 nothing usable, -1 a read faulted. No C++ objects here (__try).
+    int32_t read_box(const uint8_t* p, uint32_t stride, uint32_t count, bool rhw, const float* m, const D3DVIEWPORT8* vp, float* box)
+    {
+        if (!p || stride < (rhw ? 8u : 12u) || count == 0)
+            return 0;
+        __try
+        {
+            bool any = false;
+            for (uint32_t i = 0; i < count; ++i)
+            {
+                const auto v = reinterpret_cast<const float*>(p + static_cast<size_t>(i) * stride);
+                float x = v[0], y = v[1];
+                if (!rhw)
+                {
+                    const float X = v[0], Y = v[1], Z = v[2];
+                    const float cx = X * m[0] + Y * m[4] + Z * m[8] + m[12];
+                    const float cy = X * m[1] + Y * m[5] + Z * m[9] + m[13];
+                    const float cw = X * m[3] + Y * m[7] + Z * m[11] + m[15];
+                    if (!(cw > 1e-6f))
+                        continue; // behind the camera
+                    x = static_cast<float>(vp->X) + (1.0f + cx / cw) * static_cast<float>(vp->Width) * 0.5f;
+                    y = static_cast<float>(vp->Y) + (1.0f - cy / cw) * static_cast<float>(vp->Height) * 0.5f;
+                }
+                if (!(x == x) || !(y == y) || x > 1e7f || x < -1e7f || y > 1e7f || y < -1e7f)
+                    continue;
+                if (!any)
+                {
+                    box[0] = box[2] = x;
+                    box[1] = box[3] = y;
+                    any             = true;
+                    continue;
+                }
+                if (x < box[0]) box[0] = x;
+                if (y < box[1]) box[1] = y;
+                if (x > box[2]) box[2] = x;
+                if (y > box[3]) box[3] = y;
+            }
+            return any ? 1 : 0;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            return -1;
+        }
+    }
+
+    // FFXiMain return addresses on this thread's stack, nearest first: a dword inside FFXiMain's image whose bytes
+    // just before it are a call (E8 rel32, or FF /2 in its 2, 3, 4, 6 or 7 byte forms). Stale locals can match too,
+    // so it is a list, not one answer. No C++ objects here (__try).
+    uint32_t scan_stack(uintptr_t* out, uint32_t max)
+    {
+        volatile uint32_t n = 0;
+        if (!g_base || !g_size)
+            return 0;
+        __try
+        {
+            const auto tib = reinterpret_cast<const NT_TIB*>(::NtCurrentTeb());
+            const auto sp  = reinterpret_cast<uintptr_t>(&n);
+            auto top       = reinterpret_cast<uintptr_t>(tib->StackBase);
+            if (top <= sp)
+                return 0;
+            if (top - sp > kProbeStack)
+                top = sp + kProbeStack;
+            for (uintptr_t a = (sp + 3) & ~static_cast<uintptr_t>(3); a + 4 <= top && n < max; a += 4)
+            {
+                const auto v = *reinterpret_cast<const uintptr_t*>(a);
+                if (v < g_base + 8 || v >= g_base + g_size)
+                    continue;
+                const auto c = reinterpret_cast<const uint8_t*>(v);
+                const bool call = c[-5] == 0xE8 || (c[-2] == 0xFF && ((c[-1] >> 3) & 7) == 2) || (c[-3] == 0xFF && ((c[-2] >> 3) & 7) == 2) ||
+                                  (c[-4] == 0xFF && ((c[-3] >> 3) & 7) == 2) || (c[-6] == 0xFF && ((c[-5] >> 3) & 7) == 2) ||
+                                  (c[-7] == 0xFF && ((c[-6] >> 3) & 7) == 2);
+                if (!call)
+                    continue;
+                if (n > 0 && out[n - 1] == v)
+                    continue;
+                out[n] = v;
+                n      = n + 1;
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+        }
+        return n;
+    }
+
+    // The window meebhide sees drawing now (innermost menu_draw), as its 8-character id; "-" outside any.
+    void probe_window(char out[9])
+    {
+        std::memcpy(out, "-", 2);
+        if (g_depth == 0 || !g_menuDraw.target)
+            return;
+        const auto lvl = (g_depth > 32 ? 32 : g_depth) - 1;
+        const auto key = key_of(static_cast<const uint8_t*>(g_curMenu[lvl]));
+        if (!key)
+        {
+            std::memcpy(out, "?", 2);
+            return;
+        }
+        uint32_t n = 0;
+        for (; n < 8; ++n)
+        {
+            const char ch = static_cast<char>(key[8 + n]);
+            out[n]        = (ch >= 0x20 && ch < 0x7F) ? ch : '.';
+        }
+        while (n > 0 && out[n - 1] == ' ')
+            --n;
+        out[n] = 0;
+        if (n == 0)
+            std::memcpy(out, "?", 2);
+    }
+
+    bool box_in_rect(const float* b)
+    {
+        return g_probeAll || (b[2] >= g_probeRect[0] && b[0] <= g_probeRect[2] && b[3] >= g_probeRect[1] && b[1] <= g_probeRect[3]);
+    }
+
+    // One draw. first/count: the vertices it reads (UP: from `up`; else from stream 0, locked read-only).
+    void probe_draw(uint8_t kind, D3DPRIMITIVETYPE pt, uint32_t prims, const void* up, uint32_t upStride, uint32_t first, uint32_t count)
+    {
+        if (g_probeState != 2 || !g_device)
+            return;
+        ++g_probeTotal;
+        ProbeHit h{};
+        h.frame   = g_probeFrame;
+        h.seq     = g_probeSeq++;
+        h.kind    = kind;
+        h.ptype   = static_cast<uint32_t>(pt);
+        h.prims   = prims;
+        h.dropped = drop_now();
+        h.space   = kSpaceUnread;
+        if (count > kProbeMaxVerts)
+            count = kProbeMaxVerts;
+        h.verts = count;
+        probe_window(h.win);
+
+        DWORD vs = 0;
+        if (FAILED(g_device->GetVertexShader(&vs)))
+            vs = 0;
+        const bool isFvf = (vs & 1) == 0; // D3D8: shader handles have bit 0 set; FVF codes never do
+        const DWORD pos  = vs & D3DFVF_POSITION_MASK;
+        h.fvf            = vs;
+        bool rhw         = pos == D3DFVF_XYZRHW;
+        float m[16]{};
+        D3DVIEWPORT8 vp{};
+        if (!isFvf)
+            h.space = kSpaceShader;
+        else if (pos != 0)
+        {
+            h.space = rhw ? kSpaceRhw : kSpace3d;
+            if (!rhw)
+            {
+                D3DMATRIX w{}, v{}, p{};
+                g_device->GetTransform(D3DTS_WORLD, &w);
+                g_device->GetTransform(D3DTS_VIEW, &v);
+                g_device->GetTransform(D3DTS_PROJECTION, &p);
+                g_device->GetViewport(&vp);
+                float wv[16];
+                mat_mul(&w._11, &v._11, wv);
+                mat_mul(wv, &p._11, m);
+            }
+        }
+
+        if (h.space == kSpaceRhw || h.space == kSpace3d)
+        {
+            int32_t r = 0;
+            if (up)
+            {
+                h.stride = upStride;
+                r        = read_box(static_cast<const uint8_t*>(up) + static_cast<size_t>(first) * upStride, upStride, count, rhw, m, &vp, h.box);
+            }
+            else if (g_probeVb)
+            {
+                IDirect3DVertexBuffer8* vb = nullptr;
+                UINT stride                = 0;
+                if (SUCCEEDED(g_device->GetStreamSource(0, &vb, &stride)) && vb)
+                {
+                    h.stride = stride;
+                    D3DVERTEXBUFFER_DESC d{};
+                    BYTE* data = nullptr;
+                    const uint64_t off = static_cast<uint64_t>(first) * stride;
+                    uint64_t len       = static_cast<uint64_t>(count) * stride;
+                    if (stride && SUCCEEDED(vb->GetDesc(&d)) && off < d.Size)
+                    {
+                        if (off + len > d.Size)
+                            len = d.Size - off;
+                        if (len >= stride && SUCCEEDED(vb->Lock(static_cast<UINT>(off), static_cast<UINT>(len), &data, D3DLOCK_READONLY | D3DLOCK_NOSYSLOCK)) && data)
+                        {
+                            r = read_box(data, stride, static_cast<uint32_t>(len / stride), rhw, m, &vp, h.box);
+                            vb->Unlock();
+                        }
+                    }
+                    vb->Release();
+                }
+            }
+            if (r < 0)
+                ++g_probeFaults;
+            h.boxOk = r > 0;
+            if (r <= 0 && !up && !g_probeVb)
+                h.space = kSpaceUnread;
+        }
+
+        IDirect3DBaseTexture8* bt = nullptr;
+        if (SUCCEEDED(g_device->GetTexture(0, &bt)) && bt)
+        {
+            h.tex = bt;
+            if (bt->GetType() == D3DRTYPE_TEXTURE)
+            {
+                D3DSURFACE_DESC d{};
+                if (SUCCEEDED(static_cast<IDirect3DTexture8*>(bt)->GetLevelDesc(0, &d)))
+                {
+                    h.texW   = d.Width;
+                    h.texH   = d.Height;
+                    h.texFmt = static_cast<uint32_t>(d.Format);
+                }
+            }
+            bt->Release();
+        }
+        IDirect3DSurface8* rt = nullptr;
+        if (SUCCEEDED(g_device->GetRenderTarget(&rt)) && rt)
+        {
+            h.rt = rt;
+            D3DSURFACE_DESC d{};
+            if (SUCCEEDED(rt->GetDesc(&d)))
+            {
+                h.rtW = d.Width;
+                h.rtH = d.Height;
+            }
+            rt->Release();
+        }
+
+        h.scanN = scan_stack(h.scan, kProbeScan);
+        h.btN   = ::RtlCaptureStackBackTrace(1, kProbeBt, h.bt, nullptr);
+
+        const bool in = h.boxOk && box_in_rect(h.box);
+        const uintptr_t c0 = h.scanN ? h.scan[0] : 0;
+        ProbeAgg* a        = nullptr;
+        for (auto& e : g_probeAgg)
+            if (e.kind == h.kind && e.c0 == c0 && e.space == h.space && std::strcmp(e.win, h.win) == 0)
+            {
+                a = &e;
+                break;
+            }
+        if (!a && g_probeAgg.size() < kProbeMaxAgg)
+        {
+            ProbeAgg n{};
+            n.kind     = h.kind;
+            n.space    = h.space;
+            n.c0       = c0;
+            n.firstSeq = h.seq;
+            n.tex      = h.tex;
+            std::memcpy(n.win, h.win, sizeof(n.win));
+            g_probeAgg.push_back(n);
+            a = &g_probeAgg.back();
+        }
+        if (a)
+        {
+            ++a->count;
+            a->prims += prims;
+            if (in)
+                ++a->inRect;
+            if (h.boxOk)
+            {
+                if (!a->boxOk)
+                {
+                    std::memcpy(a->box, h.box, sizeof(a->box));
+                    a->boxOk = true;
+                }
+                else
+                {
+                    if (h.box[0] < a->box[0]) a->box[0] = h.box[0];
+                    if (h.box[1] < a->box[1]) a->box[1] = h.box[1];
+                    if (h.box[2] > a->box[2]) a->box[2] = h.box[2];
+                    if (h.box[3] > a->box[3]) a->box[3] = h.box[3];
+                }
+            }
+        }
+        if (in)
+        {
+            if (g_probeHits.size() < kProbeMaxHits)
+                g_probeHits.push_back(h);
+            else
+                ++g_probeOver;
+        }
+    }
+
+    std::string hex(uintptr_t v)
+    {
+        char b[16];
+        std::snprintf(b, sizeof(b), "%08X", static_cast<uint32_t>(v));
+        return b;
+    }
+
+    // module.dll+offset for any code address (Ashita, d3d8, the game...).
+    std::string where(uintptr_t a)
+    {
+        HMODULE mod = nullptr;
+        if (!a || !::GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(a), &mod) || !mod)
+            return hex(a);
+        char path[MAX_PATH]{};
+        ::GetModuleFileNameA(mod, path, MAX_PATH);
+        const char* name = std::strrchr(path, '\\');
+        name             = name ? name + 1 : path;
+        char b[32];
+        std::snprintf(b, sizeof(b), "+0x%X", static_cast<uint32_t>(a - reinterpret_cast<uintptr_t>(mod)));
+        return std::string(name) + b;
+    }
+
+    std::string ffxi_off(uintptr_t a)
+    {
+        char b[40];
+        std::snprintf(b, sizeof(b), "FFXiMain.dll+0x%X", static_cast<uint32_t>(a - g_base));
+        return b;
+    }
+
+    std::string box_str(bool ok, const float* b)
+    {
+        if (!ok)
+            return "-";
+        char s[64];
+        std::snprintf(s, sizeof(s), "%.0f,%.0f-%.0f,%.0f", b[0], b[1], b[2], b[3]);
+        return s;
+    }
+
+    void back_buffer_size(uint32_t& w, uint32_t& h)
+    {
+        w = h = 0;
+        IDirect3DSurface8* bb = nullptr;
+        if (g_device && SUCCEEDED(g_device->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &bb)) && bb)
+        {
+            D3DSURFACE_DESC d{};
+            if (SUCCEEDED(bb->GetDesc(&d)))
+            {
+                w = d.Width;
+                h = d.Height;
+            }
+            bb->Release();
+        }
+    }
+
+    // Writes the file; returns its path ("" if it could not be opened).
+    std::string probe_write(const char* install)
+    {
+        std::string dir = install ? install : "";
+        if (!dir.empty() && dir.back() != '\\' && dir.back() != '/')
+            dir += '\\';
+        for (const char* part : {"config\\", "config\\addons\\", "config\\addons\\meebui\\"})
+            ::CreateDirectoryA((dir + part).c_str(), nullptr);
+        const std::string path = dir + "config\\addons\\meebui\\drawprobe.txt";
+        FILE* f                = std::fopen(path.c_str(), "w");
+        if (!f)
+            return "";
+        uint32_t bw = 0, bh = 0;
+        back_buffer_size(bw, bh);
+        SYSTEMTIME t{};
+        ::GetLocalTime(&t);
+        std::fprintf(f, "# meebhide draw probe %04u-%02u-%02u %02u:%02u:%02u (read-only: nothing was skipped or changed)\n", t.wYear, t.wMonth, t.wDay,
+                     t.wHour, t.wMinute, t.wSecond);
+        std::fprintf(f, "# frames %u | rect %s | %s | back buffer %ux%u | FFXiMain.dll at %s | vertex buffers %s\n", g_probeFrames,
+                     g_probeAll ? "all" : box_str(true, g_probeRect).c_str(), g_probeHow.c_str(), bw, bh, hex(g_base).c_str(),
+                     g_probeVb ? "read" : "not read (novb)");
+        std::fprintf(f, "# draws seen %u | in rect %u (listed %u%s) | read faults %u | meebhide %s, hidden windows %u\n", g_probeTotal,
+                     static_cast<uint32_t>(g_probeHits.size()) + g_probeOver, static_cast<uint32_t>(g_probeHits.size()),
+                     g_probeOver ? ", rest cut" : "", g_probeFaults, g_menuDraw.target ? "active" : "not active", g_hiddenCount);
+        std::fprintf(f, "# box: x1,y1-x2,y2 in back-buffer pixels (space screen = pre-transformed, 3d = through the camera). win: the window\n"
+                        "# meebhide saw drawing (- = outside any window's draw). drop 1: meebhide blocks it now. caller: FFXiMain return\n"
+                        "# addresses on the stack, nearest first. stack: the plain back trace (may stop early).\n\n");
+
+        std::fprintf(f, "## Draws in the rect, in draw order\n");
+        for (const auto& h : g_probeHits)
+        {
+            std::fprintf(f, "f%u #%u %s type %u prims %u verts %u stride %u fvf %s space %s box %s win %s drop %u tex %s %ux%u fmt %u rt %s %ux%u\n",
+                         h.frame, h.seq, kKindName[h.kind], h.ptype, h.prims, h.verts, h.stride, hex(h.fvf).c_str(), kSpaceName[h.space],
+                         box_str(h.boxOk, h.box).c_str(), h.win, h.dropped ? 1u : 0u, hex(reinterpret_cast<uintptr_t>(h.tex)).c_str(), h.texW,
+                         h.texH, h.texFmt, hex(reinterpret_cast<uintptr_t>(h.rt)).c_str(), h.rtW, h.rtH);
+            std::string c = "   caller:";
+            for (uint32_t i = 0; i < h.scanN; ++i)
+                c += " " + ffxi_off(h.scan[i]);
+            if (h.scanN == 0)
+                c += " none found";
+            std::fprintf(f, "%s\n", c.c_str());
+            std::string s = "   stack:";
+            for (uint32_t i = 0; i < h.btN; ++i)
+                s += " " + where(reinterpret_cast<uintptr_t>(h.bt[i]));
+            std::fprintf(f, "%s\n", s.c_str());
+        }
+        if (g_probeHits.empty())
+            std::fprintf(f, "(none: no draw with readable vertices touched the rect)\n");
+
+        std::fprintf(f, "\n## Every draw of the probe, grouped by call + first caller + window (first draw order)\n");
+        for (const auto& a : g_probeAgg)
+            std::fprintf(f, "#%u %s caller %s win %s space %s count %u prims %u in-rect %u box %s tex %s\n", a.firstSeq, kKindName[a.kind],
+                         a.c0 ? ffxi_off(a.c0).c_str() : "none", a.win, kSpaceName[a.space], a.count, a.prims, a.inRect,
+                         box_str(a.boxOk, a.box).c_str(), hex(reinterpret_cast<uintptr_t>(a.tex)).c_str());
+        if (g_probeAgg.size() >= kProbeMaxAgg)
+            std::fprintf(f, "(group list full at %u: later new groups not listed)\n", kProbeMaxAgg);
+        std::fclose(f);
+        return path;
+    }
+
+    // Rect of radius r around the mouse, in back-buffer pixels. False (why set) if it can't be worked out.
+    bool mouse_rect(float r, std::string& why)
+    {
+        if (!g_device)
+        {
+            why = "no device yet";
+            return false;
+        }
+        D3DDEVICE_CREATION_PARAMETERS cp{};
+        g_device->GetCreationParameters(&cp);
+        const HWND hw = cp.hFocusWindow;
+        POINT pt{};
+        RECT cr{};
+        if (!hw || !::GetCursorPos(&pt) || !::ScreenToClient(hw, &pt) || !::GetClientRect(hw, &cr) || cr.right <= 0 || cr.bottom <= 0)
+        {
+            why = "could not read the mouse position";
+            return false;
+        }
+        uint32_t bw = 0, bh = 0;
+        back_buffer_size(bw, bh);
+        const float sx = bw ? static_cast<float>(bw) / static_cast<float>(cr.right) : 1.0f;
+        const float sy = bh ? static_cast<float>(bh) / static_cast<float>(cr.bottom) : 1.0f;
+        const float x  = static_cast<float>(pt.x) * sx;
+        const float y  = static_cast<float>(pt.y) * sy;
+        g_probeRect[0] = x - r;
+        g_probeRect[1] = y - r;
+        g_probeRect[2] = x + r;
+        g_probeRect[3] = y + r;
+        char b[128];
+        std::snprintf(b, sizeof(b), "mouse at %ld,%ld of %ldx%ld window -> %.0f,%.0f, radius %.0f", pt.x, pt.y, cr.right, cr.bottom, x, y, r);
+        g_probeHow = b;
+        return true;
+    }
 } // namespace
 
 // -------------------------------------------------------------------------------------------------------------------
@@ -577,6 +1108,123 @@ class MeebHide final : public IPlugin
     {
         if (m_AshitaCore)
             m_AshitaCore->GetChatManager()->Write(1, false, (Ashita::Chat::Header("meebhide") + Ashita::Chat::Message(s)).c_str());
+    }
+
+    // /meebhide probe [draw] [x y w h | x,y,w,h | mouse [radius] | all] [frames N] [novb] | probe stop
+    void probe_command(const std::vector<std::string>& args)
+    {
+        std::string rest;
+        for (size_t i = 2; i < args.size(); ++i)
+            rest += " " + args[i];
+        for (auto& ch : rest)
+            if (ch == ',')
+                ch = ' ';
+        std::vector<std::string> tok;
+        {
+            std::string cur;
+            for (const char ch : rest + " ")
+            {
+                if (ch == ' ' || ch == '\t')
+                {
+                    if (!cur.empty())
+                        tok.push_back(cur);
+                    cur.clear();
+                }
+                else
+                    cur += ch;
+            }
+        }
+        if (tok.empty())
+        {
+            const char* st[] = {"idle", "armed (starts next frame)", "recording"};
+            print(std::string("draw probe: ") + st[g_probeState > 2 ? 0 : g_probeState] +
+                  ". /meebhide probe draw [x y w h | mouse [radius] | all] [frames N] [novb]; /meebhide probe stop");
+            return;
+        }
+        if (_stricmp(tok[0].c_str(), "stop") == 0 || _stricmp(tok[0].c_str(), "cancel") == 0)
+        {
+            g_probeState = 0;
+            g_probeHits.clear();
+            g_probeAgg.clear();
+            print("draw probe stopped, nothing written");
+            return;
+        }
+        if (g_probeState != 0)
+        {
+            print("draw probe already running (/meebhide probe stop to cancel)");
+            return;
+        }
+        bool mouse = false, all = false, novb = false;
+        uint32_t frames = 1;
+        std::vector<float> nums;
+        for (size_t i = 0; i < tok.size(); ++i)
+        {
+            const auto& t = tok[i];
+            if (_stricmp(t.c_str(), "draw") == 0)
+                continue;
+            if (_stricmp(t.c_str(), "mouse") == 0)
+                mouse = true;
+            else if (_stricmp(t.c_str(), "all") == 0)
+                all = true;
+            else if (_stricmp(t.c_str(), "novb") == 0)
+                novb = true;
+            else if (_stricmp(t.c_str(), "frames") == 0 && i + 1 < tok.size())
+            {
+                const long n = std::strtol(tok[++i].c_str(), nullptr, 10);
+                frames       = n < 1 ? 1 : (n > 10 ? 10 : static_cast<uint32_t>(n));
+            }
+            else
+            {
+                char* end     = nullptr;
+                const float v = std::strtof(t.c_str(), &end);
+                if (!end || *end != 0)
+                {
+                    print("draw probe: what is '" + t + "'? /meebhide probe draw [x y w h | mouse [radius] | all] [frames N] [novb]");
+                    return;
+                }
+                nums.push_back(v);
+            }
+        }
+        g_probeAll = all;
+        if (all)
+            g_probeHow = "whole screen";
+        else if (mouse)
+        {
+            std::string why;
+            if (!mouse_rect(nums.empty() ? 24.0f : (nums[0] < 1 ? 1 : nums[0]), why))
+            {
+                print("draw probe: " + why);
+                return;
+            }
+        }
+        else if (nums.size() == 4 && nums[2] > 0 && nums[3] > 0)
+        {
+            g_probeRect[0] = nums[0];
+            g_probeRect[1] = nums[1];
+            g_probeRect[2] = nums[0] + nums[2];
+            g_probeRect[3] = nums[1] + nums[3];
+            g_probeHow     = "rect given";
+        }
+        else if (nums.empty())
+        {
+            g_probeRect[0] = 0;
+            g_probeRect[1] = 0;
+            g_probeRect[2] = 800;
+            g_probeRect[3] = 320;
+            g_probeHow     = "default rect (top left)";
+        }
+        else
+        {
+            print("draw probe: a rect is 4 numbers, x y w h (w and h above 0)");
+            return;
+        }
+        g_probeVb     = !novb;
+        g_probeFrames = frames;
+        g_probeState  = 1;
+        char b[160];
+        std::snprintf(b, sizeof(b), "draw probe armed: %u frame(s), rect %s%s", frames, all ? "all" : box_str(true, g_probeRect).c_str(),
+                      novb ? ", vertex buffers not read" : "");
+        print(b);
     }
 
 public:
@@ -613,12 +1261,35 @@ public:
     // /load fail with "Plugin failed to initialize properly for Direct3D" (dev 12-18).
     bool Direct3DInitialize(IDirect3DDevice8* device) override
     {
-        UNREFERENCED_PARAMETER(device);
+        g_device = device;
         return true;
     }
 
     void Direct3DPresent(const RECT*, const RECT*, HWND, const RGNDATA*) override
     {
+        // Draw probe: armed -> recording from this Present; after N frames the file is written here.
+        if (g_probeState == 1)
+        {
+            g_probeHits.clear();
+            g_probeAgg.clear();
+            g_probeHits.reserve(256);
+            g_probeAgg.reserve(256);
+            g_probeFrame = g_probeSeq = g_probeTotal = g_probeOver = g_probeFaults = 0;
+            g_probeState = 2;
+        }
+        else if (g_probeState == 2 && ++g_probeFrame >= g_probeFrames)
+        {
+            g_probeState    = 0;
+            const auto path = probe_write(m_AshitaCore ? m_AshitaCore->GetInstallPath() : "");
+            char b[160];
+            std::snprintf(b, sizeof(b), "draw probe done: %u draws, %u in the rect. ", g_probeTotal,
+                          static_cast<uint32_t>(g_probeHits.size()) + g_probeOver);
+            print(path.empty() ? std::string(b) + "Could not write the file." : std::string(b) + "Written to " + path);
+            g_probeHits.clear();
+            g_probeHits.shrink_to_fit();
+            g_probeAgg.clear();
+            g_probeAgg.shrink_to_fit();
+        }
         if (!m_Pending)
             return;
         m_Pending = false;
@@ -628,9 +1299,43 @@ public:
             print("mode hook unavailable (" + g_why + "), using mode d3d");
     }
 
-    bool Direct3DDrawPrimitiveUP(D3DPRIMITIVETYPE, UINT, CONST void*, UINT) override
+    // The probe only looks (probe_draw returns nothing): each of these returns what it did before the probe.
+    bool Direct3DDrawPrimitive(D3DPRIMITIVETYPE type, UINT startVertex, UINT primCount) override
     {
+        if (g_probeState == 2)
+            probe_draw(kDP, type, primCount, nullptr, 0, startVertex, verts_for(type, primCount));
+        return false;
+    }
+
+    bool Direct3DDrawIndexedPrimitive(D3DPRIMITIVETYPE type, UINT minIndex, UINT numVertices, UINT startIndex, UINT primCount) override
+    {
+        UNREFERENCED_PARAMETER(startIndex);
+        if (g_probeState == 2 && g_device)
+        {
+            IDirect3DIndexBuffer8* ib = nullptr;
+            UINT base                 = 0;
+            if (SUCCEEDED(g_device->GetIndices(&ib, &base)) && ib)
+                ib->Release();
+            probe_draw(kDIP, type, primCount, nullptr, 0, base + minIndex, numVertices);
+        }
+        return false;
+    }
+
+    bool Direct3DDrawPrimitiveUP(D3DPRIMITIVETYPE type, UINT primCount, CONST void* data, UINT stride) override
+    {
+        if (g_probeState == 2)
+            probe_draw(kDPUP, type, primCount, data, stride, 0, verts_for(type, primCount));
         return !g_hookMode && drop_now();
+    }
+
+    bool Direct3DDrawIndexedPrimitiveUP(D3DPRIMITIVETYPE type, UINT minIndex, UINT numVertices, UINT primCount, CONST void* indexData,
+                                        D3DFORMAT indexFormat, CONST void* data, UINT stride) override
+    {
+        UNREFERENCED_PARAMETER(indexData);
+        UNREFERENCED_PARAMETER(indexFormat);
+        if (g_probeState == 2)
+            probe_draw(kDIPUP, type, primCount, data, stride, minIndex, numVertices);
+        return false;
     }
 
     bool HandleCommand(int32_t mode, const char* command, bool injected) override
@@ -676,6 +1381,10 @@ public:
                 else
                     print(sub + (hide ? " hidden" : " shown"));
             }
+            else if (_stricmp(sub.c_str(), "probe") == 0)
+            {
+                probe_command(args);
+            }
             else if (_stricmp(sub.c_str(), "mode") == 0)
             {
                 if (_stricmp(arg.c_str(), "hook") == 0)
@@ -709,7 +1418,7 @@ public:
                 print(std::string(g_menuDraw.target ? "active" : ("not active: " + (g_why.empty() ? std::string("waiting for first frame") : g_why))) +
                       " | " + (g_enabled ? "on" : "off") + " | mode " + (g_hookMode ? "hook" : "d3d") + " | hidden:" + (names.empty() ? " none" : names) +
                       " | compass " + (g_hideCompass ? "hidden" : "shown") + " | arrows " + (g_hideArrows ? "hidden" : "shown"));
-                print("commands: /meebhide [status|add <name>|remove <name>|clear|on|off|compass on|off|arrows on|off|mode d3d|mode hook]");
+                print("commands: /meebhide [status|add <name>|remove <name>|clear|on|off|compass on|off|arrows on|off|mode d3d|probe draw ...]");
             }
             return true;
         }

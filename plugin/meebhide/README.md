@@ -50,10 +50,29 @@ off the window's mouse byte. A hidden window that takes the pointer may still sw
 /meebhide off | on        stop / start hiding (kill switch)
 /meebhide compass on|off  hide / show the compass (off until asked)
 /meebhide arrows on|off   hide / show the target arrows (off until asked)
-/meebhide mode hook       drop draws at the game's draw primitive (hideui's way) instead of Ashita's D3D callback
-/meebhide mode d3d        back to the default
+/meebhide mode hook       disabled (crashed the game 12-20); prints a note and stays in mode d3d
+/meebhide mode d3d        the default: Ashita's DrawPrimitiveUP callback drops a hidden window's draws
+/meebhide probe draw [x y w h | mouse [radius] | all] [frames N] [novb]
+                          read-only draw probe (below); /meebhide probe stop cancels, /meebhide probe = state
 /unload meebhide          everything back as the game had it
 ```
+
+## Draw probe (read-only)
+
+For something the game draws outside any window meebhide can hide (the Odyssey Izzat bar), `/meebhide probe draw`
+notes every draw call of the next frame (or `frames N`, up to 10) that reaches Ashita's four device draw callbacks
+(DrawPrimitive, DrawIndexedPrimitive, DrawPrimitiveUP, DrawIndexedPrimitiveUP). Nothing is skipped or changed, and
+no game code is patched for it. The file is `config\addons\meebui\drawprobe.txt` under Ashita's folder:
+
+- draws whose vertices touch the rect, in draw order: call type, primitive type and count, vertex count, stride,
+  FVF, screen box (back-buffer pixels), texture (pointer, size, format), render target, the window meebhide saw
+  drawing (if inside a window's draw), whether meebhide blocks it, FFXiMain return addresses found on the stack
+  (nearest first) and the plain back trace;
+- every draw of the probe grouped by call type + first FFXiMain return address + window, with counts and a box.
+
+Rect: default 0,0 to 800,320 (top left); `x y w h` (or `x,y,w,h`) in back-buffer pixels; `mouse [radius]` (24 by
+default) around the pointer, scaled from the window to the back buffer; `all` for the whole screen. `novb` skips
+reading vertex buffers (DrawPrimitive / DrawIndexedPrimitive boxes then show `-`) in case locking one misbehaves.
 
 ## C API (for LuaJIT FFI)
 
