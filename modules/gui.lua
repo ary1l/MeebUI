@@ -40,6 +40,8 @@ local COPY_PARTS = {
     { 'hivemind', 'Hivemind##cp_hivemind', { true }, 'hivemind.lua: what is relayed and its colours.' },
     { 'goomchat', 'meebChat##cp_meebchat', { true }, 'meebchat.lua: its tabs, look and window place.' },
     { 'zonelines', 'ZoneLines##cp_zonelines', { true }, 'zonelines.lua: its options and per-line adjustments.' },
+    { 'hotbar', 'Hotbar layout##cp_hotbar', { true }, 'hotbar.lua: the bars and crossbar, their places, sizes and look. '
+        .. 'Each character keeps its own actions and macros (all of it: Hotbars page).' },
 };
 
 local G = { open = { false }, page = 'home', aaev_page = 1, chat_page = 1, gc_page = 1, timers_page = 1, bar_page = 1, zl_page = 1, gu_page = 1, ring_page = 1, q = { '' }, place = { } };

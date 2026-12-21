@@ -52,6 +52,30 @@ function L.layout_apply_all(targets, actions)   -- targets: folder -> true (modu
         .. ' copied from %s to %d character(s).'):fmt(src, n))));
 end
 
+-- The other way (Look > Copy settings > From, dev 12-20): that character's bars and look over this one's hotbar.lua;
+-- this character keeps its own binds and macros. Read back by the 2 s disk check (H's M.render). Returns ok, why.
+function L.layout_from(dir)
+    H.save();
+    local S = H.store();
+    local path = settings.settings_path();
+    local root = path:match('^(.*\\)[^\\]+\\$');
+    if (root == nil) then return false, 'log in first'; end
+    local txt = H.read_text(('%s%s\\hotbar.lua'):fmt(root, dir));
+    local theirs = (txt ~= nil and txt ~= '') and H.parse_text(txt) or nil;
+    if (theirs == nil) then return false, 'its hotbar.lua is missing or does not read'; end
+    local t = H.deep_copy(theirs);
+    t.binds, t.macros, t.next_macro = H.deep_copy(S.binds or { }), H.deep_copy(S.macros or { }), S.next_macro or 1;
+    t.next_id = math.max(S.next_id or 2, theirs.next_id or 2);
+    local out = { '-- MeebUI hotbars (written by MeebUI; edit in game: /meebui > Hotbars)\nreturn ' };
+    H.ser(t, '', out);
+    out[#out + 1] = ';\n';
+    local f = io.open(path .. 'hotbar.lua', 'w');
+    if (f == nil) then return false, 'hotbar.lua could not be written'; end
+    f:write(table.concat(out));
+    f:close();
+    return true;
+end
+
 -- Saved job layouts: one shared file per main job (config/addons/meebui/hotbar_jobs/<JOB>.lua) with that job's
 -- actions on each bar (palettes, pet layers, its sub job layers in subs[SUB]) and the macros they use. Save writes this
 -- character's; Load puts the file's in this character's bars of the same id (else the same name), macros as new ones.

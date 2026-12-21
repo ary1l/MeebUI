@@ -511,6 +511,8 @@ local function apply_all(targets, parts)
             n = n + 1;
         end
     end
+    -- the hotbar layout (Look > Copy settings > Hotbar layout, dev 12-20): bars, places and look; their actions stay
+    if ((parts == nil or parts.hotbar) and hotbar.layout_apply_all ~= nil) then pcall(hotbar.layout_apply_all, targets, false); end
     AshitaCore:GetChatManager():QueueCommand(-1, '/mss /meebui reloadcfg');
     say(('Copied %s settings to %d character(s). Logged-in boxes reload via /mss.'):fmt(src, n));
 end
@@ -550,6 +552,10 @@ local function copy_from(from, parts)
         end
     end
     if (parts.chatlog and copy_chatlog(root, from, me) > 0) then n = n + 1; chatlog.reload(); end
+    if (parts.hotbar and hotbar.layout_from ~= nil) then
+        local ok, done, why = pcall(hotbar.layout_from, from);
+        if (ok and done) then n = n + 1; else say('Hotbar layout not copied: ' .. tostring(ok and why or done)); end
+    end
     say((n > 0) and ('Copied %d part(s) from %s.'):fmt(n, from) or ('%s has none of those parts saved.'):fmt(from));
 end
 
