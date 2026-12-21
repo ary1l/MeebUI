@@ -4,6 +4,9 @@
 - Welcome: Bars has None (every MeebUI bar off; none deleted).
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
+**Fixed**
+- meebChat: an NPC's number box ("Enter 0 to cancel") shows the game's own line again, so you see the amount you type.
+
 ## MeebUI 0.99.18
 
 **New**

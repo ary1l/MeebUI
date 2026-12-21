@@ -1830,7 +1830,14 @@ function M.render()
         for _, w in ipairs(WIN) do if (w.kbig) then w.big, w.kbig = false, nil; end end
     end
     log_window(cfg.hide_window == true);   -- each frame while on: the game shows them again on its own
-    inline_window(cfg.input_bar ~= false and not hidden);
+    -- the game's input line hidden for the typing bar, but not while a game menu has the keys with the line open (an
+    -- NPC's number box: "Able to change up to 5. Enter 0 to cancel.", dev 12-21: nothing showed to type the amount in;
+    -- the typing bar stays off then, render's typing)
+    do
+        local okI, inpI = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
+        local menu_line = okI and inpI ~= nil and inpI ~= 0 and not plus_kept();
+        inline_window(cfg.input_bar ~= false and not hidden and not menu_line);
+    end
     if (npc_wait ~= nil and imgui.IsMouseClicked(0)) then   -- a click goes on too
         -- on the 'Enter to continue' pill (drawn last frame): the game's text steps on as with Enter
         local mx, my = imgui.GetMousePos();
