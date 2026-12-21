@@ -335,7 +335,8 @@ local function build(c)
                     seen[it.Id] = true;
                     local res = rm:GetItemById(it.Id);
                     local nm = rname(res);
-                    if (nm ~= nil and (res.Targets or 0) ~= 0 and (q == '' or nm:lower():find(q, 1, true))) then
+                    -- temporary items all listed, as the game's (dev 12-21: Limbus data cards, no targets)
+                    if (nm ~= nil and (b == 3 or (res.Targets or 0) ~= 0) and (q == '' or nm:lower():find(q, 1, true))) then
                         list[#list + 1] = { name = nm, low = nm:lower(), id = it.Id, res = res, kind = 'item', n = it.Count };
                     end
                 end

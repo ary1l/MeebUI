@@ -6,6 +6,7 @@
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
 **Fixed**
+- meeb Commands Items: every temporary item is listed (Limbus data cards too), as the game's Items list.
 - meeb Magic and Abilities lists: spells and abilities on recast show grey too (charge abilities once no charge is left), as the game greys them.
 - meeb Commands Items and Trust: Left / Right page up / down once in the list, as the game's lists.
 - The game's Network box no longer flickers back in the top right while a meeb menu is open, with "hide game Network box" on.
