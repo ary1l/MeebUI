@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.18
 
 **New**
 - meebChat: numpad + then Enter expands the log (Enter again puts it back), as with the game's log; + again steps to the next chat window. The arrow keys scroll (up / down a line, left / right a page); the numpad stays yours for moving. Escape lets go and puts every expanded window back.
