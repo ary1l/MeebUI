@@ -2,7 +2,7 @@ addon.name     = 'goomui';
 addon.author   = 'aryl';
 -- (must match meebui.lua's addon.version: the GoomSuite app from before MeebUI checks this file's version. dev.yml sets
 -- both in dev / alpha builds; release.yml and check.yml stop a release where they differ.)
-addon.version = '0.99.18';
+addon.version = '0.99.19';
 addon.desc     = 'goomui is MeebUI now: /addon load meebui';
 addon.link     = 'https://github.com/ary1l/meebui';
 

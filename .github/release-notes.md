@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.19
 
 **New**
 - meeb Magic and Abilities lists: the lit row's description under the list, as the game's help line shows it.
