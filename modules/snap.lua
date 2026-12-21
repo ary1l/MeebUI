@@ -46,7 +46,7 @@ local drag = nil;       -- { id, ox, oy (mouse - part), dx, dy (window - part), 
 local STALE = 0.3;      -- a rect not noted for this long is gone (part hidden)
 -- Pinned: a window attached under one of these groups stays put and the group sits on it, its bottom edge on the
 -- window's top (S.pin, called by the group's own module, moves it). The target bar grows and shrinks upward, so a
--- hotbar under it never moves.
+-- hotbar under it never moves. While that window is hidden, the group drops into its place (S.pin).
 local PIN = { bar = true };
 local pin_check = { };  -- group -> true: just let go after a drag (still on its window? close to one?)
 local V1, V2 = { 0, 0 }, { 0, 0 };
@@ -504,6 +504,12 @@ function S.pin(g)
     end
     local r = rects[pid];
     if (r == nil or (drag ~= nil and drag.id == pid)) then return nil; end   -- its window dragged: stays till let go
+    -- that window hidden (not noted for STALE s: hotbars' Hide when idle, dev 12-21): the group drops into its room,
+    -- its bottom where the window's bottom was; back up on it when the window shows again
+    if (now - r.at > STALE and not check) then
+        local dy = floor((r.y + r.h) - y2 + 0.5);
+        return (dy ~= 0) and dy or nil;
+    end
     local dy = floor(r.y - y2 + 0.5);
     if (check and abs(dy) > lim) then   -- dragged away from it: detached
         L[pid] = nil;
