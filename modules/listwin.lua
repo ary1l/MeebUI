@@ -295,6 +295,12 @@ local function draw()
                 imgui.SameLine();
                 local cost = (e.kind == 'ma') and (e.res.ManaCost or 0) or 0;
                 local short = cost > mp;
+                -- a spell whose buff isn't up (BLU's Unbridled spells without Unbridled Learning / Wisdom, dev 12-21;
+                -- Addendum, Tabula Rasa, Elemental Seal): dimmed, as the game greys it
+                if (not short and e.kind == 'ma' and h2 ~= nil and h2.spell_buffs_ok ~= nil) then
+                    local okb, bok = pcall(h2.spell_buffs_ok, e.res);
+                    if (okb and bok == false) then short = true; end
+                end
                 local room = (kind == 'ma') and (colR - colW - sz - theme.px(8)) or (w - sz - theme.px(26));
                 ML.sel_push();
                 if (short) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end

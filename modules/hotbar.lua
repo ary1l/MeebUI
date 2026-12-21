@@ -1078,6 +1078,8 @@ local function spell_jobs(res, ps)
     return true, ok;
 end
 function H.spell_on_job(res) return (spell_jobs(res, pstate(os.clock()))); end
+-- its needed buff is up (Unbridled Learning / Wisdom, Addendum, Tabula Rasa, Elemental Seal): meeb Magic dims it else
+function M.spell_buffs_ok(res) local _, ok = spell_jobs(res, pstate(os.clock())); return ok ~= false; end
 -- a trust spell: the spell's magic type 8 (Trust; Windower ResourceExtractor MagicType, ISpell.Type), its skill 0
 -- (no magic skill; only trusts have none), or castable by WAR at 1 (tHotBar's check: only trusts are)
 function H.is_trust(res)
