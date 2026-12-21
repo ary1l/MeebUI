@@ -10,6 +10,7 @@
 - meeb Magic: spells that need a buff that isn't up (BLU's Unbridled spells without Unbridled Learning or Wisdom, Addendum, Tabula Rasa, Elemental Seal) are dimmed, as the game greys them.
 - Target bar sitting on a hotbar: drops into the hotbar's place while it's hidden (Hide when idle), and goes back up when it shows.
 - Target bar: a picked spell whose buff isn't up says Needs Unbridled (or Needs its buff) in place of Ready.
+- meeb Items: a click lights an item, a second click on it uses it, as the game's own list with the mouse (one click used it).
 - meebChat: Escape puts an expanded chat window back (with no game menu or chat line open), whichever way it was expanded.
 - meebChat: an NPC's number box ("Enter 0 to cancel") shows the game's own line again, so you see the amount you type.
 

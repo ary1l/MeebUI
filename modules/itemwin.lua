@@ -546,8 +546,10 @@ local function draw(id, rows, title, row, rect)
             local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { w - rw - iw, 0 });
             if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
+            -- as the game's own list with the mouse (dev 12-21): a click lights the row, a click on the lit row uses it
+            -- (the game then asks for the target as always)
             if (picked and not snap.all and not SHOP[id]) then
-                pcall(U.game_pick, id, n);
+                if (on) then pcall(U.game_pick, id, n); else pcall(U.game_pick, id, n, nil, 'move'); end
             end
             -- right click: the same menu as meeb Commands' items (use on me / target, description, meeb Bags)
             if (not SHOP[id] and id ~= 'bank    ' and res ~= nil) then
