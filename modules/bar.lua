@@ -2372,6 +2372,7 @@ SELF_LN.add = function(k, ln, x, cw, t, rows, per)
     local sgm = SELF_LN[st.n] or {}; SELF_LN[st.n] = sgm
     rows = rows or 1
     sgm.k, sgm.line, sgm.x, sgm.w, sgm.t, sgm.rows, sgm.per = k, ln, x, cw, t, rows, per
+    sgm.from, sgm.cnt, sgm.cont = nil, nil, nil   -- (a part of the list: SELF_LN.locked's buffs over two lines)
     local h = rows * SELF_LN.row_h(t) + (rows - 1) * st.rgap + st.pp * 2
     if h > (st.lh[ln] or 0) then st.lh[ln] = h end
 end
@@ -2412,12 +2413,44 @@ SELF_LN.locked = function(w, tdb, sg)
     end
     LH[1] = SELF_LN.row_h(tdb) + st.pp * 2
     LH[2] = math.max(SELF_LN.row_h(tdb), SELF_LN.row_h(true)) + st.pp * 2
-    if B and #B > 0 then SELF_LN.add('b', 1, 0, math.min(w, tile_w('b', #B, tdb)), tdb) end
+    -- buffs first, at full size: the ones past line 1's width go on at the start of line 2 instead of the whole row
+    -- getting smaller (dev 12-22: "move to 2nd row rather than get smaller on first so i can see timers")
+    local nb, rest = (B and #B) or 0, 0
+    if nb > 0 then
+        local n1 = nb
+        if tile_w('b', nb, tdb) > w then
+            n1 = 0
+            while n1 < nb and tile_w('b', n1 + 1, tdb) <= w do n1 = n1 + 1 end
+            n1 = math.max(1, n1)
+        end
+        SELF_LN.add('b', 1, 0, math.min(w, tile_w('b', n1, tdb)), tdb)
+        if n1 < nb then SELF_LN[st.n].from, SELF_LN[st.n].cnt = 1, n1 end
+        rest = nb - n1
+    end
+    -- line 2: the rest of the buffs (no label), your debuffs, recasts at the right end; shrunk together only when even
+    -- that is wider than the line
+    local wb2 = (rest > 0) and (timers_mod.self_w(rest, st.size, tdb) + st.strip + st.pp * 2) or 0
     local wd = (D and #D > 0) and tile_w('d', #D, tdb) or 0
     local wr = (R and #R > 0) and tile_w('r', #R, true) or 0
-    local room = w - ((wd > 0 and wr > 0) and sg or 0)
-    local f = (wd + wr > room and wd + wr > 0) and (room / (wd + wr)) or 1
-    if wd > 0 then SELF_LN.add('d', 2, 0, math.floor(wd * f), tdb) end
+    local n2 = ((wb2 > 0) and 1 or 0) + ((wd > 0) and 1 or 0) + ((wr > 0) and 1 or 0)
+    local room = w - math.max(0, n2 - 1) * sg
+    local tot = wb2 + wd + wr
+    local f = (tot > room and tot > 0) and (room / tot) or 1
+    -- too wide: the buffs' second part gives up its room first, so recasts and debuffs keep their size and times
+    local cwb = math.floor(wb2 * f)
+    local fixed = wd + wr
+    if wb2 > 0 and tot > room and room - fixed >= st.size * 2 + st.strip + st.pp * 2 then
+        cwb, f = room - fixed, 1
+    end
+    local x = 0
+    if wb2 > 0 then
+        local cw = cwb
+        SELF_LN.add('b', 2, 0, cw, tdb)
+        local e = SELF_LN[st.n]
+        e.from, e.cnt, e.cont = nb - rest + 1, rest, true
+        x = cw + sg
+    end
+    if wd > 0 then local cw = math.floor(wd * f); SELF_LN.add('d', 2, x, cw, tdb) end
     if wr > 0 then local cw = math.floor(wr * f); SELF_LN.add('r', 2, w - cw, cw, true) end
     return 2
 end
@@ -2562,6 +2595,11 @@ local function draw_self_box(px, top, joined, own)
                         if r == 0 then SELF_LN.group(dl, e.k, cx, cy, cw, size, e.t, kinds, CH)
                         else SELF_LN.group(dl, e.k, cx + kw_of(e.k), cy + r * (rh + rgap), cw - kw_of(e.k), size, e.t, false, CH) end
                     end
+                elseif e.from then   -- part of the list (buffs over two lines): the second part has no label
+                    local list = SELF_L[e.k]
+                    for j = #CH, 1, -1 do CH[j] = nil end
+                    for j = 1, e.cnt do CH[j] = list[e.from + j - 1] end
+                    SELF_LN.group(dl, e.k, cx, cy, cw, size, e.t, kinds and not e.cont, CH)
                 else
                     SELF_LN.group(dl, e.k, cx, cy, cw, size, e.t, kinds)
                 end
