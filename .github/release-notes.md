@@ -1,6 +1,7 @@
 ## MeebUI next
 
 **Fixed**
+- meeb Map and meeb Conquest: their panel follows the meeb menus' opacity (Look & game UI > meeb menus), as the other meeb windows; meeb Map stays on screen when grown with the mouse wheel.
 - Treasure pool window: Lot sends what LootWhore sends (the inventory slot byte left 0), and a lot or pass the server does not answer in 5 s is sent again, 3 tries at most. `/mui pool trace` prints each lot / pass and the server's answer in chat. (untested)
 
 ## MeebUI 0.99.20

@@ -53,7 +53,6 @@ local p_open = { true };
 
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground);
-local PANEL_BG = theme.u32(14, 12, 6, 150);
 local WHITE    = theme.u32(255, 255, 255);
 local DIM      = theme.u32(170, 170, 180);
 local GOLD     = theme.u32(240, 210, 120);
@@ -384,7 +383,9 @@ function M.render()
         imgui.Dummy({ w + pad * 2, #ls * lh + pad * 2 });
         local dl = imgui.GetWindowDrawList();
         local ww, wh = imgui.GetWindowSize();
-        theme.plate(dl, wx, wy, wx + ww, wy + wh, PANEL_BG, 'conq');
+        -- the meeb menus' panel at their opacity (Look & game UI > meeb menus), as the other meeb windows
+        local okL, ML = pcall(require, 'modules/menulook');
+        theme.plate(dl, wx, wy, wx + ww, wy + wh, okL and ML.bg() or theme.u32(14, 12, 6, 150), 'conq');
         local y = wy + pad;
         for _, l in ipairs(ls) do
             local x = wx + pad;

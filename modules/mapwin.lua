@@ -50,7 +50,6 @@ local SIZE_MIN, SIZE_MAX = 256, 1024;
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground,
     ImGuiWindowFlags_NoScrollWithMouse);
-local PANEL_BG = theme.u32(14, 12, 6, 200);
 local GOLD     = theme.u32(240, 210, 120);
 local DIM      = theme.u32(170, 170, 180);
 
@@ -94,7 +93,9 @@ function M.render()
         imgui.Dummy({ w + pad * 2, w + lh + pad * 3 });
         local dl = imgui.GetWindowDrawList();
         local ww, wh = imgui.GetWindowSize();
-        theme.plate(dl, wx, wy, wx + ww, wy + wh, PANEL_BG, 'mapw');
+        -- the meeb menus' panel at their opacity (Look & game UI > meeb menus), as the other meeb windows
+        local okL, ML = pcall(require, 'modules/menulook');
+        theme.plate(dl, wx, wy, wx + ww, wy + wh, okL and ML.bg() or theme.u32(14, 12, 6, 200), 'mapw');
         local ok, name, why = pcall(minimap.full, dl, wx + pad, wy + pad * 2 + lh, w);
         if (not ok) then imgui.End(); error(name, 0); end
         have = (name ~= nil);
@@ -107,6 +108,13 @@ function M.render()
             end
         end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
+        -- kept on screen: grown with the wheel, or saved on a bigger screen, it moves back in on the next frame
+        local ds = imgui.GetIO().DisplaySize;
+        if (ds ~= nil and ds.x > 0 and not snap.dragging('mapw')) then
+            local cx = math.max(0, math.min(nx, math.floor(ds.x - ww)));
+            local cy = math.max(0, math.min(ny, math.floor(ds.y - wh)));
+            if (cx ~= nx or cy ~= ny) then nx, ny, placed = cx, cy, false; end
+        end
         if (nx ~= cfg.mapw_x or ny ~= cfg.mapw_y) then cfg.mapw_x, cfg.mapw_y, moved = nx, ny, true; end
         if (moved and not imgui.IsMouseDown(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
