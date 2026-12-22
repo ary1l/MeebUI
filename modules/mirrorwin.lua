@@ -36,6 +36,9 @@ local TITLE = {
     -- plain menus (12-17 later): no prices, counts or entry boxes in them
     ['bankmenu'] = 'Storage', ['rmlo1   '] = 'Mog House Layout', ['plnt1   '] = 'Gardening', ['roomlist'] = 'Rooms',
     ['mogdoor '] = 'Mog House Exit',
+    -- a Moogle's Change Jobs (main / support pick and the job list) and Delivery Box's first menu (12-22, XIUI+ ids
+    -- jobchang / jobcsel / post1, not probed: rows with no text leave the game's window as it is)
+    ['jobchang'] = 'Change Jobs', ['jobcsel '] = 'Jobs', ['post1   '] = 'Delivery Box',
     ['auc1    '] = 'Auction House', ['auc2    '] = 'Auction', ['aucweapo'] = 'Weapons', ['aucarmor'] = 'Armor',
     ['aucammo '] = 'Ammunition', ['aucmagic'] = 'Magic', ['aucmater'] = 'Materials', ['aucfood '] = 'Food',
     ['aucmeals'] = 'Meals', ['aucitem '] = 'Items', ['wepsort '] = 'Weapons', ['armsort '] = 'Armor',
@@ -47,7 +50,8 @@ local TITLE = {
     -- Search Results (dev's probe 12-19: 'scresult' 16,48 to 382,296, 15 rows a page of 36). A row's text read as the
     -- other lists' (job / name columns not checked in game: /mui lists dump shows what reads)
     ['scresult'] = 'Search Results',
-    -- Search > Area's region list (dev's probe 12-17: 16,690 to 382,778, 5 rows a page of 52; rows carry no text)
+    -- Search > Area's region list (dev's probe 12-17: 16,690 to 382,778, 5 rows a page of 52; its rows carry no text,
+    -- so the names come from M.area_rows)
     ['arealist'] = 'Search Area',
     -- Synthesis > History's recipe list (XIUI+ id, not probed) and Communication > Emote List (dev's probe 12-17)
     ['cmbhlst '] = 'Synthesis History', ['emote   '] = 'Emotes',
