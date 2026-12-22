@@ -1,6 +1,7 @@
 ## MeebUI next
 
 **New**
+- meeb lists (Linkshell, Quests, Search results...): the mouse wheel over the list pages the game's list, as its Left / Right keys do. (untested)
 - meeb Linkshell Members: the game's Linkshell header above the list is hidden while the list is meeb; meeb's list shows the member count under its title, and the shell's name in its own colour when one linkshell is worn (learned at zone-in or when a shell is put on). (untested)
 - meeb lists: a Moogle's Change Jobs (main / support and the job list) and the Delivery Box's first menu are drawn as meeb lists when their rows can be read; otherwise the game's window stays. `/meebui lists off moghouse` turns them off. (untested)
 
