@@ -93,7 +93,11 @@ local function finish(a, now)
         if (c == 3 or c == 11) then name, kind = skill_name(a.param, (c == 3) and a.actor or nil), 'ws';
         elseif (c == 4) then name, kind = rname(rm():GetSpellById(a.param)), 'ma';
         elseif (c == 5) then name, kind = rname(rm():GetItemById(a.param)), 'item';
-        elseif (M.ja) then name, kind = rname(rm():GetAbilityById(a.param + 0x200)), 'ja'; end
+        elseif (M.ja) then
+            -- a mob's auto-attack can come as an ability with a placeholder name ('.', '####'): shown as Attack
+            -- (dev 12-22: show it, just not the garbled name)
+            name, kind = rname(rm():GetAbilityById(a.param + 0x200)) or 'Attack', 'ja';
+        end
         if (name == nil) then return; end
         e = { kind = kind, id = a.param, name = name, tgt = t and t.id or nil, t0 = now };
         M.list[a.actor] = e;
