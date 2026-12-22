@@ -1147,7 +1147,7 @@ end
 -- snapped to each other), a detached panel with its own (the sub-target's debuff row goes with it).
 local SPLIT_OF = { ['##thud_pet'] = 'pet', ['##thud_sub'] = 'sub', ['##thud_debuff_sub'] = 'sub', ['##thud_cast'] = 'cast',
     ['##thud_ja'] = 'ja', ['##thud_menu'] = 'menu', ['##thud_selfbar'] = 'selfbar', ['##thud_selfj'] = 'selfbar',
-    ['##thud_focus'] = 'focus', ['##thud_focus_db'] = 'focus', ['##thud_focus_b'] = 'focus', ['##thud_absorb_focus'] = 'focus' }
+    ['##thud_focus'] = 'focus', ['##thud_focus_db'] = 'focus', ['##thud_focus_b'] = 'focus', ['##thud_absorb_focus'] = 'focus', ['##thud_sc_focus'] = 'focus' }
 local SNAP_ID = setmetatable({}, { __index = function (t, k) local v = 'bar' .. k; rawset(t, k, v); return v end })
 local function snap_group(k)
     if k ~= nil and cfg['split_' .. k] == true and (k == 'selfbar' or k == 'focus' or not cfg.single_bar) then return 'bar_' .. k end
@@ -3754,6 +3754,26 @@ function C.draw_focus(fx, fy)
             F.ab = true
         end
     end
+    -- its skillchain / magic burst window (dev 12-22: focus target 1:1 with the target bar), on the target bar's
+    -- setting (Mob info > Skillchain: cfg.show_sc)
+    F.sc = false
+    if cfg.show_sc ~= false and data ~= F.gone and not sample and data and data.is_mob and data.sid then
+        local prop, step, left = mobmarks.sc(data.sid)
+        if prop then
+            -- detached: right above the panel, as the target bar's (under it with no room above the screen top);
+            -- in the target bar's stack: under the rest, inside the focus panel's slot (C.own_h)
+            local hs = rcache.h_sc_focus or 34
+            local sy
+            if split_on('focus') and fy - hs - DEBUFF_GAP >= 0 then
+                sy = fy - hs - DEBUFF_GAP
+            else
+                sy = fy + (rcache.h_focus or 0) + (F.db and (rcache.h_debuff_focus or 0) or 0)
+                    + (F.ab and (rcache.h_absorb_focus or 0) or 0) + DEBUFF_GAP
+                F.sc = true
+            end
+            rcache.h_sc_focus = draw_sc_panel('##thud_sc_focus', fx, sy, rcache.bw, prop, step, left) or rcache.h_sc_focus
+        end
+    end
 end
 -- A party member in focus: their buffs and debuffs under the panel, as the party list has them (0x0076, your own
 -- party only; times where the party list knows them). Debuffs first, then buffs, one line, smaller to fit.
@@ -3878,7 +3898,7 @@ function C.own_h(k)
         return (rcache.h_selfbar or 40) + ((SELF_L.b or SELF_L.d or SELF_L.r) and rcache.h_selfj or 0)
     end
     return (rcache.h_focus or 32) + (C.F.db and (rcache.h_debuff_focus or 0) or 0) + (C.F.pb and (rcache.h_focus_b or 0) or 0)
-        + (C.F.ab and (rcache.h_absorb_focus or 22) or 0)
+        + (C.F.ab and (rcache.h_absorb_focus or 22) or 0) + (C.F.sc and ((rcache.h_sc_focus or 34) + DEBUFF_GAP) or 0)
 end
 C.OWN = { 'selfbar', 'focus' }
 -- the self bar in the stack: under the target panel (render), not in the extra panels' stack

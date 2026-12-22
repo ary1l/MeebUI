@@ -13,6 +13,7 @@
 - Self bar with Fixed size and Box rows 2: buffs that don't fit line 1 go on at the start of line 2 at full size with their timers, instead of the whole row getting smaller. Debuffs and recasts keep their place on line 2; if line 2 is still too full, the extra buffs get smaller first. (untested)
 - Focus target: shows the Absorb-TP row under its panel when the focus mob is the one being Absorb-TP'd, as the target bar does. (untested)
 - Action bars (target bar, focus, party list): a mob's auto-attack that comes as an ability with a garbled name (".", "####") shows as "Attack". (untested)
+- Focus target: shows the skillchain / magic burst window for the focus mob, as the target bar does, using the same Skillchain setting. When the focus target is detached the window sits right above it; in the target bar's stack it goes under it. (untested)
 
 ## MeebUI 0.99.20
 
