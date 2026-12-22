@@ -359,6 +359,15 @@ local function draw(id, rows, cur, rect, focused, more)
                 end
             end
         end
+        -- the mouse wheel pages the game's list (Left / Right, as its own keys), once U.game_key is in ui.lua
+        if (more ~= nil and focused and not snap.all and U.game_key ~= nil and imgui.IsWindowHovered()) then
+            local wheel = imgui.GetIO().MouseWheel or 0;
+            local now = os.clock();
+            if (wheel ~= 0 and now - (M.wheel_at or 0) > 0.12 and ((wheel > 0 and more[1]) or (wheel < 0 and more[2]))) then
+                M.wheel_at = now;
+                pcall(U.game_key, id, (wheel > 0) and 4 or 3);
+            end
+        end
         if (id == 'quest01 ' and roe_on() and quest_roe()) then
             ML.sel_push();
             if (ML.selectable('Open MeebUI RoE##' .. key .. '_roe', false, 0, { w, 0 }) and not snap.all) then
