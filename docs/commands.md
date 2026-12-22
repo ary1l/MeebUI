@@ -78,6 +78,7 @@
 | `/meebui pool mine` | lot every item this character has not passed; your other characters pass them once the lot lands (MultiSend) |
 | `/meebui pool mine <item>` | the same, for items whose name contains `<item>` |
 | `/meebui pool mine on\|off` | every lot on this character (game menu or pool window) does that (also *Odyssey, Sortie, Pool* page) |
+| `/meebui pool trace` | chat lines for every lot / pass sent (the game's own menu and meeb's: pool slot, inventory slot byte) and the server's answer (0x0D3, message packets); again: off |
 | `/meebui pool passfor ...` | internal: what the lotting character's `/mso` runs on the others |
 
 ## Rings and GEO

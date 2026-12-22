@@ -858,6 +858,7 @@ local PACKET_OUT = {
     { 'Target bar', function (e) bar.packet_out(e); end },
     { 'Rings',      function (e) ring.packet_out(e); end },
     { 'meeb Network bar', function (e) netbar.packet_out(e); end },
+    { 'Treasure pool', function (e) pool.packet_out(e); end },
 };
 local function packet_handler(list, kind)
     local off = {};
@@ -1056,6 +1057,7 @@ local HELP = {
     '/meebui lowfi | crew            party: low-fi toggle / crew link status',
     '/meebui pool [demo|open|dock]   treasure pool on/off / sample items / full window / summary by the party',
     '/meebui pool mine [item|on|off] lot here, your other characters pass (MultiSend); on = every lot here',
+    '/meebui pool trace              chat: each lot / pass sent (game and meeb) and the server\'s answer',
     '/meebui clock [lines]           meeb clock on/off (Vana\'diel time, day, weather) / one line or three',
     '/meebui carryover               goomui\'s settings over MeebUI\'s again (config\\addons\\goomui), then reload',
     '/meebui cmd                     meeb Commands menu on/off (in place of the game\'s command menu)',
