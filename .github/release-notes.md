@@ -1,6 +1,7 @@
 ## MeebUI next
 
 **New**
+- Settings > Look & game UI > meeb menus, simpler: one "meeb menus on" tick for every meeb menu, one Text size, "Easy to read text", Panel opacity and the meebhide plugin up front; one menu at a time under Choose menus, and the rest under More options. Windows of their own (Network bar, EXP/LP+CP+EP tracker, Conquest, Content timer, Merits) are under Extra windows. Nothing saved changes.
 - meeb menus, easier to use: one click picks a row in the meeb main menu, its lists (Status, Search...), the game's other lists (Linkshell, Quests...) and Check's View Wares (NPC choices keep two clicks, so a stray click can't pick a warp or a sale). The row under the mouse lights the game's cursor too, so Enter picks what you see lit. A right click on a meeb menu goes back, as Escape, and the game's other lists have a small x that does the same. (untested)
 - meeb lists (Linkshell, Quests, Search results...): the mouse wheel over the list pages the game's list, as its Left / Right keys do. (untested)
 - meeb Linkshell Members: the game's Linkshell header above the list is hidden while the list is meeb; meeb's list shows the member count under its title, and the shell's name in its own colour when one linkshell is worn (learned at zone-in or when a shell is put on). (untested)

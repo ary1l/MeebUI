@@ -1135,136 +1135,163 @@ local GU_MENUS = {
 };
 local function gu_menus(c)
     W.section('meeb menus', 'Drawn in place of the game\'s own menus while they are open. The game keeps its keys; '
-        .. 'Escape closes them as usual. Hover a name for what it does.');
-    W.warn('EXPERIMENTAL: some menus may not match the game yet. Untick one to get the game\'s own back. Turning one on asks you to confirm once.');
-    local fs = imgui.GetFontSize();
-    if (imgui.BeginTable('##gu_menus', 3, ImGuiTableFlags_SizingFixedFit)) then
-        imgui.TableSetupColumn('Menu');
-        imgui.TableSetupColumn('Text size');
-        imgui.TableSetupColumn('Command');
-        imgui.TableHeadersRow();
-        for _, m in ipairs(GU_MENUS) do
-            imgui.TableNextRow();
-            imgui.TableNextColumn();
-            check(c, 'bar', m[2] .. '##gui_gum_' .. m[1], m[1]);
-            W.hover(m[5]);
-            imgui.TableNextColumn();
-            if (c[m[1]] == true and m[3] ~= nil) then
-                slider(c, 'bar', '##gui_gumfs_' .. m[3], m[3], 50, 300, '%.0f%%', true);
-            else
-                imgui.TextDisabled('-');
-            end
-            imgui.TableNextColumn();
-            imgui.AlignTextToFramePadding();
-            imgui.TextDisabled(m[4]);
+        .. 'Escape or a right click closes them. Hover a name for what it does.');
+    W.warn('EXPERIMENTAL: some menus may not match the game yet. Untick to get the game\'s own back. Turning them on asks you to confirm once.');
+    -- dev 12-22: "very easy to use, for players who don't read", not "an absolute clickbox infinite mess": one switch,
+    -- one text size and easy-to-read text up front; one menu at a time and the rest folded away
+    do
+        local any = false;
+        for _, m in ipairs(GU_MENUS) do if (c[m[1]] == true) then any = true; break; end end
+        local v = { any };
+        if (imgui.Checkbox('meeb menus on##gui_menus_all', v)) then
+            for _, m in ipairs(GU_MENUS) do c[m[1]] = v[1]; end
+            settings.save('bar');
         end
-        imgui.EndTable();
+        W.hover('Every meeb menu at once: Commands, the main menu, Magic / Abilities, Equipment, Status, Items, Key '
+            .. 'items, Yes / No, invites, NPC choices, the other game lists and the map. Untick: the game\'s own menus '
+            .. 'back. Choose menus below turns one at a time.');
+        local n = W.number('Text size##gui_menus_fs', tonumber(c.cmd_fs) or 100, 50, 300, { int = true, fmt = '%.0f%%', def = 100 });
+        if (n ~= nil) then
+            for _, m in ipairs(GU_MENUS) do if (m[3] ~= nil) then c[m[3]] = n; end end
+            settings.save('bar');
+        end
+        W.hover('Text size of every meeb menu (one menu\'s own size is under Choose menus).');
+        local easy = { (c.menu_text_edge or 'off') ~= 'off' };
+        if (imgui.Checkbox('Easy to read text##gui_menu_easy', easy)) then
+            c.menu_text_edge = easy[1] and 'shadow' or 'off';
+            settings.save('bar');
+        end
+        W.hover('A dark shadow round the meeb menus\' row text, easier to read over bright places. More options has an outline instead.');
     end
-    check(c, 'bar', 'Hide game menus before they show##gui_menu_prehide', 'menu_prehide');
-    W.hover('Needs the meebhide plugin. A game menu a meeb menu has replaced once is kept hidden from its first frame '
-        .. 'the next time it opens, so it no longer flashes. If no meeb menu takes it, the game\'s own shows a quarter '
-        .. 'second later. Experimental.');
-    check(c, 'bar', 'Commands lists A to Z##gui_cmd_az', 'cmd_az');
-    W.hover('Magic, Abilities, Weapon Skills and Items in meeb Commands sorted by name. Off: the game\'s own order.');
-    W.section('Look', 'Every meeb menu at once.');
     slider(c, 'bar', 'Panel opacity##gui_menu_op', 'menu_op', 10, 100, '%.0f%%', true);
     W.hover('How see-through the meeb menus are. The Look tab\'s Panels options (colour, border, corners) apply too.');
-    slider(c, 'bar', 'List background##gui_menu_list_op', 'menu_list_op', 0, 100, '%.0f%%', true);
-    W.hover('How dark the box behind a menu\'s rows is (Magic, Abilities, Items...), over the panel. 0: just the panel.');
-    do   -- dev 12-19: easier to read over bright places
-        local EDGES = { { 'off', 'Off' }, { 'shadow', 'Shadow' }, { 'outline', 'Outline' } };
-        local pk = W.choice_row('Row text edge', EDGES, c.menu_text_edge or 'off', 'gui_menu_edge');
-        W.hover('A dark shadow or outline round the meeb menus\' row text.');
-        if (pk ~= nil) then c.menu_text_edge = pk; pcall(settings.save, 'bar'); end
-    end
-    do   -- row text colour (dev 12-18)
-        local TXT_OPTS = { { 'theme', 'Theme tint' }, { 'white', 'White' }, { 'accent', 'Theme accent' } };
-        local cur = c.menu_text or 'theme';
-        local lbl = TXT_OPTS[1][2];
-        for _, o in ipairs(TXT_OPTS) do if (o[1] == cur) then lbl = o[2]; end end
-        imgui.AlignTextToFramePadding();
-        imgui.Text('Row text');
-        imgui.SameLine();
-        imgui.SetNextItemWidth(fs * 7);
-        if (imgui.BeginCombo('##gui_menu_text', lbl)) then
-            for _, o in ipairs(TXT_OPTS) do
-                if (imgui.Selectable(o[2] .. '##gui_menu_text_' .. o[1], cur == o[1])) then
-                    c.menu_text = o[1];
-                    settings.save('bar');
-                end
-            end
-            imgui.EndCombo();
-        end
-        W.hover('Colour of the meeb menus\' row names: white tinted toward the colour preset\'s accent, plain white, '
-            .. 'or the accent itself.');
-    end
-    check(c, 'bar', 'Icons on rows##gui_menu_icons', 'menu_icons');
-    W.hover('A small picture before each row of the main menu and Commands, and each item\'s own icon in Items.');
-    check(c, 'bar', 'Mascot on titles##gui_menu_mascot', 'menu_mascot');
-    W.hover('The theme\'s mascot (Meeble, or Daifuku with the Daifuku theme) before each menu\'s title.');
-    check(c, 'bar', 'Border##gui_menu_border', 'menu_border', function () theme.set_panel_extra(c); end);
-    W.hover('A border round each meeb menu, in the Look tab\'s border colour and width. On by default; '
-        .. 'separate from Look > Border, which covers every window.');
-    do   -- which side of a menu its nested list opens on (dev 12-17)
-        local cur = (c.main_sub_side == 'right') and 'right' or 'left';
-        imgui.AlignTextToFramePadding();
-        imgui.Text('Nested lists open');
-        imgui.SameLine();
-        imgui.SetNextItemWidth(fs * 5);
-        if (imgui.BeginCombo('##gui_sub_side', cur)) then
-            for _, v in ipairs({ 'left', 'right' }) do
-                if (imgui.Selectable(v .. '##gui_sub_side_' .. v, v == cur)) then c.main_sub_side = v; settings.save('bar'); end
-            end
-            imgui.EndCombo();
-        end
-        W.hover('Which side of the menu a list opened from it shows on (Status, Region Info, Trust Ascension ...). '
-            .. 'It goes on the other side when there is no room.');
-    end
-    if (c.ki_replace == true) then   -- where a picked key item's description shows (dev 12-15)
-        local cur = c.ki_desc or 'below';
-        imgui.AlignTextToFramePadding();
-        imgui.Text('Key item description');
-        imgui.SameLine();
-        imgui.SetNextItemWidth(fs * 7);
-        if (imgui.BeginCombo('##gui_ki_desc', cur)) then
-            for _, v in ipairs({ 'below', 'above', 'left', 'right', 'detached' }) do
-                if (imgui.Selectable(v .. '##gui_kid_' .. v, v == cur)) then c.ki_desc = v; settings.save('bar'); end
-            end
-            imgui.EndCombo();
-        end
-        W.hover('Where a picked key item\'s description shows: under, over or beside the list, or detached in a window '
-            .. 'of its own that you drag where you like. /mui ki desc <side>');
-    end
-    W.section('With meebChat');
-    check(c, 'bar', 'Lift game menus above meebChat##gui_lift', 'lift_menus');
-    W.hover('A game menu or prompt in the lower half of the screen that meebChat covers (NPC choices, shop prompts, '
-        .. 'spell lists...) moves up to just above meebChat, and goes back when it closes. Keys and clicks stay the '
-        .. 'game\'s. /mui lift');
-    check(c, 'bar', 'Hide the game\'s treasure pool window##gui_poolhide', 'pool_hide_native');
-    W.hover('MeebUI\'s treasure pool shows in its place. /mui poolhide');
-    check(c, 'bar', 'Hide the game\'s Network box##gui_nethide', 'net_hide_native');
-    W.hover('The connection box at the top right (arrows, %, S and R). /mui nethide');
-    W.section('Keys');
-    check(c, 'bar', 'Numpad 5 doesn\'t switch to first person##gui_num5', 'block_num5');
-    W.hover('Off by default. On: numpad 5 is kept from the game, so it no longer switches the camera between first and '
-        .. 'third person. Typing a 5 in the chat line still works.');
-    W.section('Frames on the game\'s windows');
-    check(c, 'bar', 'meeb frame on the game\'s trade window##gui_tradeframe', 'trade_frame');
-    W.hover('A frame and title (mascot, Trade, who you trade with) round the game\'s trade window and its gil box. '
-        .. 'The trade itself stays the game\'s. /mui tradeframe');
-    check(c, 'bar', 'meeb frame on the game\'s own lists##gui_nativeframe', 'native_frame');
-    W.hover('Trust Ascension, Alter Ego Points, Merit Points, Job Points and Unity stay the game\'s lists; this puts the '
-        .. 'meeb frame and title round them. /mui tradeframe native');
-    check(c, 'bar', 'Target bar: frame colour per mode##gui_modeframes', 'mode_frames');
-    W.hover('The sub-target and focus panels get a coloured frame: Switch Target from meeb Commands in your theme\'s '
-        .. 'low-HP orange, any other pick (spell, ability, item) in its MP blue, the focus target in its TP-max gold. '
-        .. '/mui modeframes');
     check(c, 'bar', 'Load the meebhide plugin##gui_meebhide', 'meebhide_load', function () pcall(function () require('modules/hideplug').changed(); end); end);
     W.hover('MeebUI\'s small Ashita plugin: game windows a meeb menu replaces stop drawing altogether (their edge lines '
         .. 'and boxes too) and stop taking clicks. MeebUI puts it in Ashita\'s plugins folder and loads it; it needs a '
         .. 'recent Ashita. Off: unloaded, nothing changes. /mui meebhide on|off. For every game start, add /load meebhide '
         .. 'to your Ashita boot script (scripts\\default.txt unless your launcher names another).');
-    W.section('meeb windows', 'Windows of their own, not in place of a game menu.');
+    if (W.fold('Choose menus', 'gui_menus_pick')) then
+        if (imgui.BeginTable('##gu_menus', 2, ImGuiTableFlags_SizingFixedFit)) then
+            imgui.TableSetupColumn('Menu');
+            imgui.TableSetupColumn('Text size');
+            imgui.TableHeadersRow();
+            for _, m in ipairs(GU_MENUS) do
+                imgui.TableNextRow();
+                imgui.TableNextColumn();
+                check(c, 'bar', m[2] .. '##gui_gum_' .. m[1], m[1]);
+                W.hover(m[5] .. '  (' .. m[4] .. ')');
+                imgui.TableNextColumn();
+                if (c[m[1]] == true and m[3] ~= nil) then
+                    slider(c, 'bar', '##gui_gumfs_' .. m[3], m[3], 50, 300, '%.0f%%', true);
+                else
+                    imgui.TextDisabled('-');
+                end
+            end
+            imgui.EndTable();
+        end
+        W.fold_end();
+    end
+    if (W.fold('More options', 'gui_menus_more')) then
+        local fs = imgui.GetFontSize();
+        check(c, 'bar', 'Hide game menus before they show##gui_menu_prehide', 'menu_prehide');
+        W.hover('Needs the meebhide plugin. A game menu a meeb menu has replaced once is kept hidden from its first frame '
+            .. 'the next time it opens, so it no longer flashes. If no meeb menu takes it, the game\'s own shows a quarter '
+            .. 'second later. Experimental.');
+        check(c, 'bar', 'Commands lists A to Z##gui_cmd_az', 'cmd_az');
+        W.hover('Magic, Abilities, Weapon Skills and Items in meeb Commands sorted by name. Off: the game\'s own order.');
+        slider(c, 'bar', 'List background##gui_menu_list_op', 'menu_list_op', 0, 100, '%.0f%%', true);
+        W.hover('How dark the box behind a menu\'s rows is (Magic, Abilities, Items...), over the panel. 0: just the panel.');
+        do   -- dev 12-19: easier to read over bright places
+            local EDGES = { { 'off', 'Off' }, { 'shadow', 'Shadow' }, { 'outline', 'Outline' } };
+            local pk = W.choice_row('Row text edge', EDGES, c.menu_text_edge or 'off', 'gui_menu_edge');
+            W.hover('A dark shadow or outline round the meeb menus\' row text.');
+            if (pk ~= nil) then c.menu_text_edge = pk; pcall(settings.save, 'bar'); end
+        end
+        do   -- row text colour (dev 12-18)
+            local TXT_OPTS = { { 'theme', 'Theme tint' }, { 'white', 'White' }, { 'accent', 'Theme accent' } };
+            local cur = c.menu_text or 'theme';
+            local lbl = TXT_OPTS[1][2];
+            for _, o in ipairs(TXT_OPTS) do if (o[1] == cur) then lbl = o[2]; end end
+            imgui.AlignTextToFramePadding();
+            imgui.Text('Row text');
+            imgui.SameLine();
+            imgui.SetNextItemWidth(fs * 7);
+            if (imgui.BeginCombo('##gui_menu_text', lbl)) then
+                for _, o in ipairs(TXT_OPTS) do
+                    if (imgui.Selectable(o[2] .. '##gui_menu_text_' .. o[1], cur == o[1])) then
+                        c.menu_text = o[1];
+                        settings.save('bar');
+                    end
+                end
+                imgui.EndCombo();
+            end
+            W.hover('Colour of the meeb menus\' row names: white tinted toward the colour preset\'s accent, plain white, '
+                .. 'or the accent itself.');
+        end
+        check(c, 'bar', 'Icons on rows##gui_menu_icons', 'menu_icons');
+        W.hover('A small picture before each row of the main menu and Commands, and each item\'s own icon in Items.');
+        check(c, 'bar', 'Mascot on titles##gui_menu_mascot', 'menu_mascot');
+        W.hover('The theme\'s mascot (Meeble, or Daifuku with the Daifuku theme) before each menu\'s title.');
+        check(c, 'bar', 'Border##gui_menu_border', 'menu_border', function () theme.set_panel_extra(c); end);
+        W.hover('A border round each meeb menu, in the Look tab\'s border colour and width. On by default; '
+            .. 'separate from Look > Border, which covers every window.');
+        do   -- which side of a menu its nested list opens on (dev 12-17)
+            local cur = (c.main_sub_side == 'right') and 'right' or 'left';
+            imgui.AlignTextToFramePadding();
+            imgui.Text('Nested lists open');
+            imgui.SameLine();
+            imgui.SetNextItemWidth(fs * 5);
+            if (imgui.BeginCombo('##gui_sub_side', cur)) then
+                for _, v in ipairs({ 'left', 'right' }) do
+                    if (imgui.Selectable(v .. '##gui_sub_side_' .. v, v == cur)) then c.main_sub_side = v; settings.save('bar'); end
+                end
+                imgui.EndCombo();
+            end
+            W.hover('Which side of the menu a list opened from it shows on (Status, Region Info, Trust Ascension ...). '
+                .. 'It goes on the other side when there is no room.');
+        end
+        if (c.ki_replace == true) then   -- where a picked key item's description shows (dev 12-15)
+            local cur = c.ki_desc or 'below';
+            imgui.AlignTextToFramePadding();
+            imgui.Text('Key item description');
+            imgui.SameLine();
+            imgui.SetNextItemWidth(fs * 7);
+            if (imgui.BeginCombo('##gui_ki_desc', cur)) then
+                for _, v in ipairs({ 'below', 'above', 'left', 'right', 'detached' }) do
+                    if (imgui.Selectable(v .. '##gui_kid_' .. v, v == cur)) then c.ki_desc = v; settings.save('bar'); end
+                end
+                imgui.EndCombo();
+            end
+            W.hover('Where a picked key item\'s description shows: under, over or beside the list, or detached in a window '
+                .. 'of its own that you drag where you like. /mui ki desc <side>');
+        end
+        W.section('With meebChat');
+        check(c, 'bar', 'Lift game menus above meebChat##gui_lift', 'lift_menus');
+        W.hover('A game menu or prompt in the lower half of the screen that meebChat covers (NPC choices, shop prompts, '
+            .. 'spell lists...) moves up to just above meebChat, and goes back when it closes. Keys and clicks stay the '
+            .. 'game\'s. /mui lift');
+        check(c, 'bar', 'Hide the game\'s treasure pool window##gui_poolhide', 'pool_hide_native');
+        W.hover('MeebUI\'s treasure pool shows in its place. /mui poolhide');
+        check(c, 'bar', 'Hide the game\'s Network box##gui_nethide', 'net_hide_native');
+        W.hover('The connection box at the top right (arrows, %, S and R). /mui nethide');
+        W.section('Keys');
+        check(c, 'bar', 'Numpad 5 doesn\'t switch to first person##gui_num5', 'block_num5');
+        W.hover('Off by default. On: numpad 5 is kept from the game, so it no longer switches the camera between first and '
+            .. 'third person. Typing a 5 in the chat line still works.');
+        W.section('Frames on the game\'s windows');
+        check(c, 'bar', 'meeb frame on the game\'s trade window##gui_tradeframe', 'trade_frame');
+        W.hover('A frame and title (mascot, Trade, who you trade with) round the game\'s trade window and its gil box. '
+            .. 'The trade itself stays the game\'s. /mui tradeframe');
+        check(c, 'bar', 'meeb frame on the game\'s own lists##gui_nativeframe', 'native_frame');
+        W.hover('Trust Ascension, Alter Ego Points, Merit Points, Job Points and Unity stay the game\'s lists; this puts the '
+            .. 'meeb frame and title round them. /mui tradeframe native');
+        check(c, 'bar', 'Target bar: frame colour per mode##gui_modeframes', 'mode_frames');
+        W.hover('The sub-target and focus panels get a coloured frame: Switch Target from meeb Commands in your theme\'s '
+            .. 'low-HP orange, any other pick (spell, ability, item) in its MP blue, the focus target in its TP-max gold. '
+            .. '/mui modeframes');
+        W.fold_end();
+    end
+    W.section('Extra windows', 'Windows of their own, not in place of a game menu.');
     check(c, 'bar', 'meeb Network bar##gui_netbar', 'net_bar');
     W.hover('A small box with the game\'s connection value (0 = R0: the Meeble shows) and the packet bytes in / out '
         .. 'per second that MeebUI counts. Drag it where you like. /mui netbar');

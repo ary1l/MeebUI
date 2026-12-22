@@ -133,6 +133,13 @@ function W.advanced(id)
     return imgui.TreeNode('Advanced##adv_' .. id);
 end
 function W.advanced_end() imgui.TreePop(); end
+-- A closed fold with its own label (gui.lua's meeb menus: Choose menus, More options), opened as W.advanced while a
+-- search jump is live. if (W.fold(label, id)) then ... W.fold_end(); end
+function W.fold(label, id)
+    if (os.clock() < jump.till and imgui.SetNextItemOpen ~= nil) then imgui.SetNextItemOpen(true); end
+    return imgui.TreeNode(label .. '##fold_' .. id);
+end
+function W.fold_end() imgui.TreePop(); end
 
 -- A window kept inside the game screen: W.keep_on(st) before its Begin moves it back (and narrows it when wider than
 -- the screen) while the mouse is up; W.keep_note(st) inside it records where it is. st: the window's own table.
