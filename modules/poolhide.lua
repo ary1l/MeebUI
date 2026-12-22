@@ -4,8 +4,8 @@
 *
 * Sources:
 *   window id ..... 'loot    ' (Treasure Pool), from the client's own menu table as XIUI+ lists it (Team-XIUI/XIUIplus,
-*                   GPL-3.0: src/shared/native_menu_windows.hpp; 'lnowin  ' results and 'lootope ' lot/pass actions
-*                   are left alone). Not read in game yet: /meebui cmd probe with the pool open shows the id.
+*                   GPL-3.0: src/shared/native_menu_windows.hpp; 'lnowin  ' Treasure Results hidden with it, 'lootope '
+*                   lot/pass actions left alone). dev's probe 12-22: 'loot    ' hidden (visible 0 0) with the pool open.
 *   hiding ........ modules/ui.lua game_windows_vis (the +0x69 / +0x6A bytes, as meeb Commands). Unknown whether the
 *                   game honours them for this window (its main menu doesn't); if it still shows, say so.
 *   Network box ... also here (dev 12-16: "look into removing/restyling that network indicator"), its own switch
@@ -21,7 +21,9 @@ local settings = require('settings');
 local U = require('modules/ui');
 
 local M = {};
-local WANT = { ['loot    '] = true };
+-- 'lnowin  ' (Treasure Results, the lot box beside the pool, top right) hidden with it (dev 12-22: probe showed it
+-- visible 1 1 at 2432,48 while 'loot    ' was hidden; dev said yes)
+local WANT = { ['loot    '] = true, ['lnowin  '] = true };
 local cfg = nil;
 local hid = false;
 local last = 0;
@@ -62,7 +64,7 @@ function M.command()
     cfg.pool_hide_native = (cfg.pool_hide_native ~= true);
     if (not cfg.pool_hide_native) then M.restore(); end
     pcall(settings.save, 'bar');
-    return 'Game\'s treasure pool window ' .. (cfg.pool_hide_native and 'hidden while MeebUI\'s shows.' or 'shown again.');
+    return 'Game\'s treasure pool window and lot box ' .. (cfg.pool_hide_native and 'hidden while MeebUI\'s shows.' or 'shown again.');
 end
 
 function M.net_command()
