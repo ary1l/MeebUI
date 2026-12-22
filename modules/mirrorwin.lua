@@ -218,6 +218,74 @@ end
 M.drawn = {};
 local PARENT = { ['link9   '] = 'link12  ' };
 -- more: { up, down } when the game's list scrolls (rows above / below the page shown), else nil
+-- The Linkshell header (link6, over the member list: dev's probe 12-19, 16,48 to 382,104, no row texts). Dev 12-22:
+-- "meeb ls header": hidden while the member list is meeb, and meeb's list shows the shell's name in its colour and the
+-- member count under its title. Which shells are worn: 0x0E0 (XiPackets GP_SERV_GROUP_COMLINK: LinkshellNum 0 / 1,
+-- ItemIndex, Category = bag), seen at zone-in and when one is put on or taken off. The name and colour: the shell's
+-- item extdata as Windower's libs/extdata.lua decode.Linkshell reads it (colour bytes 7 / 8: r = low 4 bits of 7,
+-- g = high 4 of 7, b = low 4 of 8, each x17; status byte 9, 0 unopened; the name 6 bits a letter from byte 10, most
+-- significant bit first, 0 = ', 1-26 a-z, 27-52 A-Z). The name shows only when one shell is known worn (the member
+-- list doesn't say which shell it is).
+local LSW = { [0] = nil, [1] = nil };   -- [n] = { bag, index } of the shell worn in slot n
+local LS_MAP = "'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+local function ls_decode(x)
+    if (type(x) ~= 'string' or #x < 10) then return nil; end
+    if (x:byte(9) == 0) then return nil; end
+    local e = #x;
+    while (e > 10 and x:byte(e) == 0) do e = e - 1; end
+    local bits, nb, acc, out = 0, 0, 0, {};
+    for i = 10, e do
+        acc = acc * 256 + x:byte(i);
+        nb = nb + 8;
+        while (nb >= 6) do
+            local v = math.floor(acc / 2 ^ (nb - 6)) % 64;
+            nb = nb - 6;
+            acc = acc % 2 ^ nb;
+            if (v > 52) then return (#out > 0) and table.concat(out) or nil; end
+            out[#out + 1] = LS_MAP:sub(v + 1, v + 1);
+            if (#out >= 20) then break; end
+        end
+        if (#out >= 20) then break; end
+    end
+    local nm = table.concat(out):gsub("'+$", '');   -- the padding past the name reads as 0 (')
+    if (#nm < 1) then return nil; end
+    local c7, c8 = x:byte(7), x:byte(8);
+    return nm, { (c7 % 16) * 17 / 255, math.floor(c7 / 16) * 17 / 255, (c8 % 16) * 17 / 255, 1 };
+end
+local function ls_worn()
+    local one = nil;
+    for n = 0, 1 do
+        local w = LSW[n];
+        if (w ~= nil) then
+            if (one ~= nil) then return nil; end
+            one = w;
+        end
+    end
+    if (one == nil) then return nil; end
+    local ok, it = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(one[1], one[2]); end);
+    if (not ok or it == nil or (it.Id or 0) == 0) then return nil; end
+    return ls_decode(it.Extra);
+end
+ashita.events.register('packet_in', 'meebui_mirror_lsworn', function (e)
+    if (e.id ~= 0x0E0) then return; end
+    local d = e.data;
+    if (d == nil or #d < 7) then return; end
+    local n, idx, bag = d:byte(5), d:byte(6), d:byte(7);
+    if (n ~= 0 and n ~= 1) then return; end
+    LSW[n] = (idx ~= 0) and { bag, idx } or nil;
+end);
+local function ls_header(nrows)
+    local okc, count = false, nil;
+    local okl, page, top, cnt = pcall(U.game_window_list, 'link12  ');
+    if (okl and cnt ~= nil and cnt > 0) then count = cnt; end
+    local okn, nm, col = pcall(ls_worn);
+    if (okn and nm ~= nil) then
+        imgui.TextColored(col, nm);
+        if (count ~= nil) then imgui.SameLine(); end
+    end
+    if (count ~= nil) then imgui.TextColored({ 0.75, 0.75, 0.8, 1 }, ('%d member%s'):format(count, count == 1 and '' or 's')); end
+end
+
 local function draw(id, rows, cur, rect, focused, more)
     local d = imgui.GetIO().DisplaySize;
     local key = 'lists_' .. id:gsub(' ', '');
@@ -262,6 +330,7 @@ local function draw(id, rows, cur, rect, focused, more)
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title(TITLE[id] or id);
+        if (id == 'link12  ') then pcall(ls_header, #rows); end
         local w = theme.px(220);
         for i = 1, #rows do
             local tw = imgui.CalcTextSize(rows[i][6]);
@@ -302,12 +371,21 @@ local function draw(id, rows, cur, rect, focused, more)
     theme.font_pop(fp);
 end
 
+local LS_HEAD = { ['link6   '] = true };
+local ls_head_hidden = false;
+local function ls_head_back()
+    if (ls_head_hidden) then ls_head_hidden = false; pcall(U.game_windows_vis, LS_HEAD, 1); end
+end
+
 function M.render()
     if (cfg == nil) then return; end
     if (cfg.lists_replace ~= true) then
         for id in pairs(hidden) do give_back(id); end
+        ls_head_back();
         return;
     end
+    local head_was = ls_head_hidden;
+    ls_head_hidden = false;
     local okf, focus = pcall(U.focus_id);
     local off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
     for _, id in ipairs(ORDER) do
@@ -325,14 +403,17 @@ function M.render()
             local more = nil;
             if (okl and page ~= nil and count > page) then more = { top > 0, top + page < count }; end
             draw(id, rows, cur, { out[2], out[3] }, okf and focus == id, more);
+            if (id == 'link12  ') then ls_head_hidden = true; pcall(U.game_windows_vis, LS_HEAD, 0); end
         else
             give_back(id);
         end
         ::continue::
     end
+    -- the header back once the member list isn't meeb (closed, unreadable or its group off)
+    if (head_was and not ls_head_hidden) then pcall(U.game_windows_vis, LS_HEAD, 1); end
 end
 
-function M.restore() for id in pairs(hidden) do give_back(id); end end
+function M.restore() for id in pairs(hidden) do give_back(id); end ls_head_back(); end
 
 function M.set_cfg(t) cfg = t; end
 
