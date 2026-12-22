@@ -35,6 +35,7 @@ local function rm() return AshitaCore:GetResourceManager(); end
 local function rname(r)
     local n = (r ~= nil and r.Name ~= nil) and r.Name[1] or nil;
     if (n == nil or n == '' or n == '.' or n == '(None)') then return nil; end
+    if (not n:find('%a')) then return nil; end   -- ('..', '####': dev 12-22 saw both on auto-attacks)
     return n;
 end
 
@@ -47,7 +48,7 @@ local function skill_name(id, actor)
     if (type(s) ~= 'string') then return nil; end
     local nul = s:find('\0', 1, true);
     if (nul ~= nil) then s = s:sub(1, nul - 1); end
-    if (s == '' or s:find('[\128-\255]')) then return nil; end
+    if (s == '' or s:find('[\128-\255]') or not s:find('%a')) then return nil; end   -- (no letter: '.', '####')
     return s;
 end
 

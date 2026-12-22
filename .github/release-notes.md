@@ -11,6 +11,7 @@
 - Hiding the game's treasure pool (`/meebui poolhide`) also hides its lot box at the top right.
 - Self bar with Fixed size and Box rows 2: buffs that don't fit line 1 go on at the start of line 2 at full size with their timers, instead of the whole row getting smaller. Debuffs and recasts keep their place on line 2; if line 2 is still too full, the extra buffs get smaller first. (untested)
 - Focus target: shows the Absorb-TP row under its panel when the focus mob is the one being Absorb-TP'd, as the target bar does. (untested)
+- Action bars (target bar, focus, party list): an action whose game name has no letters (".", "####", seen on auto-attacks) is no longer shown. (untested)
 
 ## MeebUI 0.99.20
 
