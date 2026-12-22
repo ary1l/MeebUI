@@ -204,6 +204,7 @@ local autojoin = require('modules/autojoin'); -- Autojoin: answers party invites
 local tourist  = require('modules/tourist');  -- Tourist: the next zone's picture (Bryenne's addon; off until turned on)
 local zonelines = require('modules/zonelines'); -- ZoneLines: zone exits, warps and ship times (SQLCommit's addon; off until turned on)
 local jobchange = require('modules/jobchange'); -- Job Change: /jc at a moogle (Sammeh and Akaden's JobChange)
+local nofile = require('modules/nofile'); -- a job with no MeebSwap file: one line offering to make one (dev 12-22)
 local shorthand = require('modules/shorthand'); -- Shorthand page: edits Thorny's Shorthand plugin's settings file
 local tradewin = require('modules/tradewin'); -- meeb Trade frame (alpha builds only, /meebui tradeframe)
 local netbar = require('modules/netbar'); -- meeb Network bar (alpha builds only, /meebui netbar)
@@ -637,6 +638,7 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     undo.init({ bar = function () return cfg.bar; end, ring = function () return cfg.ring; end,
         aaev = function () return cfg.aaev; end, minimap = function () return cfg.map; end },
         { bar = adopt_bar, ring = adopt_ring, aaev = adopt_aaev, minimap = adopt_map });
+    pcall(nofile.load);
     zonelines.set_cfg(settings.load(zonelines.defaults, 'zonelines'));   -- (before the bar: it starts ZoneLines)
     starter.apply('goomchat', goomchat.defaults);   -- (its spots and sizes on this screen; no starter data for it)
     SPOT_CFG.goomchat = settings.load(goomchat.defaults, 'goomchat');
@@ -941,6 +943,7 @@ ashita.events.register('d3d_present', 'thud_pool_draw', guard('Treasure pool win
     pool.render(gui.open[1] and gui.page == 'content');
     theme.font_pop(fp);
 end));
+ashita.events.register('d3d_present', 'meeb_nofile_draw', guard('No MeebSwap file line', function () nofile.render(); end));
 ashita.events.register('d3d_present', 'thud_vclock_draw', guard('meeb clock', function () vclock.render(gui.open[1] and gui.page == 'party'); end));
 if (ALPHA_BUILD or MEEB_MENUS) then -- the meeb menus: alpha builds only
     ashita.events.register('d3d_present', 'thud_cmd_draw', guard('meeb Commands', function () if (expgate.menus_ok()) then cmdmenu.render(); else pcall(cmdmenu.restore); end end));

@@ -1,6 +1,7 @@
 ## MeebUI next
 
 **New**
+- New players: change to a job that has no MeebSwap file and one small line offers "Make one" (MeebSwap's example for that job, loaded at once, MeebSwap's editor then opens on it), "Not for <job>" or "Never ask". Nothing is written without a click; only when MeebSwap's examples are installed. (untested)
 - Settings > Look & game UI > meeb menus, simpler: one "meeb menus on" tick for every meeb menu, one Text size, "Easy to read text", Panel opacity and the meebhide plugin up front; one menu at a time under Choose menus, and the rest under More options. Windows of their own (Network bar, EXP/LP+CP+EP tracker, Conquest, Content timer, Merits) are under Extra windows. Nothing saved changes.
 - meeb menus, easier to use: one click picks a row in the meeb main menu, its lists (Status, Search...), the game's other lists (Linkshell, Quests...) and Check's View Wares (NPC choices keep two clicks, so a stray click can't pick a warp or a sale). The row under the mouse lights the game's cursor too, so Enter picks what you see lit. A right click on a meeb menu goes back, as Escape, and the game's other lists have a small x that does the same. (untested)
 - meeb lists (Linkshell, Quests, Search results...): the mouse wheel over the list pages the game's list, as its Left / Right keys do. (untested)
