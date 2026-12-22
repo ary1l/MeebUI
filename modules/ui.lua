@@ -615,6 +615,15 @@ function U.game_pick(id, item, raw, mode)   -- raw: item is the page's button as
     return (pcall(pick_fns[2], mng, 5));
 end
 
+-- Press one of the game's menu keys to an open game window, as U.game_pick presses Ok, while the game would take it
+-- (pick_target). key: 3 Right, 4 Left, 5 Ok, 6 Cancel (sruon/Ashita4-MenuManager ffxi/menu_key.h). For the meeb lists:
+-- the mouse wheel pages the game's list with Left / Right (asked by the menus session, dev 12-22). Untested in game.
+function U.game_key(id, key)
+    if (key ~= 3 and key ~= 4 and key ~= 5 and key ~= 6) then return false; end
+    local mng = pick_target(id); if (mng == nil) then return false; end
+    return (pcall(pick_fns[2], mng, key));
+end
+
 -- The row picked in an open game window, from 1: its cursor, plus the scroll when it is a list window.
 function U.game_window_row(id)
     local cur = U.game_window_cursor(id);
