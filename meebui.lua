@@ -1094,7 +1094,7 @@ local HELP = {
     '/meebui nethide                 hide the game\'s Network box at the top right (on/off)',
     '/meebui netbar [probe]          meeb Network bar: R from the game, packet bytes in / out (on/off; probe: values near R)',
     '/meebui meebhide on|off         load the meebhide plugin with MeebUI (copied to Ashita\'s plugins folder; needs a recent Ashita)',
-    '/meebui points [reset]          meeb Points tracker: EXP, CP, LP and exemplar per hour (on/off; reset: start over)',
+    '/meebui points [reset]          EXP/LP+CP+EP tracker (points tracker): EXP, CP, LP and exemplar per hour (on/off; reset: start over)',
     '/meebui conquest                meeb Conquest: region owners, days to tally, conquest points (on/off)',
     '/meebui merits [auto|reset|dump] meeb Merits: merits and job points, all at once (auto: beside the game\'s menus)',
     '/meebui map window [reset]      meeb Map on/off: the whole map in place of the game\'s map (wheel: size)',

@@ -1268,8 +1268,8 @@ local function gu_menus(c)
     check(c, 'bar', 'meeb Network bar##gui_netbar', 'net_bar');
     W.hover('A small box with the game\'s connection value (0 = R0: the Meeble shows) and the packet bytes in / out '
         .. 'per second that MeebUI counts. Drag it where you like. /mui netbar');
-    check(c, 'bar', 'meeb Points tracker##gui_points', 'points_on');
-    W.hover('EXP, capacity, limit and exemplar points per hour (last 10 minutes) and totals, plus job points and '
+    check(c, 'bar', 'EXP/LP+CP+EP tracker##gui_points', 'points_on');
+    W.hover('The points tracker: EXP, capacity, limit and exemplar points per hour (last 10 minutes) and totals, plus job points and '
         .. 'merits earned. Capped gains still count. Drag it where you like. /mui points, /mui points reset');
     check(c, 'bar', 'meeb Conquest##gui_conq', 'conq_on');
     W.hover('Who holds each conquest region, days to the tally, your conquest points and the nations\' standing, from '

@@ -6,6 +6,7 @@
 - meeb lists: a Moogle's Change Jobs (main / support and the job list) and the Delivery Box's first menu are drawn as meeb lists when their rows can be read; otherwise the game's window stays. `/meebui lists off moghouse` turns them off. (untested)
 
 **Fixed**
+- Settings: the points tracker is now called EXP/LP+CP+EP tracker, so searching EXP, LP, CP or EP finds it (searching points still does).
 - meeb Map and meeb Conquest: their panel follows the meeb menus' opacity (Look & game UI > meeb menus), as the other meeb windows; meeb Map stays on screen when grown with the mouse wheel.
 - Treasure pool window: Lot sends what LootWhore sends (the inventory slot byte left 0), and a lot or pass the server does not answer in 5 s is sent again, 3 tries at most. `/mui pool trace` prints each lot / pass and the server's answer in chat.
 - Target bar and detached panels (self bar, focus, sub-target...): each sits on the window it is let go on top of (a hotbar, meebChat) and drops into its room when that window hides on idle or shrinks, then goes back up. A hotbar can carry the target bar and a detached self bar side by side. Moving the target bar from one window onto another now sits it on the new one. (untested)
