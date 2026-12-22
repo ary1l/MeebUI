@@ -362,6 +362,8 @@ local function draw(id, rows, cur, rect, focused, more)
             end
         end
         ML.back(id);   -- right click: back, as Escape
+        -- the small x at the top right, as meeb Status and Bags: back, as Escape (only while the list has the keys)
+        if (focused and ML.close('##' .. key .. '_x') and not snap.all and U.game_key ~= nil) then pcall(U.game_key, id, 6); end
         -- the mouse wheel pages the game's list (Left / Right, as its own keys), once U.game_key is in ui.lua
         if (more ~= nil and focused and not snap.all and U.game_key ~= nil and imgui.IsWindowHovered()) then
             local wheel = imgui.GetIO().MouseWheel or 0;
