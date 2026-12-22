@@ -597,7 +597,7 @@ namespace
 
     constexpr uint32_t kProbeMaxHits  = 3000;
     constexpr uint32_t kProbeMaxAgg   = 1024;
-    constexpr uint32_t kProbeScan     = 6;
+    constexpr uint32_t kProbeScan     = 16;
     constexpr uint32_t kProbeBt       = 12;
     constexpr uint32_t kProbeMaxVerts = 8192;
     constexpr uint32_t kProbeStack    = 0x4000; // bytes of stack looked at for return addresses
@@ -634,6 +634,7 @@ namespace
     uint32_t g_probeState      = 0; // 0 idle, 1 armed (starts at the next Present), 2 recording
     uint32_t g_probeFrames = 1, g_probeFrame = 0, g_probeSeq = 0, g_probeTotal = 0, g_probeOver = 0, g_probeFaults = 0;
     bool g_probeVb         = true;
+    bool g_probeRuleDrop   = false; // the draw being probed is dropped by a drop rule
     bool g_probeAll        = false;
     float g_probeRect[4]   = {0, 0, 800, 320}; // l, t, r, b in back-buffer pixels
     std::string g_probeHow;
@@ -790,7 +791,7 @@ namespace
         h.kind    = kind;
         h.ptype   = static_cast<uint32_t>(pt);
         h.prims   = prims;
-        h.dropped = drop_now();
+        h.dropped = drop_now() || g_probeRuleDrop;
         h.space   = kSpaceUnread;
         if (count > kProbeMaxVerts)
             count = kProbeMaxVerts;
@@ -945,6 +946,46 @@ namespace
             else
                 ++g_probeOver;
         }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Drop rules (opt-in, session only, nothing saved; none by default = nothing changes). For something the game draws
+    // outside every window (dev 12-21 probe: the Odyssey Izzat bar, screen-space DrawPrimitiveUP sprites at 40,82-112,90
+    // plus digits above, drawn outside any menu_draw). Only screen-space (XYZRHW) DrawPrimitiveUP outside every window
+    // is ever looked at. A draw is dropped when one of the listed FFXiMain return addresses is on the stack (caller
+    // rule), or when its whole box lies inside the drop rect (rect rule).
+    // ---------------------------------------------------------------------------------------------------------------
+    constexpr uint32_t kMaxDropCallers = 8;
+    constexpr uint32_t kDropScan       = 24;
+    uint32_t g_dropCallers[kMaxDropCallers]{}; // FFXiMain.dll offsets
+    uint32_t g_dropCallerCount = 0;
+    bool g_dropRectOn          = false;
+    float g_dropRect[4]{}; // l, t, r, b
+
+    bool rule_drop(D3DPRIMITIVETYPE pt, uint32_t prims, const void* data, uint32_t stride)
+    {
+        if ((!g_dropCallerCount && !g_dropRectOn) || !g_enabled || g_depth != 0 || !g_device || !data)
+            return false;
+        DWORD vs = 0;
+        if (FAILED(g_device->GetVertexShader(&vs)) || (vs & 1) || (vs & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW)
+            return false;
+        if (g_dropRectOn)
+        {
+            float b[4]{};
+            if (read_box(static_cast<const uint8_t*>(data), stride, verts_for(pt, prims), true, nullptr, nullptr, b) > 0 && b[0] >= g_dropRect[0] &&
+                b[1] >= g_dropRect[1] && b[2] <= g_dropRect[2] && b[3] <= g_dropRect[3])
+                return true;
+        }
+        if (g_dropCallerCount)
+        {
+            uintptr_t found[kDropScan];
+            const auto n = scan_stack(found, kDropScan);
+            for (uint32_t i = 0; i < n; ++i)
+                for (uint32_t j = 0; j < g_dropCallerCount; ++j)
+                    if (found[i] - g_base == g_dropCallers[j])
+                        return true;
+        }
+        return false;
     }
 
     std::string hex(uintptr_t v)
@@ -1110,6 +1151,106 @@ class MeebHide final : public IPlugin
             m_AshitaCore->GetChatManager()->Write(1, false, (Ashita::Chat::Header("meebhide") + Ashita::Chat::Message(s)).c_str());
     }
 
+    static std::string off_str(uint32_t o)
+    {
+        char b[24];
+        std::snprintf(b, sizeof(b), "%X", o);
+        return b;
+    }
+
+    // "120871", "0x120871" or "FFXiMain.dll+0x120871" -> offset; false if not inside FFXiMain.
+    static bool parse_off(std::string t, uint32_t& out)
+    {
+        const auto plus = t.find('+');
+        if (plus != std::string::npos)
+            t = t.substr(plus + 1);
+        char* end      = nullptr;
+        const auto v   = std::strtoul(t.c_str(), &end, 16);
+        if (t.empty() || !end || *end != 0 || v == 0 || (g_size && v >= g_size))
+            return false;
+        out = static_cast<uint32_t>(v);
+        return true;
+    }
+
+    // /meebhide drop [<caller> | remove <caller> | rect x y w h | rect off | clear]
+    void drop_command(const std::vector<std::string>& args)
+    {
+        const std::string a = args.size() > 2 ? args[2] : "";
+        if (a.empty())
+        {
+            std::string c;
+            for (uint32_t i = 0; i < g_dropCallerCount; ++i)
+                c += " " + off_str(g_dropCallers[i]);
+            print("drop rules (screen sprites outside every window; not saved): callers" + (c.empty() ? std::string(" none") : c) + " | rect " +
+                  (g_dropRectOn ? box_str(true, g_dropRect) : std::string("off")));
+            print("/meebhide drop <FFXiMain offset> | drop remove <offset> | drop rect x y w h | drop rect off | drop clear");
+            return;
+        }
+        if (_stricmp(a.c_str(), "clear") == 0)
+        {
+            g_dropCallerCount = 0;
+            g_dropRectOn      = false;
+            print("drop rules cleared");
+            return;
+        }
+        if (_stricmp(a.c_str(), "rect") == 0)
+        {
+            std::string rest;
+            for (size_t i = 3; i < args.size(); ++i)
+                rest += " " + args[i];
+            for (auto& ch : rest)
+                if (ch == ',')
+                    ch = ' ';
+            if (rest.find("off") != std::string::npos)
+            {
+                g_dropRectOn = false;
+                print("drop rect off");
+                return;
+            }
+            float v[4]{};
+            if (std::sscanf(rest.c_str(), "%f %f %f %f", &v[0], &v[1], &v[2], &v[3]) != 4 || v[2] <= 0 || v[3] <= 0)
+            {
+                print("drop rect: x y w h in back-buffer pixels (w and h above 0), or drop rect off");
+                return;
+            }
+            g_dropRect[0] = v[0];
+            g_dropRect[1] = v[1];
+            g_dropRect[2] = v[0] + v[2];
+            g_dropRect[3] = v[1] + v[3];
+            g_dropRectOn  = true;
+            print("drop rect " + box_str(true, g_dropRect) + ": screen sprites outside every window wholly inside it are dropped");
+            return;
+        }
+        const bool remove = _stricmp(a.c_str(), "remove") == 0;
+        uint32_t off      = 0;
+        if (!parse_off(remove ? (args.size() > 3 ? args[3] : "") : a, off))
+        {
+            print("drop: give an FFXiMain offset in hex, e.g. /meebhide drop 120871");
+            return;
+        }
+        uint32_t at = kMaxDropCallers;
+        for (uint32_t i = 0; i < g_dropCallerCount; ++i)
+            if (g_dropCallers[i] == off)
+                at = i;
+        if (remove)
+        {
+            if (at != kMaxDropCallers)
+                g_dropCallers[at] = g_dropCallers[--g_dropCallerCount];
+            print("drop caller removed: " + off_str(off));
+            return;
+        }
+        if (at == kMaxDropCallers)
+        {
+            if (g_dropCallerCount >= kMaxDropCallers)
+            {
+                print("drop: list full (8)");
+                return;
+            }
+            g_dropCallers[g_dropCallerCount++] = off;
+        }
+        print("drop caller " + off_str(off) + ": screen sprites outside every window with it on the stack are dropped");
+    }
+
     // /meebhide probe [draw] [x y w h | x,y,w,h | mouse [radius] | all] [frames N] [novb] | probe stop
     void probe_command(const std::vector<std::string>& args)
     {
@@ -1251,6 +1392,8 @@ public:
         clear_hidden();
         g_hideCompass = false;
         g_hideArrows  = false;
+        g_dropCallerCount = 0;
+        g_dropRectOn      = false;
         g_spriteDraw.remove();
         g_compassDraw.remove();
         g_primDraw.remove();
@@ -1323,9 +1466,14 @@ public:
 
     bool Direct3DDrawPrimitiveUP(D3DPRIMITIVETYPE type, UINT primCount, CONST void* data, UINT stride) override
     {
+        const bool ruleDrop = !g_hookMode && rule_drop(type, primCount, data, stride);
         if (g_probeState == 2)
+        {
+            g_probeRuleDrop = ruleDrop;
             probe_draw(kDPUP, type, primCount, data, stride, 0, verts_for(type, primCount));
-        return !g_hookMode && drop_now();
+            g_probeRuleDrop = false;
+        }
+        return (!g_hookMode && drop_now()) || ruleDrop;
     }
 
     bool Direct3DDrawIndexedPrimitiveUP(D3DPRIMITIVETYPE type, UINT minIndex, UINT numVertices, UINT primCount, CONST void* indexData,
@@ -1381,6 +1529,10 @@ public:
                 else
                     print(sub + (hide ? " hidden" : " shown"));
             }
+            else if (_stricmp(sub.c_str(), "drop") == 0)
+            {
+                drop_command(args);
+            }
             else if (_stricmp(sub.c_str(), "probe") == 0)
             {
                 probe_command(args);
@@ -1418,7 +1570,7 @@ public:
                 print(std::string(g_menuDraw.target ? "active" : ("not active: " + (g_why.empty() ? std::string("waiting for first frame") : g_why))) +
                       " | " + (g_enabled ? "on" : "off") + " | mode " + (g_hookMode ? "hook" : "d3d") + " | hidden:" + (names.empty() ? " none" : names) +
                       " | compass " + (g_hideCompass ? "hidden" : "shown") + " | arrows " + (g_hideArrows ? "hidden" : "shown"));
-                print("commands: /meebhide [status|add <name>|remove <name>|clear|on|off|compass on|off|arrows on|off|mode d3d|probe draw ...]");
+                print("commands: /meebhide [status|add <name>|remove <name>|clear|on|off|compass on|off|arrows on|off|mode d3d|probe draw ...|drop ...]");
             }
             return true;
         }

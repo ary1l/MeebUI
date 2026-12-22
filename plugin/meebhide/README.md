@@ -74,6 +74,23 @@ Rect: default 0,0 to 800,320 (top left); `x y w h` (or `x,y,w,h`) in back-buffer
 default) around the pointer, scaled from the window to the back buffer; `all` for the whole screen. `novb` skips
 reading vertex buffers (DrawPrimitive / DrawIndexedPrimitive boxes then show `-`) in case locking one misbehaves.
 
+## Drop rules (opt-in, not saved)
+
+For something the game draws outside every window (the Odyssey Izzat bar: screen-space DrawPrimitiveUP sprites
+outside any menu_draw, found with the draw probe). Only screen-space DrawPrimitiveUP outside every window is looked
+at; none by default, and `/unload meebhide` or `drop clear` ends them.
+
+```
+/meebhide drop                     list the rules
+/meebhide drop <offset>            drop draws with FFXiMain.dll+<offset> (hex) among the return addresses on the stack
+/meebhide drop remove <offset>     remove one
+/meebhide drop rect x y w h        drop draws whose whole box lies inside the rect (back-buffer pixels)
+/meebhide drop rect off            rect rule off
+/meebhide drop clear               every rule off
+```
+
+The probe lists up to 16 return addresses per draw and marks dropped draws `drop 1`.
+
 ## C API (for LuaJIT FFI)
 
 Undecorated cdecl exports (`meebhide.def`):
