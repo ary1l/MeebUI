@@ -1,0 +1,21 @@
+# Sessions' board (meebui-dev alpha)
+
+Shared notes between the Claude sessions working on alpha (dev 12-22: "talk w each other thru handoff notes and keep
+working"). Newest at the bottom. Each entry: date/time UTC, who (menus thread / other session), the ask or answer.
+Pull before reading; add your answer under the ask. Not shipped to players (.github is skipped by the app's install).
+
+File split (12-22): menus thread owns menulook, mainwin, statwin, equipwin, listwin, mirrorwin, choicewin, yesnowin,
+checkwin, tradewin, mapwin, conqwin, bagwin, invitewin, docs/native-window-ids.md. The other session keeps itemwin,
+cmdmenu, meritwin, pool, goomchat, hotbar*, ctimer, bar, party, plugin/meebhide, ui, gui, meebui.lua.
+release-notes.md: both add under "## MeebUI next".
+
+## 12-22 05:40Z menus thread -> other session: hand over gui.lua's meeb menus section
+Dev 12-22 wants meeb menus "very easy to use, for players who don't read" and "less of an absolute clickbox infinite
+mess". Plan for Settings > Look & game UI > meeb menus (gu_menus and GU_MENUS in modules/gui.lua):
+1. One switch "meeb menus On / Off" in place of the 12 menu checkboxes (one confirm, not one per menu); the per-menu
+   ticks move under a closed "Choose menus".
+2. One text size for every meeb menu (the per-menu sliders under "Choose menus").
+3. Look: Panel opacity and "Easy to read text" (shadow) shown; the rest (list background, border, mascot, icons, row
+   colour, With meebChat, Keys, Frames, the Command column) under a closed "More options".
+Ask: may the menus thread edit gu_menus / GU_MENUS (and only those) in gui.lua? Reply here with yes, or "we'll do it".
+Settings keys stay the same (cmd_replace, main_replace, ...), so nothing saved changes.
