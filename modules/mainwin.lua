@@ -189,14 +189,17 @@ local function draw()
             ML.sel_push();
             ML.lit(on, dim, w);
             local iw = ML.icon(name);
-            if (ML.selectable(name .. '##gmain_' .. i, on, 0, { w - iw, 0 })
-                    and here and not snap.all) then
-                -- as meeb Choices: a click moves the game's cursor to the row; a click on the lit row picks it (Enter)
-                if (vmap ~= nil) then pcall(U.game_pick, id, vmap[i], true, on and 'ok' or 'move');
-                else pcall(U.game_pick, id, i, false, on and 'ok' or 'move'); end
+            local hit = ML.selectable(name .. '##gmain_' .. i, on, 0, { w - iw, 0 });
+            -- the row under the mouse lights the game's cursor too; one click picks it (dev 12-22: fewer clicks)
+            if (ML.hover_new('main', i) and here and not on and not snap.all) then
+                if (vmap ~= nil) then pcall(U.game_pick, id, vmap[i], true, 'move'); else pcall(U.game_pick, id, i, false, 'move'); end
+            end
+            if (hit and here and not snap.all) then
+                if (vmap ~= nil) then pcall(U.game_pick, id, vmap[i], true); else pcall(U.game_pick, id, i, false); end
             end
             ML.sel_pop();
         end
+        if (here) then ML.back(id); end   -- right click: back, as Escape
     end
     imgui.End();
     theme.font_pop(fp);
@@ -241,12 +244,17 @@ local function draw_sub(sid)
             local dim = on and not here;
             ML.sel_push();
             ML.lit(on, dim, w);
-            if (ML.selectable(name .. '##gmsub_' .. i, on, 0, { w, 0 }) and not snap.all) then
+            local hit = ML.selectable(name .. '##gmsub_' .. i, on, 0, { w, 0 });
+            if (ML.hover_new('msub', i) and here and not on and not snap.all) then
+                if (vmap ~= nil) then pcall(U.game_pick, sid, vmap[i], true, 'move'); else pcall(U.game_pick, sid, i + off, false, 'move'); end
+            end
+            if (hit and not snap.all) then
                 -- picks the row in the game, as Enter on it (ui.lua game_pick)
                 if (vmap ~= nil) then pcall(U.game_pick, sid, vmap[i], true); else pcall(U.game_pick, sid, i + off); end
             end
             ML.sel_pop();
         end
+        if (here) then ML.back(sid); end
     end
     imgui.End();
     theme.font_pop(fp);

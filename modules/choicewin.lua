@@ -175,6 +175,7 @@ local function draw(title, opts, cur, top, win, rect, info)
                 imgui.PopTextWrapPos();
             end
         end
+        ML.back(ID);   -- right click: back, as Escape (the two clicks to pick stay: dev 12-22)
     end
     imgui.End();
     theme.font_pop(fp);

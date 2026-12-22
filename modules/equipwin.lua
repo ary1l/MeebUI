@@ -500,10 +500,9 @@ local function gear_totals(w)
     if (gear.err ~= nil) then imgui.SameLine(); imgui.TextColored({ 0.95, 0.45, 0.4, 1 }, 'MeebSwap: ' .. gear.err); return; end
     if (#gear.groups == 0) then
         imgui.SameLine();
-        imgui.TextDisabled(('(no listed bonuses; MeebSwap read %s pieces)'):format(tostring(gear.items or '?')));
+        imgui.TextDisabled('(none)');
         return;
     end
-    imgui.SameLine(); imgui.TextDisabled('(as the set editor\'s Stats tab)');
     -- condensed (dev 12-16): one table, short names, four to a line; the attributes and element resistances are left
     -- out (the +mods and Resistances above already show them)
     local rows = gear.flat;

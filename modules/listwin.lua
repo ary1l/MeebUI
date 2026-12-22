@@ -338,6 +338,7 @@ local function draw()
             end
         end
         imgui.EndChild();
+        ML.back(out[1]);   -- right click: back, as Escape (dev 12-22)
         -- the lit row's description, as the game's help line shows it (dev 12-21: the meeb lists had none; Ashita's
         -- spell / ability resources, Description[1] = English)
         if (sel ~= nil and sel >= 1 and sel <= n_rows) then

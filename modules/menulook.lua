@@ -272,4 +272,30 @@ function M.prompt(head, text, w)
     imgui.Dummy({ w, theme.px(5) });
 end
 
+-- Easy use (dev 12-22: "very easy to use, for players who don't read"; fewer clicks):
+-- hover_new(key, i): true once when the mouse comes onto row i of window key (not every frame), so a row under the
+-- mouse can light the game's own cursor there and Enter or a click picks what is lit.
+local hov_last = {};
+function M.hover_new(key, i)
+    if (not imgui.IsItemHovered()) then
+        if (hov_last[key] == i) then hov_last[key] = nil; end
+        return false;
+    end
+    if (hov_last[key] == i) then return false; end
+    hov_last[key] = i;
+    return true;
+end
+-- back(id): a right click anywhere on the meeb window goes back as Escape does: the game's Cancel key (6) to the game
+-- window id, only while that window has the keys (ui.lua game_key checks it). Call inside the window, after its rows.
+function M.back(id)
+    if (id == nil) then return false; end
+    if (not imgui.IsWindowHovered(ImGuiHoveredFlags_ChildWindows or 1) or not imgui.IsMouseReleased(1)) then return false; end
+    local snap = package.loaded['modules/snap'];
+    if (snap ~= nil and snap.all) then return false; end
+    local U = package.loaded['modules/ui'];
+    if (U == nil or U.game_key == nil) then return false; end
+    local ok, did = pcall(U.game_key, id, 6);
+    return ok and did == true;
+end
+
 return M;

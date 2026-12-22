@@ -347,6 +347,8 @@ local function draw(id, rows, cur, rect, focused, more)
             local rx, ry = imgui.GetCursorScreenPos();
             if (r[1] == cur) then dr.liy = ry; end
             local hit = ML.selectable(r[6] .. '##' .. key .. '_' .. i, on, 0, { w, 0 });
+            -- the row under the mouse lights the game's cursor too (dev 12-22: easy for players who don't read)
+            if (ML.hover_new(key, i) and focused and not on and not snap.all) then pcall(U.game_pick, id, r[1], true, 'move'); end
             ML.sel_pop();
             if (more ~= nil and ((i == 1 and more[1]) or (i == #rows and more[2]))) then
                 more_mark(rx, ry, w, i == 1 and more[1]);
@@ -355,10 +357,11 @@ local function draw(id, rows, cur, rect, focused, more)
                 if (id == 'quest00 ' and ROE_ROW[r[1]] and roe_on()) then
                     pcall(M.on_roe);
                 else
-                    pcall(U.game_pick, id, r[1], true, on and 'ok' or 'move');
+                    pcall(U.game_pick, id, r[1], true);   -- one click picks (dev 12-22; NPC choices keep two)
                 end
             end
         end
+        ML.back(id);   -- right click: back, as Escape
         -- the mouse wheel pages the game's list (Left / Right, as its own keys), once U.game_key is in ui.lua
         if (more ~= nil and focused and not snap.all and U.game_key ~= nil and imgui.IsWindowHovered()) then
             local wheel = imgui.GetIO().MouseWheel or 0;

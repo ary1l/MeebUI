@@ -153,8 +153,9 @@ local function draw(x, y)
         local here = okf and f == 'inspect ';
         if (ML.selectable(((cur == 17 and here) and '> ' or '') .. 'View Wares##gcheck_wares', cur == 17)
                 and here and not snap.all) then
-            pcall(U.game_pick, 'inspect ', 17, false, cur == 17 and 'ok' or 'move');
+            pcall(U.game_pick, 'inspect ', 17, false);   -- one click (dev 12-22)
         end
+        if (here) then ML.back('inspect '); end
     end
     imgui.End();
     theme.font_pop(fp);
