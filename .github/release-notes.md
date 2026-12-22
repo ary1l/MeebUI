@@ -1,3 +1,15 @@
+## MeebUI next
+
+**New**
+- Content timer: with the game's gauges hidden (the default once the timer is on) and the meebhide plugin loaded, Odyssey's Izzat bar at the top left is hidden too (it is drawn outside every game window, so it stayed before). `/mui timer gauges` shows the game's gauges again.
+- meebhide: `/meebhide probe draw` (writes which draw calls paint a spot on screen, read only), `/meebhide drop` and `/meebhide izzat on|off` (hide something the game draws outside its windows; nothing saved). For finding and hiding game art MeebUI can't reach otherwise.
+
+**Fixed**
+- meeb Equipment: the piece lit or hovered in the slot's list shows in the info box (with its augments and Rank), not the worn one.
+- meeb Items / Bags: gear shows its augments, Path and Rank under the description (read by MeebSwap, as meeb Equipment).
+- meeb Equipment: gear your job or level can't wear is listed for its slot too, grey and after the rest (not clickable), as the game's menu, so its rank and augments still show.
+- Viewing someone's bazaar: the meeb Bazaar check line is printed once, after the list has stopped filling, not once per step.
+
 ## MeebUI 0.99.19
 
 **New**
@@ -6,9 +18,6 @@
 - Home > Share settings: the text carries the battle log's settings, filters and colours too ("All of MeebUI", or "Battle log" alone).
 
 **Fixed**
-- meeb Equipment: the piece lit or hovered in the slot's list shows in the info box (with its augments and Rank), not the worn one.
-- meeb Items / Bags: gear shows its augments, Path and Rank under the description (read by MeebSwap, as meeb Equipment).
-- meeb Equipment: gear your job or level can't wear is listed for its slot too, grey and after the rest (not clickable), as the game's menu, so its rank and augments still show.
 - meeb Commands Items: every temporary item is listed (Limbus data cards too), as the game's Items list.
 - meeb Magic and Abilities lists: spells and abilities on recast show grey too (charge abilities once no charge is left), as the game greys them.
 - meeb Commands Items and Trust: Left / Right page up / down once in the list, as the game's lists.
