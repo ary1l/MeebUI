@@ -26,6 +26,33 @@ local M = {};
 local WANT = { ['loot    '] = true, ['lnowin  '] = true };
 local cfg = nil;
 local hid = false;
+-- The lot box can still draw with its visibility bytes at 0, as gaugewin / comyn / menuwind do (modules/ctimer.lua):
+-- dev 12-22 03:32Z: "didn't work" with 'lnowin  ' only in WANT. So it also goes off screen, 600 px up, with the game's
+-- own move (U.game_window_move), and back to the game's place when hiding ends (as ctimer.lua move_off / move_back).
+local OFF = { 'lnowin  ' };
+local OFFY = -600;
+local away = {};   -- away[id] = { win, x, y }: the game's own position
+local function move_off(id)
+    local win = U.game_window_addr(id);
+    if (win == nil) then return; end
+    local a = away[id];
+    if (a ~= nil and a[1] ~= win) then away[id], a = nil, nil; end   -- a new window
+    local x, y = U.game_window_pos(win);
+    if (x == nil) then return; end
+    if (a == nil) then
+        if (U.game_window_move(win, x, y + OFFY)) then away[id] = { win, x, y }; end
+    elseif (x ~= a[2] or y ~= a[3] + OFFY) then   -- the game put it back: keep its new place, move again
+        a[2], a[3] = x, y;
+        U.game_window_move(win, x, y + OFFY);
+    end
+end
+local function move_back(id)
+    local a = away[id];
+    if (a == nil) then return; end
+    away[id] = nil;
+    local win = U.game_window_addr(id, true);
+    if (win == a[1]) then U.game_window_move(win, a[2], a[3]); end   -- only a window still in the list
+end
 local last = 0;
 local NET = { ['netstat '] = true, ['netbar  '] = true, ['netmeter'] = true };
 local nhid, nlast = false, 0;
@@ -44,6 +71,7 @@ function M.render()
     if (os.clock() - nlast >= 0.1) then nlast = os.clock(); net(); end
     if (cfg.pool_hide_native ~= true or cfg.show_pool == false) then   -- MeebUI's pool off: the game's shows
         if (hid) then pcall(U.game_windows_vis, WANT, 1); hid = false; end
+        for _, id in ipairs(OFF) do pcall(move_back, id); end
         return;
     end
     local now = os.clock();
@@ -51,10 +79,12 @@ function M.render()
     last = now;
     local ok, n = pcall(U.game_windows_vis, WANT, 0);
     if (ok and n > 0) then hid = true; end
+    for _, id in ipairs(OFF) do pcall(move_off, id); end
 end
 
 function M.restore()
     if (hid) then pcall(U.game_windows_vis, WANT, 1); hid = false; end
+    for _, id in ipairs(OFF) do pcall(move_back, id); end
     if (nhid) then pcall(U.game_windows_vis, NET, 1); nhid = false; end
 end
 function M.set_cfg(t) cfg = t; end
