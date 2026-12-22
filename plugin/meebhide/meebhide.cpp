@@ -597,10 +597,10 @@ namespace
 
     constexpr uint32_t kProbeMaxHits  = 3000;
     constexpr uint32_t kProbeMaxAgg   = 1024;
-    constexpr uint32_t kProbeScan     = 16;
+    constexpr uint32_t kProbeScan     = 32;
     constexpr uint32_t kProbeBt       = 12;
     constexpr uint32_t kProbeMaxVerts = 8192;
-    constexpr uint32_t kProbeStack    = 0x4000; // bytes of stack looked at for return addresses
+    constexpr uint32_t kProbeStack    = 0x10000; // bytes of stack looked at for return addresses
 
     struct ProbeHit
     {
@@ -956,11 +956,46 @@ namespace
     // rule), or when its whole box lies inside the drop rect (rect rule).
     // ---------------------------------------------------------------------------------------------------------------
     constexpr uint32_t kMaxDropCallers = 8;
-    constexpr uint32_t kDropScan       = 24;
     uint32_t g_dropCallers[kMaxDropCallers]{}; // FFXiMain.dll offsets
     uint32_t g_dropCallerCount = 0;
     bool g_dropRectOn          = false;
     float g_dropRect[4]{}; // l, t, r, b
+
+    constexpr uint32_t kDropStack = 0x10000; // bytes of stack a caller rule looks through (no candidate cap)
+
+    // Whether any of the drop callers is a return address on this thread's stack. Unlike scan_stack there is no cap on
+    // candidates: stale FFXiMain values in Ashita's frames vary frame to frame and pushed the real one past a cap
+    // (dev 12-22: a 24-candidate scan made the bar flash). No C++ objects here (__try).
+    bool stack_has_caller(void)
+    {
+        volatile uint32_t mark = 0;
+        if (!g_base || !g_size)
+            return false;
+        __try
+        {
+            const auto tib = reinterpret_cast<const NT_TIB*>(::NtCurrentTeb());
+            const auto sp  = reinterpret_cast<uintptr_t>(&mark);
+            auto top       = reinterpret_cast<uintptr_t>(tib->StackBase);
+            if (top <= sp)
+                return false;
+            if (top - sp > kDropStack)
+                top = sp + kDropStack;
+            for (uintptr_t a = (sp + 3) & ~static_cast<uintptr_t>(3); a + 4 <= top; a += 4)
+            {
+                const auto v = *reinterpret_cast<const uintptr_t*>(a);
+                if (v < g_base + 8 || v >= g_base + g_size)
+                    continue;
+                const auto off = static_cast<uint32_t>(v - g_base);
+                for (uint32_t j = 0; j < g_dropCallerCount; ++j)
+                    if (off == g_dropCallers[j])
+                        return true;
+            }
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+        }
+        return false;
+    }
 
     bool rule_drop(D3DPRIMITIVETYPE pt, uint32_t prims, const void* data, uint32_t stride)
     {
@@ -976,16 +1011,7 @@ namespace
                 b[1] >= g_dropRect[1] && b[2] <= g_dropRect[2] && b[3] <= g_dropRect[3])
                 return true;
         }
-        if (g_dropCallerCount)
-        {
-            uintptr_t found[kDropScan];
-            const auto n = scan_stack(found, kDropScan);
-            for (uint32_t i = 0; i < n; ++i)
-                for (uint32_t j = 0; j < g_dropCallerCount; ++j)
-                    if (found[i] - g_base == g_dropCallers[j])
-                        return true;
-        }
-        return false;
+        return g_dropCallerCount && stack_has_caller();
     }
 
     std::string hex(uintptr_t v)

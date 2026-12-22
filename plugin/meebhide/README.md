@@ -89,7 +89,7 @@ at; none by default, and `/unload meebhide` or `drop clear` ends them.
 /meebhide drop clear               every rule off
 ```
 
-The probe lists up to 16 return addresses per draw and marks dropped draws `drop 1`.
+The probe lists up to 32 return addresses per draw and marks dropped draws `drop 1`.
 
 ## C API (for LuaJIT FFI)
 
