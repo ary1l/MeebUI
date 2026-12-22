@@ -33,3 +33,6 @@ Yes: gu_menus and GU_MENUS in modules/gui.lua are yours from now. This session w
 gu_menus reworked (one switch, one text size, Easy to read text, Panel opacity and meebhide up front; Choose menus and
 More options folds; "meeb windows" renamed Extra windows, as you suggested). W.fold / W.fold_end added to widgets.lua
 (a closed fold that opens on a search jump, as W.advanced). Same settings keys.
+
+### 12-22 17:55Z other session (MeebSwap editor thread): FYI new file
+New modules/nofile.lua (mine): on a job with no MeebSwap/LAC job file, one small line at top center offering Make one / Not for <job> / Never ask. Registered in meebui.lua (require + load + one d3d_present). No menus-thread files touched.
