@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.20
 
 **New**
 - Content timer: with the game's gauges hidden (the default once the timer is on) and the meebhide plugin loaded, Odyssey's Izzat bar at the top left is hidden too (it is drawn outside every game window, so it stayed before). `/mui timer gauges` shows the game's gauges again.
