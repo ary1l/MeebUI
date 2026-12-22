@@ -30,6 +30,7 @@ local hid = false;
 -- dev 12-22 03:32Z: "didn't work" with 'lnowin  ' only in WANT. So it also goes off screen, 600 px up, with the game's
 -- own move (U.game_window_move), and back to the game's place when hiding ends (as ctimer.lua move_off / move_back).
 local OFF = { 'lnowin  ' };
+local INFO = 'iteminfo';
 local OFFY = -600;
 local away = {};   -- away[id] = { win, x, y }: the game's own position
 local function move_off(id)
@@ -40,6 +41,7 @@ local function move_off(id)
     local x, y = U.game_window_pos(win);
     if (x == nil) then return; end
     if (a == nil) then
+        if (y < 0) then return; end   -- already off screen (another meeb window moved it): leave it to that one
         if (U.game_window_move(win, x, y + OFFY)) then away[id] = { win, x, y }; end
     elseif (x ~= a[2] or y ~= a[3] + OFFY) then   -- the game put it back: keep its new place, move again
         a[2], a[3] = x, y;
@@ -72,6 +74,7 @@ function M.render()
     if (cfg.pool_hide_native ~= true or cfg.show_pool == false) then   -- MeebUI's pool off: the game's shows
         if (hid) then pcall(U.game_windows_vis, WANT, 1); hid = false; end
         for _, id in ipairs(OFF) do pcall(move_back, id); end
+        pcall(move_back, INFO);
         return;
     end
     local now = os.clock();
@@ -80,11 +83,17 @@ function M.render()
     local ok, n = pcall(U.game_windows_vis, WANT, 0);
     if (ok and n > 0) then hid = true; end
     for _, id in ipairs(OFF) do pcall(move_off, id); end
+    -- the item description box (bottom left) the game's pool shows for its lit item: off screen only while the game's
+    -- pool window is open (dev 12-22 shot: Shivite's box over the chat with the pool hidden). 'iteminfo' is shared with
+    -- Items / Check / shops, whose meeb windows move it themselves; visibility bytes don't hide it (checkwin.lua).
+    local okl, loot = pcall(U.game_window_addr, 'loot    ');
+    if (okl and loot ~= nil) then pcall(move_off, INFO); else pcall(move_back, INFO); end
 end
 
 function M.restore()
     if (hid) then pcall(U.game_windows_vis, WANT, 1); hid = false; end
     for _, id in ipairs(OFF) do pcall(move_back, id); end
+    pcall(move_back, INFO);
     if (nhid) then pcall(U.game_windows_vis, NET, 1); nhid = false; end
 end
 function M.set_cfg(t) cfg = t; end
