@@ -24,8 +24,9 @@
 
     Buttons (lot / pass, lot all / pass all) send what the client sends from its own treasure menu:
       0x041 ........ XiPackets GP_CLI_COMMAND_TROPHY_ENTRY (size 0x08): 0x04 TrophyItemIndex, 0x05 PropertyItemIndex.
-                     PropertyItemIndex: the first empty inventory slot from 1, as the client (0, as XIUI sends,
-                     took no lot here, dev 12-18).
+                     PropertyItemIndex: sent 0, as LootWhore (ThornyFFXI/Lootwhore helpers.cpp LotItem), which
+                     lots on dev's retail setup (12-22). No server answer in 5 s: sent again, 3 sends at most
+                     (LootWhore's lockout / MaxRetry). /meebui pool trace shows what the game's own lot sends.
       0x042 ........ XiPackets GP_CLI_COMMAND_TROPHY_ABSENCE (size 0x06, sent padded to 8 as XIUI does):
                      0x04 TrophyItemIndex.
       injected with AshitaCore:GetPacketManager():AddOutgoingPacket(id, bytes) (Ashita v4 IPacketManager).
@@ -140,10 +141,13 @@ local trace = false;
 local trace_in;            -- (defined with the packet handlers)
 local trace_until = 0;    -- message packets are printed until then
 local trace_msgs = 0;     -- message lines printed in that window (max 8)
--- The game's own lot carries PropertyItemIndex = first empty inventory slot + prop_add (XiPackets 0x041 says
--- "the incremented index found to be empty": +0 or +1 not settled). Learnt from the game's own 0x041 (packet_out,
--- not injected); until then +0. Session only.
+-- What the game's own 0x041 put in PropertyItemIndex, relative to the first empty inventory slot: shown by the trace
+-- only. meeb sends 0 there, as LootWhore (ThornyFFXI/Lootwhore helpers.cpp LotItem: byte 4 = pool slot, rest 0),
+-- which lots on dev's retail setup (dev 12-22).
 local prop_add = nil;     -- nil: not seen yet; a number, or 'zero' (the game sent 0)
+-- No server answer: send again, as LootWhore (5 s lockout, MaxRetry 3: Structs.h / helpers.cpp / logic.cpp).
+local RETRY_SECS, RETRY_MAX = 5, 3;
+local send;               -- (below: the retry in send_next calls it)
 local sent_last = nil;    -- { id, pool slot, t }: meeb's last injection (in case e.injected is not set)
 local function tr(fmt, ...) if (trace) then print(('[MeebUI] pool trace: ' .. fmt):fmt(...)); end end
 
@@ -163,9 +167,9 @@ end
 local function send_next()
     local j = table.remove(outq, 1);
     if (j == nil) then outbusy = false; return; end
-    -- 0x041 PropertyItemIndex (+0x05): the inventory slot the item would go to, the first empty one from 1 (XiPackets:
-    -- the client's gcItemOneSpeaceGet, slot 0 being gil), plus what the game's own lot showed (prop_add). meeb sent 0
-    -- and the server took no lot (dev 12-18: passes worked, lots didn't). No empty slot: the lot isn't sent.
+    -- 0x041 as LootWhore sends it (helpers.cpp LotItem): +0x04 pool slot, +0x05 PropertyItemIndex 0. XiPackets says the
+    -- client puts its first empty inventory slot there; LootWhore's 0 lots on retail (dev 12-22), so 0 it is. A full
+    -- inventory: the lot isn't sent (the server takes no lot then).
     local prop, fe, max = 0, 0, 0;
     if (j[1] == 0x41) then
         fe, max = first_empty();
@@ -175,25 +179,39 @@ local function send_next()
             (function () send_next(); end):once(0.3);
             return;
         end
-        prop = (prop_add == 'zero') and 0 or (fe + (prop_add or 0));
     end
     local it = AshitaCore:GetMemoryManager():GetInventory():GetTreasurePoolItem(j[2]);
     local id = (it ~= nil) and it.ItemId or 0;
     if (j[1] == 0x41) then
-        tr('meeb sends 0x041 lot: pool slot %d (%s), inventory slot byte %d (first empty %d, size %d, add %s)',
-            j[2], (id ~= 0 and id ~= 65535) and item_name(id) or 'empty', prop, fe, max,
-            (prop_add == nil) and '0, not learnt' or tostring(prop_add));
+        tr('meeb sends 0x041 lot: pool slot %d (%s), inventory slot byte %d (first empty %d, size %d), try %d',
+            j[2], (id ~= 0 and id ~= 65535) and item_name(id) or 'empty', prop, fe, max, j[3] or 1);
     else
-        tr('meeb sends 0x042 pass: pool slot %d (%s)', j[2], (id ~= 0 and id ~= 65535) and item_name(id) or 'empty');
+        tr('meeb sends 0x042 pass: pool slot %d (%s), try %d', j[2], (id ~= 0 and id ~= 65535) and item_name(id) or 'empty',
+            j[3] or 1);
     end
     trace_until, trace_msgs = now() + 5, 0;
     sent_last = { j[1], j[2], now() };
     AshitaCore:GetPacketManager():AddOutgoingPacket(j[1], { j[1], 0x04, 0x00, 0x00, j[2], prop, 0x00, 0x00 });
+    -- in 5 s: the slot still holds that item and shows no lot / pass of ours -> again (3 sends at most)
+    local slot, op, n = j[2], j[1], j[3] or 1;
+    if (id ~= 0 and id ~= 65535) then
+        (function ()
+            local it2 = AshitaCore:GetMemoryManager():GetInventory():GetTreasurePoolItem(slot);
+            if (it2 == nil or it2.ItemId ~= id or (it2.Lot or 0) ~= 0) then return; end
+            if (n >= RETRY_MAX) then
+                print(('[MeebUI] Treasure pool: the server did not take the %s on %s (%d tries).')
+                    :fmt((op == 0x41) and 'lot' or 'pass', item_name(id), n));
+                return;
+            end
+            tr('no answer for %s on pool slot %d after %d s: sending again', (op == 0x41) and 'lot' or 'pass', slot, RETRY_SECS);
+            send(op, slot, n + 1);
+        end):once(RETRY_SECS);
+    end
     (function () send_next(); end):once(0.3);
 end
-local function send(id, slot)
+send = function (id, slot, try)
     for _, j in ipairs(outq) do if (j[1] == id and j[2] == slot) then return; end end   -- (already queued)
-    outq[#outq + 1] = { id, slot };
+    outq[#outq + 1] = { id, slot, try };
     if (not outbusy) then outbusy = true; send_next(); end
 end
 local function lot(slot)
@@ -333,8 +351,8 @@ trace_in = function (e)
     end
 end
 
--- /meebui pool trace, outgoing: every 0x041 / 0x042 (the game's own treasure menu and meeb's). The game's own 0x041
--- teaches prop_add: its PropertyItemIndex minus the first empty inventory slot.
+-- /meebui pool trace, outgoing: every 0x041 / 0x042 (the game's own treasure menu and meeb's), and what the game's own
+-- 0x041 put in PropertyItemIndex (prop_add, for the trace only).
 function M.packet_out(e)
     if (e.id ~= 0x041 and e.id ~= 0x042) then return; end
     local d = e.data;
@@ -349,7 +367,7 @@ function M.packet_out(e)
             local add = (prop == 0) and 'zero' or (prop - fe);   -- 'zero': the game sent 0, meeb sends 0 too
             if (add ~= prop_add) then
                 prop_add = add;
-                tr('learnt from the game: its lot sends %s', (add == 'zero') and '0' or ('first empty slot %+d'):fmt(add));
+                tr('the game\'s own lot sends %s (meeb sends 0, as LootWhore)', (add == 'zero') and '0' or ('first empty slot %+d'):fmt(add));
             end
         end
         tr('%s 0x041 lot out: pool slot %d, inventory slot byte %d (first empty now %d, size %d); bytes %s',
@@ -1097,8 +1115,7 @@ function M.command(arg, args)
         if (not trace) then return 'Treasure pool trace off.'; end
         local fe, max = first_empty();
         return ('Treasure pool trace on: lots / passes (the game\'s and meeb\'s) and the server\'s answers go to chat. '
-            .. 'First empty inventory slot %d (size %d); lot slot byte add %s. /meebui pool trace again: off.')
-            :fmt(fe, max, (prop_add == nil) and '0 (not learnt: lot once from the game\'s own menu)' or tostring(prop_add));
+            .. 'First empty inventory slot %d (size %d). /meebui pool trace again: off.'):fmt(fe, max);
     end
     if (cfg == nil) then return nil; end
     if (arg == 'mine') then
