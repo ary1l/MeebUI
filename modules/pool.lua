@@ -190,7 +190,7 @@ local function send_next()
             j[3] or 1);
     end
     trace_until, trace_msgs = now() + 5, 0;
-    sent_last = { j[1], j[2], now() };
+    sent_last = { j[1], j[2], now(), prop };
     AshitaCore:GetPacketManager():AddOutgoingPacket(j[1], { j[1], 0x04, 0x00, 0x00, j[2], prop, 0x00, 0x00 });
     -- in 5 s: the slot still holds that item and shows no lot / pass of ours -> again (3 sends at most)
     local slot, op, n = j[2], j[1], j[3] or 1;
@@ -359,7 +359,8 @@ function M.packet_out(e)
     if (d == nil or #d < 6) then return; end
     local slot = d:byte(0x04 + 1);
     local own = (e.injected == true)
-        or (sent_last ~= nil and sent_last[1] == e.id and sent_last[2] == slot and now() - sent_last[3] < 1);
+        or (sent_last ~= nil and sent_last[1] == e.id and sent_last[2] == slot and now() - sent_last[3] < 1
+            and (e.id ~= 0x041 or d:byte(0x05 + 1) == sent_last[4]));
     if (e.id == 0x041) then
         local prop = d:byte(0x05 + 1);
         local fe, max = first_empty();
