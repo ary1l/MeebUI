@@ -961,6 +961,59 @@ namespace
     bool g_dropRectOn          = false;
     float g_dropRect[4]{}; // l, t, r, b
 
+    // The Odyssey Izzat bar: the return address in FFXiMain after the call that draws the content gauge (bar and number).
+    // Found by dev's draw probes 12-22, tested: `/meebhide drop 221AE3` hid the whole bar and nothing else seen.
+    // A fixed offset: checked to sit right after a call before it is used; a client patch that moves it just turns
+    // the rule off (meebhide_izzat returns -1). /meebhide bytes 221AE3 dumps the code there to build a signature.
+    constexpr uint32_t kIzzatCaller = 0x221AE3;
+    bool g_dropIzzat                = false;
+
+    bool read_code(uintptr_t at, uint8_t* out, uint32_t n)
+    {
+        __try
+        {
+            std::memcpy(out, reinterpret_cast<const void*>(at), n);
+            return true;
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            return false;
+        }
+    }
+
+    bool after_call(uint32_t off)
+    {
+        if (!g_base || off < 8 || off >= g_size)
+            return false;
+        __try
+        {
+            const auto c = reinterpret_cast<const uint8_t*>(g_base + off);
+            return c[-5] == 0xE8 || (c[-2] == 0xFF && ((c[-1] >> 3) & 7) == 2) || (c[-3] == 0xFF && ((c[-2] >> 3) & 7) == 2) ||
+                   (c[-6] == 0xFF && ((c[-5] >> 3) & 7) == 2);
+        }
+        __except (EXCEPTION_EXECUTE_HANDLER)
+        {
+            return false;
+        }
+    }
+
+    // 1 on, 0 off, -1 the Izzat caller is not where it was (client patched?).
+    int32_t set_izzat(bool on)
+    {
+        if (on)
+        {
+            if (!g_base)
+                scan();
+            if (!after_call(kIzzatCaller))
+            {
+                g_dropIzzat = false;
+                return -1;
+            }
+        }
+        g_dropIzzat = on;
+        return 1;
+    }
+
     constexpr uint32_t kDropStack = 0x10000; // bytes of stack a caller rule looks through (no candidate cap)
 
     // Whether any of the drop callers is a return address on this thread's stack. Unlike scan_stack there is no cap on
@@ -986,6 +1039,8 @@ namespace
                 if (v < g_base + 8 || v >= g_base + g_size)
                     continue;
                 const auto off = static_cast<uint32_t>(v - g_base);
+                if (g_dropIzzat && off == kIzzatCaller)
+                    return true;
                 for (uint32_t j = 0; j < g_dropCallerCount; ++j)
                     if (off == g_dropCallers[j])
                         return true;
@@ -999,7 +1054,7 @@ namespace
 
     bool rule_drop(D3DPRIMITIVETYPE pt, uint32_t prims, const void* data, uint32_t stride)
     {
-        if ((!g_dropCallerCount && !g_dropRectOn) || !g_enabled || g_depth != 0 || !g_device || !data)
+        if ((!g_dropCallerCount && !g_dropRectOn && !g_dropIzzat) || !g_enabled || g_depth != 0 || !g_device || !data)
             return false;
         DWORD vs = 0;
         if (FAILED(g_device->GetVertexShader(&vs)) || (vs & 1) || (vs & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW)
@@ -1011,7 +1066,7 @@ namespace
                 b[1] >= g_dropRect[1] && b[2] <= g_dropRect[2] && b[3] <= g_dropRect[3])
                 return true;
         }
-        return g_dropCallerCount && stack_has_caller();
+        return (g_dropCallerCount || g_dropIzzat) && stack_has_caller();
     }
 
     std::string hex(uintptr_t v)
@@ -1198,6 +1253,36 @@ class MeebHide final : public IPlugin
         return true;
     }
 
+    // /meebhide bytes <offset>: 48 bytes before and 16 after FFXiMain+offset, to build a signature (read only).
+    void bytes_command(const std::string& a)
+    {
+        uint32_t off = 0;
+        if (!g_base)
+            scan();
+        if (!parse_off(a, off) || off < 48 || off + 16 > g_size)
+        {
+            print("bytes: give an FFXiMain offset in hex, e.g. /meebhide bytes 221AE3");
+            return;
+        }
+        uint8_t buf[64]{};
+        if (!read_code(g_base + off - 48, buf, sizeof(buf)))
+        {
+            print("bytes: could not read there");
+            return;
+        }
+        for (uint32_t line = 0; line < 4; ++line)
+        {
+            std::string t = "FFXiMain+" + off_str(off - 48 + line * 16) + ":";
+            for (uint32_t i = 0; i < 16; ++i)
+            {
+                char b[4];
+                std::snprintf(b, sizeof(b), " %02X", buf[line * 16 + i]);
+                t += b;
+            }
+            print(t + (line == 2 ? "  <- the next line starts at the offset" : ""));
+        }
+    }
+
     // /meebhide drop [<caller> | remove <caller> | rect x y w h | rect off | clear]
     void drop_command(const std::vector<std::string>& args)
     {
@@ -1207,7 +1292,7 @@ class MeebHide final : public IPlugin
             std::string c;
             for (uint32_t i = 0; i < g_dropCallerCount; ++i)
                 c += " " + off_str(g_dropCallers[i]);
-            print("drop rules (screen sprites outside every window; not saved): callers" + (c.empty() ? std::string(" none") : c) + " | rect " +
+            print(std::string("izzat ") + (g_dropIzzat ? "hidden" : "shown") + " | drop rules (screen sprites outside every window; not saved): callers" + (c.empty() ? std::string(" none") : c) + " | rect " +
                   (g_dropRectOn ? box_str(true, g_dropRect) : std::string("off")));
             print("/meebhide drop <FFXiMain offset> | drop remove <offset> | drop rect x y w h | drop rect off | drop clear");
             return;
@@ -1420,6 +1505,7 @@ public:
         g_hideArrows  = false;
         g_dropCallerCount = 0;
         g_dropRectOn      = false;
+        g_dropIzzat       = false;
         g_spriteDraw.remove();
         g_compassDraw.remove();
         g_primDraw.remove();
@@ -1555,6 +1641,17 @@ public:
                 else
                     print(sub + (hide ? " hidden" : " shown"));
             }
+            else if (_stricmp(sub.c_str(), "izzat") == 0)
+            {
+                const bool on = _stricmp(arg.c_str(), "off") != 0 && _stricmp(arg.c_str(), "show") != 0;
+                const auto r  = set_izzat(on);
+                print(r < 0 ? "izzat: the gauge's draw call is not where it was (client updated?): /meebhide bytes 221AE3 and send it"
+                            : (on ? "izzat bar hidden (drawn outside windows; FFXiMain+221AE3)" : "izzat bar shown"));
+            }
+            else if (_stricmp(sub.c_str(), "bytes") == 0)
+            {
+                bytes_command(arg);
+            }
             else if (_stricmp(sub.c_str(), "drop") == 0)
             {
                 drop_command(args);
@@ -1596,7 +1693,7 @@ public:
                 print(std::string(g_menuDraw.target ? "active" : ("not active: " + (g_why.empty() ? std::string("waiting for first frame") : g_why))) +
                       " | " + (g_enabled ? "on" : "off") + " | mode " + (g_hookMode ? "hook" : "d3d") + " | hidden:" + (names.empty() ? " none" : names) +
                       " | compass " + (g_hideCompass ? "hidden" : "shown") + " | arrows " + (g_hideArrows ? "hidden" : "shown"));
-                print("commands: /meebhide [status|add <name>|remove <name>|clear|on|off|compass on|off|arrows on|off|mode d3d|probe draw ...|drop ...]");
+                print("commands: /meebhide [status|add <name>|remove <name>|clear|on|off|compass on|off|arrows on|off|mode d3d|probe draw ...|drop ...|izzat on|off|bytes <offset>]");
             }
             return true;
         }
@@ -1623,8 +1720,8 @@ extern "C"
         return ASHITA_INTERFACE_VERSION;
     }
 
-    // This C API's version: 2 adds meebhide_compass / meebhide_arrows.
-    int32_t __cdecl meebhide_abi(void) { return 2; }
+    // This C API's version: 2 adds meebhide_compass / meebhide_arrows; 3 adds meebhide_izzat.
+    int32_t __cdecl meebhide_abi(void) { return 3; }
     // 1 while the menu_draw hook is in and hiding is on.
     int32_t __cdecl meebhide_ready(void) { return (g_menuDraw.target && g_enabled) ? 1 : 0; }
     // Hide (1) or show (0) a window by its 8-character id. 1 changed, 0 already so, -1 bad name, -2 list full.
@@ -1634,4 +1731,6 @@ extern "C"
     // Hide (1) or show (0) the compass / the target arrows. 1 done, -1 unavailable (/meebhide says why).
     int32_t __cdecl meebhide_compass(int32_t hidden) { return set_compass(hidden != 0); }
     int32_t __cdecl meebhide_arrows(int32_t hidden) { return set_arrows(hidden != 0); }
+    // Hide (1) or show (0) the Odyssey Izzat bar (drawn outside every window). 1 done, -1 not found (client patched?).
+    int32_t __cdecl meebhide_izzat(int32_t hidden) { return set_izzat(hidden != 0); }
 }

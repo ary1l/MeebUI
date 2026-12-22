@@ -87,6 +87,8 @@ at; none by default, and `/unload meebhide` or `drop clear` ends them.
 /meebhide drop rect x y w h        drop draws whose whole box lies inside the rect (back-buffer pixels)
 /meebhide drop rect off            rect rule off
 /meebhide drop clear               every rule off
+/meebhide izzat on|off             the Odyssey Izzat bar (FFXiMain+221AE3 on the stack; MeebUI's gauge hiding uses it)
+/meebhide bytes <offset>           48 bytes before and 16 after FFXiMain+<offset> (to build a signature)
 ```
 
 The probe lists up to 32 return addresses per draw and marks dropped draws `drop 1`.
@@ -97,12 +99,13 @@ Undecorated cdecl exports (`meebhide.def`):
 
 | export | does |
 |---|---|
-| `int32_t meebhide_abi(void)` | 2 (1 before compass and arrows) |
+| `int32_t meebhide_abi(void)` | 3 (2 before izzat, 1 before compass and arrows) |
 | `int32_t meebhide_ready(void)` | 1 while the draw hook is in and hiding is on |
 | `int32_t meebhide_set(const char* name, int32_t hidden)` | 1 changed, 0 already so, -1 bad name, -2 list full (64) |
 | `void meebhide_clear(void)` | show every window |
 | `int32_t meebhide_compass(int32_t hidden)` | 1 done, -1 unavailable (`/meebhide` says why) |
 | `int32_t meebhide_arrows(int32_t hidden)` | 1 done, -1 unavailable |
+| `int32_t meebhide_izzat(int32_t hidden)` | 1 done, -1 its draw call is not where it was (client patched?) |
 
 A name is the window's 8-character id (the part after `menu    ` in its resource key); trailing spaces don't matter.
 Hidden by name: every instance, until shown again.

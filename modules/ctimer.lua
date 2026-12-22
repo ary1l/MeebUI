@@ -223,6 +223,9 @@ local function gauges()
     for _, id in ipairs(GAUGES) do
         if (on) then pcall(move_off, U, id); elseif (away[id] ~= nil or plug_hid[id]) then pcall(move_back, U, id); end
     end
+    -- Odyssey's Izzat bar draws outside gaugewin (dev 12-21: moved off + hidden, it still showed). With meebhide
+    -- loaded its draws are dropped by caller (R153, dev 12-22: whole bar gone, nothing else); without it, no change.
+    if (U.native_izzat ~= nil) then pcall(U.native_izzat, on); end
 end
 
 -- the bars, one row each: name, a meeb gauge (theme.bar) and its percent; a greyed one shows an empty grey gauge
@@ -315,6 +318,7 @@ function M.restore_tests()   -- (unload) every window moved off: back where the 
     for id in pairs(away) do ids[id] = true; end
     for id in pairs(plug_hid) do ids[id] = true; end
     for id in pairs(ids) do pcall(move_back, U, id); end
+    if (U.native_izzat ~= nil) then pcall(U.native_izzat, false); end
     test_off = {};
 end
 

@@ -284,7 +284,7 @@ pcall(ffi.cdef, 'typedef void (__thiscall* meebui_win_move_f)(uint32_t, int32_t,
 -- with no hide asked for half a second (checked a few times a second): so a window is never left hidden when a module
 -- never calls game_windows_vis(..., 1), and a module that hides every frame keeps it hidden even if the game rewrites
 -- the byte.
--- Its C API through LuaJIT's ffi: meebhide_abi() 1 or more (2: compass and arrows), meebhide_ready(), meebhide_set(name, hidden), meebhide_clear().
+-- Its C API through LuaJIT's ffi: meebhide_abi() 1 or more (2: compass and arrows; 3: izzat), meebhide_ready(), meebhide_set(name, hidden), meebhide_clear(), meebhide_izzat(hidden).
 pcall(ffi.cdef, 'void* GetModuleHandleA(const char* name);');
 pcall(ffi.cdef, 'void* GetProcAddress(void* mod, const char* name);');
 local NH = { names = {}, mod = 0, fn = nil, frame = 0 };   -- names: id -> frame of the last hide asked
@@ -309,6 +309,7 @@ local function nh_api()
         local fn = {
             ready = get('meebhide_ready', 'int32_t (__cdecl*)(void)'),
             set   = get('meebhide_set', 'int32_t (__cdecl*)(const char*, int32_t)'),
+            izzat = (abi() >= 3) and get('meebhide_izzat', 'int32_t (__cdecl*)(int32_t)') or nil,   -- nil on an older DLL
         };
         if (fn.ready == nil or fn.set == nil) then return nil; end
         NH.fn = fn;
@@ -332,6 +333,23 @@ function U.native_hide(id, on)
     local f = nh_api();
     if (f ~= nil) then f.set(id, 0); end
     return true;
+end
+
+-- The Odyssey Izzat bar, drawn outside every window (dev 12-22 draw probes; meebhide drops its draws by caller).
+-- Asked every frame by the content timer's gauge hiding; the plugin is only called when the wish changes or the
+-- plugin was (re)loaded. Returns true while meebhide hides it.
+local IZ = { want = false, mod = 0, done = false };
+function U.native_izzat(on)
+    on = (on == true);
+    if (not on and not IZ.done) then IZ.want = false; return false; end
+    local f = nh_api();
+    if (f == nil or f.izzat == nil) then IZ.done = false; IZ.want = on; return false; end
+    if (IZ.want ~= on or IZ.mod ~= NH.mod or (on and not IZ.done)) then
+        IZ.want, IZ.mod = on, NH.mod;
+        local ok, r = pcall(f.izzat, on and 1 or 0);
+        IZ.done = on and ok and r == 1;
+    end
+    return IZ.done;
 end
 
 -- Whether meebhide is loaded and hiding (for windows that cover the game's art themselves, as meeb Equipment's COVER).
