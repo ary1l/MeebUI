@@ -47,7 +47,11 @@ local STALE = 0.3;      -- a rect not noted for this long is gone (part hidden)
 -- Pinned: a window attached under one of these groups stays put and the group sits on it, its bottom edge on the
 -- window's top (S.pin, called by the group's own module, moves it). The target bar grows and shrinks upward, so a
 -- hotbar under it never moves. While that window is hidden, the group drops into its place (S.pin).
-local PIN = { bar = true };
+-- (dev 12-22: each detached target bar panel too, 'bar_<k>': a detached self bar sits on its hotbar and drops into its
+-- room when the hotbar hides, as the target bar did while the self bar was stacked on it)
+local PIN = setmetatable({ bar = true }, { __index = function (_, g)
+    return type(g) == 'string' and g:sub(1, 4) == 'bar_';
+end });
 local pin_check = { };  -- group -> true: just let go after a drag (still on its window? close to one?)
 local V1, V2 = { 0, 0 }, { 0, 0 };
 
@@ -475,6 +479,18 @@ end
 -- A pinned group (PIN), called by its module before it places its panels: how far to move it down (px, may be < 0)
 -- so its bottom sits on the window attached under it; nil: nothing to do. Let go after a drag: still close to that
 -- window, it goes back on it, else that window is detached; with none, it sits on a window it was let go close to.
+-- A detached panel's own pin (dev 12-22): L['@pin:' .. g] = { id = the window under it }, so a hotbar can carry the
+-- target bar and a detached self bar side by side (a window's own link, L[id], holds only one 'to'). The target bar
+-- keeps its old link, L[id] = { to = 'bar', side = 'below' }; a window linked under any group that way counts too.
+local function pin_of(L, g)
+    for id, l in pairs(L) do
+        if (type(l) == 'table' and l.to == g and l.side == 'below') then return id, id; end
+    end
+    local p = rawget(L, '@pin:' .. g);
+    if (type(p) == 'table' and p.id ~= nil) then return p.id, '@pin:' .. g; end
+    return nil, nil;
+end
+local PB = { };
 function S.pin(g)
     local L = links();
     if (L == nil or not PIN[g]) then return nil; end
@@ -482,19 +498,31 @@ function S.pin(g)
     local now = os.clock();
     local check = pin_check[g];
     pin_check[g] = nil;
-    local pid = nil;
-    for id, l in pairs(L) do
-        if (type(l) == 'table' and l.to == g and l.side == 'below') then pid = id; break; end
-    end
-    local x1, _, x2, y2 = fresh_box(g, now);
+    local pid, lkey = pin_of(L, g);
+    local x1, y1, x2, y2 = fresh_box(g, now);
     if (x1 == nil) then return nil; end
     local lim = theme.px(14);
+    -- let go after a drag away from the window it sat on: off it here, so the search below can put it on the window
+    -- it was let go on instead (dev 12-22: the target bar moved from the hotbar onto meebChat stayed up when the chat
+    -- shrank; the old link was dropped after the check, so nothing new was looked for)
+    if (check and pid ~= nil) then
+        local r = rects[pid];
+        if (r ~= nil and abs(r.y - y2) > lim and not (drag ~= nil and drag.id == pid)) then
+            L[lkey] = nil;
+            pcall(settings.save, 'bar');
+            pid, lkey = nil, nil;
+        end
+    end
     if (pid == nil) then
         if (not check) then return nil; end
         for id, r in pairs(rects) do
             if (follow[id] and r.g == nil and now - r.at <= STALE and r.x < x2 and r.x + r.w > x1
                 and abs(r.y - y2) <= lim and not loops(id, nil, g, L)) then
-                L[id] = { to = g, side = 'below', d = r.x - x1, e = (r.x + r.w) - x2 };
+                if (g == 'bar') then
+                    L[id] = { to = g, side = 'below', d = r.x - x1, e = (r.x + r.w) - x2 };
+                else
+                    L['@pin:' .. g] = { id = id };
+                end
                 pcall(settings.save, 'bar');
                 pid = id;
                 break;
@@ -510,13 +538,12 @@ function S.pin(g)
         local dy = floor((r.y + r.h) - y2 + 0.5);
         return (dy ~= 0) and dy or nil;
     end
-    local dy = floor(r.y - y2 + 0.5);
-    if (check and abs(dy) > lim) then   -- dragged away from it: detached
-        L[pid] = nil;
-        pcall(settings.save, 'bar');
-        return nil;
+    -- Move windows on: the green line on the edge it sits on (the target bar's own link draws it in S.pre)
+    if (S.all and lkey ~= pid) then
+        PB.x, PB.y, PB.w, PB.h = x1, y1, x2 - x1, y2 - y1;
+        mark(r.x, r.y, r.w, r.h, PB);
     end
-    return (dy ~= 0) and dy or nil;
+    return ((r.y - y2) ~= 0) and floor(r.y - y2 + 0.5) or nil;
 end
 
 function S.dragging(id) return drag ~= nil and (id == nil or drag.id == id); end

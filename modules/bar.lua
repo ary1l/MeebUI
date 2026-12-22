@@ -4016,6 +4016,15 @@ function M.render(preview, odyssey)
     do -- (its drag handle goes along)
         local pin = snap.pin('bar')
         if pin then cfg.pos_y = cfg.pos_y + pin; force_handle = true end
+        -- each detached panel the same on the window it was let go on (dev 12-22: a detached self bar stayed up when
+        -- the hotbar under it hid on idle; it drops into its room now, and goes back up when it shows)
+        for i = 1, #SPLIT do
+            local k = SPLIT[i]
+            if split_on(k) then
+                local p = snap.pin('bar_' .. k)
+                if p then cfg[k .. '_y'] = (tonumber(cfg[k .. '_y']) or cfg.pos_y) + p; force_handle = true end
+            end
+        end
     end
     local mode = cfg.stack or 'auto'
     local down = (mode == 'down')
