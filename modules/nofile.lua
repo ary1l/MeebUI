@@ -107,4 +107,31 @@ function M.render()
     imgui.End();
 end
 
+-- Settings (on the Job Change page): the line on or off, and the jobs set to "Not for" back
+function M.setting()
+    if (cfg == nil) then return; end
+    imgui.Separator();
+    local v = { cfg.on == true };
+    if imgui.Checkbox('Offer to make a MeebSwap file on a job that has none##nofile_on', v) then
+        cfg.on = v[1];
+        last = nil; -- asked again on this job
+        settings.save('nofile');
+    end
+    if imgui.IsItemHovered() then
+        imgui.SetTooltip('On a job with no MeebSwap file, one line at the top offers Make one (MeebSwap\'s example for it).');
+    end
+    local skipped = {};
+    for j, on in pairs(cfg.skip) do if on then skipped[#skipped + 1] = j; end end
+    if (#skipped > 0) then
+        table.sort(skipped);
+        imgui.TextDisabled('Not asked on: ' .. table.concat(skipped, ', '));
+        imgui.SameLine();
+        if imgui.SmallButton('Ask on all jobs again##nofile_reset') then
+            cfg.skip = T{};
+            last = nil;
+            settings.save('nofile');
+        end
+    end
+end
+
 return M;

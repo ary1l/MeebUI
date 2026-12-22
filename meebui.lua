@@ -732,6 +732,7 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     goomchat.on_open = function () gui.show_page('goomchat'); end  -- /mchat settings
     gui.zonelines = zonelines;
     gui.jobchange = jobchange;
+    gui.nofile = nofile; -- its setting on the Job Change page
     gui.shorthand = shorthand;  -- Shorthand page
     jobchange.on_open = function () gui.show_page('jobchange'); end  -- /jc
     hivemind.on_open = function () gui.show_page('hivemind'); end  -- /hivemind

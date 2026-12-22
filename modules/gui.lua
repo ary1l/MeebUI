@@ -2597,7 +2597,7 @@ function G.render(cfg, bar, ring, aaev, party)
             page_chat(bar_cfg, G.gc_page - 2);
         elseif (p == 'goomchat' and G.goomchat ~= nil) then G.goomchat.page(G.gc_page);
         elseif (p == 'zonelines' and G.zonelines ~= nil) then G.zonelines.page(G.zl_page);
-        elseif (p == 'jobchange' and G.jobchange ~= nil) then G.jobchange.page();
+        elseif (p == 'jobchange' and G.jobchange ~= nil) then G.jobchange.page(); if (G.nofile ~= nil) then G.nofile.setting(); end
         elseif (p == 'shorthand' and G.shorthand ~= nil) then G.shorthand.page();
         end
         imgui.PopItemWidth();
