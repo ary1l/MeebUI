@@ -1147,7 +1147,7 @@ end
 -- snapped to each other), a detached panel with its own (the sub-target's debuff row goes with it).
 local SPLIT_OF = { ['##thud_pet'] = 'pet', ['##thud_sub'] = 'sub', ['##thud_debuff_sub'] = 'sub', ['##thud_cast'] = 'cast',
     ['##thud_ja'] = 'ja', ['##thud_menu'] = 'menu', ['##thud_selfbar'] = 'selfbar', ['##thud_selfj'] = 'selfbar',
-    ['##thud_focus'] = 'focus', ['##thud_focus_db'] = 'focus', ['##thud_focus_b'] = 'focus' }
+    ['##thud_focus'] = 'focus', ['##thud_focus_db'] = 'focus', ['##thud_focus_b'] = 'focus', ['##thud_absorb_focus'] = 'focus' }
 local SNAP_ID = setmetatable({}, { __index = function (t, k) local v = 'bar' .. k; rawset(t, k, v); return v end })
 local function snap_group(k)
     if k ~= nil and cfg['split_' .. k] == true and (k == 'selfbar' or k == 'focus' or not cfg.single_bar) then return 'bar_' .. k end
@@ -2650,9 +2650,9 @@ end
 -- row). First of the extra panels: right above the main debuff row (up), under it (down). Strings rebuilt only when
 -- their value changes.
 local ab = { amount = -1, amount_s = '', tenths = -1, ago_s = '', ws = -1, ws_s = '' }
-local function draw_absorb_row(px, py, amount, ago, ws, data, force_blue)
+local function draw_absorb_row(px, py, amount, ago, ws, data, force_blue, win_id)
     local panel_col, accent = panel_colors(data, force_blue)
-    local opened, _, win_h = begin_panel('##thud_absorb', px, py, panel_col, accent)
+    local opened, _, win_h = begin_panel(win_id or '##thud_absorb', px, py, panel_col, accent)
     if opened then
         if amount ~= ab.amount then ab.amount, ab.amount_s = amount, ('%d TP'):format(amount) end
         local tenths = math.floor(ago * 10)
@@ -3743,6 +3743,17 @@ function C.draw_focus(fx, fy)
         draw_debuff_row(data, fx, fy + (rcache.h_focus or 0), rcache.bw, '##thud_focus_db', 'h_debuff_focus', false)
     end
     F.pb = (not F.db and not sample) and C.focus_pbuffs(fx, fy + (rcache.h_focus or 0)) or false
+    -- the focus mob's Absorb-TP row (dev 12-22: it showed only for your target), under its debuff row
+    F.ab = false
+    if cfg.show_absorb ~= false and data ~= F.gone and not sample and data and data.is_mob and data.sid then
+        local amt, ago, ws = ab.get(data.sid)
+        if amt then
+            local ay = fy + (rcache.h_focus or 0) + (F.db and (rcache.h_debuff_focus or 0) or 0)
+            local ah = ab.draw(fx, ay, amt, ago, ws, data, false, '##thud_absorb_focus')
+            if ah and ah > 0 then rcache.h_absorb_focus = ah end
+            F.ab = true
+        end
+    end
 end
 -- A party member in focus: their buffs and debuffs under the panel, as the party list has them (0x0076, your own
 -- party only; times where the party list knows them). Debuffs first, then buffs, one line, smaller to fit.
@@ -3867,6 +3878,7 @@ function C.own_h(k)
         return (rcache.h_selfbar or 40) + ((SELF_L.b or SELF_L.d or SELF_L.r) and rcache.h_selfj or 0)
     end
     return (rcache.h_focus or 32) + (C.F.db and (rcache.h_debuff_focus or 0) or 0) + (C.F.pb and (rcache.h_focus_b or 0) or 0)
+        + (C.F.ab and (rcache.h_absorb_focus or 22) or 0)
 end
 C.OWN = { 'selfbar', 'focus' }
 -- the self bar in the stack: under the target panel (render), not in the extra panels' stack
