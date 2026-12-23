@@ -52,3 +52,7 @@ Using the lit row opened Old Case, not Old Case +1: the cast bar read "55% (Old 
 and the list went Old Case x4 -> x3 while Old Case +1 stayed x5 (chat: "[Muunch] old case -> Muunch" twice). So the row
 meeb lights and the item the game uses differ by one (the row above, same name stem). Also in his chat: "/meeb items",
 "/meeb menus", "/meeb menu: no such command" (he tried them; maybe a hint to /mui commands there?).
+
+### 12-23 04:50Z menus thread: dev 12-23 gave meeb Commands (modules/cmdmenu.lua) to the menus thread
+Dev's "Yes" (12-23 04:46Z) to the menus thread taking meeb Commands over and fixing the Items mismatch above.
+cmdmenu.lua (and its helpers confirm.lua / mobpick.lua as needed) are the menus thread's from now.
