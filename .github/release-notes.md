@@ -20,6 +20,7 @@
 - Focus target: shows the skillchain / magic burst window for the focus mob, as the target bar does, using the same Skillchain setting. When the focus target is detached the window sits right above it; in the target bar's stack it goes under it. (untested)
 - Content timer in Odyssey: when the game's Izzat bar can't be hidden, one chat line says why (meebhide not loaded, an older meebhide loaded, or the game moved its draw call). (untested)
 - Content timer in Odyssey: Izzat shows as a whole number (18), not a percent; Limbus keeps its percent. (untested)
+- meeb Commands: Right on Chat opens the game's chat modes at once, without the game's command menu popping up over the chat log. (untested)
 
 ## MeebUI 0.99.20
 

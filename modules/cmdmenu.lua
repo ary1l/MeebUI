@@ -789,7 +789,16 @@ local function chat_hand(ok)
         return;
     end
     if (ok) then pcall(U.game_pick, 'playermo', b, true, 'ok'); end
+    -- Right: also press the game's Right on its Chat row, so its chat modes open at once and its command menu stays
+    -- hidden behind them (dev 12-23: the game's command menu popped up over the chat log). If the key can't be sent,
+    -- the game's menu is shown as before, so Right there opens the modes.
+    local opened = false;
+    if (not ok and U.game_key ~= nil) then
+        local okk, r = pcall(U.game_key, 'playermo', 3);
+        opened = okk and r == true;
+    end
     hand.on, hand.t, hand.keep, hand.left, hand.btn = true, os.clock(), not ok, false, b;
+    hand.hidden = opened;
     cat = nil;
     pcall(MK.release, 'cmd');
 end
@@ -1120,11 +1129,13 @@ function M.render()
             back = U.game_window_cursor('playermo') ~= hand.btn;
         end
         if (back) then
-            hand.on, hand.keep = false, false;
+            hand.on, hand.keep, hand.hidden = false, false, false;
             kb.col = 'left';
         else
-            pcall(U.game_windows_vis, HIDE, 1);
-            pcall(U.game_windows_cursor, HIDE, 1);
+            -- the game's command menu stays hidden while its chat modes are open from meeb's Chat row (hand.hidden)
+            local v = hand.hidden and 0 or 1;
+            pcall(U.game_windows_vis, HIDE, v);
+            pcall(U.game_windows_cursor, HIDE, v);
             pcall(U.help_bar, 'cmd', true);   -- the top help bar stays hidden in the game's lists too (dev 12-18 shot)
             MK.pop('cmd');
             pcall(MK.release, 'cmd');
