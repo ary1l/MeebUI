@@ -337,19 +337,25 @@ end
 
 -- The Odyssey Izzat bar, drawn outside every window (dev 12-22 draw probes; meebhide drops its draws by caller).
 -- Asked every frame by the content timer's gauge hiding; the plugin is only called when the wish changes or the
--- plugin was (re)loaded. Returns true while meebhide hides it.
-local IZ = { want = false, mod = 0, done = false };
+-- plugin was (re)loaded. Returns true while meebhide hides it; else false and why: 'noplug' (meebhide not loaded or
+-- not active), 'old' (a meebhide.dll older than ABI 3 is loaded), 'moved' (the bar's draw call is not where it was:
+-- client update), or nil when not asked.
+local IZ = { want = false, mod = 0, done = false, why = nil };
 function U.native_izzat(on)
     on = (on == true);
-    if (not on and not IZ.done) then IZ.want = false; return false; end
+    if (not on and not IZ.done) then IZ.want = false; return false, nil; end
     local f = nh_api();
-    if (f == nil or f.izzat == nil) then IZ.done = false; IZ.want = on; return false; end
+    if (f == nil or f.izzat == nil) then
+        IZ.done, IZ.want = false, on;
+        return false, on and ((f == nil) and 'noplug' or 'old') or nil;
+    end
     if (IZ.want ~= on or IZ.mod ~= NH.mod or (on and not IZ.done)) then
         IZ.want, IZ.mod = on, NH.mod;
         local ok, r = pcall(f.izzat, on and 1 or 0);
         IZ.done = on and ok and r == 1;
+        IZ.why = (on and not IZ.done) and 'moved' or nil;
     end
-    return IZ.done;
+    return IZ.done, IZ.why;
 end
 
 -- Whether meebhide is loaded and hiding (for windows that cover the game's art themselves, as meeb Equipment's COVER).

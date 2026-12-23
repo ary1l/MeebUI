@@ -18,6 +18,7 @@
 - Focus target: shows the Absorb-TP row under its panel when the focus mob is the one being Absorb-TP'd, as the target bar does. (untested)
 - Action bars (target bar, focus, party list): a mob's auto-attack that comes as an ability with a garbled name (".", "####") shows as "Attack". (untested)
 - Focus target: shows the skillchain / magic burst window for the focus mob, as the target bar does, using the same Skillchain setting. When the focus target is detached the window sits right above it; in the target bar's stack it goes under it. (untested)
+- Content timer in Odyssey: when the game's Izzat bar can't be hidden, one chat line says why (meebhide not loaded, an older meebhide loaded, or the game moved its draw call). (untested)
 
 ## MeebUI 0.99.20
 

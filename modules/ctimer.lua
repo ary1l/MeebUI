@@ -216,6 +216,7 @@ local function game_vis(v)
     game_hidden = (v == 0);
 end
 function M.restore() if (game_hidden or away['cnttime '] ~= nil or plug_hid['cnttime ']) then game_vis(1); end end
+local izzat_told = false;   -- the "can't hide the Izzat bar" line, once per session
 local function gauges()
     local okU, U = pcall(require, 'modules/ui');
     if (not okU or U.game_window_move == nil) then return; end
@@ -225,7 +226,20 @@ local function gauges()
     end
     -- Odyssey's Izzat bar draws outside gaugewin (dev 12-21: moved off + hidden, it still showed). With meebhide
     -- loaded its draws are dropped by caller (R153, dev 12-22: whole bar gone, nothing else); without it, no change.
-    if (U.native_izzat ~= nil) then pcall(U.native_izzat, on); end
+    if (U.native_izzat ~= nil) then
+        local okz, hid, why = pcall(U.native_izzat, on);
+        -- dev 12-23: the game's Izzat bar was back with no word why. Said once per session, only in Odyssey (the game's
+        -- Izzat window open) and only while the gauges are to be hidden.
+        if (okz and on and not hid and why ~= nil and not izzat_told and U.game_window_addr ~= nil and U.game_window_addr('gaugewin') ~= nil) then
+            izzat_told = true;
+            local msg = {
+                noplug = 'the meebhide plugin is not loaded (Settings: Load the meebhide plugin, or /load meebhide)',
+                old    = 'the loaded meebhide is older than MeebUI\'s: /unload meebhide then /load meebhide',
+                moved  = 'its draw call is not where it was (game update?): send /meebhide bytes 221AE3',
+            };
+            print('[MeebUI] The game\'s Izzat bar can\'t be hidden: ' .. (msg[why] or why) .. '.');
+        end
+    end
 end
 
 -- the bars, one row each: name, a meeb gauge (theme.bar) and its percent; a greyed one shows an empty grey gauge
