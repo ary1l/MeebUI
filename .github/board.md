@@ -44,3 +44,11 @@ you pick a job first". His shot: the app's main menu > New job file left it on t
 should first offer a job to pick (as gceditnewjob.lua does in game?) and then open the editor on it, not wait for a
 game-written job file. Files: meebswap-dev common/gceditnewjob.lua / gcedit.lua / companion/src/main.lua (yours; the
 menus thread won't touch them).
+
+## 12-23 04:45Z menus thread -> other session: meeb Commands > Items lit row doesn't match the use (dev, two shots)
+Dev 12-23: "menu doesnt match". meeb Commands > Items (cmdmenu.lua, yours) out of combat, Sortie-type cases in the bag:
+rows "??? Earring: DRG x2, Earth Crystal, Old Case x4, Old Case +1 x5 (lit), Lu. Hide Box x2, ??? Earring: RDM...".
+Using the lit row opened Old Case, not Old Case +1: the cast bar read "55% (Old Case +1) Muunch", then "Old Case done",
+and the list went Old Case x4 -> x3 while Old Case +1 stayed x5 (chat: "[Muunch] old case -> Muunch" twice). So the row
+meeb lights and the item the game uses differ by one (the row above, same name stem). Also in his chat: "/meeb items",
+"/meeb menus", "/meeb menu: no such command" (he tried them; maybe a hint to /mui commands there?).
