@@ -337,7 +337,7 @@ local function build(c)
                     local nm = rname(res);
                     -- temporary items all listed, as the game's (dev 12-21: Limbus data cards, no targets)
                     if (nm ~= nil and (b == 3 or (res.Targets or 0) ~= 0) and (q == '' or nm:lower():find(q, 1, true))) then
-                        list[#list + 1] = { name = nm, low = nm:lower(), id = it.Id, res = res, kind = 'item', n = it.Count };
+                        list[#list + 1] = { name = nm, low = nm:lower(), id = it.Id, res = res, kind = 'item', n = it.Count, bag = b, slot = s };
                     end
                 end
             end
@@ -381,6 +381,33 @@ local function build(c)
     return list;
 end
 
+-- An item on yourself, used by its bag and slot, not by name (dev 12-23: "Old Case +1" lit and picked, a plain Old
+-- Case opened; "using itemID prob smarter"). The client's own item use, XiPackets GP_CLI_COMMAND_ITEM_USE (0x037,
+-- size 0x14): 0x04 UniqueNo (target's server id), 0x08 ItemNum (0: the server decides), 0x0C ActIndex (target's
+-- index), 0x0E PropertyItemIndex (slot), 0x10 Category (bag). Only while that slot still holds the same item; false
+-- otherwise, and the caller sends the name as before.
+local function item_on_me(e)
+    if (e == nil or e.bag == nil or e.slot == nil) then return false; end
+    local ok, sent = pcall(function ()
+        local mm = AshitaCore:GetMemoryManager();
+        local it = mm:GetInventory():GetContainerItem(e.bag, e.slot);
+        if (it == nil or it.Id ~= e.id or (it.Count or 0) < 1) then return false; end
+        local pt = mm:GetParty();
+        local sid, idx = pt:GetMemberServerId(0), pt:GetMemberTargetIndex(0);
+        if ((sid or 0) == 0 or (idx or 0) == 0) then return false; end
+        local head = bit.bor(0x37, bit.lshift(0x14 / 4, 9));
+        local b = { bit.band(head, 0xFF), bit.rshift(head, 8), 0x00, 0x00 };
+        local function u32(v) for k = 0, 3 do b[#b + 1] = bit.band(bit.rshift(v, 8 * k), 0xFF); end end
+        u32(sid); u32(0);
+        b[#b + 1], b[#b + 2] = bit.band(idx, 0xFF), bit.rshift(idx, 8);
+        b[#b + 1], b[#b + 2] = e.slot, 0;
+        u32(e.bag);
+        AshitaCore:GetPacketManager():AddOutgoingPacket(0x37, b);
+        return true;
+    end);
+    return ok and sent == true;
+end
+
 local function use(e)
     if (e.kind == 'kind') then   -- Magic's / Abilities' kinds: open that kind's list, keys on its first row
         cat, filter[1], view.key = e.cat, '', nil;
@@ -407,6 +434,12 @@ local function use(e)
         return;
     end
     MP.cancel();
+    -- an item on yourself: used by its bag and slot, not by name (dev 12-23: "Old Case +1" lit and picked, a plain Old
+    -- Case opened; "using itemID prob smarter"). The client's own item use, XiPackets GP_CLI_COMMAND_ITEM_USE (0x037,
+    -- size 0x14): 0x04 UniqueNo (target's server id), 0x08 ItemNum (0: the server decides), 0x0C ActIndex (target's
+    -- index), 0x0E PropertyItemIndex (slot), 0x10 Category (bag). Only while that slot still holds the same item;
+    -- otherwise the name, as before.
+    if (e.kind == 'item' and tag == '<me>' and item_on_me(e)) then return; end
     -- a <stal> / <stpt> the game refuses goes again with <st> (modules/stfall.lua, dev 12-18: Protect)
     local okf, SF = pcall(require, 'modules/stfall');
     local base = ('%s "%s"'):format(cmd, e.name);
@@ -450,7 +483,7 @@ local function item_menu(e, n)
     imgui.TextDisabled(e.name .. ((e.n and e.n > 1) and ('  x' .. e.n) or ''));
     local tg = (e.res and e.res.Targets) or 0;
     if (bit.band(tg, 0x01) ~= 0 and ML.selectable('Use (self)##gcmd_ctx_me')) then
-        send(('/item "%s" <me>'):format(e.name));
+        if (not item_on_me(e)) then send(('/item "%s" <me>'):format(e.name)); end
     end
     if (bit.band(tg, 0xFC) ~= 0) then
         local has = target_set();

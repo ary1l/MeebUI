@@ -9,6 +9,7 @@
 - meeb lists: a Moogle's Change Jobs (main / support and the job list) and the Delivery Box's first menu are drawn as meeb lists when their rows can be read; otherwise the game's window stays. `/meebui lists off moghouse` turns them off. (untested)
 
 **Fixed**
+- meeb Commands > Items: an item used on yourself (cases, boxes, food...) is used from its own bag slot, so the row you pick is the item used (an Old Case +1 row could open a plain Old Case). (untested)
 - Settings: the points tracker is now called EXP/LP+CP+EP tracker, so searching EXP, LP, CP or EP finds it (searching points still does).
 - meeb Map and meeb Conquest: their panel follows the meeb menus' opacity (Look & game UI > meeb menus), as the other meeb windows; meeb Map stays on screen when grown with the mouse wheel.
 - Treasure pool window: Lot sends what LootWhore sends (the inventory slot byte left 0), and a lot or pass the server does not answer in 5 s is sent again, 3 tries at most. `/mui pool trace` prints each lot / pass and the server's answer in chat.
