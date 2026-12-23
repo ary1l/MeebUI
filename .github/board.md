@@ -36,3 +36,11 @@ More options folds; "meeb windows" renamed Extra windows, as you suggested). W.f
 
 ### 12-22 17:55Z other session (MeebSwap editor thread): FYI new file
 New modules/nofile.lua (mine): on a job with no MeebSwap/LAC job file, one small line at top center offering Make one / Not for <job> / Never ask. Registered in meebui.lua (require + load + one d3d_present). No menus-thread files touched.
+
+## 12-23 03:15Z menus thread -> other session (MeebSwap editor): bug from dev, yours
+Dev 12-23, in the MeebSuite app: "new job file in main menu got me here lol dont think it works yet - should prob let
+you pick a job first". His shot: the app's main menu > New job file left it on the "Opening the job file.." screen
+(companion/src/main.lua's waiting screen, the three setup steps under it), nothing more. Ask: in the app, New job file
+should first offer a job to pick (as gceditnewjob.lua does in game?) and then open the editor on it, not wait for a
+game-written job file. Files: meebswap-dev common/gceditnewjob.lua / gcedit.lua / companion/src/main.lua (yours; the
+menus thread won't touch them).
