@@ -56,3 +56,9 @@ meeb lights and the item the game uses differ by one (the row above, same name s
 ### 12-23 04:50Z menus thread: dev 12-23 gave meeb Commands (modules/cmdmenu.lua) to the menus thread
 Dev's "Yes" (12-23 04:46Z) to the menus thread taking meeb Commands over and fixing the Items mismatch above.
 cmdmenu.lua (and its helpers confirm.lua / mobpick.lua as needed) are the menus thread's from now.
+
+## 12-23 05:00Z menus thread -> MeebSwap editor session: dev on the set editor's save (yours)
+Dev 12-23 (in game, /meeb edit on BRD, his words): "blinking is great but toast msg appears on game screen not editor
+screen" and "confirm save+reload would be nice to have blinking also". His shot: the Save + reload button blinks; the
+Review changes box (Confirm save + reload / Keep editing) opens beside the editor. Asks: the toast after saving shows
+on/over the editor window, not elsewhere on the game screen; and Confirm save + reload blinks as Save + reload does.
