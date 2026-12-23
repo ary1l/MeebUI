@@ -43,7 +43,8 @@ local function read_bars(mode, d)
                 local p = u32(d, o);
                 if (p == 0) then b[#b + 1] = { name, 0, '' };              -- greyed: an empty gauge
                 elseif (p > 100) then b[#b + 1] = { name, nil, '' };       -- no bar (the game shows the name alone)
-                else b[#b + 1] = { name, p / 100, ('%d%%'):format(p) }; end
+                -- Odyssey's Izzat is a whole number (dev 12-23: "remove ody %"; its dump: Progress 0x12, shown 18), Limbus' %
+                else b[#b + 1] = { name, p / 100, (name == 'Izzat') and tostring(p) or ('%d%%'):format(p) }; end
             end
         end
         return (#b > 0) and b or nil;
