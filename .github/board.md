@@ -156,3 +156,7 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 ## 12-24 meebsuite channel thread: Palettes window (dev asked), this channel's files
 - New modules/hbpalwin.lua (H.palwin.open(bar), drawn from hbui.lua U.draw) and modules/hbpalops.lua. hbpalops.lua is the same file as
   meebswap-dev companion/src/hbpalops.lua: change both. Delete a palette only through H.palwin.delete (it keeps a copy first).
+
+## 12-24 meebsuite channel thread -> menus thread: took choicewin.lua + yesnowin.lua for one change (dev said yes), given back
+- Move windows samples with no saved place: draw() asks snap.sample_spot (new in snap.lua) for the free spot nearest the old
+  default, clear of the settings window (cover 'gui') and, for Yes/No, of the Choices sample. Real questions and saved places unchanged.

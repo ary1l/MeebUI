@@ -130,8 +130,12 @@ end
 local function draw(id, text, win, rect)
     local d = imgui.GetIO().DisplaySize;
     local ex, ey = tonumber(cfg.yesno_x), tonumber(cfg.yesno_y);
-    if (ex == nil or ey == nil) then ex, ey = math.floor(rect[1] * d.x), math.floor(rect[2] * d.y); end
     local w = theme.px(320);
+    if (ex == nil or ey == nil) then
+        ex, ey = math.floor(rect[1] * d.x), math.floor(rect[2] * d.y);
+        -- Move windows' sample, never placed: clear of the settings window and of meeb Choices' sample (dev 12-24)
+        if (win == nil and snap.all and snap.sample_spot ~= nil) then ex, ey = snap.sample_spot('yesno', ex, ey, w, theme.px(70), { 'choice' }); end
+    end
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
     snap.pre('yesno', true);
     local fp = theme.font_push((tonumber(cfg.yesno_fs) or 100) / 100);

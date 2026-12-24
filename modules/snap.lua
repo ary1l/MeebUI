@@ -75,6 +75,42 @@ function S.cover(id)
     if (r == nil) then r = { }; covers[id] = r; end
     r.x, r.y, r.w, r.h, r.at = x, y, w, h, os.clock();
 end
+-- Move windows' sample boxes with no saved place (meeb Choices / Yes-No, dev 12-24: the Choose sample covered the Confirm
+-- one, both over the settings window): the free spot nearest x, y, on a grid of the box's own size, clear of the
+-- settings window (cover 'gui') and of the windows named in avoid (ids). Size: the box's last rect, else w, h.
+-- None free: x, y as given. A saved place never comes here.
+local CAND = nil;
+function S.sample_spot(id, x, y, w, h, avoid)
+    local r = rects[id];
+    if (r ~= nil and r.w ~= nil and r.w > 0) then w, h = r.w, r.h; end
+    local ds = imgui.GetIO().DisplaySize;
+    if (ds == nil or ds.x <= 0 or ds.y <= 0) then return x, y; end
+    local now, g = os.clock(), 8;
+    local boxes = { };
+    local c = covers['gui'];
+    if (c ~= nil and now - c.at <= STALE) then boxes[#boxes + 1] = c; end
+    for _, a in ipairs(avoid or { }) do
+        local o = rects[a];
+        if (o ~= nil and now - o.at <= STALE) then boxes[#boxes + 1] = o; end
+    end
+    if (#boxes == 0) then return x, y; end
+    if (CAND == nil) then
+        CAND = { };
+        for i = -6, 6 do for j = -6, 6 do CAND[#CAND + 1] = { i, j, i * i + j * j }; end end
+        table.sort(CAND, function (a, b) return a[3] < b[3]; end);
+    end
+    for _, k in ipairs(CAND) do
+        local cx, cy = x + k[1] * (w + g), y + k[2] * (h + g);
+        if (cx >= 0 and cy >= 0 and cx + w <= ds.x and cy + h <= ds.y) then
+            local hit = false;
+            for _, b in ipairs(boxes) do
+                if (cx < b.x + b.w + g and b.x < cx + w + g and cy < b.y + b.h + g and b.y < cy + h + g) then hit = true; break; end
+            end
+            if (not hit) then return floor(cx), floor(cy); end
+        end
+    end
+    return x, y;
+end
 -- out[4k+1..4k+4] = x, y, w, h as fractions of the screen; returns k (0 when the screen size is unknown).
 -- ids (optional, /meebui ring cuts): ids[k] = that window's id.
 function S.cuts(out, ids)
