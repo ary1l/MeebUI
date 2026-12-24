@@ -25,7 +25,8 @@
 --]]
 
 local N = {};
-N.MIN = 0.64;   -- the smallest a name's text gets, of its own size
+N.MIN = 0.57;   -- the smallest a name's text gets, of its own size (one long word)
+N.MID = 0.7;    -- the smallest for a name of several words: under it the short form, larger, reads better
 
 local KNOWN = {
     -- weapon skills
@@ -49,7 +50,7 @@ local KNOWN = {
     ['Saboteur'] = { 'Sabo' }, ['Spontaneity'] = { 'Spont' }, ['Blaze of Glory'] = { 'BoG' },
     ['Lasting Emanation'] = { 'Lasting' }, ['Ecliptic Attrition'] = { 'Ecliptic' }, ['Soul Voice'] = { 'SV' },
     ['Plenilune Embrace'] = { 'P.Embrace' }, ['Reraise'] = { 'RR' },
-    ['Double-Up'] = { 'Double' },   -- (its own word)
+    ['Double-Up'] = { 'Double' }, ['Naturalist\'s Roll'] = { 'Natural' },   -- (whole words, not abbreviations)
 };
 
 local ELEMENT = { Fire = true, Ice = true, Wind = true, Earth = true, Thunder = true, Water = true, Light = true, Dark = true };
@@ -63,14 +64,16 @@ local NUM = { Ichi = '1', Ni = '2', San = '3' };
 local ROMAN = { I = '1', II = '2', III = '3', IV = '4', V = '5', VI = '6', VII = '7', VIII = '8', IX = '9', X = '10' };
 
 -- name (without its tier) as short as the slot needs. fits(s): s fits at the smallest text. used: names on the bar
--- already, [text] = whose; key: whose this one is. big(s): s fits at the full text size. nil: nothing fits.
-function N.short(name, fits, used, key, big)
+-- already, [text] = whose; key: whose this one is. big(s) / mid(s): s fits at the full text size / at N.MID. nil: nothing fits.
+function N.short(name, fits, used, key, big, mid)
     local function ok(s) return s ~= nil and s ~= '' and fits(s) and (used == nil or used[s] == nil or used[s] == key); end
     -- 'Fire Shot', 'Ninja Roll': the icon says the rest, so the one word large rather than both small
     local plain = name:match('^(%S+) Roll$') or name:match('^(%S+) Maneuver$') or name:match('^Tachi: (.+)$') or name:match('^Blade: (.+)$');
     local e = name:match('^(%a+) Shot$');
     plain = (plain ~= nil) and plain or (e ~= nil and ELEMENT[e]) and e or nil;
-    if (ok(name) and (plain == nil or big == nil or big(name))) then return name; end
+    local room = big;
+    if (plain == nil) then room = name:find('[ %-]') and mid or nil; end
+    if (ok(name) and (room == nil or room(name))) then return name; end
     if (name:find('[\128-\255]')) then return nil; end   -- not plain letters: cut as it is
     local known = KNOWN[name] or {};
     local one, kind = name:match('^(%u)[%a\'.]* (%a+)$');
@@ -93,6 +96,7 @@ function N.short(name, fits, used, key, big)
     base = base:match('^(%S+) Roll$') or base:match('^(%S+) Maneuver$') or (el ~= nil and ELEMENT[el] and el) or base;
     local a, b = base:match('^(%a+)%-(%S+)$');
     if (a ~= nil) then   -- 'Absorb-TP'
+        if (mid == nil or mid(base)) then if (ok(base)) then return base; end end
         for _, s in ipairs({ a:sub(1, 3) .. '-' .. b, a:sub(1, 1) .. '-' .. b, a:sub(1, 1) .. b }) do if (ok(s)) then return s; end end
         for k = #b - 1, 1, -1 do local s = a:sub(1, 1) .. '-' .. b:sub(1, k); if (ok(s)) then return s; end end
     end
@@ -143,7 +147,7 @@ N.with_tier = with_tier;
 local B = {};   -- bar id -> { i = { [n] = info }, txt, alt, twin, solo, w, fs, f, dirty, max }
 
 -- cut(s): s cut to the slot, fits(s) as above
-local function work_out(st, fits, cut, big)
+local function work_out(st, fits, cut, big, mid)
     local used, tiers, twin = {}, {}, {};
     for n = 1, st.max do
         local i = st.i[n];
@@ -159,7 +163,7 @@ local function work_out(st, fits, cut, big)
         st.txt[n], st.alt[n], st.twin[n] = nil, nil, nil;
         if (i ~= nil and i.typed) then st.txt[n] = cut(i.label);
         elseif (i ~= nil) then
-            local s = N.short(i.label, fits, used, i.label, big) or cut(i.label);
+            local s = N.short(i.label, fits, used, i.label, big, mid) or cut(i.label);
             used[s], st.txt[n] = i.label, s;
         end
     end
@@ -176,7 +180,7 @@ end
 -- Slot n's text on bar id. i: its info (label, tier, typed). tier_in: nil: the tier's badge is up; 'twin': it isn't
 -- now (a recast runs), so the tier is in the name when another tier of the same action is on the bar; 'always': the slot
 -- has no picture and never a badge. w, fs: the room and the text size; frame: the frame's number.
-function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut, big)
+function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut, big, mid)
     local st = B[id];
     if (st == nil) then st = { i = {}, txt = {}, alt = {}, twin = {}, solo = {}, max = 0 }; B[id] = st; end
     if (st.w ~= w or st.fs ~= fs) then st.w, st.fs, st.solo, st.txt, st.alt, st.dirty, st.f = w, fs, {}, {}, {}, true, frame; end
@@ -185,7 +189,7 @@ function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut, big)
         if (n > st.max) then st.max = n; end
     elseif (st.dirty and st.f ~= frame) then   -- the frame after the change: every slot is in
         st.dirty = false;
-        work_out(st, fits, cut, big);
+        work_out(st, fits, cut, big, mid);
     end
     if (tier_in ~= nil and st.alt[n] ~= nil and (tier_in == 'always' or st.twin[n])) then return st.alt[n]; end
     if (st.txt[n] ~= nil) then return st.txt[n]; end
@@ -193,7 +197,7 @@ function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut, big)
     local t = (tier_in == 'always') and i.tier or nil;
     local key = i.label .. (t or '');
     local s = st.solo[key];   -- the one frame before: as if alone on the bar
-    if (s == nil) then s = N.short(i.label, fits, nil, nil, big) or cut(i.label); s = t and with_tier(s, i.label, t, fits) or s; st.solo[key] = s; end
+    if (s == nil) then s = N.short(i.label, fits, nil, nil, big, mid) or cut(i.label); s = t and with_tier(s, i.label, t, fits) or s; st.solo[key] = s; end
     return s;
 end
 -- slot n is empty now

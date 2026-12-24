@@ -1514,28 +1514,50 @@ local function fit(s, w)
     return r;
 end
 
-function H.name_fits(s) return (imgui.CalcTextSize(s) or 0) <= H.name_w; end
-function H.name_big(s) return (imgui.CalcTextSize(s) or 0) <= H.name_full; end
-function H.name_cut(s) return fit(s, H.name_w); end
--- the smallest a slot name's text gets (px) at text size fs; fs itself where the text can't change size (Ashita < 4.3)
-function H.name_min(fs)
+-- a slot name's real width at px: a font this small has whole-pixel letters (10 px as wide as 9), so it is measured, not
+-- worked out from the full size (dev's shot 12-24: 'Gallant' ran into 'Double-Up')
+function H.name_width(s, px)
+    local fs = imgui.GetFontSize();
+    local fp = (px < fs) and theme.font_push(px / fs) or false;
+    local w = imgui.CalcTextSize(s) or 0;
+    theme.font_pop(fp);
+    return w;
+end
+-- the px for m of text size fs; fs itself where the text can't change size (Ashita < 4.3)
+function H.name_size(fs, m)
     if (H.name_shrinks == nil) then
         local p = theme.font_push(0.9);
         H.name_shrinks = (p == true);
         theme.font_pop(p);
     end
-    return H.name_shrinks and math.min(fs, math.max(7, math.floor(fs * H.names.MIN + 0.5))) or fs;
+    return H.name_shrinks and math.min(fs, math.max(7, math.floor(fs * m + 0.5))) or fs;
 end
+function H.name_fits(s) return H.name_width(s, H.name_min) <= H.name_w; end
+function H.name_mid(s) return H.name_width(s, H.name_midpx) <= H.name_w; end
+function H.name_big(s) return (imgui.CalcTextSize(s) or 0) <= H.name_w; end
+function H.name_cut(s)
+    for k = #s, 1, -1 do local x = s:sub(1, k):gsub('%s+$', ''); if (H.name_fits(x)) then return x; end end
+    return '';
+end
+H.name_px = {};   -- [w][fs][name] = its text size: the largest that fits
 -- slot n's name centred in w px round cx, its strip's text line at y: smaller when it is wider than w
 function H.slot_name(dl, b, n, i, cx, y, w, col, tier_in)
     local fs = imgui.GetFontSize();
-    H.name_w, H.name_full = (w + 2) * fs / H.name_min(fs), w;   -- (the smallest text may take 1 px more a side: 9 letters)
-    local s = H.names.slot(b.id, n, i, w, fs, F.frame, tier_in, H.name_fits, H.name_cut, H.name_big);
-    local tw = imgui.CalcTextSize(s) or 0;
-    local px = (tw > w) and math.max(H.name_min(fs), math.floor(fs * w / tw)) or fs;
+    H.name_w, H.name_min, H.name_midpx = w, H.name_size(fs, H.names.MIN), H.name_size(fs, H.names.MID);
+    local s = H.names.slot(b.id, n, i, w, fs, F.frame, tier_in, H.name_fits, H.name_cut, H.name_big, H.name_mid);
+    local c = H.name_px[w];
+    if (c == nil) then c = {}; H.name_px[w] = c; end
+    if (c[fs] == nil) then c[fs] = {}; end
+    c = c[fs];
+    local px = c[s];
+    if (px == nil) then
+        px = fs;
+        while (px > H.name_min and H.name_width(s, px) > w) do px = math.max(H.name_min, px - 1); end
+        c[s] = px;
+    end
     local fp = (px < fs) and theme.font_push(px / fs) or false;
-    if (fp) then tw = imgui.CalcTextSize(s) or 0; y = y + math.floor((fs - px) / 2 + 0.5); end
-    theme.text_outlined(dl, cx - tw / 2, y, col, s);
+    if (fp) then y = y + math.floor((fs - px) / 2 + 0.5); end
+    theme.text_outlined(dl, cx - (imgui.CalcTextSize(s) or 0) / 2, y, col, s);
     theme.font_pop(fp);
 end
 
@@ -1731,9 +1753,9 @@ local function draw_slot(dl, b, n, x, y, sz, now)
             local tier_in = (ic == nil) and 'always' or (not badges) and 'twin' or nil;
             if (ic ~= nil) then
                 rect(dl, x1, y2 - fs - 2, x2, y2, C.band);
-                H.slot_name(dl, b, n, i, x + sz / 2, y2 - fs - 1, sz - 3, col, tier_in);
+                H.slot_name(dl, b, n, i, x + sz / 2, y2 - fs - 1, inner, col, tier_in);
             else
-                H.slot_name(dl, b, n, i, x + sz / 2, y + (sz - fs) / 2, sz - 3, col, tier_in);
+                H.slot_name(dl, b, n, i, x + sz / 2, y + (sz - fs) / 2, inner, col, tier_in);
             end
         end
         -- tier badge (II, IV, I = Indi-, G = Geo-): bottom right, over the label strip when there is one
