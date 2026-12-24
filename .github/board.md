@@ -148,3 +148,7 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 - Change Jobs (SOLO 'jobchang' / 'jobcselu', now = true): the jobs on now, read live (jobs_now). Change Jobs rows say "BRD99" /
   "DNC58"; the job grid tags main / sub, gold for the side being changed (jobchang's lit row), dim for the other. Grid width 210.
   Rows, clicks and cursor unchanged. Nothing else in mainwin.lua touched.
+
+## 12-24 meebsuite channel thread: focus target's windows stack as the target bar's (dev asked), modules/bar.lua
+- C.rows (skillchain window + mob's debuff row) and C.act_place (action strip) place them for both panels (C.TS / C.FS). A new
+  row on a target panel goes in there, so the focus target gets it too. SL.slot / SL.advance take a stack as a second argument.

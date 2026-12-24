@@ -214,7 +214,7 @@ local function tab_tb_panels(c, bar)
     imgui.Dummy({ 0, fs * 0.3 });
     local pick = W.choice_row('Extra panels stack', STACK_ITEMS, c.stack or 'auto', 'thud_stack',
         label_col('Extra panels stack'));
-    W.hover('Panels not detached. Auto: above the target panel, or under it when they would not all fit above the bar.');
+    W.hover('Panels not detached. Auto: above the target panel, or under it when they would not all fit above the bar. The focus target\'s own windows go the same way.');
     if (pick ~= nil) then c.stack = pick; settings.save('bar'); end
 end
 

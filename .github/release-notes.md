@@ -4,6 +4,10 @@
 - Hotbars and crossbar: a bar with two palettes or more says which one is on and how to switch. On a hotbar, hold Ctrl or Alt: a small tag beside it names the palette (click `<` or `>`). The crossbar shows the button while you hold L2 or R2, and after a switch how to go back. Right-click a slot > Palette works on both.
 - Moogle > Change Jobs: Main Job and Support Job show the job you have on now, and the job list tags your main and support jobs in gold.
 
+**Target and focus**
+- Focus target: its cast and ability strip, skillchain window, debuff row and Absorb-TP row stack in the target bar's order and follow its settings (Mob's row, Extra panels stack, Strip below the bar). They no longer cover each other. The mob's debuffs now sit above the focus panel unless you set Mob's row to Below.
+- Move windows: the name of the target and focus bars sits above the action strip, not on it.
+
 ## MeebUI 0.99.21
 
 The last big step before 1.0. The big changes are a gentler start for new players, windows that sit on each other properly, and a focus target that shows as much as the target bar. The meeb menus are still being worked on: they are off until you turn them on.

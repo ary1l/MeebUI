@@ -508,7 +508,7 @@ local function refresh_managers()
     mgr.entity = mm:GetEntity()
 end
 
-local rcache = { bw = 400, bh = 14, win_w = 0, h_main = 32, h_sub = 24, h_cast = 28, h_ja = 22, h_menu = 28, h_debuff = 30, h_debuff_sub = 30, h_sc = 34, h_absorb = 22, h_sheol = 40, h_self = 26, h_selfb = 26, h_selfr = 26, h_selfj = 26, bar_dx = 12, dock_h = 0, strip_h = 0, strip_side = 'down' }
+local rcache = { bw = 400, bh = 14, win_w = 0, h_main = 32, h_sub = 24, h_cast = 28, h_ja = 22, h_menu = 28, h_debuff = 30, h_debuff_sub = 30, h_sc = 34, h_sc_focus = 34, h_debuff_focus = 30, h_absorb = 22, h_absorb_focus = 22, h_sheol = 40, h_self = 26, h_selfb = 26, h_selfr = 26, h_selfj = 26, bar_dx = 12, dock_h = 0, strip_h = 0, strip_side = 'down' }
 
 -- The GUI writes bar_width/bar_height live while a value is being typed; draw
 -- with clamped copies so a half-typed '1' or '-' never reaches Dummy/AddRect.
@@ -1184,7 +1184,8 @@ local function begin_panel(win_id, px, py, panel_col, accent)
     -- debuff row right above (rcache.join_up) or under it (join_dn); that row draws no plate (panel_col false).
     local wy0 = wy
     -- (the self bar's plate covers your box under it the same way: C.draw_selfbar)
-    local joins = (win_id == '##thud_main' or win_id == '##thud_selfbar')
+    -- (the focus panel's with its own mob's row: C.draw_focus)
+    local joins = (win_id == '##thud_main' or win_id == '##thud_selfbar' or win_id == '##thud_focus')
     if joins then wy, wh = wy - (rcache.join_up or 0), wh + (rcache.join_up or 0) + (rcache.join_dn or 0) end
     if dl and panel_col ~= false then
         -- The stripe and frame sit on the window edges, outside imgui's own clip rect (half the padding /
@@ -2040,8 +2041,9 @@ function C.act_inline(dl, e, acts, sid, x, y, w)
     local fh = math.max(2, theme.px(2))
     theme.bar(dl, x, y + fs, w, fh, acts.frac(e, os.clock()), col)
 end
-function C.act_pop_h()
-    return imgui.GetFontSize() + 2 * theme.px(3) + math.max(3, theme.px(3))
+function C.act_pop_h()   -- its height as C.act_pop draws it
+    if cfg.bar_slim == true then return imgui.GetFontSize() + 2 * theme.px(2) end
+    return imgui.GetFontSize() + 2 * theme.px(4) + theme.px(3) + math.max(3, theme.px(3))
 end
 function C.act_pop(e, acts, sid, wx, wy, ww, wh, y_at)
     local okl, name, st = pcall(acts.label, e)
@@ -2254,8 +2256,9 @@ local function draw_bar(data, win_id, pos_x, pos_y, bar_h, is_sub, force_blue, m
     if act_e and awx then
         -- the target's strip waits for the end of the frame: it goes on top of the panels stacked over the target
         -- panel (skillchain, debuffs, your rows...), not over them (dev 12-18 shot: it covered the skillchain panel)
-        if win_id == '##thud_main' then C.act_pend = { act_e, act_m, data.sid, awx, awy, aww, awh }
-        else pcall(C.act_pop, act_e, act_m, data.sid, awx, awy, aww, awh) end
+        -- (the focus target's the same, on top of its own panels: C.draw_focus)
+        local q = { act_e, act_m, data.sid, awx, awy, aww, awh }
+        if win_id == '##thud_main' then C.act_pend = q else C.F.act_pend = q end
     end
     return win_h, npc_pad
 end
@@ -2266,8 +2269,6 @@ end
 local function debuff_shown(data)
     return data and data.is_mob and cfg.show_debuffs and mobdebuff.has(data.sid)
 end
--- the mob's debuff row joined to the main panel this frame (render sets join_up / join_dn before drawing it)
-function C.joined() return (rcache.join_up or 0) + (rcache.join_dn or 0) > 0 end
 -- Target bar > Debuffs > Next to the name (cfg.debuff_inline): the icons on the name line, in the space between the
 -- name and the TH pill (or the bar's right end), as tall as the line, smaller to fit down to 8 px (scaled); less
 -- room than that: their own row as before. data.db_in = drawn there this frame (render skips the row then).
@@ -2281,14 +2282,15 @@ end
 function C.db_would_inline(data) return cfg.debuff_inline ~= false and debuff_shown(data) and true or false end
 -- the mob's own debuff row is wanted (debuffs not on its name line)
 function C.db_row(data) return debuff_shown(data) and not data.db_in end
-local function draw_debuff_row(data, px, top, bar_width, win_id, hkey, force_blue)
+-- joined: one box with its target panel, whose plate covers it (C.rows_join)
+local function draw_debuff_row(data, px, top, bar_width, win_id, hkey, force_blue, joined)
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, DEBUFF_PAD) -- slim: 2px above / below the icons
     -- its own colour (C.row_colors) or its target panel's (Colour: Panel), blue with its panel while a target menu is up
     local rc = C.row_colors('mob')
     local panel_col, accent = rc.panel, rc.acc
     local as_panel = force_blue or cfg.debuff_mob_col == 'panel'
     if as_panel then panel_col, accent = panel_colors(data, force_blue) end
-    if win_id == '##thud_debuff' and C.joined() then panel_col, accent = false, nil end   -- the main panel's plate covers it
+    if joined then panel_col, accent = false, nil end   -- the panel's plate covers it
     local opened, dl, win_h = begin_panel(win_id, px, top, panel_col, accent)
     if opened then
         crumb.sub('target bar: debuff icons')
@@ -3201,13 +3203,77 @@ end
 
 -- The target bar's extra panels (absorb, Odyssey, pet, sub, cast, JA, menu) stack up from y, or down from dy.
 local SL = { down = false, y = 0, dy = 0 }
-function SL.slot(h)
-    if SL.down then return SL.dy end
-    SL.y = SL.y - h
-    return SL.y
+-- (s: another stack, the focus target's own: C.FS)
+function SL.slot(h, s)
+    s = s or SL
+    if s.down then return s.dy end
+    s.y = s.y - h
+    return s.y
 end
-function SL.advance(h)
-    if SL.down then SL.dy = SL.dy + h end
+function SL.advance(h, s)
+    s = s or SL
+    if s.down then s.dy = s.dy + h end
+end
+
+-- What sits right on a target panel, the same for the target bar and the focus target (dev 12-24: the focus target's
+-- windows stack as the target bar's): the skillchain window next to the panel, then the mob's debuff row, then (C.
+-- draw_focus / render) Absorb-TP and the action strip outermost. One table per panel, refilled each frame:
+-- x, w: left and bar width; top, h: the panel's; y: top of what is over it so far; low: height of what is under it;
+-- down: its stack goes down; inside: it sits inside the target bar's stack (nothing may go past its slot)
+C.TS = { sc = '##thud_sc', h_sc = 'h_sc', db = '##thud_debuff', h_db = 'h_debuff' }
+C.FS = { sc = '##thud_sc_focus', h_sc = 'h_sc_focus', db = '##thud_focus_db', h_db = 'h_debuff_focus' }
+-- the skillchain window: over the panel, under it with no room above the screen's top
+function C.sc_up(s)
+    if s.inside then return not s.down end
+    return s.y - rcache[s.h_sc] - DEBUFF_GAP >= 0
+end
+-- One box (Debuffs > One box with the panel, with the Panel colour): how far the panel's plate goes up / down over the
+-- mob's debuff row. Not while the skillchain window sits between them.
+function C.rows_join(s, data, below, prop)
+    s.joined = cfg.debuff_join ~= false and cfg.debuff_mob_col == 'panel' and C.db_row(data)
+        and not (prop and C.sc_up(s) == not below) or false
+    if not s.joined then return 0, 0 end
+    if below then return 0, rcache[s.h_db] end
+    return rcache[s.h_db], 0
+end
+function C.rows(s, data, blue, below, prop, step, left, ab_s, ab_ws)
+    if prop then
+        if C.sc_up(s) then
+            s.y = s.y - rcache[s.h_sc] - DEBUFF_GAP
+            rcache[s.h_sc] = draw_sc_panel(s.sc, s.x, s.y, s.w, prop, step, left, ab_s, ab_ws) or rcache[s.h_sc]
+            s.y = s.y - DEBUFF_GAP
+        else
+            rcache[s.h_sc] = draw_sc_panel(s.sc, s.x, s.top + s.h + s.low + DEBUFF_GAP, s.w, prop, step, left, ab_s, ab_ws)
+                or rcache[s.h_sc]
+            s.low = s.low + rcache[s.h_sc] + 2 * DEBUFF_GAP
+        end
+    end
+    if C.db_row(data) then
+        if below then
+            draw_debuff_row(data, s.x, s.top + s.h + s.low, s.w, s.db, s.h_db, blue, s.joined)
+            s.low = s.low + rcache[s.h_db]
+        else
+            s.y = s.y - rcache[s.h_db]
+            draw_debuff_row(data, s.x, s.y, s.w, s.db, s.h_db, blue, s.joined)
+            s.y = s.y - DEBUFF_GAP
+        end
+    end
+end
+-- the action strip (C.act_pop), a slot of its own over the whole stack, or under everything below the panel (under:
+-- that place's top; Strip below the bar, or no room above). Returns its top. Move windows: its place counts as part
+-- of the stack, so the frame goes round it and the name sits over it, not on it (dev 12-24 shot).
+function C.act_place(q, s, under, group)
+    local h = C.act_pop_h() + DEBUFF_GAP
+    local ay = under
+    if s.down or cfg.actbar_pop_below ~= true then
+        ay = SL.slot(h, s)
+        SL.advance(h, s)
+        if not s.down then ay = ay + DEBUFF_GAP end
+        if ay < 0 then ay = s.inside and 0 or under end
+    end
+    pcall(C.act_pop, q[1], q[2], q[3], q[4], q[5], q[6], q[7], ay)
+    if snap.all and ay < q[5] then snap.note('bar##act_' .. group, snap_group(group), q[4], ay, q[6], h - DEBUFF_GAP) end
+    return ay
 end
 
 -- Self bar (Target bar > Panels > Self bar: cfg.selfbar_on; in the stack, or Detach: split_selfbar): you, like a party list row
@@ -3697,7 +3763,8 @@ end
 -- settings open on the Target bar page with no focus picked: a sample one (dev 12-18: couldn't see the focus panel there)
 C.FOCUS_SAMPLE = { raw_name = 'Sample Focus', display_name = 'Sample Focus', is_mob = false, is_pc = true, is_npc = false,
     is_real_npc = false, is_self = false, sid = C.FOCUS_SID, dist_str = '8.0' }
-function C.draw_focus(fx, fy)
+-- inside: it sits in the target bar's stack, which goes down (down) or up; nil: on its own place
+function C.draw_focus(fx, fy, inside, down)
     local F, entity = C.F, mgr.entity
     if not entity then return end
     local sample = C.prev and not C.focus_live()
@@ -3734,46 +3801,55 @@ function C.draw_focus(fx, fy)
         if hpp and g.hp_pct ~= hpp then apply_hp(g, hpp) end
         data = g
     end
+    -- its windows as the target bar's, in the same order and on the same settings (C.rows, C.act_place)
+    local mob = data ~= F.gone and not sample and data.is_mob and data.sid ~= nil
+    local prop, step, left, amt, ago, ws, fold
+    if mob and cfg.show_sc ~= false then prop, step, left = mobmarks.sc(data.sid) end
+    if mob and cfg.show_absorb ~= false then amt, ago, ws = ab.get(data.sid) end
+    if amt and prop and cfg.fold_events == true then fold, amt = C.ab_short(amt, ago, ws), nil end
+    if not inside then   -- on its own place: up or down as the target bar's stack (Layout > Stack; Auto: by the room above)
+        local mode = cfg.stack or 'auto'
+        down = (mode == 'down') or (mode == 'auto'
+            and fy < rcache.h_sc_focus + rcache.h_debuff_focus + 2 * DEBUFF_GAP + (amt and rcache.h_absorb_focus or 0))
+    end
+    local s, has_db = C.FS, data ~= F.gone
+    local below = (cfg.debuffs_below == true) or down
+    s.x, s.w, s.top, s.y, s.low, s.down, s.inside = fx, rcache.bw, fy, fy, 0, down, inside
+    local ju, jd = rcache.join_up, rcache.join_dn
+    rcache.join_up, rcache.join_dn = 0, 0
+    if has_db then rcache.join_up, rcache.join_dn = C.rows_join(s, data, below, prop) end
+    F.act_pend = nil
     local h = draw_bar(data, '##thud_focus', fx, fy, rcache.bh, true, false, nil, rcache.bw, cfg.show_distance,
         cfg.show_height)
+    rcache.join_up, rcache.join_dn = ju, jd
     if h and h > 0 then rcache.h_focus = h end
     if not sample then C.focus_click(idx ~= 0) end
-    F.db = (data ~= F.gone) and C.db_row(data) or false
-    if F.db then
-        draw_debuff_row(data, fx, fy + (rcache.h_focus or 0), rcache.bw, '##thud_focus_db', 'h_debuff_focus', false)
+    s.h = rcache.h_focus or 32
+    if has_db then C.rows(s, data, false, below, prop, step, left, fold, ws) end
+    if not sample and not (has_db and C.db_row(data)) and C.focus_pbuffs(fx, fy + s.h + s.low) then
+        s.low = s.low + (rcache.h_focus_b or 0)
     end
-    F.pb = (not F.db and not sample) and C.focus_pbuffs(fx, fy + (rcache.h_focus or 0)) or false
-    -- the focus mob's Absorb-TP row (dev 12-22: it showed only for your target), under its debuff row
-    F.ab = false
-    if cfg.show_absorb ~= false and data ~= F.gone and not sample and data and data.is_mob and data.sid then
-        local amt, ago, ws = ab.get(data.sid)
-        if amt then
-            local ay = fy + (rcache.h_focus or 0) + (F.db and (rcache.h_debuff_focus or 0) or 0)
-            local ah = ab.draw(fx, ay, amt, ago, ws, data, false, '##thud_absorb_focus')
-            if ah and ah > 0 then rcache.h_absorb_focus = ah end
-            F.ab = true
-        end
+    s.dy = fy + s.h + s.low + ((s.low > 0) and DEBUFF_GAP or 0)
+    local top = (s.y < fy) and (s.y + DEBUFF_GAP) or fy   -- the highest thing drawn
+    if amt then
+        local ay = SL.slot(rcache.h_absorb_focus, s)
+        local ah = ab.draw(fx, ay, amt, ago, ws, data, false, '##thud_absorb_focus')
+        if ah and ah > 0 then rcache.h_absorb_focus = ah end
+        SL.advance(rcache.h_absorb_focus, s)
+        if not down then top = ay end
     end
-    -- its skillchain / magic burst window (dev 12-22: focus target 1:1 with the target bar), on the target bar's
-    -- setting (Mob info > Skillchain: cfg.show_sc)
-    F.sc = false
-    if cfg.show_sc ~= false and data ~= F.gone and not sample and data and data.is_mob and data.sid then
-        local prop, step, left = mobmarks.sc(data.sid)
-        if prop then
-            -- detached: right above the panel, as the target bar's (under it with no room above the screen top);
-            -- in the target bar's stack: under the rest, inside the focus panel's slot (C.own_h)
-            local hs = rcache.h_sc_focus or 34
-            local sy
-            if split_on('focus') and fy - hs - DEBUFF_GAP >= 0 then
-                sy = fy - hs - DEBUFF_GAP
-            else
-                sy = fy + (rcache.h_focus or 0) + (F.db and (rcache.h_debuff_focus or 0) or 0)
-                    + (F.ab and (rcache.h_absorb_focus or 0) or 0) + DEBUFF_GAP
-                F.sc = true
-            end
-            rcache.h_sc_focus = draw_sc_panel('##thud_sc_focus', fx, sy, rcache.bw, prop, step, left) or rcache.h_sc_focus
-        end
+    -- how far it goes over / under the panel, for its slot in the target bar's stack (C.own_h); strip: the action
+    -- strip's part, left out of Auto's up / down choice (C.stack_h) so the stack doesn't flip for one action
+    F.strip = 0
+    local q = F.act_pend
+    F.act_pend = nil
+    if q then
+        local under = fy + s.h + s.low + DEBUFF_GAP
+        local ay = C.act_place(q, s, under, 'focus')
+        F.strip = C.act_pop_h() + DEBUFF_GAP
+        if ay < fy then top = math.min(top, ay) elseif not down then s.low = s.low + F.strip end
     end
+    F.up, F.dn = fy - top, down and (s.dy - fy - s.h) or s.low
 end
 -- A party member in focus: their buffs and debuffs under the panel, as the party list has them (0x0076, your own
 -- party only; times where the party list knows them). Debuffs first, then buffs, one line, smaller to fit.
@@ -3898,13 +3974,12 @@ function C.shown(k)
     if k == 'focus' then return cfg.focus_on == true and (C.focus_live() or C.prev == true) end
     return true
 end
--- each one's height in the stack: the self bar with your box under it, the focus panel with its mob's debuff row
+-- each one's height in the stack: the self bar with your box under it, the focus panel with all that sits on it
 function C.own_h(k)
     if k == 'selfbar' then
         return (rcache.h_selfbar or 40) + ((SELF_L.b or SELF_L.d or SELF_L.r) and rcache.h_selfj or 0)
     end
-    return (rcache.h_focus or 32) + (C.F.db and (rcache.h_debuff_focus or 0) or 0) + (C.F.pb and (rcache.h_focus_b or 0) or 0)
-        + (C.F.ab and (rcache.h_absorb_focus or 22) or 0) + (C.F.sc and ((rcache.h_sc_focus or 34) + DEBUFF_GAP) or 0)
+    return (C.F.up or 0) + (rcache.h_focus or 32) + (C.F.dn or 0)
 end
 C.OWN = { 'selfbar', 'focus' }
 -- the self bar in the stack: under the target panel (render), not in the extra panels' stack
@@ -3912,11 +3987,11 @@ function C.under() return C.shown('selfbar') and not split_on('selfbar') end
 function C.stack_h()
     local h = 0
     for _, k in ipairs(C.OWN) do
-        if C.shown(k) and not split_on(k) and k ~= 'selfbar' then h = h + C.own_h(k) + DEBUFF_GAP end
+        if C.shown(k) and not split_on(k) and k ~= 'selfbar' then h = h + C.own_h(k) + DEBUFF_GAP - (C.F.strip or 0) end
     end
     return h
 end
-C.DRAW_OWN = { selfbar = function (x, y) return C.draw_selfbar(x, y) end, focus = function (x, y) return C.draw_focus(x, y) end }
+C.DRAW_OWN = { selfbar = function (x, y) return C.draw_selfbar(x, y) end, focus = function (x, y, inside, down) return C.draw_focus(x, y, inside, down) end }
 function C.stack_own(px)
     for _, k in ipairs(C.OWN) do
         if C.shown(k) then
@@ -3928,7 +4003,7 @@ function C.stack_own(px)
             elseif k ~= 'selfbar' then
                 local h = C.own_h(k) + DEBUFF_GAP
                 local y = SL.slot(h)
-                C.DRAW_OWN[k](px, SL.down and (y + DEBUFF_GAP) or y)
+                C.DRAW_OWN[k](px, SL.down and (y + DEBUFF_GAP) or (y + (C.F.up or 0)), true, SL.down)
                 SL.advance(h)
             end
         end
@@ -4155,17 +4230,13 @@ function M.render(preview, odyssey)
         if main_data.is_real_npc then y = y + (rcache.npc_pad or 0) end
         local prop, step, left
         if main_data.is_mob and cfg.show_sc ~= false then prop, step, left = mobmarks.sc(main_data.sid) end
-        -- One box: the mob's debuff row right against the panel (with the Panel colour). Not under it while the
-        -- skillchain panel goes under it (no room above): that panel sits between them.
-        rcache.join_up, rcache.join_dn = 0, 0
-        if cfg.debuff_join ~= false and cfg.debuff_mob_col == 'panel' and C.db_row(main_data) then
-            if not (below or down) then rcache.join_up = rcache.h_debuff
-            elseif not (prop and y - rcache.h_sc - DEBUFF_GAP < 0) then rcache.join_dn = rcache.h_debuff end
-        end
+        -- One box: the mob's debuff row right against the panel (C.rows_join)
+        local s = C.TS
+        s.x, s.w, s.top, s.y, s.down = px, bw, top0, y, down
+        rcache.join_up, rcache.join_dn = C.rows_join(s, main_data, below or down, prop)
         -- the skillchain panel goes on the same side as your box: it sits between, so no join
         if self_j and prop then
-            local sc_up = y - rcache.h_sc - DEBUFF_GAP >= 0
-            if sc_up == (self_up and true or false) then self_j = false end
+            if C.sc_up(s) == (self_up and true or false) then self_j = false end
         end
         if self_j then
             if self_up then rcache.join_up = rcache.join_up + rcache.h_selfj
@@ -4181,29 +4252,10 @@ function M.render(preview, odyssey)
             rcache.h_sheol = ab.sheol_draw(px, top0 + rcache.h_main, sheol_row, main_data, force_blue, true) or rcache.h_sheol
             rcache.h_below = rcache.h_below + rcache.h_sheol
         end
-        -- Skillchain burst window: its own panel right above the target panel (above the screen top: first
-        -- panel under it instead, before the debuff row).
-        if prop then
-            if y - rcache.h_sc - DEBUFF_GAP >= 0 then
-                y = y - rcache.h_sc - DEBUFF_GAP
-                rcache.h_sc = draw_sc_panel('##thud_sc', px, y, bw, prop, step, left, ab.fold_s, ab.fold_ws) or rcache.h_sc
-                y = y - DEBUFF_GAP
-            else
-                rcache.h_sc = draw_sc_panel('##thud_sc', px, top0 + rcache.h_main + rcache.h_below + DEBUFF_GAP, bw,
-                    prop, step, left, ab.fold_s, ab.fold_ws) or rcache.h_sc
-                rcache.h_below = rcache.h_below + rcache.h_sc + 2 * DEBUFF_GAP
-            end
-        end
-        if C.db_row(main_data) then
-            if below or down then
-                draw_debuff_row(main_data, px, top0 + rcache.h_main + rcache.h_below, bw, '##thud_debuff', 'h_debuff', force_blue)
-                rcache.h_below = rcache.h_below + rcache.h_debuff
-            else
-                y = y - rcache.h_debuff
-                draw_debuff_row(main_data, px, y, bw, '##thud_debuff', 'h_debuff', force_blue)
-                y = y - DEBUFF_GAP
-            end
-        end
+        -- Skillchain burst window, then the mob's debuff row (C.rows, the focus target's too)
+        s.h, s.low = rcache.h_main, rcache.h_below
+        C.rows(s, main_data, force_blue, below or down, prop, step, left, ab.fold_s, ab.fold_ws)
+        y, rcache.h_below = s.y, s.low
     end
 
     -- Your debuffs: above or below the target panel (self_up), past the mob's row when it is on the same side, a
@@ -4405,17 +4457,7 @@ function M.render(preview, odyssey)
     if C.act_pend then
         local q = C.act_pend
         C.act_pend = nil
-        local h = C.act_pop_h() + DEBUFF_GAP
-        local ay
-        if cfg.actbar_pop_below == true then
-            ay = top0 + rcache.h_main + rcache.h_below + DEBUFF_GAP
-        else
-            ay = SL.slot(h)
-            SL.advance(h)
-            if not SL.down then ay = ay + DEBUFF_GAP end
-            if ay < 0 then ay = top0 + rcache.h_main + rcache.h_below + DEBUFF_GAP end   -- no room above the stack
-        end
-        pcall(C.act_pop, q[1], q[2], q[3], q[4], q[5], q[6], q[7], ay)
+        C.act_place(q, SL, top0 + rcache.h_main + rcache.h_below + DEBUFF_GAP, 'main')
     end
 
     draw_drag_handles() -- (none while locked)
