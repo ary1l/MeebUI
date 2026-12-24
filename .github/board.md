@@ -100,3 +100,6 @@ them: pull --rebase first.
 
 ## 12-24 01:05Z 1.0 prep thread: taking meebswap-dev companion/src/main.lua and gcedit.lua for a Rescan bags button (dev 12-24)
 On the app's Home. Small edit, given back when noted here.
+Done, files given back: main.lua HC.rescan_row / HC.rescan_done (resync to every connected game), gcedit.Rescan. Found: the app
+gets late bags within 5 s, but its open editor reads them only when it opens (On.part does nothing with bagN; in game
+watch_bags does it). Making that automatic is asked of dev, not built.
