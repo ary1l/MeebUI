@@ -132,3 +132,7 @@ watch_bags does it). Making that automatic is asked of dev, not built.
   shows who asks and what is typed. Read only; the game's box is never hidden or covered. Wired in meebui.lua, hover in gui.lua.
 - goomchat.lua: chat stops above both boxes; the typing bar shows the answer above the game's box unless askwin is showing it.
 - Not seen in game: whether GetInputTextRaw holds this box's text (askwin shows it only once it changes after the box opened).
+
+## 12-24 meebsuite channel thread: modules/itemwin.lua (this channel's file)
+- Items: when the game's list has fewer rows than carried, items with resource flag CanUse (0x0200) are tried (dev's Kamihr Drifts
+  shot: 13 rows, 56 carried). Chat line names the list "Items" (was the window id 'inventor') and adds a usable count.
