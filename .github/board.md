@@ -114,3 +114,8 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 - The app's imgui (meebswap-dev companion/src/shim/imgui.lua) has only what is mapped there. gcedit.lua called IsKeyPressed (any
   Ctrl hold, since 8969709) and gceditnewjob.lua SetNextItemWidth: nil in the app, so the editor closed. All calls are mapped now.
 - A new imgui call in gcedit*.lua needs a line in that shim: companion/build/check_shim.py fails the check otherwise.
+
+## 12-24 1.0 prep thread: 1.0.0 release notes drafted in both repos
+- The "next" section of each .github/release-notes.md is rewritten for players (the long lines are in git history before this
+  commit). New entries: still under "next", one short line, no "(untested)". Header stays "next" until dev releases.
+- meebswap-dev gcinclude.lua: WearPetItem / CarriedOf / CarriedJugs changed (BST jugs by level, unlisted jugs). Given back.

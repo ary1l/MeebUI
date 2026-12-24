@@ -1,31 +1,32 @@
 ## MeebUI next
 
-**New**
-- New players: change to a job that has no MeebSwap file and one small line offers "Make one" (MeebSwap's example for that job, loaded at once, MeebSwap's editor then opens on it), "Not for <job>" or "Never ask". Nothing is written without a click; only when MeebSwap's examples are installed. Settings > Job Change has its switch and "Ask on all jobs again". (untested)
-- Settings > Look & game UI > meeb menus, simpler: one "meeb menus on" tick for every meeb menu, one Text size, "Easy to read text", Panel opacity and the meebhide plugin up front; one menu at a time under Choose menus, and the rest under More options. Windows of their own (Network bar, EXP/LP+CP+EP tracker, Conquest, Content timer, Merits) are under Extra windows. Nothing saved changes.
-- meeb menus, easier to use: one click picks a row in the meeb main menu, its lists (Status, Search...), the game's other lists (Linkshell, Quests...) and Check's View Wares (NPC choices keep two clicks, so a stray click can't pick a warp or a sale). The row under the mouse lights the game's cursor too, so Enter picks what you see lit. A right click on a meeb menu goes back, as Escape, and the game's other lists have a small x that does the same. (untested)
-- meeb lists (Linkshell, Quests, Search results...): the mouse wheel over the list pages the game's list, as its Left / Right keys do. (untested)
-- meeb Linkshell Members: the game's Linkshell header above the list is hidden while the list is meeb; meeb's list shows the member count under its title, and the shell's name in its own colour when one linkshell is worn (learned at zone-in or when a shell is put on). (untested)
-- meeb lists: a Moogle's Change Jobs (main / support and the job list) and the Delivery Box's first menu are drawn as meeb lists when their rows can be read; otherwise the game's window stays. `/meebui lists off moghouse` turns them off. (untested)
+The first full release. The big changes are a gentler start for new players, windows that sit on each other properly, and a focus target that shows as much as the target bar. The meeb menus are still being worked on: they are off until you turn them on.
+
+**New players**
+- Change to a job with no MeebSwap file and one small line offers to make one. Nothing is written without a click, and Never ask turns it off.
+- The Welcome window no longer lists old command names to people who never used them.
+- `/mui help` opens the Commands page, and `/mui help focus` searches it. A word `/mui` doesn't know gets one line in chat, not the whole list.
+
+**Target, focus and self bar**
+- Focus target: shows the skillchain and magic burst window and the Absorb-TP row for its own mob. Right-click its panel to drop it.
+- The target bar and detached panels sit on the window you let them go on (a hotbar, meebChat), drop when it hides and come back up with it. One hotbar can carry the target bar and the self bar side by side.
+- Self bar with Fixed size and two rows: buffs that don't fit go on at the start of line 2 at full size, with their timers.
+- Action bars: a mob's auto-attack with a garbled name shows as "Attack".
 
 **Fixed**
-- Numpad 5 doesn't switch to first person: press it twice quickly to switch anyway, so you can always get back out of first person (V or a right stick press can put you there too). (untested)
-- Focus target: right click its panel to drop it, in range or not (it took `/mui focus clear`). (untested)
-- `/mui` with a word it doesn't know says so in one line; it printed the whole list in chat. `/mui help` opens the Commands page (`/mui help focus` searches it, `/mui help chat` prints the list). (untested)
-- Welcome window: the old goomui commands are named only for players who had goomui or GoomSwap. (untested)
-- meeb Commands > Items: an item used on yourself (cases, boxes, food...) is used from its own bag slot, so the row you pick is the item used (an Old Case +1 row could open a plain Old Case). (untested)
-- Settings: the points tracker is now called EXP/LP+CP+EP tracker, so searching EXP, LP, CP or EP finds it (searching points still does).
-- meeb Map and meeb Conquest: their panel follows the meeb menus' opacity (Look & game UI > meeb menus), as the other meeb windows; meeb Map stays on screen when grown with the mouse wheel.
-- Treasure pool window: Lot sends what LootWhore sends (the inventory slot byte left 0), and a lot or pass the server does not answer in 5 s is sent again, 3 tries at most. `/mui pool trace` prints each lot / pass and the server's answer in chat.
-- Target bar and detached panels (self bar, focus, sub-target...): each sits on the window it is let go on top of (a hotbar, meebChat) and drops into its room when that window hides on idle or shrinks, then goes back up. A hotbar can carry the target bar and a detached self bar side by side. Moving the target bar from one window onto another now sits it on the new one. (untested)
-- Hiding the game's treasure pool (`/meebui poolhide`) also hides its lot box at the top right.
-- Self bar with Fixed size and Box rows 2: buffs that don't fit line 1 go on at the start of line 2 at full size with their timers, instead of the whole row getting smaller. Debuffs and recasts keep their place on line 2; if line 2 is still too full, the extra buffs get smaller first. (untested)
-- Focus target: shows the Absorb-TP row under its panel when the focus mob is the one being Absorb-TP'd, as the target bar does. (untested)
-- Action bars (target bar, focus, party list): a mob's auto-attack that comes as an ability with a garbled name (".", "####") shows as "Attack". (untested)
-- Focus target: shows the skillchain / magic burst window for the focus mob, as the target bar does, using the same Skillchain setting. When the focus target is detached the window sits right above it; in the target bar's stack it goes under it. (untested)
-- Content timer in Odyssey: when the game's Izzat bar can't be hidden, one chat line says why (meebhide not loaded, an older meebhide loaded, or the game moved its draw call). (untested)
-- Content timer in Odyssey: Izzat shows as a whole number (18), not a percent; Limbus keeps its percent. (untested)
-- meeb Commands: Right on Chat opens the game's chat modes at once, without the game's command menu popping up over the chat log. (untested)
+- Numpad 5 doesn't switch to first person (off by default): press it twice quickly to switch anyway, so you can always get back out.
+- Treasure pool: a lot or pass the server doesn't answer is sent again, 3 tries at most. Hiding the game's pool also hides its lot box.
+- Content timer in Odyssey: Izzat shows as a whole number, and chat says why when the game's own bar can't be hidden.
+- Settings: the points tracker is now EXP/LP+CP+EP tracker, so searching any of those finds it.
+
+**meeb menus (experimental, off by default)**
+- Settings are simpler: one switch for all of them, one text size, and the rest under More options.
+- One click picks a row in menus and lists. NPC choices keep two clicks, so a stray click can't pick a warp or a sale. Right-click goes back, and the mouse wheel turns a list's pages.
+- A Moogle's Change Jobs and the Delivery Box's first menu are drawn as meeb lists.
+- Linkshell Members shows the member count and the shell's name.
+- Items: the row you pick is the item used (an Old Case +1 row could open a plain Old Case).
+- Commands: Right on Chat opens the chat modes at once.
+- meeb Map and Conquest follow the menus' opacity.
 
 ## MeebUI 0.99.20
 
