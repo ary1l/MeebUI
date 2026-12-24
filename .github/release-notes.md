@@ -1,3 +1,8 @@
+## MeebUI next
+
+**New**
+- Hotbars and crossbar: a bar with two palettes or more says which one is on and how to switch. A hotbar gets a small tag beside it (click `<` or `>`). The crossbar shows the button while you hold L2 or R2, and after a switch how to go back. Right-click a slot > Palette works on both.
+
 ## MeebUI 0.99.21
 
 The last big step before 1.0. The big changes are a gentler start for new players, windows that sit on each other properly, and a focus target that shows as much as the target bar. The meeb menus are still being worked on: they are off until you turn them on.

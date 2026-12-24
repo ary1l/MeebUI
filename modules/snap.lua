@@ -133,6 +133,17 @@ local function rect_of(key, now)
     return b;
 end
 
+-- Is another part's window under this rect? (skip: an id left out.) modules/hbpal.lua looks for room beside a hotbar.
+function S.taken(x, y, w, h, skip)
+    local now = os.clock();
+    for id, r in pairs(rects) do
+        if (id ~= skip and now - r.at <= STALE and x < r.x + r.w and r.x < x + w and y < r.y + r.h and r.y < y + h) then
+            return true;
+        end
+    end
+    return false;
+end
+
 -- what can be snapped to: each group as its box, each other rect alone (seen in the last STALE s)
 local TK, TR = { }, { };
 local function targets(self, g, now)

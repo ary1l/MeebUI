@@ -45,6 +45,15 @@ Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new char
 - Bars hide in cutscenes and while the game's interface is hidden (*Hide in cutscenes*). A keyboard bar can show,
   dim or hide out of combat; its keys work either way.
 
+## Switching palettes
+
+A bar with two palettes or more shows the one that is on (*Palette name and switch* on the Hotbars page; on by default).
+
+- **Hotbar:** a small tag beside the bar, `< Nuke 2/3 >`: click `>` for the next palette, `<` for the one before.
+- **Crossbar:** hold L2 and tap L1 (previous) or hold R2 and tap R1 (next). The button shows while L2 or R2 is held,
+  and after a switch a line over the bar says how to go back.
+- **Both:** right-click a slot > *Palette*, or `/meebui hb pal <bar> next|prev|last|<name>`.
+
 ## Palette follows weapon
 
 A bar's setting. When your main weapon changes type, the bar takes the palette ticked for that type (the *For:* row),

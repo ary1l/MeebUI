@@ -170,6 +170,10 @@ local function page_look()
     check('Slot details on hover##hb_tips', S, 'slot_tips');
     W.hover('Cost, cast / recast, why it is greyed (not on this job, status effect, no MP / tools / charges), its lines, key and layer.');
     cell();
+    check('Palette name and switch##hb_paltag', S, 'pal_tag');
+    W.hover('A bar with two palettes or more. Hotbars: a small tag beside the bar with the palette that is on; click < or > '
+        .. 'on it to switch. Crossbar: while L2 or R2 is held, the button that switches, and after a switch how to go back.');
+    cell();
     check('Sharp item pictures##hb_isharp', S, 'item_sharp');
     W.hover('The game\'s item picture is 32 px: drawn at a whole-number size (32, 64 ...) it stays sharp; off, it fills '
         .. 'the slot (blurred).');
@@ -393,7 +397,7 @@ local function page_bar(idx, b)
     imgui.TextDisabled(('Palettes (%s):'):fmt(H.ctx_key()));
     for i, p in ipairs(js.pals) do
         imgui.SameLine();
-        if (W.choice(p.name, js.pal == i, 'hb_pal' .. i)) then if (js.pal ~= i) then js.last = js.pal; end js.pal = i; save(); end
+        if (W.choice(p.name, js.pal == i, 'hb_pal' .. i)) then H.pal.set(b, i); end
     end
     imgui.SameLine();
     if (imgui.SmallButton('+##hb_paladd')) then
@@ -401,8 +405,10 @@ local function page_bar(idx, b)
         js.last, js.pal = js.pal, #js.pals;
         save();
     end
-    W.hover(('Switch: /meebui hb pal %d next | prev | last | <name>  (bind a key: /bind ^up /meebui hb pal %d prev)')
-        :fmt(b.id, b.id));
+    W.hover(('A new palette, and switch to it. Switch in play: %s, or right-click a slot > Palette, or '
+        .. '/meebui hb pal %d next | prev | last | <name>  (on a key: /bind ^up /meebui hb pal %d prev)')
+        :fmt(b.cross and 'hold L2 and tap L1 (previous) or hold R2 and tap R1 (next), as set under Buttons'
+            or 'click < or > on the name beside the bar', b.id, b.id));
     check(('Palette follows weapon##hb_wpal%d'):fmt(b.id), b, 'wpal');
     W.hover('When your main weapon changes type, this bar takes the palette given that type (the ticks under the '
         .. 'palette name), else the one named after it: Sword, Dagger, Great Katana (or GK), Great Sword (GS), '

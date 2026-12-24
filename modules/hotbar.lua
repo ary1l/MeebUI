@@ -99,6 +99,7 @@ local function defaults()
         sub_badges = true,   -- STR / SLP / element dot on actions that share a picture
         item_sharp = true,   -- item pictures at a whole-number scale (the game's 32 px picture, not blurred)
         slot_tips = true,    -- hover a slot: its details
+        pal_tag = true,      -- a bar with several palettes shows which is on and how to switch (modules/hbpal.lua)
         hide_event = true,   -- bars hidden in events (cutscenes, NPC talk) and with the interface hidden
         idle_hide = 0,       -- s with no use before the bars hide (0: never), as meebChat's Hide when idle (dev 12-20)
         next_id = 2, next_macro = 1,
@@ -1349,6 +1350,7 @@ end
 H.find_bar = find_bar;
 function H.bars() return S.bars; end
 function H.store() return S; end
+function H.used() F.used_at = os.clock(); end   -- (Hide when idle: counts as a use)
 H.save = function () save(); end
 -- every bar and the crossbar back to the spot a new one starts at (new_bar / new_cross), then saved
 H.reset_spots = function ()
@@ -1397,6 +1399,7 @@ local C = {
 };
 C.bad_v4 = { 1.0, 0.43, 0.39, 1.0 };   -- C.bad for imgui text
 H.C = C;
+H.pal = require('modules/hbpal').init(H);   -- which palette is on, and switching it
 
 local function rect(dl, x1, y1, x2, y2, col, r)
     V1[1], V1[2], V2[1], V2[2] = x1, y1, x2, y2;
@@ -1868,6 +1871,7 @@ local function slot_menu()
         if (raw ~= nil and imgui.MenuItem(('Clear (%s)'):fmt(ui.layer_name(where)))) then H.clear(b, n); end
         if (raw ~= nil and imgui.MenuItem('Test (run it)')) then run_binding((slot_binding(b, n))); end
         if (#undo.list > 0 and imgui.MenuItem(('Undo last change (%d)'):fmt(#undo.list))) then undo_last(); end
+        H.pal.menu(b);
         imgui.Separator();
         imgui.TextDisabled('Move: Shift + drag onto another slot');
         imgui.TextDisabled('(a plain drag while /meebui is open)');
@@ -1962,6 +1966,7 @@ local function draw_bar(b, now)
         end
     end
     bar_end(b, open, fp);
+    if (open and locked()) then H.pal.tag(b, bar_rect[b.id], now); end
 end
 
 -- Crossbar: two halves (left L2 side, right R2 side), each a dpad diamond and a face diamond (tCrossBar classic).
@@ -1974,7 +1979,9 @@ local function draw_cross(b, now)
     local mode = pad.mode();
     local idle = b.idle or 'show';
     local binding = pad.bind_mode();
-    if (mode == 0 and idle == 'hide' and locked() and not editing and not binding and not ui.library_open()) then return; end
+    local note = (not binding) and H.pal.notice(b, now) or nil;   -- a palette was just switched: how to go back
+    if (mode == 0 and idle == 'hide' and locked() and not editing and not binding and note == nil
+        and not ui.library_open()) then return; end
     local sc = tonumber(b.scale) or 1.0;
     local sz, gap = theme.px((b.size or 44) * sc), theme.px((b.gap or 4) * sc);
     local o = math.floor(sz * 1.3 + gap + 0.5);         -- diamond centre -> element centre
@@ -2000,6 +2007,8 @@ local function draw_cross(b, now)
             rect(fl, tx - 6, ty - 3, tx + tw + 6, ty + fs + 3, C.band, 4);
             frame(fl, tx - 6, ty - 3, tx + tw + 6, ty + fs + 3, C.pick, 4, 1);
             theme.text_outlined(fl, tx, ty, C.pick, t);
+        elseif (note ~= nil) then
+            H.pal.line(note, x0 + (w - (imgui.CalcTextSize(note) or 0)) / 2, y0 - 7, fs);
         end
         local sets = SETS;
         sets[1], sets[2] = 1, 2;
@@ -2009,13 +2018,13 @@ local function draw_cross(b, now)
             local set = sets[side];
             local hx, hy = x0 + (side - 1) * (hw + hgap), y0 + top;
             local live = (mode == set) or (mode == 0 and idle ~= 'faint');
-            -- set chip above the half: combo name (+ palette on the left one when there are several)
-            local t = pad.SET_NAMES[set];
-            if (side == 1 and #js.pals > 1) then t = t .. '  ' .. js.pals[js.pal].name; end
+            -- set chip above the half: combo name; with several palettes the one on (left) and, while L2 / R2 is
+            -- held, the button that switches
+            local t = pad.SET_NAMES[set] .. H.pal.chip(b, side, mode, binding);
             if (side == 1 and binding) then t = t .. '  - BIND MODE'; end
             local tw = imgui.CalcTextSize(t) or 0;
             local cx = hx + (hw - tw) / 2;
-            if (mode == set) then
+            if (mode == set or (side == 1 and #js.pals > 1 and H.pal.lit(b, now))) then
                 rect(dl, cx - 5, y0, cx + tw + 5, y0 + fs + 2, theme.scale_alpha(binding and C.pick or C.drop, 0.85), 3);
                 V1[1], V1[2] = cx, y0 + 1;
                 DL.AddText(dl, V1, 0xFF101010, t);   -- dark on the chip, no outline
@@ -2118,11 +2127,7 @@ local PAD_CB = {
     macro = function (set, i) if (pad_bar ~= nil) then M.activate(pad_bar.id, (set - 1) * 8 + i); end end,
     pal = function (dir)
         if (pad_bar == nil) then return; end
-        local js = job_store(pad_bar);
-        local was = js.pal;
-        js.pal = (js.pal - 1 + dir) % #js.pals + 1;
-        if (js.pal ~= was) then js.last = was; end   -- (hb pal <bar> last goes back to it)
-        save();
+        H.pal.step(pad_bar, dir);
     end,
     bind = function (set, i) if (pad_bar ~= nil) then ui.open_library(pad_bar, (set - 1) * 8 + i); end end,
     nav = function (cmd) ui.nav(cmd); end,
@@ -2184,7 +2189,10 @@ local function weapon_follow(now)
                     if (to ~= nil) then break; end
                 end
             end
-            if (to ~= nil and js.pal ~= to) then js.last, js.pal, changed = js.pal, to, true; end
+            if (to ~= nil and js.pal ~= to) then
+                js.last, js.pal, changed = js.pal, to, true;
+                H.pal.changed(b, nil, 'weapon');
+            end
         end
     end
     if (changed) then save(); end
@@ -2371,15 +2379,14 @@ function M.command(args)
         for _, b in ipairs(S.bars) do
             if (tostring(b.id) == who or (who ~= nil and b.name:lower() == who:lower())) then
                 local js = job_store(b);
-                local was = js.pal;
-                if (what == 'next') then js.pal = js.pal % #js.pals + 1;
-                elseif (what == 'prev' or what == 'previous') then js.pal = (js.pal - 2) % #js.pals + 1;
-                elseif (what == 'last') then if (js.last ~= nil and js.pals[js.last] ~= nil) then js.pal = js.last; end
+                if (what == 'next') then H.pal.step(b, 1);
+                elseif (what == 'prev' or what == 'previous') then H.pal.step(b, -1);
+                elseif (what == 'last') then if (js.last ~= nil) then H.pal.set(b, js.last); end
                 else
-                    for i, p in ipairs(js.pals) do if (what ~= nil and p.name:lower() == what:lower()) then js.pal = i; end end
+                    local to = nil;
+                    for i, p in ipairs(js.pals) do if (what ~= nil and p.name:lower() == what:lower()) then to = i; end end
+                    if (to ~= nil) then H.pal.set(b, to); end
                 end
-                if (js.pal ~= was) then js.last = was; end
-                save();
                 return ('%s: palette %s'):fmt(b.name, js.pals[js.pal].name);
             end
         end

@@ -136,3 +136,7 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 ## 12-24 meebsuite channel thread: modules/itemwin.lua (this channel's file)
 - Items: when the game's list has fewer rows than carried, items with resource flag CanUse (0x0200) are tried (dev's Kamihr Drifts
   shot: 13 rows, 56 carried). Chat line names the list "Items" (was the window id 'inventor') and adds a usable count.
+
+## 12-24 meebsuite channel thread: palette name and switching on the bars (dev asked)
+- New modules/hbpal.lua, wired in hotbar.lua (H.pal) and hbpage.lua. Change a palette with H.pal.set / H.pal.step so the bar can say it.
+- snap.lua: S.taken(x, y, w, h, skip) added (is another part's window there); nothing else in it changed.
