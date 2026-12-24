@@ -1529,7 +1529,7 @@ end
 -- slot n's name centred in w px round cx, its strip's text line at y: smaller when it is wider than w
 function H.slot_name(dl, b, n, i, cx, y, w, col, tier_in)
     local fs = imgui.GetFontSize();
-    H.name_w, H.name_full = w * fs / H.name_min(fs), w;
+    H.name_w, H.name_full = (w + 2) * fs / H.name_min(fs), w;   -- (the smallest text may take 1 px more a side: 9 letters)
     local s = H.names.slot(b.id, n, i, w, fs, F.frame, tier_in, H.name_fits, H.name_cut, H.name_big);
     local tw = imgui.CalcTextSize(s) or 0;
     local px = (tw > w) and math.max(H.name_min(fs), math.floor(fs * w / tw)) or fs;
