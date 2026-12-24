@@ -17,6 +17,7 @@ The first full release. The big changes are a gentler start for new players, win
 - Numpad 5 doesn't switch to first person (off by default): press it twice quickly to switch anyway, so you can always get back out.
 - Treasure pool: a lot or pass the server doesn't answer is sent again, 3 tries at most. Hiding the game's pool also hides its lot box.
 - Content timer in Odyssey: Izzat shows as a whole number, and chat says why when the game's own bar can't be hidden.
+- meebChat: an NPC's number or password box ("Enter 0 to cancel") stays in view: the chat stops above it. Numpad 5 types a 5 there.
 - Settings: the points tracker is now EXP/LP+CP+EP tracker, so searching any of those finds it.
 
 **meeb menus (experimental, off by default)**
@@ -59,7 +60,7 @@ The first full release. The big changes are a gentler start for new players, win
 - meeb Commands > Items: a self-only item (Silent Oil, Prism Powder...) waits for a second pick, with you shown as its target, as the game's own Items and self-only spells do (it was used at once).
 - meeb Commands: while a self-only spell or item waits for its second pick, the arrows and numpad move you and the camera, as with the game's own arrow.
 - meebChat: Escape puts an expanded chat window back (with no game menu or chat line open), whichever way it was expanded.
-- meebChat: an NPC's number or password box ("Enter 0 to cancel") stays in view: the chat stops above it. Numpad 5 types a 5 there.
+- meebChat: an NPC's number box ("Enter 0 to cancel") shows the game's own line again, so you see the amount you type.
 
 ## MeebUI 0.99.18
 
