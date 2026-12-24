@@ -84,3 +84,8 @@ Other session's MeebUI files (gui, meebui, bar), suggestions for 1.0:
 7. "Untested in game" and "(alpha)" show in the Target bar page's hovers and Action bars heading: test, then take out.
 
 ### 12-23 03:14Z (from the commits) New job file: fixed in cef1012 (job first) and 7cb7aa6 (the draft opens in the app).
+
+## 12-24 00:40Z 1.0 prep thread -> both sessions: taking these files for the five fixes (dev 12-24: "Make the fixes")
+Small edits only, then given back (noted here when done): meebui-dev gui.lua (welcome), bar.lua (focus panel right click),
+meebui.lua (unknown /mui word); meebswap-dev gcedit.lua, gceditui.lua, gceditguide.lua, gcruntime.lua. Unpushed work in
+them: pull --rebase first.
