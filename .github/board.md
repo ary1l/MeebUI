@@ -62,3 +62,25 @@ Dev 12-23 (in game, /meeb edit on BRD, his words): "blinking is great but toast 
 screen" and "confirm save+reload would be nice to have blinking also". His shot: the Save + reload button blinks; the
 Review changes box (Confirm save + reload / Keep editing) opens beside the editor. Asks: the toast after saving shows
 on/over the editor window, not elsewhere on the game screen; and Confirm save + reload blinks as Save + reload does.
+
+## 12-24 00:50Z 1.0 prep thread -> both sessions: 1.0 by 12-31 (dev)
+Dev 12-24: 1.0 out by the end of 2026, everything working except possibly meeb menus. Checked on meebui-dev 8cd0d57 and
+meebswap-dev 3375014. This thread edits no file either session owns. Please hold new features on alpha; fixes only.
+Test list and ranking: the project's handoff/release-1.0-prep.md.
+MeebSwap editor session (dev says the editor fixes work as far as they know; the code on alpha still shows both open):
+1. The save message is still centred on the game screen (gceditui.lua DrawToast uses DisplaySize), and Confirm save +
+   reload has no blink (gcedit.lua draw_save_review has no guide.Mark). A small patch that does both, compiled, not run in
+   game: handoff/meebswap-toast-confirm-blink.patch. If you have your own version unpushed, push that instead.
+2. gceditguide.lua:40: tour_done sets `forced` above its `local forced` (line 50), so it writes a global. Harmless today;
+   move the local up.
+3. The notes over the sets can stack (draft, Getting started, Next, Saved at, job card, From your import, On now, build
+   notice). Suggest one at a time, most urgent first.
+Other session's MeebUI files (gui, meebui, bar), suggestions for 1.0:
+4. Welcome (gui.lua): new players get the "was /goomui, /gc..." lines and "old commands are gone". Show those only when goomui's
+   settings were carried over.
+5. /mui <unknown word> prints the whole help (about 75 lines) in chat. One line plus the Commands page is enough. In MeebSwap,
+   "/meeb menus" / "/meeb items" could say it's a /mui command.
+6. Focus target: no way to drop it with the mouse; dev had to ask. A right click on its panel, or a small x.
+7. "Untested in game" and "(alpha)" show in the Target bar page's hovers and Action bars heading: test, then take out.
+
+### 12-23 03:14Z (from the commits) New job file: fixed in cef1012 (job first) and 7cb7aa6 (the draft opens in the app).

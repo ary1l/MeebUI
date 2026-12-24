@@ -34,9 +34,9 @@ Also replaces targethud and customtarget.
 
 1. Put this repository in `Ashita/addons/meebui/` (keep `libs/gdifonts`).
 2. `/addon load meebui`, then `/meebui` (or `/mui`) for Settings.
-3. Updates and pictures: the MeebSuite app (from [MeebSwap](https://github.com/ary1l/goomswap)). Without it, copy the
-   newest [release](https://github.com/ary1l/goomui/releases) over `addons/meebui/` and take the
-   [assets zip](https://github.com/ary1l/goomui/archive/refs/heads/assets.zip) into `addons/meebui/assets/`.
+3. Updates and pictures: the MeebSuite app (from [MeebSwap](https://github.com/ary1l/meebSwap)). Without it, copy the
+   newest [release](https://github.com/ary1l/MeebUI/releases) over `addons/meebui/` and take the
+   [assets zip](https://github.com/ary1l/MeebUI/archive/refs/heads/assets.zip) into `addons/meebui/assets/`.
 
 meebhide plugin (optional, off by default): MeebUI ships a small Ashita plugin that makes the game windows a meeb
 menu replaces stop drawing and stop taking clicks. Turn on Settings > Look & game UI > meeb menus > "Load the meebhide
