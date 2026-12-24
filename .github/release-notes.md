@@ -26,6 +26,7 @@ The first full release. The big changes are a gentler start for new players, win
 - A Moogle's Change Jobs and the Delivery Box's first menu are drawn as meeb lists.
 - Linkshell Members shows the member count and the shell's name.
 - Items: the row you pick is the item used (an Old Case +1 row could open a plain Old Case).
+- An NPC that asks for a number or a word gets a meeb box showing what you type. The game's own box stays.
 - Commands: Right on Chat opens the chat modes at once.
 - meeb Map and Conquest follow the menus' opacity.
 

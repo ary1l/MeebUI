@@ -671,8 +671,8 @@ local inline_hidden = false;
 -- An NPC asking for typed text or a number (atom0s XiEvents OpCode 0x0071: the password box and the number box, both
 -- YkWndPasswd; 'passinpu', Password Entry, in the menu DAT). It isn't the chat line, so meebChat must never leave it
 -- unseen (dev 12-21 and 12-24, Apollyon Furnace: "Able to change up to 5. Enter 0 to cancel." and nothing to type in).
--- In an event (own status 4) the game's input line is never hidden; chat windows stop above the box, and with
--- no box found what is typed shows on the typing bar.
+-- In an event (own status 4) the game's input line is never hidden; chat windows stop above the box, and what
+-- is typed shows on the typing bar too, unless meeb's own box (modules/askwin.lua) is showing it.
 M.ASK = { id = 'passinpu', want = { ['passinpu'] = true }, box = {} };
 function M.ASK.event()
     local ok, st = pcall(function ()
@@ -688,7 +688,10 @@ function M.ASK.rect()
     local ok, n = pcall(U.game_windows, M.ASK.want, M.ASK.box, nil, true);
     if (not ok or type(n) ~= 'number' or n < 1) then return nil; end
     local d, b = imgui.GetIO().DisplaySize, M.ASK.box;
-    return b[2] * d.x, b[3] * d.y, b[4] * d.x, b[5] * d.y;
+    local top = b[3] * d.y;
+    local aw = package.loaded['modules/askwin'];   -- meeb's box above the game's: the chat stops above both
+    if (aw ~= nil and aw.top ~= nil and os.clock() - aw.at < 0.25) then top = math.min(top, aw.top); end
+    return b[2] * d.x, top, b[4] * d.x, b[5] * d.y;
 end
 local function inline_window(hide)
     if (hide == inline_hidden and not hide) then return; end
@@ -1548,7 +1551,13 @@ local function render_win(wn)
         end
         if (typing and wn == input_wn()) then
             local bh = fs + theme.px(6) * 2;
-            bar_box[1], bar_box[2], bar_box[3], bar_box[4] = wx + pad, wy + wh - pad - bar_h - bh, ww - pad * 2, bh;
+            local by = wy + wh - pad - bar_h - bh;
+            -- an NPC's box over this window: the bar goes above it, and the lines above the bar
+            if (cut ~= nil and M.ASK.on) then
+                by = math.min(by, cut - theme.px(4) - bh);
+                cut = math.max(wy, by);
+            end
+            bar_box[1], bar_box[2], bar_box[3], bar_box[4] = wx + pad, by, ww - pad * 2, bh;
             bar_box.at = os.clock();
             bar_h = bar_h + bh + theme.px(4);
         end
@@ -1900,7 +1909,9 @@ function M.render()
     M.ASK.r = nil;
     if (M.ASK.on) then
         local al, at, ar, ab = M.ASK.rect();
-        if (al ~= nil) then M.ASK.r = { al, at, ar, ab }; typing = false; end   -- (the game's own box shows it)
+        if (al ~= nil) then M.ASK.r = { al, at, ar, ab }; end
+        local aw = package.loaded['modules/askwin'];
+        if (aw ~= nil and aw.reads and os.clock() - aw.at < 0.25) then typing = false; end
     end
     if (rect_wn == nil or not imgui.IsMouseDown(0)) then pick_anchor(); end   -- kept while a window is dragged
     read_fep(ok and inp ~= nil and inp ~= 0);

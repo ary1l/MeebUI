@@ -126,3 +126,9 @@ watch_bags does it). Making that automatic is asked of dev, not built.
   what is typed ("Answer"). Which window the game uses is from XiEvents 0x0071 and the DAT list, not seen in game yet.
 - /mchat probe runs 60 s and also prints IsInputOpen, the window with the keys and the event state when they change.
 - num5.lua: the numpad 5 block is off during an event.
+
+## 12-24 1.0 prep thread: meeb number / text box (dev asked), files given back
+- New modules/askwin.lua, under meeb Choices' switch, size and place: over 'passinpu' (what an event opens for a number or a word) it
+  shows who asks and what is typed. Read only; the game's box is never hidden or covered. Wired in meebui.lua, hover in gui.lua.
+- goomchat.lua: chat stops above both boxes; the typing bar shows the answer above the game's box unless askwin is showing it.
+- Not seen in game: whether GetInputTextRaw holds this box's text (askwin shows it only once it changes after the box opened).
