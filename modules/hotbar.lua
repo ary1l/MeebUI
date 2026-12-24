@@ -1351,6 +1351,11 @@ H.find_bar = find_bar;
 function H.bars() return S.bars; end
 function H.store() return S; end
 function H.used() F.used_at = os.clock(); end   -- (Hide when idle: counts as a use)
+-- Ctrl or Alt (the keyboard bars' pages) or a crossbar trigger held: brings idle bars back and shows the palette tag
+function H.keys_held()
+    local io = imgui.GetIO();
+    return io.KeyCtrl or io.KeyAlt or (pad.mode() ~= 0);
+end
 H.save = function () save(); end
 -- every bar and the crossbar back to the spot a new one starts at (new_bar / new_cross), then saved
 H.reset_spots = function ()
@@ -2289,11 +2294,7 @@ function M.render(settings_open)
     -- held (the keyboard bars' pages), engaged, a drag, Move windows, the Hotbars page open
     local idle_s = tonumber(S.idle_hide) or 0;
     if (idle_s > 0) then
-        local busy = editing or snap.all or drag ~= nil or (pad.mode and pad.mode() ~= 0);
-        if (not busy) then
-            local io = imgui.GetIO();
-            busy = io.KeyCtrl or io.KeyAlt;
-        end
+        local busy = editing or snap.all or drag ~= nil or H.keys_held();
         if (not busy) then
             local mx, my = imgui.GetMousePos();
             for _, r in pairs(bar_rect) do

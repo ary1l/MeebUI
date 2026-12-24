@@ -2,7 +2,9 @@
 * MeebUI hotbars: which palette is on and how to switch it, shown at the bar itself (dev 12-24: a crossbar palette
 * switched by accident, and nothing said how to go back). Only for a bar with two palettes or more.
 *
-*   hotbar ....... a small tag '< Nuke 2/3 >' beside the bar: click > or < . It takes the first free spot of above,
+*   hotbar ....... a small tag '< Nuke 2/3 >' beside the bar: click > or < . Only up while Ctrl, Alt or a crossbar
+*                  trigger is held (H.keys_held, what brings idle bars back), a moment after, while the mouse is on
+*                  it and just after a switch (dev 12-24: not always up). It takes the first free spot of above,
 *                  below, right, left (snap.taken: no other MeebUI window there), so the bar never moves for it. None
 *                  free: over a meebChat window beside the bar, in front of it.
 *   crossbar ..... the name on the left chip; while L2 or R2 is held its chip says the button that switches, and after
@@ -25,6 +27,7 @@ local C = nil;   -- its colours
 function P.init(h) H, C = h, h.C; return P; end
 
 local FLASH, NOTICE = 2.5, 5;   -- s: the name lit after a switch, the line over a crossbar
+local LINGER = 1.5;             -- s: the hotbar tag stays this long after the key is let go
 local st = {};                  -- bar id -> { at, dir, how } the last switch; { spot, t, x, y, w, h, seen } the tag's place
 local V1, V2, V0, VM, VT = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 }, { 8, 6 };
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav,
@@ -159,6 +162,12 @@ function P.tag(b, r, now)
     local js = H.job_store(b);
     if (#js.pals < 2 or not on()) then return; end
     local s = state(b);
+    local mx, my = imgui.GetMousePos();
+    local under = s.spot ~= nil and s.seen ~= nil and now - s.seen < 0.3   -- the mouse is on the tag
+        and mx >= s.x - 6 and mx < s.x + s.w + 6 and my >= s.y - 6 and my < s.y + s.h + 6;
+    if (under or H.keys_held()) then s.up = now; end
+    local switched = s.at ~= nil and now - s.at < FLASH and s.how ~= 'weapon';
+    if (not switched and (s.up == nil or now - s.up > LINGER)) then return; end
     local fp = theme.font_push(0.85 * (tonumber(b.scale) or 1.0));
     local fs = imgui.GetFontSize();
     local t = P.label(b);
@@ -168,9 +177,6 @@ function P.tag(b, r, now)
     -- its place, looked at 4 times a second; never moved away from under the mouse
     if (s.t == nil or now - s.t > 0.25 or s.t_w ~= w) then
         s.t, s.t_w = now, w;
-        local mx, my = imgui.GetMousePos();
-        local under = s.spot ~= nil and s.seen ~= nil and now - s.seen < 0.3
-            and mx >= s.x - 6 and mx < s.x + s.w + 6 and my >= s.y - 6 and my < s.y + s.h + 6;
         if (not under) then s.spot = pick(b, s.spot, r, w, h, now); end
     end
     if (s.spot == nil) then   -- no room beside the bar: a line over it just after a switch, and the slot menu
@@ -192,7 +198,6 @@ function P.tag(b, r, now)
         V1[1], V1[2] = w, h;
         local hit = imgui.InvisibleButton('##tag', V1);
         local hot = imgui.IsItemHovered();
-        local mx = imgui.GetMousePos();
         local back = mx < x + w / 2;
         if (hit) then P.step(b, back and -1 or 1); end
         if (hot) then H.used(); end
