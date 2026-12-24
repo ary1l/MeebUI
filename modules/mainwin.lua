@@ -365,8 +365,6 @@ end
 -- from the player each frame. Job ids 1-22 are the job grid's rows in order (as job_lv).
 local JOB3 = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
     'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' };
-local NOW_GOLD = { 0.98, 0.82, 0.32, 1 };
-local NOW_DIM = { 0.62, 0.58, 0.45, 1 };
 local function jobs_now()
     local ok, m, ml, s, sl = pcall(function ()
         local pl = AshitaCore:GetMemoryManager():GetPlayer();
@@ -423,23 +421,25 @@ local function solo_draw(id, sub, x, y)
             ML.lit(on, dim, w);
             local lv = sub.lv and job_lv(i) or nil;
             if (lv ~= nil and lv > 0) then name = ('%-13s L%d'):format(name, lv); end
-            local tag = nil;   -- nil, or the colour of this row's 'now' text
+            -- Change Jobs: the jobs on now beside its rows (information, no mark); the job grid: the shared 'set now'
+            -- mark (ML.cur) on the main and support jobs, tagged, full for the side being changed, half for the other
+            local cur, cdim = false, false;
             if (sub.now and not sub.lv) then
                 local j, l = (i == 1) and mj or sj, (i == 1) and ml or sl;
-                if (JOB3[j] ~= nil) then name, tag = ('%-12s %s%d'):format(name, JOB3[j], l), NOW_GOLD; end
+                if (JOB3[j] ~= nil) then name = ('%-12s %s%d'):format(name, JOB3[j], l); end
             elseif (sub.now and (i == mj or i == sj)) then
                 local is_side = (i == mj and side == 1) or (i == sj and side == 2);
                 name = ('%-17s %s'):format(name, (i == mj) and 'main' or 'sub');
-                tag = (is_side or side == nil) and NOW_GOLD or NOW_DIM;
+                cur, cdim = true, not (is_side or side == nil);
             end
-            if (tag ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, tag); end
+            ML.cur(cur, w, cdim);
             if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end
             if (ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 })
                     and here and not snap.all) then
                 pcall(U.game_pick, id, i, false, on and 'ok' or 'move');   -- as Choices: move, or pick the lit row
             end
             if (lv ~= nil and lv == 0) then imgui.PopStyleColor(1); end
-            if (tag ~= nil) then imgui.PopStyleColor(1); end
+            ML.cur_end(cur);
             ML.sel_pop();
             if (sub.cols and r % sub.cols ~= 0) then imgui.SameLine(); end
         end

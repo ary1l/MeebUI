@@ -160,3 +160,9 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 ## 12-24 meebsuite channel thread -> menus thread: took choicewin.lua + yesnowin.lua for one change (dev said yes), given back
 - Move windows samples with no saved place: draw() asks snap.sample_spot (new in snap.lua) for the free spot nearest the old
   default, clear of the settings window (cover 'gui') and, for Yes/No, of the Choices sample. Real questions and saved places unchanged.
+
+## 12-24 meebsuite channel thread -> menus thread: menulook.lua + mainwin.lua (dev asked), given back
+- menulook.lua: menu_op fallback 80 (bar.lua default 80; saved setups keep theirs: a saved 60 can't be told from a chosen one).
+  M.lit frame 1.5 px, full strength. New M.cur(on, w, dim) / M.cur_end(on): the option set now (gold text + gold dot at the row's
+  right end). Use it in any meeb menu that picks an option, only where the setting is read, not guessed.
+- mainwin.lua Change Jobs grid uses M.cur (replaces its own gold). meritwin Job Points marks the job on now.

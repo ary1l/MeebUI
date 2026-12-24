@@ -2,7 +2,8 @@
 * MeebUI: the meeb menus' shared look (alpha, Game UI page > meeb menus > Look; dev 12-16: "icons on row and see thru
 * panel plus maybe meeble/daifuku").
 *
-*   panel .... every meeb menu's plate: the same dark plate as before, its opacity from menu_op (% , default 60; the
+*   panel .... every meeb menu's plate: the same dark plate as before, its opacity from menu_op (% , default 80, was 60
+*              until 12-24: dev, a bright name behind a row competed with its text; the
 *              menus were 78%, meeb equipment 67%, which the dev liked as see-through). theme.plate still applies the
 *              Look page's Panels options (own colour, border, rounding) through the 'cmd' / 'equip' keys.
 *   title .... the theme's mascot (Meeble, Daifuku: modules/gui.lua mascot_tex, the self bar's picture) a little taller
@@ -28,7 +29,7 @@ function M.icons_on() return on('menu_icons'); end
 local bg_cache = {};
 function M.bg(r, g, b)
     r, g, b = r or 14, g or 12, b or 6;
-    local op = tonumber(cfg and cfg.menu_op) or 60;
+    local op = tonumber(cfg and cfg.menu_op) or 80;
     op = (op < 10) and 10 or ((op > 100) and 100 or op);
     local k = ('%d:%d:%d:%d'):format(r, g, b, op);
     local c = bg_cache[k];
@@ -112,12 +113,37 @@ function M.lit(on, dim, w)
     -- bar at its left (was 2)
     LIT_C[1], LIT_C[2], LIT_C[3], LIT_C[4] = a[1], a[2], a[3], 0.42 * m;
     theme.DL.AddRectFilled(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), h * 0.3);
-    LIT_C[4] = 0.75 * m;
-    theme.DL.AddRect(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), h * 0.3, 0, 1);
+    -- (dev 12-24: clearer still) the frame 1.5 px, full strength
+    LIT_C[4] = 1.0 * m;
+    theme.DL.AddRect(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), h * 0.3, 0, 1.5);
     LIT_A[1], LIT_B[1] = x - 4, x;
     LIT_C[4] = 1.0 * m;
     theme.DL.AddRectFilled(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), 1);
 end
+
+-- The option that is set now, in a menu that picks one (dev 12-24: "more clear selected indicator on meeb menus w
+-- options pickers"): gold text and a gold dot at the row's right end, so it reads apart from the lit row (fill, frame
+-- and bar at its left) by place and shape, not colour alone, also when both are the same row. Only where the addon
+-- reads the setting itself (Change Jobs: main / support job; Job Points: the job on now). M.cur(on, w, dim) just
+-- before the row's Selectable, after M.lit (w: the row's width; dim: shown, not the one being changed: half strength);
+-- M.cur_end(on) right after the Selectable.
+M.NOW_GOLD = { 0.98, 0.82, 0.32, 1 };
+M.NOW_DIM = { 0.70, 0.64, 0.45, 1 };
+local CUR_C, CUR_K = { 0, 0 }, { 0, 0, 0, 0 };
+function M.cur(on, w, dim)
+    if (not on) then return; end
+    local x, y = imgui.GetCursorScreenPos();
+    local h = imgui.GetTextLineHeight();
+    local r = math.max(2, math.floor(h * 0.24 + 0.5));
+    local dl = imgui.GetWindowDrawList();
+    local g = dim and M.NOW_DIM or M.NOW_GOLD;
+    CUR_C[1], CUR_C[2] = x + w - r - 2, y + h / 2;
+    theme.DL.AddCircleFilled(dl, CUR_C, r + 1, theme.u32(0, 0, 0, 200), 12);
+    CUR_K[1], CUR_K[2], CUR_K[3], CUR_K[4] = g[1], g[2], g[3], dim and 0.6 or 1;
+    theme.DL.AddCircleFilled(dl, CUR_C, r, imgui.GetColorU32(CUR_K), 12);
+    imgui.PushStyleColor(ImGuiCol_Text, g);
+end
+function M.cur_end(on) if (on) then imgui.PopStyleColor(1); end end
 
 -- the title line: mascot, then text (col: its own colour, else the theme's)
 function M.title(text, col)

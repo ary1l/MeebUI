@@ -787,7 +787,7 @@ local function gsModes(name)
 end
 
 -- The hover tips in the meeb menus' look (dev 12-17: "more transparency ... like other meebmenus, and perhaps frames"):
--- their plate colour at the Look page's menu opacity (menu_op, default 60 %) and their border (menu_border).
+-- their plate colour at the Look page's menu opacity (menu_op, default 80 %) and their border (menu_border).
 D.tip = { bg = { 0, 0, 0, 0 }, bd = { 0, 0, 0, 0 } }; -- (in D: the file is at Lua's 200-local limit)
 function D.tip.f4(c, t)
     t[1], t[2], t[3], t[4] = bit.band(c, 0xFF) / 255, bit.band(bit.rshift(c, 8), 0xFF) / 255,

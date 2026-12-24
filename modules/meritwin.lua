@@ -401,7 +401,9 @@ local function jp_body(pl, mj)
         local spent = call(pl, 'GetJobPointsSpent', j) or 0;
         local label = ('%s  %d'):format(job_abbr(j), spent);
         ML.lit(j == job, false, lw);
+        ML.cur(j == mj, lw);   -- the job on now (dev 12-24: the set option marked apart from the lit row)
         if (ML.selectable(label .. '##mjp_' .. j, j == job, 0, { lw, 0 })) then pick = j; end
+        ML.cur_end(j == mj);
     end
     ML.sel_pop();
     imgui.EndGroup();
