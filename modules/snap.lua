@@ -133,11 +133,13 @@ local function rect_of(key, now)
     return b;
 end
 
--- Is another part's window under this rect? (skip: an id left out.) modules/hbpal.lua looks for room beside a hotbar.
-function S.taken(x, y, w, h, skip)
+-- Is another part's window under this rect? (skip: an id left out; not_chat: meebChat's windows left out.) modules/hbpal.lua
+-- looks for room beside a hotbar.
+function S.taken(x, y, w, h, skip, not_chat)
     local now = os.clock();
     for id, r in pairs(rects) do
-        if (id ~= skip and now - r.at <= STALE and x < r.x + r.w and r.x < x + w and y < r.y + r.h and r.y < y + h) then
+        if (id ~= skip and now - r.at <= STALE and x < r.x + r.w and r.x < x + w and y < r.y + r.h and r.y < y + h
+            and not (not_chat and type(id) == 'string' and id:sub(1, 8) == 'goomchat')) then
             return true;
         end
     end

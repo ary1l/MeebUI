@@ -50,6 +50,7 @@ Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new char
 A bar with two palettes or more shows the one that is on (*Palette name and switch* on the Hotbars page; on by default).
 
 - **Hotbar:** a small tag beside the bar, `< Nuke 2/3 >`: click `>` for the next palette, `<` for the one before.
+  With no free room round the bar it sits over the edge of the meebChat window next to it.
 - **Crossbar:** hold L2 and tap L1 (previous) or hold R2 and tap R1 (next). The button shows while L2 or R2 is held,
   and after a switch a line over the bar says how to go back.
 - **Both:** right-click a slot > *Palette*, or `/meebui hb pal <bar> next|prev|last|<name>`.

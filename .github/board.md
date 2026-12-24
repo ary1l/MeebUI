@@ -140,3 +140,6 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 ## 12-24 meebsuite channel thread: palette name and switching on the bars (dev asked)
 - New modules/hbpal.lua, wired in hotbar.lua (H.pal) and hbpage.lua. Change a palette with H.pal.set / H.pal.step so the bar can say it.
 - snap.lua: S.taken(x, y, w, h, skip) added (is another part's window there); nothing else in it changed.
+
+## 12-24 meebsuite channel thread: palette tag under meebChat (dev's shots), modules/hbpal.lua + snap.lua S.taken(.., not_chat)
+- A meebChat window that is idle grows back under the mouse: anything placed in its room must go by goomchat.rects() (full boxes).

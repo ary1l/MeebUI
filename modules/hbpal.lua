@@ -3,7 +3,8 @@
 * switched by accident, and nothing said how to go back). Only for a bar with two palettes or more.
 *
 *   hotbar ....... a small tag '< Nuke 2/3 >' beside the bar: click > or < . It takes the first free spot of above,
-*                  below, right, left (snap.taken: no other MeebUI window there), so the bar never moves for it.
+*                  below, right, left (snap.taken: no other MeebUI window there), so the bar never moves for it. None
+*                  free: over a meebChat window beside the bar, in front of it.
 *   crossbar ..... the name on the left chip; while L2 or R2 is held its chip says the button that switches, and after
 *                  a switch a line over the bar says how to go back (the bar's own buttons: pad.control).
 *   both ......... right-click a slot > Palette (modules/hotbar.lua slot_menu)
@@ -119,16 +120,39 @@ local function spot(k, r, w, h)
     elseif (k == 3) then return r[3], r[2] + 4; end
     return r[1] - w, r[2] + 4;
 end
-local function free(b, k, r, w, h, now)
+-- Over a meebChat window, by its full box: idle, the chat shrinks or hides and leaves room, then grows back as soon as
+-- the mouse is in that box, so a tag put in the room was gone before it could be clicked (dev 12-24).
+local function on_chat(x, y, w, h)
+    local ok, rs = pcall(function () return require('modules/goomchat').rects(); end);
+    if (not ok or type(rs) ~= 'table') then return false; end
+    for _, c in ipairs(rs) do
+        if (x < c[1] + c[3] and c[1] < x + w and y < c[2] + c[4] and c[2] < y + h) then return true; end
+    end
+    return false;
+end
+-- 0: nothing there; 1: only a meebChat window (it always stays behind the tag: NoBringToFrontOnFocus); nil: no room
+local function room(b, k, r, w, h, now)
     local x, y = spot(k, r, w, h);
     local d = imgui.GetIO().DisplaySize;
-    if (x < 0 or y < 0 or x + w > d.x or y + h > d.y) then return false; end
-    if (snap.taken(x, y, w, h, 'hb_' .. b.id)) then return false; end
+    if (x < 0 or y < 0 or x + w > d.x or y + h > d.y) then return nil; end
+    if (snap.taken(x, y, w, h, 'hb_' .. b.id, true)) then return nil; end
     for id, o in pairs(st) do   -- another bar's tag
         if (id ~= b.id and o.seen ~= nil and now - o.seen < 0.3 and x < o.x + o.w and o.x < x + w
-            and y < o.y + o.h and o.y < y + h) then return false; end
+            and y < o.y + o.h and o.y < y + h) then return nil; end
     end
-    return true;
+    return on_chat(x, y, w, h) and 1 or 0;
+end
+-- the spot to use: the one it has while nothing else is there, else the first free one, else one over the chat
+local function pick(b, cur, r, w, h, now)
+    local have = cur and room(b, cur, r, w, h, now);
+    if (have == 0) then return cur; end
+    local over = have and cur or nil;
+    for k = 1, 4 do
+        local c = room(b, k, r, w, h, now);
+        if (c == 0) then return k; end
+        if (c == 1 and over == nil) then over = k; end
+    end
+    return over;
 end
 
 function P.tag(b, r, now)
@@ -141,13 +165,13 @@ function P.tag(b, r, now)
     local aw = fs;   -- each arrow's room
     local tw = imgui.CalcTextSize(t) or 0;
     local w, h = math.floor(tw + aw * 2 + 0.5), fs + 4;
-    -- its place: kept while it stays free (looked at 4 times a second), else the first free one
+    -- its place, looked at 4 times a second; never moved away from under the mouse
     if (s.t == nil or now - s.t > 0.25 or s.t_w ~= w) then
         s.t, s.t_w = now, w;
-        if (s.spot == nil or not free(b, s.spot, r, w, h, now)) then
-            s.spot = nil;
-            for k = 1, 4 do if (free(b, k, r, w, h, now)) then s.spot = k; break; end end
-        end
+        local mx, my = imgui.GetMousePos();
+        local under = s.spot ~= nil and s.seen ~= nil and now - s.seen < 0.3
+            and mx >= s.x - 6 and mx < s.x + s.w + 6 and my >= s.y - 6 and my < s.y + s.h + 6;
+        if (not under) then s.spot = pick(b, s.spot, r, w, h, now); end
     end
     if (s.spot == nil) then   -- no room beside the bar: a line over it just after a switch, and the slot menu
         s.seen = nil;
