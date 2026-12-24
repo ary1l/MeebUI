@@ -95,51 +95,119 @@ function Z.subs(S, job, id)
     table.sort(out, function(a, b) return a[1] < b[1] end)
     return out
 end
--- The layers of a bar, the one on top first: { { layer, title, count, what switches it, by itself?, the
--- same in short }, ... }. pal: the
--- palette's number; b: the bar (b.wpal: Palette follows weapon); pet: the pet that is out (nil: left out).
-function Z.layers(S, b, job, sub, pal, pet)
-    local js = Z.store(S, job, b.id) or {}
-    local p = Z.pals(S, job, b.id)[pal]
-    local out = {}
-    local pv = pet and type(js.pets) == 'table' and js.pets[pet]
-    if type(pv) == 'table' and Z.count(pv.slots) > 0 then
-        out[#out + 1] = { 'pet', 'Pet ' .. pet, Z.count(pv.slots), 'Comes on by itself while that pet is out.', true, 'by itself with the pet' }
+-- what each place an action can be is called on screen: said as where it shows (dev 12-24: 'Sub job slots' meant
+-- nothing to them). job 'BRD', sub 'BRD/DNC' or nil
+function Z.where(layer, job, sub, pal)
+    if layer == 'job' then return job .. ', any subjob' end
+    if layer == 'sub' then return (sub or job .. '/?') .. ' only' end
+    if layer == 'pal' then return pal and ('palette "' .. tostring(pal) .. '"') or 'this palette' end
+    return 'every job'
+end
+local ORDER = { 'pal', 'sub', 'job', 'all' }   -- the first with something on the slot shows (hotbar.lua slot_raw; pets apart)
+-- the slots table of a layer (nil: none yet; make: made)
+function Z.slots(S, id, job, layer, pal, sub, make)
+    if layer == 'sub' and sub == nil then return nil end
+    local key = (layer == 'all') and 'ALL' or (layer == 'sub') and sub or job
+    id = tostring(id)
+    if make then
+        S.binds[key] = S.binds[key] or {}
+        S.binds[key][id] = S.binds[key][id] or { slots = {} }
     end
-    out[#out + 1] = { 'pal', 'Palette "' .. tostring(p and p.name or 'Base') .. '"', Z.count(p and p.slots),
-        b.wpal and 'Switches by itself with your main weapon, or when you switch it. Not with your subjob.'
-            or 'Only you switch it. A subjob change doesn\'t.', b.wpal == true,
-        b.wpal and 'by itself with your main weapon, not with the subjob' or 'only you switch it' }
+    local t = Z.store(S, key, id)
+    if t ~= nil and layer == 'pal' then t = type(t.pals) == 'table' and t.pals[pal] or nil end
+    if t == nil then return nil end
+    if make and type(t.slots) ~= 'table' then t.slots = {} end
+    return type(t.slots) == 'table' and t.slots or nil
+end
+local function name_of(S, v)
+    if type(v) == 'table' and v.macro ~= nil then v = (S.macros or {})[tostring(v.macro)] end
+    v = type(v) == 'table' and v or {}
+    return tostring((v.label ~= nil and v.label ~= '') and v.label or v.name or '?')
+end
+-- what slot n shows with that subjob: its name and layer
+function Z.shows(S, id, job, sub, pal, n)
+    for _, l in ipairs(ORDER) do
+        local t = Z.slots(S, id, job, l, pal, sub)
+        if t ~= nil and t[tostring(n)] ~= nil then return name_of(S, t[tostring(n)]), l end
+    end
+    return nil, nil
+end
+local function some(t)   -- at most 8 names
+    if #t <= 8 then return table.concat(t, ', ') end
+    return table.concat(t, ', ', 1, 8) .. ', +' .. (#t - 8) .. ' more'
+end
+-- What a subjob change does to bar b, told with its own actions: { { kind, text }, ... }, kind 'head', 'go' (leaves
+-- with the subjob), 'stay', 'get' (another subjob's own), 'note'.
+function Z.story(S, b, job, sub, pal)
+    local out, go, stay, hid = {}, {}, {}, {}
+    local function add(k, t) out[#out + 1] = { k, t } end
+    local own = sub and Z.slots(S, b.id, job, 'sub', pal, sub) or {}
+    for n = 1, (tonumber(b.rows) or 1) * (tonumber(b.cols) or 10) do
+        local nm, l = Z.shows(S, b.id, job, sub, pal, n)
+        if l == 'sub' then
+            local after = Z.shows(S, b.id, job, nil, pal, n)
+            go[#go + 1] = after and (nm .. ' (' .. after .. ' takes its place)') or nm
+        elseif nm ~= nil then
+            stay[#stay + 1] = nm
+            if own[tostring(n)] ~= nil then hid[#hid + 1] = name_of(S, own[tostring(n)]) end
+        end
+    end
     if sub ~= nil then
-        local ss = Z.store(S, sub, b.id)
-        out[#out + 1] = { 'sub', 'Sub job ' .. sub, Z.count(ss and ss.slots), 'Switches by itself when you change subjob.', true, 'by itself with the subjob' }
+        add('head', ('On %s, if you change subjob:'):format(sub))
+        if #go > 0 then add('go', ('Goes away: %s.'):format(some(go)))
+        else add('stay', 'Nothing on this bar goes away.') end
+    else
+        add('head', ('On %s with no subjob, if you put one on:'):format(job))
     end
-    out[#out + 1] = { 'job', 'Main job ' .. job, Z.count(js.slots), 'Stays on, whatever your subjob is.', false, 'on every subjob' }
-    local all = Z.store(S, 'ALL', b.id)
-    out[#out + 1] = { 'all', 'All jobs', Z.count(all and all.slots), 'Stays on, whatever your job is.', false, 'on every job' }
+    if #stay > 0 then add('stay', ('Stays: %s.'):format(some(stay))) end
+    for _, x in ipairs(Z.subs(S, job, b.id)) do
+        if x[1] ~= sub then
+            local get = {}
+            for n = 1, (tonumber(b.rows) or 1) * (tonumber(b.cols) or 10) do
+                local nm, l = Z.shows(S, b.id, job, x[1], pal, n)
+                if l == 'sub' then get[#get + 1] = nm end
+            end
+            if #get > 0 then add('get', ('On %s you get: %s.'):format(x[1], some(get))) end
+        end
+    end
+    local p = Z.pals(S, job, b.id)[pal]
+    local pn = tostring(p and p.name or 'Base')
+    local jn = Z.job_in(pn, job)
+    add('stay', ('The palette stays on "%s"%s. Only you%s switch it.'):format(pn,
+        jn and (', even without ' .. jn .. ': that is only its name') or '', b.wpal and ' or your main weapon' or ''))
+    if #hid > 0 then
+        add('note', ('Hidden now: %s. Palette "%s" has something else on the same slot.'):format(some(hid), pn))
+    end
     return out
 end
-Z.TIP = 'For an action you want on one subjob only, save it to Sub job. In Main job it shows on every subjob.'
--- sentences under that list, only those that matter on this bar
-function Z.notes(S, b, job, sub, pal)
-    local out = {}
-    local p = Z.pals(S, job, b.id)[pal]
-    local nm = p and Z.job_in(p.name, job)
-    if nm ~= nil then
-        out[#out + 1] = ('"%s" is only a name: %s in it doesn\'t make the palette follow the %s subjob.'):format(p.name, nm, nm)
+-- the way to do it, said once; sub: the subjob now (nil: an example)
+function Z.how(job, sub)
+    return ('To have an action on one subjob only: right-click it > Show only on > %s.'):format(sub or (job .. '/DNC'))
+end
+-- where slot n's action can go from layer `from`: { { layer, sub, label }, ... }, the subjob now first
+function Z.moves(S, b, job, sub, pal, n, from)
+    if from ~= 'pal' and from ~= 'job' and from ~= 'sub' then return {} end
+    local out, seen = {}, {}
+    local function add(layer, sk, label)
+        local t = Z.slots(S, b.id, job, layer, pal, sk)
+        local old = t and t[tostring(n)]
+        out[#out + 1] = { layer, sk, label .. (old ~= nil and (' (replaces ' .. name_of(S, old) .. ')') or '') }
     end
-    local ss = sub and Z.store(S, sub, b.id)
-    local hid = 0
-    for k in pairs(type(ss) == 'table' and type(ss.slots) == 'table' and ss.slots or {}) do
-        if p and type(p.slots) == 'table' and p.slots[k] ~= nil then hid = hid + 1 end
+    if from == 'sub' then add('job', nil, 'Show on any subjob'); seen[sub or ''] = true end
+    if sub ~= nil and from ~= 'sub' then add('sub', sub, sub); seen[sub] = true end
+    for j in ('WAR MNK WHM BLM RDM THF PLD DRK BST BRD RNG SAM NIN DRG SMN BLU COR PUP DNC SCH GEO RUN'):gmatch('%a+') do
+        if j ~= job and not seen[job .. '/' .. j] then add('sub', job .. '/' .. j, job .. '/' .. j) end
     end
-    if hid > 0 then
-        out[#out + 1] = ('This palette covers %d of the %s slots: those don\'t show while it is on.'):format(hid, sub)
-    end
-    local other = {}
-    for _, x in ipairs(Z.subs(S, job, b.id)) do if x[1] ~= sub then other[#other + 1] = ('%s (%d)'):format(x[1], x[2]) end end
-    if #other > 0 then out[#out + 1] = 'Other subjobs with slots of their own: ' .. table.concat(other, ', ') .. '.' end
     return out
+end
+-- does it: out of `from`, into to = one of those. False: nothing there
+function Z.move(S, b, job, sub, pal, n, from, to)
+    local src, k = Z.slots(S, b.id, job, from, pal, sub), tostring(n)
+    if src == nil or src[k] == nil then return false end
+    local dst = Z.slots(S, b.id, job, to[1], pal, to[2], true)
+    if dst == nil or dst == src then return false end
+    dst[k], src[k] = copy(src[k]), nil
+    return true
 end
 
 -- == names ==

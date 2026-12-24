@@ -445,7 +445,7 @@ function P.page()
     imgui.SameLine();
     if (imgui.Button('Palettes')) then H.palwin.open(nil); end
     W.hover('This job\'s palettes: use, make, rename, copy, delete, put a deleted one back, and what a subjob change '
-        .. 'switches by itself. Also right-click a slot > Palettes..., or /meebui hb pal.');
+        .. 'does to a bar. Also right-click a slot > Palettes..., or /meebui hb pal.');
     if (H.undo_count() > 0) then
         imgui.SameLine();
         if (imgui.Button(('Undo (%d)'):fmt(H.undo_count()))) then H.undo(); end
@@ -458,9 +458,9 @@ function P.page()
 
     page_look();
     W.section('Storage and macros');
-    W.warn('Layers: Palette > Sub job > Main job > All jobs', true);
-    W.hover('Set where an action goes with Save to in the Bind window. Sub job (WAR/SAM) slots cover the main job\'s '
-        .. '(WAR) on that subjob only; palettes belong to the main job and cover both.');
+    W.warn('Actions can show on one subjob only, on one palette only, or always: right-click a slot > Show only on, or Palettes above.', true);
+    W.hover('Save to in the Bind window sets it for a new action. Two on one slot: the palette\'s shows, then the '
+        .. 'subjob\'s, then the job\'s, then every job\'s.');
     check('A new macro stops running ones##hb_int', S, 'interrupt');
     W.hover('As the game\'s own macros. Off: macros run side by side. /meebui hb stop stops them all either way.');
     check('Replace the game\'s macros##hb_native', S, 'replace_native', function () nomacro.set(S.replace_native); rebind(); end);

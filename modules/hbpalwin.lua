@@ -1,7 +1,7 @@
 --[[
 * MeebUI hotbars: the Palettes window (dev 12-24: palettes were hard to find, name, make and delete in game, and
 * nothing said what a subjob change does). For the job you are on, a bar at a time: its palettes (use, rename, copy,
-* delete, new), the deleted ones (put back), Palette follows weapon, and what each layer follows.
+* delete, new), the deleted ones (put back), Palette follows weapon, and what a subjob change does, told with the bar's own actions.
 *   opened from .. right-click a slot > Palettes..., the name on the tag beside a bar, the Hotbars page, the Bind
 *                  window, /meebui hb pal
 *   P.panel(b) ... the same list inside a bar's settings (modules/hbpage.lua)
@@ -241,24 +241,37 @@ local function draw_weapon(b, js)
     W.hover('The weapon types the palette that is on is for (ticks beat names). A type ticked on two palettes: the first.');
 end
 
-local function draw_layers(b, js)
-    local S, job, sub = H.store(), H.ctx_key(), H.sub_key();
-    W.section('What shows, and what switches by itself');
-    imgui.TextDisabled('Each slot shows the first of these that has something on it.');
-    if (imgui.BeginTable('##hbpw_l', 3, ImGuiTableFlags_SizingFixedFit)) then
-        for i, l in ipairs(ops.layers(S, b, job, sub, js.pal, H.pet())) do
-            imgui.TableNextRow();
-            imgui.TableNextColumn();
-            imgui.Text(('%d. %s'):format(i, l[2]));
-            imgui.TableNextColumn();
-            imgui.TextDisabled(ops.slots_word(l[3]));
-            imgui.TableNextColumn();
-            if (l[5]) then imgui.TextColored(W.accent(), l[4]); else imgui.TextDisabled(l[4]); end
-        end
-        imgui.EndTable();
+local function draw_story(b, js)
+    local job, sub = H.ctx_key(), H.sub_key();
+    W.section('If you change subjob');
+    for _, l in ipairs(ops.story(H.store(), b, job, sub, js.pal)) do
+        imgui.PushTextWrapPos(0);
+        if (l[1] == 'head') then imgui.Text(l[2]);
+        elseif (l[1] == 'go' or l[1] == 'get') then imgui.TextColored(W.accent(), l[2]);
+        else imgui.TextDisabled(l[2]); end
+        imgui.PopTextWrapPos();
     end
-    for _, t in ipairs(ops.notes(S, b, job, sub, js.pal)) do W.warn(t, true); end
-    W.warn(ops.TIP, true);
+    imgui.PushTextWrapPos(0);
+    imgui.Text(ops.how(job, sub));
+    imgui.PopTextWrapPos();
+end
+
+-- the slot menu's part: which subjobs the slot's action shows on
+function P.slot_menu(b, n, where)
+    local job, sub, pal = H.ctx_key(), H.sub_key(), H.job_store(b).pal;
+    local list = ops.moves(H.store(), b, job, sub, pal, n, where);
+    if (#list == 0) then return; end
+    local function go(m) if (ops.move(H.store(), b, job, sub, pal, n, where, m)) then H.save(); end end
+    if (list[1][1] == 'job' and imgui.MenuItem(list[1][3] .. '###hbpw_any')) then go(list[1]); return; end
+    if (imgui.BeginMenu('Show only on###hbpw_only')) then
+        if (where == 'sub') then imgui.TextDisabled('Now: ' .. (sub or '?') .. ' only'); end
+        for i, m in ipairs(list) do
+            if (m[1] == 'sub' and imgui.MenuItem(('%s%s##hbpw_o%d'):format(m[3], (m[2] == sub) and '  (on now)' or '', i))) then
+                go(m);
+            end
+        end
+        imgui.EndMenu();
+    end
 end
 
 function P.panel(b)
@@ -270,7 +283,7 @@ function P.panel(b)
     draw_said(b);
     draw_gone(b);
     draw_weapon(b, js);
-    draw_layers(b, js);
+    draw_story(b, js);
 end
 
 function P.draw()

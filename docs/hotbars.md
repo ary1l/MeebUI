@@ -7,10 +7,11 @@ Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new char
 ## Binding
 
 - **Bind window** (`/meebui hb lib`): click a slot, then an action, or drag an action onto any slot.
-- **Slot menu** (right-click): bind, set key, clear, test, undo.
+- **Slot menu** (right-click): bind, set key, clear, *Show only on* a subjob, test, undo, palettes.
 - **Move:** Shift-drag a slot onto another (a plain drag while Settings is open). Hold Ctrl at the drop to copy, or
   drop it off every bar to clear it.
-- **Layers** (first found wins): pet out > palette > sub job > main job > all jobs.
+- **Where it shows** (*Save to*): `BRD, any subjob`, `BRD/DNC only`, *This palette*, *Every job*, or the pet that is out.
+  Two on one slot: the pet's shows first, then the palette's, the subjob's, the job's, every job's.
 - **Undo:** `/meebui hb undo`, 30 steps.
 - **MeebSuite app:** **Hotbars** on its top strip edits the same bars. MeebUI loads the changed file within 2 s.
   An edit made in game at the same time is merged; a slot changed on both sides keeps the game's.
@@ -64,18 +65,13 @@ It lists this job's palettes on a bar: click one to use it, *Rename*, *Copy*, *D
 *Delete* names the palette and asks first. The last 30 deleted palettes are kept in `hotbar_deleted.lua` beside
 `hotbar.lua`, so *Deleted palettes > Put back* works after a relog too. The MeebSuite app's Hotbars page reads the same file.
 
-**Subjobs.** A slot shows the first of these that has something on it:
+**Subjobs.** The window says what happens on that bar when you change subjob, with your own actions. For example, on BRD/DNC:
 
-| Layer | What switches it |
-|---|---|
-| Pet | by itself while that pet is out |
-| Palette | only you (or your main weapon, see below). A subjob change doesn't |
-| Sub job (`BRD/DNC`) | by itself when you change subjob |
-| Main job (`BRD`) | stays on, every subjob |
-| All jobs | stays on, every job |
+- *Quickstep* set to **BRD/DNC only** goes away when you change to BRD/WHM and comes back with DNC.
+- *Nightingale* set to **BRD, any subjob** stays.
+- Palettes stay too. *Base (DNC)* doesn't follow DNC: that is only its name.
 
-A palette called *Base (DNC)* doesn't follow DNC: that is only its name. For an action on one subjob only, save it to
-*Sub job*.
+To have an action on one subjob only, right-click it > *Show only on* > `BRD/DNC`. *Show on any subjob* puts it back.
 
 ## Palette follows weapon
 

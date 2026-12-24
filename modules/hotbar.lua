@@ -1875,6 +1875,7 @@ local function slot_menu()
         if (imgui.MenuItem('Bind...')) then ui.open_library(b, n); end
         if (not b.cross and imgui.MenuItem('Set key...')) then ui.capture_key(b, n); end
         if (raw ~= nil and imgui.MenuItem(('Clear (%s)'):fmt(ui.layer_name(where)))) then H.clear(b, n); end
+        if (raw ~= nil) then H.palwin.slot_menu(b, n, where); end
         if (raw ~= nil and imgui.MenuItem('Test (run it)')) then run_binding((slot_binding(b, n))); end
         if (#undo.list > 0 and imgui.MenuItem(('Undo last change (%d)'):fmt(#undo.list))) then undo_last(); end
         H.pal.menu(b);

@@ -25,6 +25,7 @@ local imgui = require('imgui');
 local theme = require('modules/theme');
 local DL = theme.DL;
 local W     = require('modules/widgets');
+local ops   = require('modules/hbpalops');
 local pad   = require('modules/pad');
 
 local U = {};
@@ -55,19 +56,18 @@ function U.slot_title(b, n)
     return ('%s: slot %d'):fmt(b.name, n);
 end
 
-function U.layer_name(where)
+-- where an action shows, in the same words everywhere (hbpalops.lua where)
+function U.layer_name(where, b)
     if (where == 'pet') then return 'pet ' .. (H.pet() or '?'); end
-    if (where == 'job') then return 'main job ' .. H.ctx_key() .. ', all subjobs and palettes'; end
-    if (where == 'sub') then return 'sub job ' .. (H.sub_key() or '?') .. ', all palettes'; end
-    if (where == 'all') then return 'all jobs'; end
-    return 'palette';
+    local js = b and H.job_store(b);
+    return ops.where(where, H.ctx_key(), H.sub_key(), js and js.pals[js.pal].name);
 end
 
 local function scope_items()
-    local t = { { 'job', 'Main job (' .. H.ctx_key() .. ')' } };   -- the default; palettes are extras over it
-    if (H.sub_key() ~= nil) then t[#t + 1] = { 'sub', 'Sub job (' .. H.sub_key() .. ')' }; end
-    t[#t + 1] = { 'pal', 'Palette' };
-    t[#t + 1] = { 'all', 'All jobs' };
+    local t = { { 'job', U.layer_name('job') } };   -- the default; palettes are extras over it
+    if (H.sub_key() ~= nil) then t[#t + 1] = { 'sub', U.layer_name('sub') }; end
+    t[#t + 1] = { 'pal', 'This palette' };
+    t[#t + 1] = { 'all', 'Every job' };
     if (H.pet() ~= nil) then t[#t + 1] = { 'pet', 'Pet (' .. H.pet() .. ')' }; end
     return t;
 end
@@ -712,7 +712,6 @@ local function fmt_s(q) local s = (q or 0) / 4; return (s == math.floor(s)) and 
 -- Ready in; why it is greyed; the game's description (whole when short, else cut at a sentence end); a macro's
 -- lines (first 4); the slot, its key and its layer on one dim line.
 -- Ability recast: the full length is not in client data; shown once seen (modules/bar.lua).
-local TIP_LAYER = { job = 'main job', sub = 'sub job', all = 'all jobs', pet = 'pet' };
 local function short_desc(d)
     d = d:gsub('%s+', ' ');
     if (#d <= 90) then return d; end
@@ -752,8 +751,8 @@ function U.slot_tooltip(b, n, bd, i)
         if (#bd.lines > 4) then imgui.TextDisabled(('+%d more lines'):fmt(#bd.lines - 4)); end
     end
     local _, where = H.slot_raw(b, n);
-    local lay = (where ~= nil) and (TIP_LAYER[where] or 'palette') or nil;
-    imgui.TextDisabled(U.slot_title(b, n) .. ((lay ~= nil) and ('   ' .. lay) or ''));
+    imgui.TextDisabled(U.slot_title(b, n));
+    if (where ~= nil) then imgui.TextDisabled('Shows on: ' .. U.layer_name(where, b)); end
     imgui.PopTextWrapPos();
     imgui.EndTooltip();
     imgui.PopStyleVar(2);
@@ -911,7 +910,7 @@ local function draw_slot_panel()
         return;
     end
     imgui.TextColored(W.accent(), U.slot_title(ed.b, ed.n));
-    imgui.TextDisabled(ed.where and ('From: ' .. U.layer_name(ed.where)) or 'Empty');
+    imgui.TextDisabled(ed.where and ('Shows on: ' .. U.layer_name(ed.where, ed.b)) or 'Empty');
     imgui.Separator();
     local lw = imgui.CalcTextSize('Label') + imgui.GetFontSize();
     if (ed.macro ~= nil) then
@@ -997,7 +996,7 @@ local function draw_slot_panel()
         end
     elseif (a == 'clear') then clear_slot(); end
     if (ed ~= nil and ed.macro == nil) then
-        W.warn('Save writes to: ' .. U.layer_name(own), true);
+        W.warn('Save: it shows on ' .. U.layer_name(own, ed.b), true);
     end
 end
 
@@ -1012,15 +1011,15 @@ local function draw_bind_window()
         local lw = imgui.CalcTextSize('Save to') + imgui.GetFontSize() * 2;
         local s = W.choice_row('Save to', scope_items(), U.scope(), 'hbl_scope', lw);
         if (s ~= nil) then lib.scope = s; end
-        W.hover('Layers, top wins: Pet (only while it is out), Palette (this palette), Sub job (this main/sub, e.g. '
-            .. 'WAR/SAM: every palette), Main job (WAR with any subjob, every palette), All jobs. A main job change '
-            .. 'shows on every subjob unless that subjob has its own action on the slot. Main job is the default; '
-            .. 'palettes are extras you switch yourself (Palettes, below).');
+        W.hover(('Where the action will show. "%s": every time you are on %s. "%s only": it goes away when you change '
+            .. 'subjob. This palette: only while the palette is on; you switch palettes yourself (Palettes, below). Every '
+            .. 'job: on all of them. Two on one slot: the pet\'s shows first, then the palette\'s, then the subjob\'s.'):fmt(
+            U.layer_name('job'), H.ctx_key(), H.sub_key() or (H.ctx_key() .. '/DNC')));
         local tg = W.choice_row('Target', TARGET_OPTS, lib.target, 'hbl_tgt', lw);
         if (tg ~= nil) then lib.target = tg; end
         W.hover('Target for new binds. Auto: <t>, or <me> for actions that only target you. Self-only actions always keep <me>.');
-        if (lib.scope == 'pet' and H.pet() == nil) then imgui.TextColored({ 1, 0.6, 0.3, 1 }, 'No pet out: saving to Main job.'); end
-        if (lib.scope == 'sub' and H.sub_key() == nil) then imgui.TextColored({ 1, 0.6, 0.3, 1 }, 'No subjob: saving to Main job.'); end
+        if (lib.scope == 'pet' and H.pet() == nil) then imgui.TextColored({ 1, 0.6, 0.3, 1 }, 'No pet out: it goes to ' .. U.layer_name('job') .. '.'); end
+        if (lib.scope == 'sub' and H.sub_key() == nil) then imgui.TextColored({ 1, 0.6, 0.3, 1 }, 'No subjob: it goes to ' .. U.layer_name('job') .. '.'); end
         local foot = imgui.GetFrameHeightWithSpacing();
         local avail = imgui.GetContentRegionAvail() or 600;
         local leftw = math.floor(avail * 0.58);
@@ -1090,7 +1089,7 @@ local function draw_bind_window()
             imgui.SameLine();
         end
         if (imgui.Button('Palettes##hbl_pals')) then H.palwin.open(lib.b); end
-        W.hover('This job\'s palettes: use, make, rename, copy, delete, and what a subjob change switches by itself.');
+        W.hover('This job\'s palettes: use, make, rename, copy, delete, and what a subjob change does to the bar.');
         imgui.SameLine();
         W.warn('Click an action: into the slot. Drag: onto any slot. Hover: details.', true);
     end
