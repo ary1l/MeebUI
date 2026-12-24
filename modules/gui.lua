@@ -424,7 +424,7 @@ local function tab_tb_you(c, bar)
     W.section('Focus target', 'One player or mob you pick, like the target panel.');
     check(c, 'bar', 'Focus target##thud_yshow_focus', 'focus_on');
     W.hover('/mui focus: your current target (again: drop it). /mui focus <name>: the nearest one called that. '
-        .. '/mui focus clear. Click the panel to target it. Dropped when you change zones.');
+        .. '/mui focus clear. Click the panel to target it, right click it to drop it. Dropped when you change zones.');
     if (c.focus_on == true) then
         you_detach(c, bar, 'focus');
         check(c, 'bar', 'Party member\'s buffs and debuffs##thud_fbuffs', 'focus_buffs');
@@ -2389,6 +2389,10 @@ function G.show_page(name)
     if (G.open[1] and G.page == name) then G.open[1] = false; return; end
     G.page = name; G.open[1] = true;
 end
+-- /mui help [word]: the Commands page, searched for that word (dev 12-24: the whole list filled the chat)
+function G.show_commands(word)
+    G.page, G.open[1], G.q[1], G.cmd_q[1] = 'cmds', true, '', word or '';
+end
 
 -- First run (once per PC, after login): a short start. meebui.lua sets G.want_welcome when
 -- config/addons/meebui/welcome.txt is missing, G.char_ok (logged in), G.on_welcome_done (writes that file).
@@ -2416,20 +2420,23 @@ local function welcome(cfg, ring, aaev, party)
         -- the commands, with the goom-era ones they replace (those are gone: an old key bind needs the new word)
         W.section('Commands');
         for _, r in ipairs({
-            { '/mui', 'MeebUI settings (was /goomui)' },
+            { '/mui', 'MeebUI settings', '/goomui' },
             { '/mui move', 'move MeebUI\'s windows' },
-            { '/mchat', 'meebChat settings (was /gchat)' },
-            { '/mb help', 'every MeebSwap command (was /gc...)' },
-            { '/mb edit', 'set editor (was /gcedit)' },
-            { '/mbu <item>', 'use an enchanted item (was /gce)' },
+            { '/mchat', 'meebChat settings', '/gchat' },
+            { '/mb help', 'every MeebSwap command', '/gc...' },
+            { '/mb edit', 'set editor', '/gcedit' },
+            { '/mbu <item>', 'use an enchanted item', '/gce' },
         }) do
             imgui.TextColored(W.accent(), r[1]);
             imgui.SameLine(fs * 7);
-            imgui.TextDisabled(r[2]);
+            -- the old names only for someone who had goomui or GoomSwap (dev 12-24: new players were told of them)
+            imgui.TextDisabled(r[2] .. ((G.from_goom == true and r[3] ~= nil) and (' (was ' .. r[3] .. ')') or ''));
         end
-        imgui.PushTextWrapPos(0);
-        imgui.TextDisabled('The old /goomui, /gchat and /gc... commands are gone: change any bind or macro that uses them.');
-        imgui.PopTextWrapPos();
+        if (G.from_goom == true) then
+            imgui.PushTextWrapPos(0);
+            imgui.TextDisabled('The old /goomui, /gchat and /gc... commands are gone: change any bind or macro that uses them.');
+            imgui.PopTextWrapPos();
+        end
 
         W.section('Colours');
         local order, cur = theme.PRESET_ORDER, 1;

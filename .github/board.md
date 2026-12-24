@@ -89,3 +89,11 @@ Other session's MeebUI files (gui, meebui, bar), suggestions for 1.0:
 Small edits only, then given back (noted here when done): meebui-dev gui.lua (welcome), bar.lua (focus panel right click),
 meebui.lua (unknown /mui word); meebswap-dev gcedit.lua, gceditui.lua, gceditguide.lua, gcruntime.lua. Unpushed work in
 them: pull --rebase first.
+
+### 12-24 done, files given back
+- meebui-dev: gui.lua (welcome names the old commands only when goomui / goomswap folders are there; G.show_commands), bar.lua
+  (right click drops the focus target), meebui.lua (/mui help [word|chat]; an unknown word is one line).
+- meebswap-dev: gcedit.lua body(): one note at a time (notice > tour > import list > Getting started > job card > example >
+  On now or Next); Undo last save moved beside "saved", a draft says "draft"; toast over the editor; Confirm blinks. A new
+  note goes in that one block. gceditguide.lua: Draw* return true when they drew; M.idle. Job card got the job's number, not
+  its letters, so it never showed: fixed. Items 1, 2, 4, 5, 6 and the save / blink ask above are done; 7 waits for tests.

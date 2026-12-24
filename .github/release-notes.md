@@ -9,6 +9,9 @@
 - meeb lists: a Moogle's Change Jobs (main / support and the job list) and the Delivery Box's first menu are drawn as meeb lists when their rows can be read; otherwise the game's window stays. `/meebui lists off moghouse` turns them off. (untested)
 
 **Fixed**
+- Focus target: right click its panel to drop it, in range or not (it took `/mui focus clear`). (untested)
+- `/mui` with a word it doesn't know says so in one line; it printed the whole list in chat. `/mui help` opens the Commands page (`/mui help focus` searches it, `/mui help chat` prints the list). (untested)
+- Welcome window: the old goomui commands are named only for players who had goomui or GoomSwap. (untested)
 - meeb Commands > Items: an item used on yourself (cases, boxes, food...) is used from its own bag slot, so the row you pick is the item used (an Old Case +1 row could open a plain Old Case). (untested)
 - Settings: the points tracker is now called EXP/LP+CP+EP tracker, so searching EXP, LP, CP or EP finds it (searching points still does).
 - meeb Map and meeb Conquest: their panel follows the meeb menus' opacity (Look & game UI > meeb menus), as the other meeb windows; meeb Map stays on screen when grown with the mouse wheel.

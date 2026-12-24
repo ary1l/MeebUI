@@ -740,6 +740,10 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     -- first run on this PC: the welcome window, once logged in (modules/gui.lua welcome)
     local welcome_file = ('%s\\config\\addons\\%s\\welcome.txt'):fmt(AshitaCore:GetInstallPath(), addon.name);
     gui.want_welcome = not ashita.fs.exists(welcome_file);
+    do   -- had goomui or GoomSwap here (their folders stay after the carry-over): the welcome names the old commands
+        local cfgdir = AshitaCore:GetInstallPath() .. '\\config\\addons\\';
+        gui.from_goom = ashita.fs.exists(cfgdir .. 'goomui') or ashita.fs.exists(cfgdir .. 'luashitacast\\goomswap');
+    end
     gui.char_ok = function () return char_folder() ~= 'defaults'; end
     gui.on_welcome_done = function ()
         local f = io.open(welcome_file, 'w');
@@ -1055,6 +1059,7 @@ end
 
 local HELP = {
     '/meebui  (or /mui)              toggle settings window',
+    '/meebui help [word]             the Commands page, searched for the word (/meebui help chat: this list)',
     '/meebui bug                     send a bug report to the dev (data collected on the press; no GitHub account or email)',
     '/meebui setup                   party list setup: drag lists, list options (again = save)',
     '/meebui move                    move windows: unlock every MeebUI window, dragged ones snap together (again = done)',
@@ -1132,6 +1137,8 @@ local HELP = {
     '/meebui aaev on|off             enable / disable auto-attack chart',
     '/meebui aaev [show|hide|demo|lock|unlock|zone|help ...]',
 };
+-- a word /mui doesn't know: one line (dev 12-24: it printed all of HELP)
+local NO_CMD = '/mui %s: no such command. /mui help lists them.';
 -- the meeb menus' commands: alpha builds only (ALPHA_BUILD), out of the help elsewhere
 local MENUS = { cmd = true, equip = true, list = true, ki = true, main = true, bag = true, status = true, items = true, yesno = true, choice = true, lift = true, poolhide = true, nethide = true, netbar = true, points = true, conquest = true, merits = true, timer = true, modeframes = true, tradeframe = true };
 if (not (ALPHA_BUILD or MEEB_MENUS)) then
@@ -1160,8 +1167,12 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
 
     local sub = args[2] and args[2]:lower() or nil;
 
-    if (sub ~= nil and DIAG[sub] and not TEST_BUILD) then
+    if (sub == 'help' and args[3] ~= nil and args[3]:lower() == 'chat') then
         for _, line in ipairs(HELP) do say(line); end
+    elseif (sub == 'help') then
+        gui.show_commands(table.concat(args, ' ', 3));
+    elseif (sub ~= nil and DIAG[sub] and not TEST_BUILD) then
+        say(NO_CMD:fmt(sub));
     elseif (sub == nil) then
         gui.toggle();
     elseif (party.command(sub)) then
@@ -1322,6 +1333,6 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
             aaev.command(a);
         end
     else
-        for _, line in ipairs(HELP) do say(line); end
+        say(NO_CMD:fmt(sub));
     end
 end));

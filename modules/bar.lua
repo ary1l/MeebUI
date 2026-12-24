@@ -3692,7 +3692,7 @@ function M.focus(arg)
     F.zone = mgr.party and mgr.party:GetMemberZone(0) or nil
     F.last_hpp, F.is_mob = nil, nil
     F.cache = {}
-    return 'Focus target: ' .. F.name .. '. /mui focus again on it (or /mui focus clear) to drop it.'
+    return 'Focus target: ' .. F.name .. '. Right click its panel (or /mui focus clear) to drop it.'
 end
 -- settings open on the Target bar page with no focus picked: a sample one (dev 12-18: couldn't see the focus panel there)
 C.FOCUS_SAMPLE = { raw_name = 'Sample Focus', display_name = 'Sample Focus', is_mob = false, is_pc = true, is_npc = false,
@@ -3737,7 +3737,7 @@ function C.draw_focus(fx, fy)
     local h = draw_bar(data, '##thud_focus', fx, fy, rcache.bh, true, false, nil, rcache.bw, cfg.show_distance,
         cfg.show_height)
     if h and h > 0 then rcache.h_focus = h end
-    if idx ~= 0 then C.focus_click() end
+    if not sample then C.focus_click(idx ~= 0) end
     F.db = (data ~= F.gone) and C.db_row(data) or false
     if F.db then
         draw_debuff_row(data, fx, fy + (rcache.h_focus or 0), rcache.bw, '##thud_focus_db', 'h_debuff_focus', false)
@@ -3836,7 +3836,8 @@ C.FC = { pos = { 0, 0 }, size = { 0, 0 }, zero = { 0, 0 } }
 C.FC.flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoMove,
     ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav,
     ImGuiWindowFlags_NoBringToFrontOnFocus)
-function C.focus_click()
+-- (live: it is in range, a left click targets it; a right click drops the focus, in range or not)
+function C.focus_click(live)
     if snap.all or ui.mouse_x == nil then return end
     local r = snap.rect(SNAP_ID['##thud_focus'])
     if r == nil then return end
@@ -3848,8 +3849,12 @@ function C.focus_click()
     imgui.SetNextWindowSize(FC.size, ImGuiCond_Always)
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, FC.zero)
     if imgui.Begin('##thud_focus_click', true, FC.flags) then
-        if imgui.InvisibleButton('##thud_fc', FC.size) and C.F.sid then
+        if imgui.InvisibleButton('##thud_fc', FC.size) and live and C.F.sid then
             AshitaCore:GetChatManager():QueueCommand(-1, '/target ' .. tostring(C.F.sid))
+        end
+        if imgui.IsItemHovered() then
+            imgui.SetTooltip(live and 'Click: target it. Right click: stop focusing it.' or 'Right click: stop focusing it.')
+            if imgui.IsMouseClicked(1) then C.F.drop = true end   -- (C.focus_live, next frame: this one still draws it)
         end
     end
     imgui.End()
@@ -3881,6 +3886,7 @@ end
 -- the focus target, dropped once you are in another zone
 function C.focus_live()
     local F = C.F
+    if F.drop then F.drop, F.sid, F.idx = nil, nil, 0 end
     if F.sid == nil then return false end
     local z = mgr.party and mgr.party:GetMemberZone(0) or 0
     if z ~= 0 and F.zone ~= nil and z ~= F.zone then F.sid, F.idx, F.zone = nil, 0, nil; return false end

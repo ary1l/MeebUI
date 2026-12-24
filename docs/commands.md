@@ -2,13 +2,14 @@
 
 [← Back to the README](../README.md)
 
-`/meebui` and `/mui` are the same command. Anything not listed prints the list in game. In game, each tile on Settings > Home shows its page's main command, and hovering the tile lists the rest.
+`/meebui` and `/mui` are the same command. `/mui help` opens the list in game (`/mui help focus` searches it, `/mui help chat` prints it). In game, each tile on Settings > Home shows its page's main command, and hovering the tile lists the rest.
 
 ## General
 
 | Command | Does |
 |---|---|
 | `/meebui` | settings window |
+| `/meebui help [word]` | the Commands page, searched for the word; `/meebui help chat` prints the list in chat |
 | `/meebui look` | current colour preset and bar look |
 | `/meebui bug` | report a bug (also the bug in Settings' header): say what happened, **Send report to dev**. Sends version, zone and job, what's on, errors since load (**What gets sent** shows it). No GitHub account or email |
 | `/meebui look next\|prev\|<preset>` | colour preset |
