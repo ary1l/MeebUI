@@ -109,3 +109,8 @@ watch_bags does it). Making that automatic is asked of dev, not built.
   late bags by itself. Bags in the first minute after a game connects are not marked NEW.
 - meebui-dev modules/num5.lua + its hover in gui.lua: pressed twice within 0.5 s, the second numpad 5 goes to the game, so first
   person always has a way out. V (full keyboard) and R3 also switch the view and are not blocked.
+
+## 12-24 1.0 prep thread: app editor crash (dev's screenshot), done, files given back
+- The app's imgui (meebswap-dev companion/src/shim/imgui.lua) has only what is mapped there. gcedit.lua called IsKeyPressed (any
+  Ctrl hold, since 8969709) and gceditnewjob.lua SetNextItemWidth: nil in the app, so the editor closed. All calls are mapped now.
+- A new imgui call in gcedit*.lua needs a line in that shim: companion/build/check_shim.py fails the check otherwise.
