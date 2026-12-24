@@ -1516,9 +1516,26 @@ end
 
 function H.name_fits(s) return (imgui.CalcTextSize(s) or 0) <= H.name_w; end
 function H.name_cut(s) return fit(s, H.name_w); end
-function H.slot_name(b, n, i, w, tier_in)
-    H.name_w = w;
-    return H.names.slot(b.id, n, i, w, imgui.GetFontSize(), F.frame, tier_in, H.name_fits, H.name_cut);
+-- the smallest a slot name's text gets (px) at text size fs; fs itself where the text can't change size (Ashita < 4.3)
+function H.name_min(fs)
+    if (H.name_shrinks == nil) then
+        local p = theme.font_push(0.9);
+        H.name_shrinks = (p == true);
+        theme.font_pop(p);
+    end
+    return H.name_shrinks and math.min(fs, math.max(7, math.floor(fs * H.names.MIN + 0.5))) or fs;
+end
+-- slot n's name centred in w px round cx, its strip's text line at y: smaller when it is wider than w
+function H.slot_name(dl, b, n, i, cx, y, w, col, tier_in)
+    local fs = imgui.GetFontSize();
+    H.name_w = w * fs / H.name_min(fs);
+    local s = H.names.slot(b.id, n, i, w, fs, F.frame, tier_in, H.name_fits, H.name_cut);
+    local tw = imgui.CalcTextSize(s) or 0;
+    local px = (tw > w) and math.max(H.name_min(fs), math.floor(fs * w / tw)) or fs;
+    local fp = (px < fs) and theme.font_push(px / fs) or false;
+    if (fp) then tw = imgui.CalcTextSize(s) or 0; y = y + math.floor((fs - px) / 2 + 0.5); end
+    theme.text_outlined(dl, cx - tw / 2, y, col, s);
+    theme.font_pop(fp);
 end
 
 local editing = false;   -- settings window open: empty slots shown, clicks edit
@@ -1701,23 +1718,21 @@ local function draw_slot(dl, b, n, x, y, sz, now)
             end
         elseif (i.kind == 'gs' and ic == nil) then
             -- MeebSwap mode: its name small on top, its value in the middle (lit while on / not at its load value)
-            local s = H.slot_name(b, n, i, inner - 2, nil);
-            local tw = imgui.CalcTextSize(s) or 0;
-            theme.text_outlined(dl, x + (sz - tw) / 2, y + (S.show_keys and fs + 1 or 2), C.key, s);
+            H.slot_name(dl, b, n, i, x + sz / 2, y + (S.show_keys and fs + 1 or 2), inner - 2, C.key, nil);
             theme.font_pop(fp);
             local v = fit(i.gs_val or '', inner - 2);
-            tw = imgui.CalcTextSize(v) or 0;
+            local tw = imgui.CalcTextSize(v) or 0;
             local vy = y + sz - imgui.GetFontSize() - 4;
             theme.text_outlined(dl, x + (sz - tw) / 2, vy, (not i.usable) and C.key or i.gs_on and C.drop or C.txt, v);
             fp = theme.font_push(SMALL);
         elseif ((goom and S.labels ~= 'none') or ic == nil) then
-            local s = H.slot_name(b, n, i, inner - 2, (ic == nil) and 'always' or (not badges) and 'twin' or nil);
-            local tw = imgui.CalcTextSize(s) or 0;
+            local col = i.usable and C.txt or C.key;
+            local tier_in = (ic == nil) and 'always' or (not badges) and 'twin' or nil;
             if (ic ~= nil) then
                 rect(dl, x1, y2 - fs - 2, x2, y2, C.band);
-                theme.text_outlined(dl, x + (sz - tw) / 2, y2 - fs - 1, i.usable and C.txt or C.key, s);
+                H.slot_name(dl, b, n, i, x + sz / 2, y2 - fs - 1, inner - 2, col, tier_in);
             else
-                theme.text_outlined(dl, x + (sz - tw) / 2, y + (sz - fs) / 2, i.usable and C.txt or C.key, s);
+                H.slot_name(dl, b, n, i, x + sz / 2, y + (sz - fs) / 2, inner - 2, col, tier_in);
             end
         end
         -- tier badge (II, IV, I = Indi-, G = Geo-): bottom right, over the label strip when there is one
