@@ -87,9 +87,10 @@ local function tab_messages(s)
     if (m.condensedamage) then
         imgui.Indent(fs);
         grid(m, {
-            { 'Count the hits##cl_swing', 'swingnumber', 'Shows [3] before the line.' },
+            { 'Show each hit##cl_swing', 'swingnumber', 'Each hit after the total: 188 hit, then (100, 88) at the end of '
+                .. 'the line. Lines with no damage to list, such as misses, end in [x2]: two in the same round.' },
             { 'Add the damage up##cl_sum', 'sumdamage', 'One total. Off: each hit, with commas.' },
-            { 'Crits on the same line##cl_crits', 'condensecrits', 'Critical hits join the normal hits\' line.' },
+            { 'Crits on the same line##cl_crits', 'condensecrits', 'Critical hits join the normal hits\' line, each marked with ! in the list.' },
         }, 3, 'settings');
         imgui.Unindent(fs);
     end

@@ -16,6 +16,11 @@
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.
 - meeb menus: darker panel by default for new setups (80%, was 60%; yours stays as you set it). The row you're on has a stronger frame, and where a menu has an option set now (Change Jobs, Job Points) it shows in gold with a gold dot at the row's end.
 
+**Battle log**
+- A round of several hits shows the total, then each hit, as area spells do: `188 hit → Mob (100, 88)` in place of `[x2]`. Added effects and spikes too. Misses and shadows, with no damage to list, still end in `[x2]`. meebChat > Battle log > Show each hit turns it off.
+- With Crits on the same line, the `!` marks the hit that was the crit (it could mark the ones after it).
+- A monster's area attack that hit one of you and also missed or crit in the same round no longer stops with an error.
+
 ## MeebUI 0.99.21
 
 The last big step before 1.0. The big changes are a gentler start for new players, windows that sit on each other properly, and a focus target that shows as much as the target bar. The meeb menus are still being worked on: they are off until you turn them on.
