@@ -186,7 +186,8 @@ local function page_look()
     local x = math.max(imgui.CalcTextSize('Labels'), imgui.CalcTextSize('Recast'), imgui.CalcTextSize('Hide when idle')) + imgui.GetFontSize() * 2;
     local pick = W.choice_row('Labels', { { 'goomui', 'MeebUI text' }, { 'hover', 'On hover' }, { 'none', 'None' },
         { 'pack', 'Icon\'s own' } }, S.labels, 'hb_labels', x);
-    W.hover('MeebUI text: the name on a strip over the bottom of the icon. On hover: icons only, no badges either; the '
+    W.hover('MeebUI text: the name on a strip over the bottom of the icon; one too long for the slot is shortened (SB, '
+        .. 'Tact, Brsrk), a label you typed is left as it is. On hover: icons only, no badges either; the '
         .. 'name and badges show on the slot under the mouse. None: icons only. Icon\'s own: the original pack\'s picture with its own label strip '
         .. '(the refined set from scripts/refine_icons.py has none).');
     if (pick ~= nil) then S.labels = pick; save(); end
@@ -449,7 +450,8 @@ function P.page()
     if (H.undo_count() > 0) then
         imgui.SameLine();
         if (imgui.Button(('Undo (%d)'):fmt(H.undo_count()))) then H.undo(); end
-        W.hover('Puts back the slots and macros from before the last change (bind, clear, move, macro edit). Also /meebui hb undo.');
+        W.hover('Puts back the slots and macros from before the last change (bind, clear, move, macro edit), also after a reload. '
+            .. 'Also /meebui hb undo.');
     end
     if (not W.lock_all_box('Lock position##hb_lock')) then check('Lock position##hb_lock', S, 'locked'); end
     local ist = icon_status();

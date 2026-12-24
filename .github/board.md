@@ -166,3 +166,8 @@ watch_bags does it). Making that automatic is asked of dev, not built.
   M.lit frame 1.5 px, full strength. New M.cur(on, w, dim) / M.cur_end(on): the option set now (gold text + gold dot at the row's
   right end). Use it in any meeb menu that picks an option, only where the setting is read, not guessed.
 - mainwin.lua Change Jobs grid uses M.cur (replaces its own gold). meritwin Job Points marks the job on now.
+
+## 12-24 meebsuite channel thread: short slot names, undo kept on disk (dev asked), this channel's files
+- New modules/hbnames.lua (H.names, H.slot_name in hotbar.lua): a slot's name when it doesn't fit; KNOWN holds only short forms read on
+  bg-wiki / FFXIAH (listed in its header). A new way to draw a slot's name goes through H.slot_name, not fit().
+- New modules/hbundo.lua: hotbar_undo.lua beside hotbar.lua. Anything that changes undo.list calls H.undo_write after it.

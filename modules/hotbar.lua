@@ -160,6 +160,23 @@ local function content_text()
     return table.concat(out);
 end
 
+-- The steps on disk (modules/hbundo.lua), so Undo works after a reload. Called with hotbar.lua holding undo.last.
+H.hbundo = require('modules/hbundo');
+function H.undo_write()
+    pcall(function ()
+        local path = settings.settings_path() .. H.hbundo.FILE;
+        if (undo.last == nil or (#undo.list == 0 and not ashita.fs.exists(path))) then return; end
+        undo.keep = undo.keep or {};
+        local txt = H.hbundo.write(undo.last, undo.list, undo.keep);
+        if (txt == undo.disk) then return; end
+        local f = io.open(path, 'w');
+        if (f == nil) then return; end
+        f:write(txt);
+        f:close();
+        undo.disk = txt;
+    end);
+end
+
 -- Three-way merge of a change made outside MeebUI (MeebSwap's app) into S, field by field: base = the file as meebui
 -- last read or wrote it, ours = S, theirs = the file now. A field only one side changed takes that side's value;
 -- one both changed keeps MeebUI's. Tables both sides hold are merged in place (bars and stores keep their identity).
@@ -214,7 +231,8 @@ local function save()
         end
     end
     local now = content_text();
-    if (undo.last ~= nil and now ~= undo.last) then
+    local steps = (now ~= undo.last);   -- (nil after an undo: its step is gone from the list)
+    if (undo.last ~= nil and steps) then
         undo.list[#undo.list + 1] = undo.last;
         if (#undo.list > 30) then table.remove(undo.list, 1); end
     end
@@ -227,6 +245,7 @@ local function save()
     disk.text = table.concat(out);
     f:write(disk.text);
     f:close();
+    if (steps) then H.undo_write(); end
     require('modules/undo').mark(); -- the settings header's "Saved ... ago"
 end
 
@@ -335,6 +354,7 @@ local function load_file()
     local d = defaults();
     if (t == nil) then
         S = d;
+        undo.last, undo.list, undo.disk = content_text(), {}, nil;   -- (another character's steps are not this one's)
         disk.broken = (disk.text ~= nil and disk.text ~= '');   -- save() leaves such a file alone
         return;
     end
@@ -345,7 +365,9 @@ local function load_file()
     for _, b in ipairs(t.bars) do if (b.size == 48) then b.size = 44; end end   -- 48 was the default for a while (size has no setting; Scale does)
     local moved = migrate_subjobs(t);
     S = t;
-    undo.last, undo.list = content_text(), {};
+    undo.last, undo.list, undo.disk = content_text(), {}, nil;
+    local oku, l = pcall(function () return H.hbundo.read(read_text(settings.settings_path() .. H.hbundo.FILE), undo.last); end);
+    if (oku and type(l) == 'table' and not moved) then undo.list = l; end   -- steps kept from before; none: no harm
     if (moved) then save(); end
 end
 
@@ -963,6 +985,9 @@ local function get_info(bd)
     local own = bd.label ~= nil and bd.label ~= '';
     i = { kind = kind, res = res, icon = ic or false, tier = tier, sub = sub, el = el,
         label = own and bd.label or ((tier ~= nil and base) or bd.name or '?'),
+        -- the text is the player's own words (a label, a command's or macro's name): modules/hbnames.lua leaves it alone
+        typed = own or (bd.kind ~= 'ma' and bd.kind ~= 'ja' and bd.kind ~= 'ws' and bd.kind ~= 'item'
+            and (res == nil or (tier == nil and bd.name ~= ((kind == 'gs') and res.name or nm)))),
         t = 0, usable = true, rem = 0, full = 0, cost = '', cost_ok = true, ready = false };
     -- skillchain properties (fixed per action): weapon skills; spells with Immanence ('imm') or Chain Affinity /
     -- Azure Lore ('aff') up
@@ -1467,6 +1492,8 @@ end
 H.key_label = key_label;
 function M.burst_hints() return S.mb_hints ~= false; end   -- meebui.lua: keep skillchains for the burst hints
 
+-- A slot's name: modules/hbnames.lua (whole, else a short one players know, else cut); one the player typed is only cut
+H.names = require('modules/hbnames');
 -- text cut to fit w px (cached per text, width and font size)
 local fit_cache, fit_n = {}, 0;
 local function fit(s, w)
@@ -1485,6 +1512,13 @@ local function fit(s, w)
     if (fit_n > 2000) then fit_cache, fit_n = {}, 0; end
     fit_cache[key] = r;
     return r;
+end
+
+function H.name_fits(s) return (imgui.CalcTextSize(s) or 0) <= H.name_w; end
+function H.name_cut(s) return fit(s, H.name_w); end
+function H.slot_name(b, n, i, w, tier_in)
+    H.name_w = w;
+    return H.names.slot(b.id, n, i, w, imgui.GetFontSize(), F.frame, tier_in, H.name_fits, H.name_cut);
 end
 
 local editing = false;   -- settings window open: empty slots shown, clicks edit
@@ -1587,6 +1621,7 @@ local function draw_slot(dl, b, n, x, y, sz, now)
     local bd = slot_binding(b, n);
     local r = theme.panel_round and math.min(theme.panel_round, sz / 4) or 4;
     if (bd == nil) then
+        H.names.gone(b.id, n);
         if (reveal()) then
             theme.plate(dl, x, y, x + sz, y + sz, C.slot, 'hotbar');
             rect(dl, x + 3, y + 3, x + sz - 3, y + sz - 3, C.empty, r);
@@ -1666,7 +1701,7 @@ local function draw_slot(dl, b, n, x, y, sz, now)
             end
         elseif (i.kind == 'gs' and ic == nil) then
             -- MeebSwap mode: its name small on top, its value in the middle (lit while on / not at its load value)
-            local s = fit(i.label, inner - 2);
+            local s = H.slot_name(b, n, i, inner - 2, nil);
             local tw = imgui.CalcTextSize(s) or 0;
             theme.text_outlined(dl, x + (sz - tw) / 2, y + (S.show_keys and fs + 1 or 2), C.key, s);
             theme.font_pop(fp);
@@ -1676,7 +1711,7 @@ local function draw_slot(dl, b, n, x, y, sz, now)
             theme.text_outlined(dl, x + (sz - tw) / 2, vy, (not i.usable) and C.key or i.gs_on and C.drop or C.txt, v);
             fp = theme.font_push(SMALL);
         elseif ((goom and S.labels ~= 'none') or ic == nil) then
-            local s = fit(i.label, inner - 2);
+            local s = H.slot_name(b, n, i, inner - 2, (ic == nil) and 'always' or (not badges) and 'twin' or nil);
             local tw = imgui.CalcTextSize(s) or 0;
             if (ic ~= nil) then
                 rect(dl, x1, y2 - fs - 2, x2, y2, C.band);
@@ -2227,6 +2262,7 @@ function M.render(settings_open)
                 if (#list > 30) then table.remove(list, 1); end
             end
             undo.list = list;
+            H.undo_write();
             print(chat.header(addon.name):append(chat.message('Hotbars changed outside the game: loaded again.')));
         end
     end
