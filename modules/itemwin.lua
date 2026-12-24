@@ -270,6 +270,25 @@ local function rows_for(id, count)
         if (b == 0 and #r ~= count) then local r2 = bag_rows(inv, 0, true); if (#r2 == count) then r = r2; end end
         if (#r == count) then rows, title, bag = r, BAG_NAME[b], b; break; end
     end
+    -- fewer rows than carried: the game's list may hold only what can be used now (dev 12-24 in Kamihr Drifts: 13 rows,
+    -- 56 carried). Items with the resource flag CanUse (Ashita sdk ffxi/enums.h ItemFlags 0x0200), Temporary Items first,
+    -- in slot order; drawn only when that count is the game's (inv_matches still checks the lit row against the game's)
+    if (rows == nil and #bag_rows(inv, 3) + #bag_rows(inv, 0, true) > count) then
+        local res = rm();
+        local function usable(list)
+            local o = {};
+            for _, v in ipairs(list) do
+                local r = res:GetItemById(v.id);
+                if (r ~= nil and bit.band(r.Flags or 0, 0x0200) ~= 0) then o[#o + 1] = v; end
+            end
+            return o;
+        end
+        for _, upto in ipairs({ false, true }) do
+            local u = usable(bag_rows(inv, 3));
+            for _, v in ipairs(usable(bag_rows(inv, 0, upto))) do u[#u + 1] = v; end
+            if (#u == count) then rows, title, bag = u, 'Usable items', 0; break; end
+        end
+    end
     cache.count, cache.t, cache.rows, cache.title, cache.bag = count, now, rows, rows and title or first or 0, bag;
     return cache.rows, cache.title;
 end
@@ -686,8 +705,9 @@ render_lists = function ()
                 if (SHOP[id]) then told[k] = true; end
                 if (not told[k]) then
                     told[k] = true;
+                    local LIST_NAME = { ['inventor'] = 'Items', ['bank    '] = 'storage', ['shop    '] = 'shop' };
                     print(('[MeebUI] meeb Items: the game\'s %s list has %d rows, MeebUI found %d; the game\'s window stays.')
-                        :format(id:gsub('%s+$', ''), count, title or 0));
+                        :format(LIST_NAME[id] or (id:gsub('%s+$', '')), count, title or 0));
                     -- which of meeb's rows the game may leave out (dev 12-18: one more row than the game's in a
                     -- wardrobe; the cause isn't known): the bag, its size, items with flags, the last item read
                     -- dev 12-19 in Apollyon: 92 rows, 77 found, so the temporary items were not counted: what bag 3
@@ -709,8 +729,15 @@ render_lists = function ()
                                 local it = inv:GetContainerItem(0, i);
                                 if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then hi[#hi + 1] = ('%s @%d'):format(item_name(it.Id), i); end
                             end
-                            print(('[MeebUI] meeb Items: Temporary Items size %d, %d items (%s); Inventory %d items, size %d; at its end: %s')
-                                :format(mx, n, table.concat(f, ', '), #bag_rows(inv, 0), m0, (#hi > 0) and table.concat(hi, ', ') or 'none'));
+                            local use = 0;
+                            for _, b in ipairs({ 3, 0 }) do
+                                for _, v in ipairs(bag_rows(inv, b, true)) do
+                                    local r = AshitaCore:GetResourceManager():GetItemById(v.id);
+                                    if (r ~= nil and bit.band(r.Flags or 0, 0x0200) ~= 0) then use = use + 1; end
+                                end
+                            end
+                            print(('[MeebUI] meeb Items: Temporary Items size %d, %d items (%s); Inventory %d items, size %d; usable %d; at its end: %s')
+                                :format(mx, n, table.concat(f, ', '), #bag_rows(inv, 0), m0, use, (#hi > 0) and table.concat(hi, ', ') or 'none'));
                         end);
                     end
                     if (id == 'bank    ' and bank_pick ~= nil and BANK[bank_pick] ~= nil) then
