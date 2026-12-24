@@ -543,7 +543,20 @@ local function draw(id, rows, title, row, rect)
         drawn[key] = { wx, wy, ww, wh, os.clock() };
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
         if (SHOP[id] and title == 'Shop') then ML.title(('%s  (%d)   %s gil'):format(title, #rows, gil()));
-        else ML.title(('%s  (%d)'):format(title, #rows)); end
+        elseif (SHOP[id] or title == 'Usable items') then ML.title(('%s  (%d)'):format(title, #rows));
+        else
+            -- a bag's own items over its size, as the game shows it (dev 12-24 in Apollyon: "Inventory (83)" counted the
+            -- temporary items too, the game said 80/80); temporary items apart. The rows themselves stay whole.
+            local n, t, b = 0, 0, nil;
+            for _, v in ipairs(rows) do
+                if (v.tmp) then t = t + 1; else n = n + 1; b = b or v.bag; end
+            end
+            local okm, mx = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetContainerCountMax(b or 0); end);
+            mx = okm and mx or 0;
+            local txt = (mx > 0) and ('%s  %d/%d'):format(title, n, mx) or ('%s  (%d)'):format(title, n);
+            if (t > 0) then txt = txt .. ('   +%d temporary'):format(t); end
+            ML.title(txt);
+        end
         ML.child_push();
         imgui.BeginChild('##gitems_list_' .. key, { w, theme.px(260) }, BORDER);
         ML.child_pop();
