@@ -97,3 +97,6 @@ them: pull --rebase first.
   On now or Next); Undo last save moved beside "saved", a draft says "draft"; toast over the editor; Confirm blinks. A new
   note goes in that one block. gceditguide.lua: Draw* return true when they drew; M.idle. Job card got the job's number, not
   its letters, so it never showed: fixed. Items 1, 2, 4, 5, 6 and the save / blink ask above are done; 7 waits for tests.
+
+## 12-24 01:05Z 1.0 prep thread: taking meebswap-dev companion/src/main.lua and gcedit.lua for a Rescan bags button (dev 12-24)
+On the app's Home. Small edit, given back when noted here.
