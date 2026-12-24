@@ -144,7 +144,7 @@ actionhandlers.parse_action_packet = function(act)
                                         r.hits = r.hits or { HitText(r.param, r.message) }
                                         r.hits[#r.hits + 1] = HitText(m.param, m.message)
                                         if not gProfileSettings.mode.sumdamage then
-                                            r.cparam = table.concat(r.hits, ', ')
+                                            r.cparam = (r.param + m.param > 0) and table.concat(r.hits, ', ') or nil
                                         end
                                             r.param = m.param + r.param
                                             if gProfileSettings.mode.condensecrits and m.message == 67 then
@@ -168,7 +168,7 @@ actionhandlers.parse_action_packet = function(act)
                                 r.add_hits = r.add_hits or { r.add_effect_param }
                                 r.add_hits[#r.add_hits + 1] = m.add_effect_param
                                 if not gProfileSettings.mode.sumdamage then
-                                    r.cadd_effect_param = table.concat(r.add_hits, ', ')
+                                    r.cadd_effect_param = (r.add_effect_param + m.add_effect_param > 0) and table.concat(r.add_hits, ', ') or nil
                                 end
                                 r.add_effect_param = m.add_effect_param + r.add_effect_param
                                 m.add_effect_message = 0
@@ -180,7 +180,7 @@ actionhandlers.parse_action_packet = function(act)
                                 r.spike_hits = r.spike_hits or { r.spike_effect_param }
                                 r.spike_hits[#r.spike_hits + 1] = m.spike_effect_param
                                 if not gProfileSettings.mode.sumdamage then
-                                    r.cspike_effect_param = table.concat(r.spike_hits, ', ')
+                                    r.cspike_effect_param = (r.spike_effect_param + m.spike_effect_param > 0) and table.concat(r.spike_hits, ', ') or nil
                                 end
                                 r.spike_effect_param = m.spike_effect_param + r.spike_effect_param
                                 m.spike_effect_message = 0
@@ -458,7 +458,7 @@ actionhandlers.parse_action_packet = function(act)
                 local has_line_break = HasLineBreak(res_actmsg[m.message][gProfileSettings.lang.msg_text])
                 local prefix = (not has_line_break or gProfileSettings.mode.simplify) and gActionHandlers.GetPrefix(act.category, m.effect, m.message, m.unknown, reaction_lookup) or ''
                 local prefix2 = has_line_break and gActionHandlers.GetPrefix(act.category, m.effect, m.message, m.unknown, reaction_lookup) or ''
-                local tag = gActionHandlers.MakeCondesedamageNumber(m.number, m.message, m.hits, v.target)
+                local tag = gActionHandlers.MakeCondesedamageNumber(m.number, m.message, m.hits, v.target, m.param)
                 local v = SUB_VALS
                 v[1] = act.action.spell or 'ERROR 111'
                 v[2] = gFuncs.ColorIt(act.action.ability or 'ERROR 112',gProfileColor.abilcol)
@@ -521,7 +521,7 @@ actionhandlers.parse_action_packet = function(act)
                 if not act.action then
                     --AshitaCore:GetChatManager():AddChatMessage(color, false, 'act.action==nil : '..m.message..' - '..m.add_effect_message..' - '..msg)
                 else
-                    local tag = gActionHandlers.MakeCondesedamageNumber(m.add_effect_number, m.add_effect_message, m.add_hits, v.target)
+                    local tag = gActionHandlers.MakeCondesedamageNumber(m.add_effect_number, m.add_effect_message, m.add_hits, v.target, m.add_effect_param)
                     local v = SUB_VALS
                     v[1] = act.action.spell or 'ERROR 127'
                     v[2] = act.action.ability or 'ERROR 128'
@@ -584,7 +584,7 @@ actionhandlers.parse_action_packet = function(act)
                     end
                 end
                 if m.spike_effect_fields.status then numb = m.spike_effect_status else numb = gActionHandlers.PrefSuf((m.cspike_effect_param or m.spike_effect_param), m.spike_effect_message, actor.damage, col) end
-                local tag = gActionHandlers.MakeCondesedamageNumber(m.spike_effect_number, m.spike_effect_message, m.spike_hits, v.target)
+                local tag = gActionHandlers.MakeCondesedamageNumber(m.spike_effect_number, m.spike_effect_message, m.spike_hits, v.target, m.spike_effect_param)
                 local v = SUB_VALS
                 v[1] = act.action.spell or 'ERROR 142'
                 v[2] = act.action.ability or 'ERROR 143'
@@ -965,11 +965,11 @@ end
 
 -- The end of a merged line: each hit after the total, " (100, 88)" (MeebUI), else " [xN]". hits: this line's amounts
 -- (nil: nothing merged). With the total off the line already lists them. A line for several targets keeps [xN]: the
--- hits here are only the first target's.
-actionhandlers.MakeCondesedamageNumber = function (number, message, hits, targets)
+-- hits here are only the first target's. Every hit 0 (total 0): nothing worth listing, the line ends as it is (dev 12-24).
+actionhandlers.MakeCondesedamageNumber = function (number, message, hits, targets, total)
     if not (gProfileSettings.mode.swingnumber and gProfileSettings.mode.condensedamage and 1 < number) then return '' end
     if hits == nil or #targets ~= 1 or not IsAmount(message) then return ' [x'..number..']' end
-    if not gProfileSettings.mode.sumdamage then return '' end
+    if total == 0 or not gProfileSettings.mode.sumdamage then return '' end
     local n = #hits
     if n <= HITS_SHOWN then return ' ('..table.concat(hits, ', ')..')' end
     return ' ('..table.concat(hits, ', ', 1, HITS_SHOWN)..', +'..(n - HITS_SHOWN)..' more)'

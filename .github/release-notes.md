@@ -17,7 +17,7 @@
 - meeb menus: darker panel by default for new setups (80%, was 60%; yours stays as you set it). The row you're on has a stronger frame, and where a menu has an option set now (Change Jobs, Job Points) it shows in gold with a gold dot at the row's end.
 
 **Battle log**
-- A round of several hits shows the total, then each hit, as area spells do: `188 hit → Mob (100, 88)` in place of `[x2]`. Added effects and spikes too. Misses and shadows, with no damage to list, still end in `[x2]`. meebChat > Battle log > Show each hit turns it off.
+- A round of several hits shows the total, then each hit, as area spells do: `188 hit → Mob (100, 88)` in place of `[x2]`. Added effects and spikes too. Misses and shadows, with no damage to list, still end in `[x2]`, and a round that did 0 in all shows just the 0. meebChat > Battle log > Show each hit turns it off.
 - With Crits on the same line, the `!` marks the hit that was the crit (it could mark the ones after it).
 - A monster's area attack that hit one of you and also missed or crit in the same round no longer stops with an error.
 - meeb Items and bag lists: the count reads like the game's (Inventory 80/80); temporary items are counted apart.
