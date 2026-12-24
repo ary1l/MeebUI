@@ -267,7 +267,7 @@ end
 local SOLO = {
     ['mogext  '] = { 'Moogle', { 'Storage', 'Delivery Box', 'Change Jobs' } },
     ['mogpost '] = { 'Delivery Box', { 'Receive', 'Send' }, parent = 'mogext  ' },
-    ['jobchang'] = { 'Change Jobs', { 'Main Job', 'Support Job' }, parent = 'mogext  ' },
+    ['jobchang'] = { 'Change Jobs', { 'Main Job', 'Support Job' }, parent = 'mogext  ', now = true },
     -- Storage's bag list ('storage2', 14 rows) and the job grid ('jobcselu', 22 rows, job ids 1-22 in order, two
     -- columns as the game's), both from the dev's probe and screenshots 12-15.
     ['storage2'] = { 'Storage', { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog Sack', 'Mog Case',
@@ -276,7 +276,7 @@ local SOLO = {
     ['jobcselu'] = { 'Job', { 'Warrior', 'Monk', 'White Mage', 'Black Mage', 'Red Mage', 'Thief', 'Paladin',
         'Dark Knight', 'Beastmaster', 'Bard', 'Ranger', 'Samurai', 'Ninja', 'Dragoon', 'Summoner', 'Blue Mage',
         'Corsair', 'Puppetmaster', 'Dancer', 'Scholar', 'Geomancer', 'Rune Fencer' }, parent = 'jobchang', cols = 2,
-        lv = true },
+        lv = true, now = true },
     -- Search > Edit Comment's categories ('comgenre', dev's probe 12-17 2432,48 to 2544,170). The client's layout
     -- (51.DAT 'comgenre') has 7 rows, element 1-7 top to bottom, plus its title (element 8, so the count reads 8):
     -- the screenshot's first line 'Options' is that title. Test only (/mui main nest, off by default) until the dev
@@ -361,9 +361,24 @@ local function job_lv(i)
     local ok, lv = pcall(function () return AshitaCore:GetMemoryManager():GetPlayer():GetJobLevel(i); end);
     return (ok and lv) or 0;
 end
+-- The jobs on now (dev 12-24: "should more clearly show what the currently selected respective job is"): read live
+-- from the player each frame. Job ids 1-22 are the job grid's rows in order (as job_lv).
+local JOB3 = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
+    'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' };
+local NOW_GOLD = { 0.98, 0.82, 0.32, 1 };
+local NOW_DIM = { 0.62, 0.58, 0.45, 1 };
+local function jobs_now()
+    local ok, m, ml, s, sl = pcall(function ()
+        local pl = AshitaCore:GetMemoryManager():GetPlayer();
+        return pl:GetMainJob(), pl:GetMainJobLevel(), pl:GetSubJob(), pl:GetSubJobLevel();
+    end);
+    if (not ok) then return 0, 0, 0, 0; end
+    return m or 0, ml or 0, s or 0, sl or 0;
+end
 local solo_moved = false;
 local function solo_draw(id, sub, x, y)
-    local w = theme.px(sub.cols and 175 or 150);   -- the job grid: room for 'Rune Fencer  L99'
+    -- the job grid: room for 'Rune Fencer  L99  main'; Change Jobs: 'Support Job  DNC58'
+    local w = theme.px(sub.cols and 210 or (sub.now and 175) or 150);
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
     -- a list with no parent (the Nomad Moogle's menu...) moves with Move windows (dev 12-17: "cant move this menu");
     -- its own lists follow it
@@ -393,6 +408,13 @@ local function solo_draw(id, sub, x, y)
         cur = okc and cur or nil;
         local okf, f = pcall(U.focus_id);
         local here = okf and f == id;   -- a window opened from it has the keys: its row shows dim
+        -- the jobs on now: Change Jobs names them beside its rows; the job grid tags them 'main' / 'sub', gold for the
+        -- side being changed (Change Jobs' lit row while the grid is open), dim for the other
+        local mj, ml, sj, sl, side = 0, 0, 0, 0, nil;
+        if (sub.now) then
+            mj, ml, sj, sl = jobs_now();
+            if (sub.lv) then local oks, r = pcall(U.game_window_row, 'jobchang'); side = oks and r or nil; end
+        end
         for r, name in ipairs(sub[2]) do
             local i = sub.ord and sub.ord[r] or r;   -- the row's button number (the game's cursor value)
             local on = (cur == i);
@@ -401,12 +423,23 @@ local function solo_draw(id, sub, x, y)
             ML.lit(on, dim, w);
             local lv = sub.lv and job_lv(i) or nil;
             if (lv ~= nil and lv > 0) then name = ('%-13s L%d'):format(name, lv); end
+            local tag = nil;   -- nil, or the colour of this row's 'now' text
+            if (sub.now and not sub.lv) then
+                local j, l = (i == 1) and mj or sj, (i == 1) and ml or sl;
+                if (JOB3[j] ~= nil) then name, tag = ('%-12s %s%d'):format(name, JOB3[j], l), NOW_GOLD; end
+            elseif (sub.now and (i == mj or i == sj)) then
+                local is_side = (i == mj and side == 1) or (i == sj and side == 2);
+                name = ('%-17s %s'):format(name, (i == mj) and 'main' or 'sub');
+                tag = (is_side or side == nil) and NOW_GOLD or NOW_DIM;
+            end
+            if (tag ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, tag); end
             if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end
             if (ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 })
                     and here and not snap.all) then
                 pcall(U.game_pick, id, i, false, on and 'ok' or 'move');   -- as Choices: move, or pick the lit row
             end
             if (lv ~= nil and lv == 0) then imgui.PopStyleColor(1); end
+            if (tag ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (sub.cols and r % sub.cols ~= 0) then imgui.SameLine(); end
         end

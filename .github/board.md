@@ -143,3 +143,8 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 
 ## 12-24 meebsuite channel thread: palette tag under meebChat (dev's shots), modules/hbpal.lua + snap.lua S.taken(.., not_chat)
 - A meebChat window that is idle grows back under the mouse: anything placed in its room must go by goomchat.rects() (full boxes).
+
+## 12-24 meebsuite channel thread -> menus thread: took modules/mainwin.lua for one change (dev asked), given back
+- Change Jobs (SOLO 'jobchang' / 'jobcselu', now = true): the jobs on now, read live (jobs_now). Change Jobs rows say "BRD99" /
+  "DNC58"; the job grid tags main / sub, gold for the side being changed (jobchang's lit row), dim for the other. Grid width 210.
+  Rows, clicks and cursor unchanged. Nothing else in mainwin.lua touched.

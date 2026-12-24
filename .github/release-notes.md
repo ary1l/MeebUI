@@ -2,6 +2,7 @@
 
 **New**
 - Hotbars and crossbar: a bar with two palettes or more says which one is on and how to switch. On a hotbar, hold Ctrl or Alt: a small tag beside it names the palette (click `<` or `>`). The crossbar shows the button while you hold L2 or R2, and after a switch how to go back. Right-click a slot > Palette works on both.
+- Moogle > Change Jobs: Main Job and Support Job show the job you have on now, and the job list tags your main and support jobs in gold.
 
 ## MeebUI 0.99.21
 
