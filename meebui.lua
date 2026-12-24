@@ -1229,7 +1229,7 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
         local m = statwin.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
     elseif (sub == 'items') then
-        local m = itemwin.command(args[3] and args[3]:lower() or nil);
+        local m = itemwin.command(args[3] and args[3]:lower() or nil, args[4]);
         if (m ~= nil) then say(m); end
     elseif (sub == 'winlog') then
         local m = winlog.command(args[3] and args[3]:lower() or nil);

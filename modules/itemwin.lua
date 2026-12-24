@@ -820,8 +820,67 @@ function M.restore() for id in pairs(hidden) do give_back(id); end shop_extras(f
 
 function M.set_cfg(t) cfg = t; end
 
-function M.command(arg)
+-- /mui items infoprobe [item id] (dev 12-24: buying a storage slip from a Porter Moogle left the game's item box
+-- 'iteminfo' up with no meeb list round it, so no item is known to show in its place). Read only: looks through the
+-- box (its window and control, and one pointer step from each) for where the item's id is kept, so meeb can show the
+-- box's item itself. id: the one given, else the game's selected item. Hits to chat and infoprobe.txt.
+local ffi = require('ffi');
+pcall(ffi.cdef, [[
+typedef struct { uint32_t BaseAddress, AllocationBase, AllocationProtect, RegionSize, State, Protect, Type; } MEEB_MBI;
+size_t __stdcall VirtualQuery(uint32_t lpAddress, MEEB_MBI* lpBuffer, size_t dwLength);
+]]);
+local mbi = nil;
+local function can_read(p, len)
+    if (p == nil or p < 0x10000 or p >= 0xFFFF0000) then return false; end
+    local ok, r = pcall(function ()
+        mbi = mbi or ffi.new('MEEB_MBI');
+        if (ffi.C.VirtualQuery(p, mbi, ffi.sizeof('MEEB_MBI')) == 0) then return false; end
+        local pr = mbi.Protect;
+        if (mbi.State ~= 0x1000 or pr == 0x01 or bit.band(pr, 0x100) ~= 0) then return false; end
+        return p + len <= mbi.BaseAddress + mbi.RegionSize;
+    end);
+    return ok and r == true;
+end
+local function info_probe(want)
+    local id = tonumber(want);
+    if (id == nil) then
+        local ok, v = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId(); end);
+        id = ok and v or nil;
+    end
+    if (id == nil or id == 0 or id == 65535) then return 'items infoprobe: give the item id (/mui items infoprobe 29327), or light an item in Items first.'; end
+    local okw, win = pcall(U.game_window_addr, 'iteminfo');
+    if (not okw or win == nil or not can_read(win, 0x400)) then return 'items infoprobe: the game\'s item box (iteminfo) isn\'t open now.'; end
+    local rd16, rd32 = ashita.memory.read_uint16, ashita.memory.read_uint32;
+    local hits, lines = {}, {};
+    local function scan(base, len, label)
+        if (not can_read(base, len)) then return; end
+        for o = 0, len - 2, 2 do
+            if (rd16(base + o) == id) then hits[#hits + 1] = ('%s+0x%X'):format(label, o); end
+        end
+    end
+    local ctl = rd32(win + 0x0C);
+    local roots = { { win, 'win' } };
+    if (can_read(ctl, 0x400)) then roots[2] = { ctl, 'ctl' }; end
+    for _, r in ipairs(roots) do
+        scan(r[1], 0x400, r[2]);
+        for o = 0, 0x200 - 4, 4 do
+            local p = rd32(r[1] + o);
+            if (p ~= r[1] and can_read(p, 0x200)) then scan(p, 0x200, ('%s+0x%X->'):format(r[2], o)); end
+        end
+    end
+    lines[1] = ('item %d (%s); iteminfo %08X, control %08X'):format(id, iname(id), win, ctl or 0);
+    for i, h in ipairs(hits) do lines[#lines + 1] = h; if (i >= 60) then break; end end
+    local path = addon.path .. '\\infoprobe.txt';
+    local f = io.open(path, 'w');
+    if (f ~= nil) then f:write(table.concat(lines, '\n'), '\n'); f:close(); end
+    print('[MeebUI] ' .. lines[1]);
+    for i = 2, math.min(#lines, 13) do print('[MeebUI]   at ' .. lines[i]); end
+    return ('items infoprobe: %d places hold %d. Written to %s'):format(#hits, id, (f ~= nil) and path or 'nowhere');
+end
+
+function M.command(arg, rest)
     if (cfg == nil) then return nil; end
+    if (arg == 'infoprobe') then return info_probe(rest); end
     if (arg == 'reset') then
         cfg.items_x, cfg.items_y, cfg.shopl_x, cfg.shopl_y, cfg.bankl_x, cfg.bankl_y = nil, nil, nil, nil, nil, nil;
         pcall(snap.detach, 'items'); pcall(snap.detach, 'shopl');
