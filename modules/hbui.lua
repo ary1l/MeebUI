@@ -1015,7 +1015,7 @@ local function draw_bind_window()
         W.hover('Layers, top wins: Pet (only while it is out), Palette (this palette), Sub job (this main/sub, e.g. '
             .. 'WAR/SAM: every palette), Main job (WAR with any subjob, every palette), All jobs. A main job change '
             .. 'shows on every subjob unless that subjob has its own action on the slot. Main job is the default; '
-            .. 'palettes are extras (switch: /meebui hb pal).');
+            .. 'palettes are extras you switch yourself (Palettes, below).');
         local tg = W.choice_row('Target', TARGET_OPTS, lib.target, 'hbl_tgt', lw);
         if (tg ~= nil) then lib.target = tg; end
         W.hover('Target for new binds. Auto: <t>, or <me> for actions that only target you. Self-only actions always keep <me>.');
@@ -1089,6 +1089,9 @@ local function draw_bind_window()
                 .. '. Closing with the controller keeps bind mode on.');
             imgui.SameLine();
         end
+        if (imgui.Button('Palettes##hbl_pals')) then H.palwin.open(lib.b); end
+        W.hover('This job\'s palettes: use, make, rename, copy, delete, and what a subjob change switches by itself.');
+        imgui.SameLine();
         W.warn('Click an action: into the slot. Drag: onto any slot. Hover: details.', true);
     end
     imgui.End();
@@ -1196,6 +1199,7 @@ function U.draw()
     draw_keybinds();
     draw_picker();
     draw_capture();
+    H.palwin.draw();
 end
 
 return U;

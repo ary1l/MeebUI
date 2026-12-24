@@ -2,14 +2,15 @@
 * MeebUI hotbars: which palette is on and how to switch it, shown at the bar itself (dev 12-24: a crossbar palette
 * switched by accident, and nothing said how to go back). Only for a bar with two palettes or more.
 *
-*   hotbar ....... a small tag '< Nuke 2/3 >' beside the bar: click > or < . Only up while Ctrl, Alt or a crossbar
+*   hotbar ....... a small tag '< Nuke 2/3 >' beside the bar: click > or < , or the name for the Palettes window
+*                  (modules/hbpalwin.lua). Only up while Ctrl, Alt or a crossbar
 *                  trigger is held (H.keys_held, what brings idle bars back), a moment after, while the mouse is on
 *                  it and just after a switch (dev 12-24: not always up). It takes the first free spot of above,
 *                  below, right, left (snap.taken: no other MeebUI window there), so the bar never moves for it. None
 *                  free: over a meebChat window beside the bar, in front of it.
 *   crossbar ..... the name on the left chip; while L2 or R2 is held its chip says the button that switches, and after
 *                  a switch a line over the bar says how to go back (the bar's own buttons: pad.control).
-*   both ......... right-click a slot > Palette (modules/hotbar.lua slot_menu)
+*   both ......... right-click a slot > Palettes... or Palette (modules/hotbar.lua slot_menu)
 * Off: Hotbars > Look > Palette name and switch (S.pal_tag).
 --]]
 
@@ -101,8 +102,9 @@ end
 -- the right-click menu's part
 function P.menu(b)
     local js = H.job_store(b);
-    if (#js.pals < 2) then return; end
     imgui.Separator();
+    if (imgui.MenuItem('Palettes: make, rename, delete...###hbpal_win')) then H.palwin.open(b); end
+    if (#js.pals < 2) then return; end
     if (imgui.BeginMenu(('Palette: %s###hbpal_menu'):format(P.label(b)))) then
         for i, p in ipairs(js.pals) do
             if (imgui.MenuItem(('%s##hbpal%d'):format(p.name, i), nil, js.pal == i)) then P.set(b, i); end
@@ -171,7 +173,7 @@ function P.tag(b, r, now)
     local fp = theme.font_push(0.85 * (tonumber(b.scale) or 1.0));
     local fs = imgui.GetFontSize();
     local t = P.label(b);
-    local aw = fs;   -- each arrow's room
+    local aw = math.floor(fs * 1.4);   -- each arrow's room, the part of the tag that clicks as it
     local tw = imgui.CalcTextSize(t) or 0;
     local w, h = math.floor(tw + aw * 2 + 0.5), fs + 4;
     -- its place, looked at 4 times a second; never moved away from under the mouse
@@ -198,8 +200,8 @@ function P.tag(b, r, now)
         V1[1], V1[2] = w, h;
         local hit = imgui.InvisibleButton('##tag', V1);
         local hot = imgui.IsItemHovered();
-        local back = mx < x + w / 2;
-        if (hit) then P.step(b, back and -1 or 1); end
+        local back, fwd = mx < x + aw, mx >= x + w - aw;
+        if (hit) then if (back or fwd) then P.step(b, back and -1 or 1); else H.palwin.open(b); end end
         if (hot) then H.used(); end
         local lit = P.lit(b, now);
         local dl = imgui.GetWindowDrawList();
@@ -208,18 +210,18 @@ function P.tag(b, r, now)
         local key, txt = lit and 0xFF101010 or C.key, lit and 0xFF101010 or C.txt;
         local pick = lit and 0xFF101010 or C.pick;
         V1[2] = y + 2;
-        V1[1] = x + aw * 0.3;
+        V1[1] = x + aw * 0.35;
         DL.AddText(dl, V1, (hot and back) and pick or key, '<');
         V1[1] = x + aw;
-        DL.AddText(dl, V1, txt, t);
+        DL.AddText(dl, V1, (hot and not back and not fwd) and pick or txt, t);
         V1[1] = x + aw + tw + aw * 0.3;
-        DL.AddText(dl, V1, (hot and not back) and pick or key, '>');
+        DL.AddText(dl, V1, (hot and fwd) and pick or key, '>');
         if (hot) then
             imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, VT);   -- (the tooltip's own)
-            W.hover(('%s: palette %s, %d of %d.\nClick the right half for the next one, the left half for the one before. '
-                .. 'Or right-click a slot > Palette.\nOn a key: /bind ^up /meebui hb pal %d next%s'):format(b.name,
+            W.hover(('%s: palette %s, %d of %d.\nClick > for the next one, < for the one before, or the name to '
+                .. 'make, rename or delete palettes.\nOn a key: /bind ^up /meebui hb pal %d next%s'):format(b.name,
                 js.pals[js.pal].name, js.pal, #js.pals, b.id,
-                b.wpal and '\nIt also follows your main weapon (Hotbars page).' or ''));
+                b.wpal and '\nIt also switches by itself with your main weapon.' or ''));
             imgui.PopStyleVar(1);
         end
     end

@@ -1405,6 +1405,7 @@ local C = {
 C.bad_v4 = { 1.0, 0.43, 0.39, 1.0 };   -- C.bad for imgui text
 H.C = C;
 H.pal = require('modules/hbpal').init(H);   -- which palette is on, and switching it
+H.palwin = require('modules/hbpalwin').init(H);   -- the Palettes window: make, rename, copy, delete, what follows what
 
 local function rect(dl, x1, y1, x2, y2, col, r)
     V1[1], V1[2], V2[1], V2[2] = x1, y1, x2, y2;
@@ -2294,7 +2295,7 @@ function M.render(settings_open)
     -- held (the keyboard bars' pages), engaged, a drag, Move windows, the Hotbars page open
     local idle_s = tonumber(S.idle_hide) or 0;
     if (idle_s > 0) then
-        local busy = editing or snap.all or drag ~= nil or H.keys_held();
+        local busy = editing or snap.all or drag ~= nil or H.keys_held() or H.palwin.is_open();
         if (not busy) then
             local mx, my = imgui.GetMousePos();
             for _, r in pairs(bar_rect) do
@@ -2351,7 +2352,7 @@ end
 
 -- Copy hotbar layout to all characters, saved job layouts: modules/hblayout.lua
 
--- /meebui hb <bar id> <slot> | stop | lib | keys | nop | pal <bar id|name> next|prev|last|<name>
+-- /meebui hb <bar id> <slot> | stop | lib | keys | nop | pal | pal <bar id|name> next|prev|last|<name>
 function M.command(args)
     local a = args[3] and args[3]:lower() or nil;
     if (a == 'nop') then return nil; end
@@ -2377,10 +2378,12 @@ function M.command(args)
     end
     if (a == 'pal') then
         local who, what = args[4], args[5];
+        if (who == nil) then H.palwin.open(nil); return nil; end
         for _, b in ipairs(S.bars) do
             if (tostring(b.id) == who or (who ~= nil and b.name:lower() == who:lower())) then
                 local js = job_store(b);
-                if (what == 'next') then H.pal.step(b, 1);
+                if (what == nil) then H.palwin.open(b); return nil;
+                elseif (what == 'next') then H.pal.step(b, 1);
                 elseif (what == 'prev' or what == 'previous') then H.pal.step(b, -1);
                 elseif (what == 'last') then if (js.last ~= nil) then H.pal.set(b, js.last); end
                 else
@@ -2391,7 +2394,7 @@ function M.command(args)
                 return ('%s: palette %s'):fmt(b.name, js.pals[js.pal].name);
             end
         end
-        return 'hb pal <bar id or name> next | prev | last | <palette name>';
+        return 'hb pal (the Palettes window) | hb pal <bar id or name> next | prev | last | <palette name>';
     end
     if (a == 'k') then
         local cm = AshitaCore:GetChatManager();
@@ -2403,7 +2406,7 @@ function M.command(args)
     end
     local id, n = tonumber(args[3]), tonumber(args[4]);
     if (id ~= nil and n ~= nil) then M.activate(id, n); return nil; end
-    return 'hb <bar id> <slot> | hb stop | hb undo | hb lib | hb keys | hb pal <bar> next | prev | last | <name> | hb import thotbar | tcrossbar | hb share copy | paste [drop]';
+    return 'hb <bar id> <slot> | hb stop | hb undo | hb lib | hb keys | hb pal | hb pal <bar> next | prev | last | <name> | hb import thotbar | tcrossbar | hb share copy | paste [drop]';
 end
 
 ------------------------------------------------------------

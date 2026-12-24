@@ -392,57 +392,10 @@ local function page_bar(idx, b)
     W.hover('Slots, gaps and text together. 1.00 = 44 px slots.');
     int_slider('Gap', b, 'gap', 0, 20);
 
-    -- palettes (this job)
-    local js = H.job_store(b);
-    imgui.TextDisabled(('Palettes (%s):'):fmt(H.ctx_key()));
-    for i, p in ipairs(js.pals) do
-        imgui.SameLine();
-        if (W.choice(p.name, js.pal == i, 'hb_pal' .. i)) then H.pal.set(b, i); end
-    end
-    imgui.SameLine();
-    if (imgui.SmallButton('+##hb_paladd')) then
-        js.pals[#js.pals + 1] = { name = 'Palette ' .. (#js.pals + 1), slots = {} };
-        js.last, js.pal = js.pal, #js.pals;
-        save();
-    end
-    W.hover(('A new palette, and switch to it. Switch in play: %s, or right-click a slot > Palette, or '
-        .. '/meebui hb pal %d next | prev | last | <name>  (on a key: /bind ^up /meebui hb pal %d prev)')
-        :fmt(b.cross and 'hold L2 and tap L1 (previous) or hold R2 and tap R1 (next), as set under Buttons'
-            or 'hold Ctrl or Alt and click < or > on the name beside the bar', b.id, b.id));
-    check(('Palette follows weapon##hb_wpal%d'):fmt(b.id), b, 'wpal');
-    W.hover('When your main weapon changes type, this bar takes the palette given that type (the ticks under the '
-        .. 'palette name), else the one named after it: Sword, Dagger, Great Katana (or GK), Great Sword (GS), '
-        .. 'Great Axe (GA), Polearm, Scythe, Katana, Axe, Club, Staff, Hand-to-Hand (H2H; also with no weapon). '
-        .. 'Neither: it stays as it is.');
-    local pn = { js.pals[js.pal].name };
-    imgui.PushItemWidth(imgui.GetFontSize() * 10);
-    if (imgui.InputText('Palette name', pn, 32) and pn[1] ~= '') then js.pals[js.pal].name = pn[1]; end
-    if (imgui.IsItemDeactivatedAfterEdit()) then save(); end
-    imgui.PopItemWidth();
-    if (b.wpal) then   -- weapon types this palette is for (any name)
-        local p = js.pals[js.pal];
-        imgui.BeginGroup();
-        imgui.TextDisabled('For:');
-        for n, w in ipairs(H.WPN) do
-            if (n == 1 or n % 6 ~= 1) then imgui.SameLine(); end
-            local on = false;
-            for _, x in ipairs(p.weapons or {}) do if (x == w[1]) then on = true; break; end end
-            local v = { on };
-            if (imgui.Checkbox(w[2] .. '##hb_wpn' .. w[1], v)) then
-                local out = {};
-                for _, x in ipairs(p.weapons or {}) do if (x ~= w[1]) then out[#out + 1] = x; end end
-                if (v[1]) then out[#out + 1] = w[1]; end
-                p.weapons = (#out > 0) and out or nil;
-                save();
-            end
-        end
-        imgui.EndGroup();
-        W.hover('The weapon types this palette is for (ticks beat names). A type ticked on two palettes: the first.');
-    end
-    if (#js.pals > 1) then
-        imgui.SameLine();
-        if (W.confirm('Delete palette', 'hb_paldel' .. idx)) then table.remove(js.pals, js.pal); js.pal, js.last = 1, nil; save(); end
-    end
+    -- palettes (this job): the Palettes window's own list
+    W.section(('Palettes (%s)'):fmt(H.ctx_key()));
+    H.palwin.panel(b);
+    imgui.Dummy({ 0, imgui.GetFontSize() * 0.3 });
 
     if (#S.bars > 1) then
         if (W.confirm('Delete bar', 'hb_bardel' .. idx)) then
@@ -489,6 +442,10 @@ function P.page()
     imgui.SameLine();
     if (imgui.Button('Keybinds')) then ui.open_keybinds(); end
     W.hover('Every slot\'s key; press a key to set it. Clashes are marked. Also /meebui hb keys.');
+    imgui.SameLine();
+    if (imgui.Button('Palettes')) then H.palwin.open(nil); end
+    W.hover('This job\'s palettes: use, make, rename, copy, delete, put a deleted one back, and what a subjob change '
+        .. 'switches by itself. Also right-click a slot > Palettes..., or /meebui hb pal.');
     if (H.undo_count() > 0) then
         imgui.SameLine();
         if (imgui.Button(('Undo (%d)'):fmt(H.undo_count()))) then H.undo(); end

@@ -2,6 +2,8 @@
 
 **New**
 - Hotbars and crossbar: a bar with two palettes or more says which one is on and how to switch. On a hotbar, hold Ctrl or Alt: a small tag beside it names the palette (click `<` or `>`). The crossbar shows the button while you hold L2 or R2, and after a switch how to go back. Right-click a slot > Palette works on both.
+- **Palettes window**: right-click a slot > Palettes, click the name on the tag beside a bar, or `/mui hb pal`. See every palette of your job, use, make, rename, copy and delete them. It also says what your subjob changes by itself (the Sub job slots) and what it doesn't (palettes).
+- Deleting a palette names it and asks first, and it can be put back later, even after a relog.
 - Moogle > Change Jobs: Main Job and Support Job show the job you have on now, and the job list tags your main and support jobs in gold.
 
 **Target and focus**

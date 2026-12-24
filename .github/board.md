@@ -152,3 +152,7 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 ## 12-24 meebsuite channel thread: focus target's windows stack as the target bar's (dev asked), modules/bar.lua
 - C.rows (skillchain window + mob's debuff row) and C.act_place (action strip) place them for both panels (C.TS / C.FS). A new
   row on a target panel goes in there, so the focus target gets it too. SL.slot / SL.advance take a stack as a second argument.
+
+## 12-24 meebsuite channel thread: Palettes window (dev asked), this channel's files
+- New modules/hbpalwin.lua (H.palwin.open(bar), drawn from hbui.lua U.draw) and modules/hbpalops.lua. hbpalops.lua is the same file as
+  meebswap-dev companion/src/hbpalops.lua: change both. Delete a palette only through H.palwin.delete (it keeps a copy first).

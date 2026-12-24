@@ -134,6 +134,7 @@ How they work: [Hotbars](hotbars.md).
 | `/meebui hb keys` | a bar's keybinds: red = two MeebUI slots on one key, amber = bound in Ashita by something else |
 | `/meebui hb stop` | stop running macros |
 | `/meebui hb undo` | undo the last change to slots and macros (30 steps) |
+| `/meebui hb pal` | the Palettes window: use, make, rename, copy, delete, put back |
 | `/meebui hb pal <bar id\|name> next\|prev\|last\|<palette>` | change palette |
 | `/meebui hb share copy` / `paste [drop]` | copy this job's layout as text / put a copied one in (`drop`: leave out what this character can't use; one undo step) |
 | `/meebui hb import thotbar\|tcrossbar` | this character's tHotBar / tCrossBar bindings onto MeebUI's slots (replaces them; one undo step) |

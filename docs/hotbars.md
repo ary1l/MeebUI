@@ -50,15 +50,36 @@ Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new char
 A bar with two palettes or more says which one is on (*Palette name and switch* on the Hotbars page; on by default).
 
 - **Hotbar:** hold Ctrl or Alt (or a crossbar trigger) and a small tag shows beside the bar, `< Nuke 2/3 >`: click `>` for
-  the next palette, `<` for the one before. It goes 1.5 s after you let go, and stays while the mouse is on it.
+  the next palette, `<` for the one before, the name for the *Palettes* window. It goes 1.5 s after you let go, and stays while the mouse is on it.
   With no free room round the bar it sits over the edge of the meebChat window next to it.
 - **Crossbar:** hold L2 and tap L1 (previous) or hold R2 and tap R1 (next). The button shows while L2 or R2 is held,
   and after a switch a line over the bar says how to go back.
-- **Both:** right-click a slot > *Palette*, or `/meebui hb pal <bar> next|prev|last|<name>`.
+- **Both:** right-click a slot > *Palette*, the *Palettes* window (below), or `/meebui hb pal <bar> next|prev|last|<name>`.
+
+## Palettes window
+
+Right-click a slot > *Palettes: make, rename, delete...*, or `/meebui hb pal`, or the *Palettes* button on the Hotbars page.
+It lists this job's palettes on a bar: click one to use it, *Rename*, *Copy*, *Delete*, *+ New palette*.
+
+*Delete* names the palette and asks first. The last 30 deleted palettes are kept in `hotbar_deleted.lua` beside
+`hotbar.lua`, so *Deleted palettes > Put back* works after a relog too. The MeebSuite app's Hotbars page reads the same file.
+
+**Subjobs.** A slot shows the first of these that has something on it:
+
+| Layer | What switches it |
+|---|---|
+| Pet | by itself while that pet is out |
+| Palette | only you (or your main weapon, see below). A subjob change doesn't |
+| Sub job (`BRD/DNC`) | by itself when you change subjob |
+| Main job (`BRD`) | stays on, every subjob |
+| All jobs | stays on, every job |
+
+A palette called *Base (DNC)* doesn't follow DNC: that is only its name. For an action on one subjob only, save it to
+*Sub job*.
 
 ## Palette follows weapon
 
-A bar's setting. When your main weapon changes type, the bar takes the palette ticked for that type (the *For:* row),
+A bar's setting (*Switch palette by itself with my main weapon*, in the Palettes window). When your main weapon changes type, the bar takes the palette ticked for that type (the *comes on for:* row),
 else one named after it (Sword, Dagger, GK, GS, GA, Polearm, Scythe, Katana, Axe, Club, Staff, H2H).
 
 ## Icons
