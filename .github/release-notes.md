@@ -59,7 +59,7 @@ The first full release. The big changes are a gentler start for new players, win
 - meeb Commands > Items: a self-only item (Silent Oil, Prism Powder...) waits for a second pick, with you shown as its target, as the game's own Items and self-only spells do (it was used at once).
 - meeb Commands: while a self-only spell or item waits for its second pick, the arrows and numpad move you and the camera, as with the game's own arrow.
 - meebChat: Escape puts an expanded chat window back (with no game menu or chat line open), whichever way it was expanded.
-- meebChat: an NPC's number box ("Enter 0 to cancel") shows the game's own line again, so you see the amount you type.
+- meebChat: an NPC's number or password box ("Enter 0 to cancel") stays in view: the chat stops above it. Numpad 5 types a 5 there.
 
 ## MeebUI 0.99.18
 

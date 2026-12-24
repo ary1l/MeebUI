@@ -668,6 +668,28 @@ M.log_window = log_window;
 -- the game's input line (window 'inline  ', found with /mchat probe and hidewin): hidden while the typing bar is on
 local INLINE = { ['inline  '] = true };
 local inline_hidden = false;
+-- An NPC asking for typed text or a number (atom0s XiEvents OpCode 0x0071: the password box and the number box, both
+-- YkWndPasswd; 'passinpu', Password Entry, in the menu DAT). It isn't the chat line, so meebChat must never leave it
+-- unseen (dev 12-21 and 12-24, Apollyon Furnace: "Able to change up to 5. Enter 0 to cancel." and nothing to type in).
+-- In an event (own status 4) the game's input line is never hidden; chat windows stop above the box, and with
+-- no box found what is typed shows on the typing bar.
+M.ASK = { id = 'passinpu', want = { ['passinpu'] = true }, box = {} };
+function M.ASK.event()
+    local ok, st = pcall(function ()
+        local mm = AshitaCore:GetMemoryManager();
+        return mm:GetEntity():GetStatus(mm:GetParty():GetMemberTargetIndex(0));
+    end);
+    return ok and st == 4;
+end
+-- the box's place on screen in pixels (l, t, r, b) while it is open; nil when it isn't
+function M.ASK.rect()
+    local okU, U = pcall(require, 'modules/ui');
+    if (not okU or U.game_windows == nil) then return nil; end
+    local ok, n = pcall(U.game_windows, M.ASK.want, M.ASK.box, nil, true);
+    if (not ok or type(n) ~= 'number' or n < 1) then return nil; end
+    local d, b = imgui.GetIO().DisplaySize, M.ASK.box;
+    return b[2] * d.x, b[3] * d.y, b[4] * d.x, b[5] * d.y;
+end
 local function inline_window(hide)
     if (hide == inline_hidden and not hide) then return; end
     local ok, U = pcall(require, 'modules/ui');
@@ -1341,7 +1363,7 @@ local function fep_frame()
 end
 -- where this window's panel and lines end while the list covers part of it (nil: not covered)
 local function fep_cut(wx, wy, ww, wh)
-    local f = fep_r;
+    local f = fep_r or M.ASK.r;   -- (or an NPC's number / password box)
     if (f == nil or f[3] <= wx or f[1] >= wx + ww or f[4] <= wy or f[2] >= wy + wh) then return nil; end
     return math.max(wy, f[2] - theme.px(4));
 end
@@ -1657,6 +1679,7 @@ local function input_bar(cm, fs)
     -- nothing picked or sent yet this session: Say, the game's mode at every login (dev 12-19: "logout and back in
     -- would give you /s back"); the Chat menu's pick or a plain line sent changes it
     if (cmd == nil and def_kind == nil) then ch, label = 'say', 'Say'; end
+    if (M.ASK.on) then ch, label, guess = 'npc', 'Answer', false; end   -- an NPC's number or password, not chat
     local base = u32(CH[ch or 'say'].text);
     local p, plain = pieces(s, base);
     if (plain == '' and raw ~= '') then p = pieces(at_parse(cm, raw), base); end   -- display buffer gave no text
@@ -1701,7 +1724,7 @@ local function input_bar(cm, fs)
     if (clip) then DL.PopClipRect(dl); end
 end
 
--- /mchat probe: for 30 s, print each game window that opens, once per id, with its box (fractions of the screen),
+-- /mchat probe: for 60 s, print each game window that opens, once per id, with its box (fractions of the screen),
 -- to find the
 -- names of the game's input line, full log, menus.
 local probe_until, probe_seen = 0, nil;
@@ -1710,6 +1733,14 @@ local function probe_tick()
     if (probe_seen == nil) then return; end
     local okU, U = pcall(require, 'modules/ui');
     if (not okU or U.game_window_ids == nil) then probe_seen = nil; return; end
+    -- what is typed in, and which window has the keys (an NPC's number box: dev 12-24)
+    local cm = AshitaCore:GetChatManager();
+    local oki, inp = pcall(cm.IsInputOpen, cm);
+    local okt, raw = pcall(cm.GetInputTextRaw, cm);
+    local okf, foc = pcall(U.focus_id);
+    local st = ('probe: input 0x%02X, keys on [%s], event %s, typed [%s]'):format(oki and tonumber(inp) or 0,
+        okf and tostring(foc) or '?', M.ASK.event() and 'yes' or 'no', (oki and inp ~= 0 and inp ~= 0x11 and okt) and tostring(raw) or '');
+    if (st ~= M.ASK.said) then M.ASK.said = st; say(st); end
     local now = { };
     pcall(U.game_window_ids, now);
     for id in pairs(now) do
@@ -1843,7 +1874,10 @@ function M.render()
     do
         local okI, inpI = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
         local menu_line = okI and inpI ~= nil and inpI ~= 0 and not plus_kept();
-        inline_window(cfg.input_bar ~= false and not hidden and not menu_line);
+        -- 0x20: an input that isn't the chat line (Ashita.h ChatInputOpenStatus.OpenedOther 0x21)
+        local other = okI and type(inpI) == 'number' and bit.band(inpI, 0x20) ~= 0;
+        M.ASK.on = M.ASK.event();
+        inline_window(cfg.input_bar ~= false and not hidden and not menu_line and not other and not M.ASK.on);
     end
     if (npc_wait ~= nil and imgui.IsMouseClicked(0)) then   -- a click goes on too
         -- on the 'Enter to continue' pill (drawn last frame): the game's text steps on as with Enter
@@ -1861,7 +1895,13 @@ function M.render()
     if (ok and inp ~= nil and inp ~= 0) then last_add = os.clock(); end
     -- (a game menu's text box takes the same input line: the macro editor's lines showed on the typing bar, a tester
     -- 12-19. The bar only while no game menu has the keys: focus none, the chat line or the log, as numpad +.)
-    typing = cfg.input_bar ~= false and ok and inp ~= nil and inp ~= 0 and plus_kept();
+    typing = cfg.input_bar ~= false and ok and inp ~= nil and inp ~= 0 and (plus_kept() or M.ASK.on);
+    -- an NPC's box is up: chat windows over it stop above it, as for the auto-translate list (fep_cut)
+    M.ASK.r = nil;
+    if (M.ASK.on) then
+        local al, at, ar, ab = M.ASK.rect();
+        if (al ~= nil) then M.ASK.r = { al, at, ar, ab }; typing = false; end   -- (the game's own box shows it)
+    end
     if (rect_wn == nil or not imgui.IsMouseDown(0)) then pick_anchor(); end   -- kept while a window is dragged
     read_fep(ok and inp ~= nil and inp ~= 0);
     pcall(M.fep_move);
@@ -1931,8 +1971,8 @@ local function command(e)
         for id in pairs(probe_seen) do ids[#ids + 1] = '[' .. id .. ']'; end
         table.sort(ids);
         say('probe: open now ' .. table.concat(ids, ' '));
-        say('probe: for 30 s each window that opens is listed once, with where it sits. Press Enter, then numpad + / Enter, then open menus.');
-        probe_until = os.clock() + 30;
+        say('probe: for 60 s each window that opens is listed once, with where it sits. Press Enter, then numpad + / Enter, then open menus.');
+        probe_until = os.clock() + 60;
     elseif (a == 'on' or a == 'off') then
         if (bar_cfg ~= nil) then bar_cfg.goomchat_on = (a == 'on'); M.set_bar(bar_cfg); pcall(settings.save, 'bar'); end
         say(on and 'On.' or 'Off: the game\'s chat log has every line again.');

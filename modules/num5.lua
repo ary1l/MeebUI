@@ -25,6 +25,12 @@ local through = false; -- this press went to the game: its held state does too
 
 local function on()
     if (M.cfg == nil or M.cfg.block_num5 ~= true) then return false; end
+    -- talking to an NPC (own status 4: an event): a 5 typed in its number box is a 5 (dev 12-24)
+    local oke, st = pcall(function ()
+        local mm = AshitaCore:GetMemoryManager();
+        return mm:GetEntity():GetStatus(mm:GetParty():GetMemberTargetIndex(0));
+    end);
+    if (oke and st == 4) then return false; end
     local ok, open = pcall(function () local cm = AshitaCore:GetChatManager(); return cm:IsInputOpen(); end);
     return not (ok and open ~= nil and open ~= 0);   -- typing: the 5 is a 5
 end

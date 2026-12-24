@@ -119,3 +119,10 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 - The "next" section of each .github/release-notes.md is rewritten for players (the long lines are in git history before this
   commit). New entries: still under "next", one short line, no "(untested)". Header stays "next" until dev releases.
 - meebswap-dev gcinclude.lua: WearPetItem / CarriedOf / CarriedJugs changed (BST jugs by level, unlisted jugs). Given back.
+
+## 12-24 1.0 prep thread: NPC number box not in view (dev's Apollyon Furnace shot), files given back
+- goomchat.lua: M.ASK. In an event (own status 4) or with IsInputOpen 0x20 set, the game's input line is never hidden. While
+  'passinpu' (the game's number / password box) is open, chat windows stop above it (fep_cut); no box found: the typing bar shows
+  what is typed ("Answer"). Which window the game uses is from XiEvents 0x0071 and the DAT list, not seen in game yet.
+- /mchat probe runs 60 s and also prints IsInputOpen, the window with the keys and the event state when they change.
+- num5.lua: the numpad 5 block is off during an event.
