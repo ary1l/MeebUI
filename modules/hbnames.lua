@@ -2,9 +2,10 @@
 * MeebUI hotbars: a slot's name when the whole name is wider than the slot (dev 12-24: 'Savag', 'Leade' said nothing;
 * names without vowels, 'Brsrk', were no better: "Whole words, smaller text"). The text may shrink to N.MIN of its size;
 * the first of these that fits then and that no other slot of the bar shows:
-*   the whole name; the word players use (KNOWN: Savage, Reso); its first word (Berserk, Fighter, Random);
-*   the initials players use (LS); a short first word with the next one's letter (High J); its second word;
-*   its start, as many letters as fit; its initials.
+*   the whole name; for a kind of thing (KIND: songs, dances, arts), its first letter and the kind, as the dev labels
+*   their own bars (HSamba, HMarch, MBallad; dev's shots 12-24); the word players use (KNOWN: Savage, Reso); its first
+*   word (Berserk, Fighter, Random); a short first word's letter with the second (LCycle); the initials players use; its
+*   second word; its start up to a syllable (Troub, Invinc), as players clip Reso, Tact; its initials.
 * Text the player typed never comes here (hotbar.lua get_info: typed): only smaller, then cut. The hover has the whole name.
 *
 * KNOWN: only short names read on these pages, longest first:
@@ -24,49 +25,56 @@
 --]]
 
 local N = {};
-N.MIN = 0.7;   -- the smallest a name's text gets, of its own size
+N.MIN = 0.64;   -- the smallest a name's text gets, of its own size
 
 local KNOWN = {
     -- weapon skills
-    ['Savage Blade'] = { 'Savage', 'SB' }, ['Leaden Salute'] = { 'Leaden' }, ['Last Stand'] = { 'LS' },
-    ['Wildfire'] = { 'WF' }, ['Trueflight'] = { 'TF' }, ['Flaming Arrow'] = { 'FA' }, ['Hot Shot'] = { 'HS' },
+    ['Savage Blade'] = { 'Savage', 'SB' }, ['Leaden Salute'] = { 'Leaden' },
+    ['Wildfire'] = { 'WF' }, ['Trueflight'] = { 'TF' }, ['Flaming Arrow'] = { 'FA' },
     ['Aeolian Edge'] = { 'Aeolian' }, ['Rudra\'s Storm'] = { 'Rudra' }, ['Mandalic Stab'] = { 'Mandalic' },
     ['Pyrrhic Kleos'] = { 'PK' }, ['Ukko\'s Fury'] = { 'Ukko', 'UF' }, ['King\'s Justice'] = { 'Justice', 'KJ' },
     ['Metatron Torment'] = { 'Metatron' }, ['Resolution'] = { 'Reso' }, ['Torcleaver'] = { 'Torc' },
     ['Catastrophe'] = { 'Cata' }, ['Dimidiation'] = { 'Dimi' }, ['Victory Smite'] = { 'Smite', 'VS' },
     ['Howling Fist'] = { 'HF' }, ['Raging Fists'] = { 'RF' }, ['Tornado Kick'] = { 'TK' }, ['Shijin Spiral'] = { 'Shijin' },
-    ['Black Halo'] = { 'BH' }, ['Mystic Boon'] = { 'MB' }, ['Hexa Strike'] = { 'Hexa' },
+    ['Hexa Strike'] = { 'Hexa' },
     ['Chant du Cygne'] = { 'Chant', 'CDC' }, ['Tachi: Yukikaze'] = { 'Yukikaze', 'Yuki' },
     ['Camlann\'s Torment'] = { 'Camlann' }, ['Drakesbane'] = { 'Drakes' },
     -- job abilities
     ['Quick Draw'] = { 'QD' }, ['Phantom Roll'] = { 'PR' }, ['Random Deal'] = { 'RD' }, ['Cutting Cards'] = { 'CC' },
-    ['Wild Card'] = { 'WC' }, ['Triple Shot'] = { 'TS' }, ['Crooked Cards'] = { 'Crooked' },
+    ['Crooked Cards'] = { 'Crooked' },
     ['Samurai Roll'] = { 'SAM' }, ['Tactician\'s Roll'] = { 'Tact' }, ['Chaos Roll'] = { 'Chaos' },
     ['Sneak Attack'] = { 'SA' }, ['Trick Attack'] = { 'TA' }, ['Provoke'] = { 'Voke' },
-    ['Reverse Flourish'] = { 'RF' }, ['Building Flourish'] = { 'BF' }, ['Climactic Flourish'] = { 'CF' },
-    ['No Foot Rise'] = { 'NFR' }, ['Saber Dance'] = { 'SD' }, ['Mighty Strikes'] = { 'MS' }, ['Warrior\'s Charge'] = { 'WC' },
-    ['One for All'] = { 'OFA' }, ['Footwork'] = { 'FW' }, ['Afflatus Misery'] = { 'Misery' }, ['Chain Affinity'] = { 'CA' },
-    ['Saboteur'] = { 'Sabo' }, ['Spontaneity'] = { 'Spont' }, ['Elemental Seal'] = { 'ES' }, ['Blaze of Glory'] = { 'BoG' },
+    ['No Foot Rise'] = { 'NFR' }, ['Mighty Strikes'] = { 'MS' }, ['Warrior\'s Charge'] = { 'WC' },
+    ['One for All'] = { 'OFA' }, ['Footwork'] = { 'FW' }, ['Afflatus Misery'] = { 'Misery' },
+    ['Saboteur'] = { 'Sabo' }, ['Spontaneity'] = { 'Spont' }, ['Blaze of Glory'] = { 'BoG' },
     ['Lasting Emanation'] = { 'Lasting' }, ['Ecliptic Attrition'] = { 'Ecliptic' }, ['Soul Voice'] = { 'SV' },
-    -- spells
-    ['Honor March'] = { 'HM' }, ['Knight\'s Minne'] = { 'Minne' }, ['Valor Minuet'] = { 'Minuet' },
-    ['Mage\'s Ballad'] = { 'Ballad' }, ['Adventurer\'s Dirge'] = { 'Dirge' }, ['Foe Sirvente'] = { 'Sirvente' },
-    ['Sentinel\'s Scherzo'] = { 'Scherzo' }, ['Plenilune Embrace'] = { 'P.Embrace' }, ['Reraise'] = { 'RR' }, ['Double-Up'] = { 'Double' },   -- (Double: its own word)
-    ['Foe Lullaby'] = { 'Lullaby' },
+    ['Plenilune Embrace'] = { 'P.Embrace' }, ['Reraise'] = { 'RR' },
+    ['Double-Up'] = { 'Double' },   -- (its own word)
 };
 
 local ELEMENT = { Fire = true, Ice = true, Wind = true, Earth = true, Thunder = true, Water = true, Light = true, Dark = true };
+-- the last word of these says what it is, the first which one: 'HLullaby', 'DArts'
+local KIND = {};
+for k in ('Lullaby March Minuet Minne Ballad Madrigal Prelude Etude Carol Threnody Requiem Elegy Mambo Mazurka Paeon Finale '
+    .. 'Virelai Nocturne Gavotte Aubade Pastoral Fantasia Operetta Capriccio Round Sirvente Dirge Scherzo Hymnus Samba Waltz '
+    .. 'Step Jig Flourish Dance Circle Arts Seal Jump Stand Shot Card Resort Affinity Halo Boon'):gmatch('%a+') do KIND[k] = true; end
 local SMALL = { of = true, the = true, du = true, de = true, ['for'] = true };
 local NUM = { Ichi = '1', Ni = '2', San = '3' };
 local ROMAN = { I = '1', II = '2', III = '3', IV = '4', V = '5', VI = '6', VII = '7', VIII = '8', IX = '9', X = '10' };
 
 -- name (without its tier) as short as the slot needs. fits(s): s fits at the smallest text. used: names on the bar
--- already, [text] = whose; key: whose this one is. nil: nothing fits.
-function N.short(name, fits, used, key)
+-- already, [text] = whose; key: whose this one is. big(s): s fits at the full text size. nil: nothing fits.
+function N.short(name, fits, used, key, big)
     local function ok(s) return s ~= nil and s ~= '' and fits(s) and (used == nil or used[s] == nil or used[s] == key); end
-    if (ok(name)) then return name; end
+    -- 'Fire Shot', 'Ninja Roll': the icon says the rest, so the one word large rather than both small
+    local plain = name:match('^(%S+) Roll$') or name:match('^(%S+) Maneuver$') or name:match('^Tachi: (.+)$') or name:match('^Blade: (.+)$');
+    local e = name:match('^(%a+) Shot$');
+    plain = (plain ~= nil) and plain or (e ~= nil and ELEMENT[e]) and e or nil;
+    if (ok(name) and (plain == nil or big == nil or big(name))) then return name; end
     if (name:find('[\128-\255]')) then return nil; end   -- not plain letters: cut as it is
     local known = KNOWN[name] or {};
+    local one, kind = name:match('^(%u)[%a\'.]* (%a+)$');
+    if (one ~= nil and KIND[kind] and not (e ~= nil and ELEMENT[e]) and ok(one .. kind)) then return one .. kind; end
     for _, s in ipairs(known) do if (#s > 3 and ok(s)) then return s; end end
 
     local base = name:gsub('%s*%b()%s*$', ''):gsub('\'s?%f[%A]', '');   -- 'Apururu (UC)', "Fighter's Roll"
@@ -97,11 +105,18 @@ function N.short(name, fits, used, key)
     local ini = '';
     if (#w > 1) then
         local two = first .. ' ' .. w[2]:sub(1, 1);
-        if (#first <= 4 and ok(two)) then return two; end
+        if (#w == 2 and #first <= 4 and ok(first:sub(1, 1) .. last)) then return first:sub(1, 1) .. last; end
+        if (#w == 2 and #first <= 4 and ok(two)) then return two; end
         if (ok(first)) then return first; end
         if (#last > 2 and ok(last)) then return last; end
         if (ok(two)) then return two; end
         for i, x in ipairs(w) do ini = ini .. ((i > 1 and SMALL[x]) and x:sub(1, 1) or x:sub(1, 1):upper()); end
+    end
+    -- its start: 5 or 6 letters to the end of a syllable (before a vowel), 7, 4; then any
+    for _, k in ipairs({ 6, 5, 7, 4 }) do
+        if (k < #first and first:sub(k, k):find('[^aeiouAEIOU]') and first:sub(k + 1, k + 1):find('[aeiou]') and ok(first:sub(1, k))) then
+            return first:sub(1, k);
+        end
     end
     for k = #first - 1, 3, -1 do if (ok(first:sub(1, k))) then return first:sub(1, k); end end
     if (#w > 1 and ok(ini)) then return ini; end
@@ -128,7 +143,7 @@ N.with_tier = with_tier;
 local B = {};   -- bar id -> { i = { [n] = info }, txt, alt, twin, solo, w, fs, f, dirty, max }
 
 -- cut(s): s cut to the slot, fits(s) as above
-local function work_out(st, fits, cut)
+local function work_out(st, fits, cut, big)
     local used, tiers, twin = {}, {}, {};
     for n = 1, st.max do
         local i = st.i[n];
@@ -144,7 +159,7 @@ local function work_out(st, fits, cut)
         st.txt[n], st.alt[n], st.twin[n] = nil, nil, nil;
         if (i ~= nil and i.typed) then st.txt[n] = cut(i.label);
         elseif (i ~= nil) then
-            local s = N.short(i.label, fits, used, i.label) or cut(i.label);
+            local s = N.short(i.label, fits, used, i.label, big) or cut(i.label);
             used[s], st.txt[n] = i.label, s;
         end
     end
@@ -161,7 +176,7 @@ end
 -- Slot n's text on bar id. i: its info (label, tier, typed). tier_in: nil: the tier's badge is up; 'twin': it isn't
 -- now (a recast runs), so the tier is in the name when another tier of the same action is on the bar; 'always': the slot
 -- has no picture and never a badge. w, fs: the room and the text size; frame: the frame's number.
-function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut)
+function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut, big)
     local st = B[id];
     if (st == nil) then st = { i = {}, txt = {}, alt = {}, twin = {}, solo = {}, max = 0 }; B[id] = st; end
     if (st.w ~= w or st.fs ~= fs) then st.w, st.fs, st.solo, st.txt, st.alt, st.dirty, st.f = w, fs, {}, {}, {}, true, frame; end
@@ -170,7 +185,7 @@ function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut)
         if (n > st.max) then st.max = n; end
     elseif (st.dirty and st.f ~= frame) then   -- the frame after the change: every slot is in
         st.dirty = false;
-        work_out(st, fits, cut);
+        work_out(st, fits, cut, big);
     end
     if (tier_in ~= nil and st.alt[n] ~= nil and (tier_in == 'always' or st.twin[n])) then return st.alt[n]; end
     if (st.txt[n] ~= nil) then return st.txt[n]; end
@@ -178,7 +193,7 @@ function N.slot(id, n, i, w, fs, frame, tier_in, fits, cut)
     local t = (tier_in == 'always') and i.tier or nil;
     local key = i.label .. (t or '');
     local s = st.solo[key];   -- the one frame before: as if alone on the bar
-    if (s == nil) then s = N.short(i.label, fits) or cut(i.label); s = t and with_tier(s, i.label, t, fits) or s; st.solo[key] = s; end
+    if (s == nil) then s = N.short(i.label, fits, nil, nil, big) or cut(i.label); s = t and with_tier(s, i.label, t, fits) or s; st.solo[key] = s; end
     return s;
 end
 -- slot n is empty now

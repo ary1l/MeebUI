@@ -14,8 +14,8 @@ Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new char
   Two on one slot: the pet's shows first, then the palette's, the subjob's, the job's, every job's.
 - **Undo:** `/meebui hb undo`, 30 steps. They are kept in `hotbar_undo.lua` beside `hotbar.lua`, so they work after a
   reload or relog. If the slots were changed outside the game since (the app, a text editor), the kept steps are dropped.
-- **Names:** one that doesn't fit its slot is shown in smaller text (down to 70 %), then as one word: *Savage*, *Berserk*,
-  *Fighter*, or what players write (*Tact*, *Reso*, *LS*). Never the same for two actions on a bar. The hover has the full
+- **Names:** one that doesn't fit its slot is shown in smaller text (down to 64 %), then as one word: *Savage*, *Fighter*,
+  *Tact*; a song, dance or art as its first letter and its kind: *HSamba*, *HLullaby*, *LResort*. Never the same for two actions on a bar. The hover has the full
   name. A label you type keeps its words.
 - **MeebSuite app:** **Hotbars** on its top strip edits the same bars. MeebUI loads the changed file within 2 s.
   An edit made in game at the same time is merged; a slot changed on both sides keeps the game's.

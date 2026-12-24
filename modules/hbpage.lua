@@ -187,7 +187,7 @@ local function page_look()
     local pick = W.choice_row('Labels', { { 'goomui', 'MeebUI text' }, { 'hover', 'On hover' }, { 'none', 'None' },
         { 'pack', 'Icon\'s own' } }, S.labels, 'hb_labels', x);
     W.hover('MeebUI text: the name on a strip over the bottom of the icon; one too long for the slot is in smaller text, '
-        .. 'then its best word (Leaden, Fighter, Tact). A label you typed keeps its words. On hover: icons only, no badges either; the '
+        .. 'then short (Leaden, Fighter, Tact, HSamba). A label you typed keeps its words. On hover: icons only, no badges either; the '
         .. 'name and badges show on the slot under the mouse. None: icons only. Icon\'s own: the original pack\'s picture with its own label strip '
         .. '(the refined set from scripts/refine_icons.py has none).');
     if (pick ~= nil) then S.labels = pick; save(); end
