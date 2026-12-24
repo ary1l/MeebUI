@@ -1,6 +1,6 @@
 ## MeebUI next
 
-The first full release. The big changes are a gentler start for new players, windows that sit on each other properly, and a focus target that shows as much as the target bar. The meeb menus are still being worked on: they are off until you turn them on.
+The last big step before 1.0. The big changes are a gentler start for new players, windows that sit on each other properly, and a focus target that shows as much as the target bar. The meeb menus are still being worked on: they are off until you turn them on.
 
 **New players**
 - Change to a job with no MeebSwap file and one small line offers to make one. Nothing is written without a click, and Never ask turns it off.
@@ -17,7 +17,7 @@ The first full release. The big changes are a gentler start for new players, win
 - Numpad 5 doesn't switch to first person (off by default): press it twice quickly to switch anyway, so you can always get back out.
 - Treasure pool: a lot or pass the server doesn't answer is sent again, 3 tries at most. Hiding the game's pool also hides its lot box.
 - Content timer in Odyssey: Izzat shows as a whole number, and chat says why when the game's own bar can't be hidden.
-- meebChat: an NPC's number or password box ("Enter 0 to cancel") stays in view: the chat stops above it. Numpad 5 types a 5 there.
+- meebChat: an NPC's number or password box ("Enter 0 to cancel") stays in view: the chat stops above it, and its typing bar shows what you type. Numpad 5 types a 5 there.
 - Settings: the points tracker is now EXP/LP+CP+EP tracker, so searching any of those finds it.
 
 **meeb menus (experimental, off by default)**
