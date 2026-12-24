@@ -1277,7 +1277,8 @@ local function gu_menus(c)
         W.section('Keys');
         check(c, 'bar', 'Numpad 5 doesn\'t switch to first person##gui_num5', 'block_num5');
         W.hover('Off by default. On: numpad 5 is kept from the game, so it no longer switches the camera between first and '
-            .. 'third person. Typing a 5 in the chat line still works.');
+            .. 'third person. Stuck in first person? Press numpad 5 twice quickly: the second press goes to the game. (V on '
+            .. 'the full keyboard layout and pressing the right stick switch the view too.) Typing a 5 in chat still works.');
         W.section('Frames on the game\'s windows');
         check(c, 'bar', 'meeb frame on the game\'s trade window##gui_tradeframe', 'trade_frame');
         W.hover('A frame and title (mascot, Trade, who you trade with) round the game\'s trade window and its gil box. '

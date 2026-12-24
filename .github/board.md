@@ -103,3 +103,9 @@ On the app's Home. Small edit, given back when noted here.
 Done, files given back: main.lua HC.rescan_row / HC.rescan_done (resync to every connected game), gcedit.Rescan. Found: the app
 gets late bags within 5 s, but its open editor reads them only when it opens (On.part does nothing with bagN; in game
 watch_bags does it). Making that automatic is asked of dev, not built.
+
+## 12-24 1.0 prep thread: late bags and numpad 5 (dev 12-24), done, files given back
+- meebswap-dev main.lua (bags_came, On.ready, On.part) and gcedit.lua (watch_bags, rescan(loading)): the app's open editor reads
+  late bags by itself. Bags in the first minute after a game connects are not marked NEW.
+- meebui-dev modules/num5.lua + its hover in gui.lua: pressed twice within 0.5 s, the second numpad 5 goes to the game, so first
+  person always has a way out. V (full keyboard) and R3 also switch the view and are not blocked.

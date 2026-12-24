@@ -9,6 +9,7 @@
 - meeb lists: a Moogle's Change Jobs (main / support and the job list) and the Delivery Box's first menu are drawn as meeb lists when their rows can be read; otherwise the game's window stays. `/meebui lists off moghouse` turns them off. (untested)
 
 **Fixed**
+- Numpad 5 doesn't switch to first person: press it twice quickly to switch anyway, so you can always get back out of first person (V or a right stick press can put you there too). (untested)
 - Focus target: right click its panel to drop it, in range or not (it took `/mui focus clear`). (untested)
 - `/mui` with a word it doesn't know says so in one line; it printed the whole list in chat. `/mui help` opens the Commands page (`/mui help focus` searches it, `/mui help chat` prints the list). (untested)
 - Welcome window: the old goomui commands are named only for players who had goomui or GoomSwap. (untested)
