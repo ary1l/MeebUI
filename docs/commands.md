@@ -20,6 +20,7 @@
 | `/meebui look opacity <0.25-2>` | panel opacity |
 | `/meebui look set <preset> <shape> <texture> <frame on\|off> <panel> <opacity>` | all at once (what *Apply look to all characters* sends) |
 | `/meebui scale <0.5-3>` | UI scale: text and sizes of every MeebUI window (small / high-DPI screens) |
+| `/meebui font` | which fonts are picked; `/meebui font reset` puts every window back to the default font (reloads MeebUI), `reset all` meebChat's and the target bar's own too. Pick one: Settings > Look & game UI > Look > Font |
 | `/meebui applyall` | this character's settings (all but Hotbars) to every character; boxes logged in reload (MultiSend). Some characters or parts only: Look > Copy settings |
 | `/meebui starter` | the starter settings in use (file, the screen it was saved on, the scale on this screen) |
 | `/meebui starter save` | save this character's settings as the starter: `config/addons/meebui/starter.lua` ([details](settings.md#starter-settings)) |
@@ -279,7 +280,7 @@ Unload other chat-log addons (FancyChat and the like) while it is on. A line's o
 Max lines sets the height in lines; Place and size types X, Y, width and height for each window. When idle (no new line, mouse off it) it can stay, shrink to Min lines with
 its bottom edge kept, or fade out. Action glyphs (on by default, with "Send chat to meebChat only") start
 each battle log line with a small picture of the action in place of the C mark. AAEV set to "Under chat log" sits flush under meebChat's main window.
-Font (Window tab, above Text size): Ashita's own by default, or any font installed in Windows, for every character on this PC. Point at one in the list to see it; MeebUI has to reload to use it, and the page has a button for that. Characters the font lacks (Japanese, some symbols) show in the default one.
+Font (Window tab, above Text size): the same as every other window by default (Settings > Look & game UI > Look > Font), or any font installed in Windows, for every character on this PC. Point at one in the list to see it; MeebUI has to reload to use it, and the page has a button for that. Characters the font lacks (Japanese, some symbols) show in the default one.
 Channel marks: click each mark to show or hide it (combat is off by default). The settings page has tabs Window, Tabs, Battle log, Filters and Colours; the battle log's settings live here now (/bmod opens them). A round of several hits is one line: the total, then each hit at the end, `188 hit → Mob (100, 88)`; several misses or shadows in one round end in [x2] (Battle log > Show each hit).
 Battle log > Hide start lines (on by default) drops the "starts casting" and "readies" lines of players; monsters' readies still show. Typing, or numpad + / -, wakes an idle meebChat. With "Hide the game's chat log" on, numpad + puts the keys on the log (a gold frame; + again steps to the next chat window), then Enter expands it or puts it back, as with the game's log; the arrow keys scroll (up / down a line, left / right a page; the numpad stays the game's); Escape lets go and puts every expanded window back. Scrolled up, the view holds still while new lines come in.
 

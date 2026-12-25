@@ -424,16 +424,16 @@ local function solo_draw(id, sub, x, y)
             ML.sel_push();
             ML.lit(on, dim, w);
             local lv = sub.lv and job_lv(i) or nil;
-            if (lv ~= nil and lv > 0) then name = ('%-13s L%d'):format(name, lv); end
+            if (lv ~= nil and lv > 0) then name = ('%s L%d'):format(theme.pad(name, 13), lv); end
             -- Change Jobs: the jobs on now beside its rows (information, no mark); the job grid: the shared 'set now'
             -- mark (ML.cur) on the main and support jobs, tagged, full for the side being changed, half for the other
             local cur, cdim = false, false;
             if (sub.now and not sub.lv) then
                 local j, l = (i == 1) and mj or sj, (i == 1) and ml or sl;
-                if (JOB3[j] ~= nil) then name = ('%-12s %s%d'):format(name, JOB3[j], l); end
+                if (JOB3[j] ~= nil) then name = ('%s %s%d'):format(theme.pad(name, 12), JOB3[j], l); end
             elseif (sub.now and (i == mj or i == sj)) then
                 local is_side = (i == mj and side == 1) or (i == sj and side == 2);
-                name = ('%-17s %s'):format(name, (i == mj) and 'main' or 'sub');
+                name = ('%s %s'):format(theme.pad(name, 17), (i == mj) and 'main' or 'sub');
                 cur, cdim = true, not (is_side or side == nil);
             end
             ML.cur(cur, w, cdim);

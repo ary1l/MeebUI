@@ -1,8 +1,11 @@
 --[[
-* Fonts for MeebUI's own text: Ashita's, or one of this PC's fonts, picked per part (a "slot"):
+* Fonts for MeebUI's own text: Ashita's, or one of this PC's fonts, for every window or per part (a "slot"):
+*   all .... every window without one of its own              (Settings > Look & game UI > Look > Font; /meebui font)
 *   chat ... meebChat                                         (Settings > meebChat > Window > Font)
 *   bar .... the target bar, its panels, the focus target, the self bar and the meeb action bar
 *                                                             (Settings > Target bar > Target > Font)
+* A part without a pick follows 'all'; its pick 'default' (PLAIN) is Ashita's font whatever 'all' is. The party list's
+* names and ZoneLines' labels are drawn by another library and have their own Font settings.
 *
 *   when ......... only while MeebUI loads. ImGui's fonts share one atlas, and adding one while a frame is being drawn
 *                  can crash the game (XIUI libs/imtext.lua: EXCEPTION_ACCESS_VIOLATION; it adds fonts in its load
@@ -16,12 +19,17 @@
 *   list ......... the fonts Windows lists in its registry (Fonts key, this user's too); .ttf .ttc .otf only.
 *   check() ...... reads the file's own tables before ImGui gets it, by the rules of its loader (stb_truetype,
 *                  stbtt_InitFont): the tables it needs, a Unicode map, every plain letter, digit and sign there.
-*   drawing ...... F.push(slot, m) / F.pop in place of theme.font_push: theme.face is the slot's font meanwhile, so
-*                  theme.font_push inside it keeps that font. meebChat: a word with a character the font lacks draws in
-*                  Ashita's font, else the Japanese one (goomchat.lua jp()), moved onto the same base line (F.drop).
+*   drawing ...... 'all': theme.all, pushed by theme.scale_begin round every draw (meebui.lua guard). A part: F.push(slot,
+*                  m) / F.pop in place of theme.font_push. theme.face is the font meanwhile (nil: Ashita's), so
+*                  theme.font_push inside keeps it.
+*   lacks ........ a character the font doesn't have: meebChat draws that word in Ashita's font, else the Japanese one
+*                  (goomchat.lua jp()), moved onto the same base line (F.drop). Everywhere else the whole text of that
+*                  call goes to that font (hook() below: the text calls of this addon's imgui table and theme.DL.AddText,
+*                  only once a picked font is loaded, only for text past plain ASCII). ImGui's own way, merged fonts, needs
+*                  an ImFontConfig, which Ashita's Lua can't make.
 *   preview ...... a picture of a sample line by the text library the party list uses (libs/gdifonts), which can draw
 *                  any installed font at any time without touching ImGui's atlas.
-* A new part: a row in SLOTS, F.push / F.pop round its draw (meebui.lua), F.setting('Font', slot, px, tip) on its page.
+* A new part: a row in SLOTS and in ORDER, F.push / F.pop round its draw (meebui.lua), F.setting('Font', slot, px, tip) on its page.
 ]]--
 
 require('common');
@@ -33,10 +41,13 @@ local theme = require('modules/theme');
 local textload = require('modules/textload');
 local DL = theme.DL;
 
-local F = { base = nil };   -- base: Ashita's own font, this frame's
+local F = { base = nil };   -- base: Ashita's own font, this frame's (while a picked one is in use)
+local PLAIN = 'default';    -- a part's pick: Ashita's own font, whatever every window has
+local ORDER = { 'all', 'chat', 'bar' };
 local SLOTS = {
-    chat = { who = 'meebChat', where = 'Settings > meebChat > Font', sample = '10:42  Hello, Vana\'diel!  188 hit, Fire V 24,310' },
-    bar  = { who = 'the target bar', where = 'Settings > Target bar > Target > Font', sample = '18.6  74%  Apex Crab  Lv2  MB 3.6s  1m 45s' },
+    all  = { who = 'MeebUI', where = 'Settings > Look & game UI > Font', sample = 'Settings  Fire V 24,310  Hi-Potion x12  1m 45s' },
+    chat = { who = 'meebChat', where = 'Settings > meebChat > Font', name = 'meebChat', sample = '10:42  Hello, Vana\'diel!  188 hit, Fire V 24,310' },
+    bar  = { who = 'the target bar', where = 'Settings > Target bar > Target > Font', name = 'the target bar', sample = '18.6  74%  Apex Crab  Lv2  MB 3.6s  1m 45s' },
 };
 
 local BASE_ASC = 0.75;   -- Agave (Ashita's font): ascent / (ascent - descent) in its own hhea table (1536, -512)
@@ -209,12 +220,14 @@ function F.add(file)
     return added[k] or nil;
 end
 -- z.face: its loaded ImFont; z.loaded: that file; z.m: check()'s numbers; z.failed: the file left out, z.note: why
-for id, z in pairs(SLOTS) do
+for _, id in ipairs(ORDER) do
+    local z = SLOTS[id];
     z.id, z.drawn, z.said = id, 0, false;
     z.saved = read(id);
     local v = z.saved;
-    if (v ~= nil and F.can) then
-        local tail = ', so ' .. z.who .. ' uses the default font.';
+    z.plain = (id ~= 'all' and v ~= nil and v.file == PLAIN);
+    if (v ~= nil and F.can and not z.plain) then
+        local tail = ', so ' .. z.who .. ' doesn\'t use it.';
         if (v.state == 'trying' and not running(v.pid)) then
             z.note = v.name .. ' didn\'t load properly last time' .. tail;
         else
@@ -231,31 +244,130 @@ for id, z in pairs(SLOTS) do
         if (z.note ~= nil) then z.failed = v.file; end
     end
 end
-function F.face(id) return SLOTS[id].face; end
-
--- m times the current text size, in the slot's font; returns true when pushed (F.pop). No font picked: theme.font_push.
-function F.push(id, m)
+-- the slot a part draws with: its own, else every window's; nil: Ashita's font
+local function eff(id)
     local z = SLOTS[id];
-    if (z.note ~= nil and not z.said) then z.said = true; say(z.note .. ' ' .. z.where .. ' has the others.'); end
-    if (z.face == nil) then return theme.font_push(m); end
-    F.base = imgui.GetFont();
-    imgui.PushFont(z.face, math.max(6, math.floor(imgui.GetFontSize() * (m or 1) + 0.5)));
-    theme.face = z.face;
-    if (z.saved ~= nil and z.saved.state == 'trying' and z.saved.file == z.loaded) then
-        z.drawn = z.drawn + 1;
-        if (z.drawn > 10) then set_state(z, 'ok'); end
-    end
+    if (z.plain) then return nil; end
+    if (z.face ~= nil) then return z; end
+    return (SLOTS.all.face ~= nil) and SLOTS.all or nil;
+end
+function F.face(id) local e = eff(id); return e and e.face or nil; end
+
+-- a pick at 'trying' has been drawn: 'ok' after a few frames
+local function drawn(z)
+    if (z.saved == nil or z.saved.state ~= 'trying' or z.saved.file ~= z.loaded) then return false; end
+    z.drawn = z.drawn + 1;
+    if (z.drawn > 10) then set_state(z, 'ok'); end
     return true;
 end
-function F.pop(pushed) theme.face = nil; theme.font_pop(pushed); end
-
--- how far down (px) a word in another font goes at size fs, so it sits on the slot's font's base line
--- (ImGui: base line = ceil(ascent share x size) below the top); asc: that font's share, nil: Ashita's own
-function F.drop(id, fs, asc)
-    local m = SLOTS[id].m;
-    if (m == nil) then return 0; end
-    return math.ceil(m.asc * fs) - math.ceil((asc or BASE_ASC) * fs);
+local function note(z)
+    if (z.note ~= nil and not z.said) then z.said = true; say(z.note .. ' ' .. z.where .. ' has the others.'); end
 end
+theme.all = SLOTS.all.face;
+theme.on_all = function () if (not drawn(SLOTS.all)) then theme.on_all = nil; end end
+
+-- m times the current text size, in the part's font; returns true when pushed (F.pop). The font already in use (no pick
+-- anywhere, or every window's): theme.font_push.
+local before = nil;   -- theme.face before F.push
+function F.push(id, m)
+    local z, e = SLOTS[id], eff(id);
+    note(SLOTS.all);
+    note(z);
+    before = theme.face;
+    local face = e and e.face or nil;
+    if (face ~= nil or before ~= nil) then F.base = theme.ashita or imgui.GetFont(); end
+    if (face == before) then return theme.font_push(m); end
+    imgui.PushFont(face or F.base, math.max(6, math.floor(imgui.GetFontSize() * (m or 1) + 0.5)));
+    theme.face = face;
+    drawn(z);
+    return true;
+end
+function F.pop(pushed) theme.face = before; theme.font_pop(pushed); end
+
+-- how far down (px) a word in another font goes at size fs, so it sits on the part's font's base line
+-- (ImGui: base line = ceil(ascent share x size) below the top); asc: that font's share, nil: Ashita's own
+local function drop(m, fs, asc) return (m == nil) and 0 or math.ceil(m.asc * fs) - math.ceil((asc or BASE_ASC) * fs); end
+function F.drop(id, fs, asc) local e = eff(id); return drop(e and e.m, fs, asc); end
+
+-- /meebui font [reset [all]]: a way back that needs no reading of the settings window
+function F.command(a, b)
+    if (a == 'reset') then
+        for _, id in ipairs((b == 'all') and ORDER or { 'all' }) do SLOTS[id].saved = nil; write(SLOTS[id]); end
+        say((b == 'all') and 'Every font back to the default. Reloading MeebUI.' or 'The font for every window is back to the default. Reloading MeebUI.');
+        AshitaCore:GetChatManager():QueueCommand(-1, '/addon reload meebui');
+        return;
+    end
+    local function name(id, none) local v = SLOTS[id].saved; return (v ~= nil) and v.name or none; end
+    say(('Font: %s. meebChat: %s. Target bar: %s.'):format(name('all', 'Default'), name('chat', 'same as everywhere'), name('bar', 'same as everywhere')));
+    say('/meebui font reset: every window back to the default font. /meebui font reset all: meebChat\'s and the target bar\'s too.');
+end
+
+----------------------------------------------------------------------------------------------------
+-- text the picked font lacks a character for (every window but meebChat, which does it word by word)
+----------------------------------------------------------------------------------------------------
+-- F.jp, F.jp_asc: the Japanese font and its ascent share (goomchat.lua loads it)
+local lacks = { };   -- picked font -> { code point -> 'base' / 'jp': who has it, false: the font does, or nobody }
+local find, gmatch = string.find, string.gmatch;
+local function has(font, cp) local ok, r = pcall(font.IsGlyphInFont, font, cp); return ok and r == true; end
+local function other(s)
+    local face, out = theme.face, nil;
+    local t = lacks[face];
+    if (t == nil) then t = { }; lacks[face] = t; end
+    for chr in gmatch(s, '[\194-\239][\128-\191]+') do
+        local a, b, c = chr:byte(1, 3);
+        local cp = (c == nil) and (a % 32) * 64 + b % 64 or ((a % 16) * 64 + b % 64) * 64 + c % 64;
+        local v = t[cp];
+        if (v == nil) then
+            v = false;
+            if (not has(face, cp)) then
+                if (theme.ashita ~= nil and has(theme.ashita, cp)) then v = 'base';
+                elseif (F.jp ~= nil and has(F.jp, cp)) then v = 'jp'; end
+            end
+            t[cp] = v;
+        end
+        if (v == 'jp') then return F.jp, F.jp_asc; end
+        if (v) then out = theme.ashita; end
+    end
+    return out;
+end
+local function popped(...) imgui.PopFont(); return ...; end
+local function hook()
+    local function wrap(name, at)
+        local f = imgui[name];
+        if (f == nil) then return; end
+        rawset(imgui, name, function (...)
+            if (theme.face ~= nil) then
+                local s = select(at, ...);
+                if (type(s) == 'string' and find(s, '[\128-\255]')) then
+                    local o = other(s);
+                    if (o ~= nil) then imgui.PushFont(o, imgui.GetFontSize()); return popped(f(...)); end
+                end
+            end
+            return f(...);
+        end);
+    end
+    for _, n in ipairs({ 'Text', 'TextDisabled', 'TextWrapped', 'TextUnformatted', 'CalcTextSize', 'Button', 'SmallButton', 'Selectable',
+        'MenuItem', 'SetTooltip', 'Checkbox', 'TreeNode', 'SeparatorText' }) do wrap(n, 1); end
+    wrap('TextColored', 2);
+    theme.on_addtext = function (f)
+        return function (dl, pos, col, s, ...)
+            if (theme.face ~= nil and type(s) == 'string' and find(s, '[\128-\255]')) then
+                local o, asc = other(s);
+                if (o ~= nil) then
+                    local fs, m = imgui.GetFontSize(), nil;
+                    for _, id in ipairs(ORDER) do if (SLOTS[id].face == theme.face) then m = SLOTS[id].m; end end
+                    imgui.PushFont(o, fs);
+                    f(dl, { pos[1], pos[2] + drop(m, fs, asc) }, col, s, ...);
+                    imgui.PopFont();
+                    return;
+                end
+            end
+            return f(dl, pos, col, s, ...);
+        end;
+    end;
+    rawset(theme.DL, 'AddText', nil);   -- (looked up again, through on_addtext)
+end
+for _, id in ipairs(ORDER) do if (SLOTS[id].face ~= nil) then hook(); break; end end
 
 ----------------------------------------------------------------------------------------------------
 -- this PC's fonts
@@ -378,18 +490,19 @@ end
 ----------------------------------------------------------------------------------------------------
 local q = { '' };   -- the filter box
 local function pick(z, name, file)
-    if (file ~= nil) then
+    if (file ~= nil and file ~= PLAIN) then
         local m, why = check(file);
         if (m == nil) then z.bad = ('%s can\'t be used: %s.'):format(name, why); return; end
     end
     z.bad = nil;   -- why the last click could not be used
-    if (file ~= nil) then z.saved = { name = name, file = file, state = (file == z.loaded) and 'ok' or 'new' }; else z.saved = nil; end
+    if (file ~= nil) then z.saved = { name = name, file = file, state = (file == z.loaded or file == PLAIN) and 'ok' or 'new' }; else z.saved = nil; end
     if (not write(z)) then z.bad = ('Not saved: config\\addons\\meebui\\%sfont.lua could not be written.'):format(z.id); end
 end
 -- label first, and the tip in the call: the settings search reads both. text_px: the part's own text size now, so the
 -- preview is as big as the part's text
-function F.setting(label, id, text_px, tip)
+local function setting(label, id, text_px, tip)
     local z, fs = SLOTS[id], imgui.GetFontSize();
+    local none = (id == 'all') and 'Default' or 'Same as everywhere';
     W.row_label(label, fs * 12);
     if (not F.can) then
         imgui.TextDisabled('Default (another font needs Ashita 4.3 or newer)');
@@ -400,13 +513,16 @@ function F.setting(label, id, text_px, tip)
         if (z.saved == nil or z.saved.state ~= 'trying') then z.saved = read(id); end
     end
     imgui.SetNextItemWidth(fs * 16);
-    if (imgui.BeginCombo('##font_' .. id, (z.saved ~= nil) and z.saved.name or 'Default')) then
+    if (imgui.BeginCombo('##font_' .. id, (z.saved ~= nil) and z.saved.name or none)) then
         if (imgui.IsWindowAppearing()) then q[1] = ''; imgui.SetKeyboardFocusHere(); end
         imgui.SetNextItemWidth(-1);
         imgui.InputTextWithHint('##font_q', 'type to find a font', q, 64);
         local s = q[1]:lower();
-        if (s == '' or ('default'):find(s, 1, true)) then
-            if (imgui.Selectable('Default##font_f_', z.saved == nil)) then pick(z, nil, nil); end
+        if (s == '' or none:lower():find(s, 1, true)) then
+            if (imgui.Selectable(none .. '##font_f_', z.saved == nil)) then pick(z, nil, nil); end
+        end
+        if (id ~= 'all' and (s == '' or PLAIN:find(s, 1, true))) then
+            if (imgui.Selectable('Default##font_f_plain', z.saved ~= nil and z.saved.file == PLAIN)) then pick(z, 'Default', PLAIN); end
         end
         for _, e in ipairs(fonts()) do
             if (s == '' or e.low:find(s, 1, true)) then
@@ -428,10 +544,10 @@ function F.setting(label, id, text_px, tip)
     local v = z.saved;
     if (v ~= nil) then
         imgui.SameLine();
-        if (imgui.Button('Back to default##font_def_' .. id)) then pick(z, nil, nil); v = nil; end
+        if (imgui.Button(((id == 'all') and 'Back to default' or none) .. '##font_def_' .. id)) then pick(z, nil, nil); v = nil; end
     end
     if (z.bad ~= nil) then W.warn(z.bad); end
-    local p = (v ~= nil) and picture(z, 'sel', v.file, text_px) or nil;
+    local p = (v ~= nil and v.file ~= PLAIN) and picture(z, 'sel', v.file, text_px) or nil;
     if (p ~= nil) then
         imgui.Dummy({ 0, 0 });
         imgui.SameLine(fs * 12);
@@ -439,12 +555,29 @@ function F.setting(label, id, text_px, tip)
     end
     if (v ~= nil and v.file == z.failed and v.state ~= 'new') then
         W.warn(z.note .. ' Pick it again to retry, or another one.');
-    elseif (((v ~= nil) and v.file or nil) ~= z.loaded) then
+    elseif (((v ~= nil) and v.file or nil) ~= (z.plain and PLAIN or z.loaded)) then
         W.warn('Saved. MeebUI has to reload to show it; other game windows show it after their own reload.');
         if (imgui.Button('Reload MeebUI now##font_rl_' .. id)) then
             AshitaCore:GetChatManager():QueueCommand(-1, '/addon reload meebui');
         end
     end
+end
+
+-- (the row itself stays in Ashita's font, so it can be read whatever was picked)
+function F.setting(label, id, text_px, tip)
+    local face = theme.face;
+    if (face == nil or theme.ashita == nil) then setting(label, id, text_px, tip); return; end
+    imgui.PushFont(theme.ashita, imgui.GetFontSize());
+    theme.face = nil;
+    setting(label, id, text_px, tip);
+    theme.face = face;
+    imgui.PopFont();
+end
+-- the parts with a pick of their own, for the line under every window's font: 'meebChat, the target bar', nil: none
+function F.own()
+    local t = { };
+    for _, id in ipairs(ORDER) do if (id ~= 'all' and SLOTS[id].saved ~= nil) then t[#t + 1] = SLOTS[id].name; end end
+    return (#t > 0) and table.concat(t, ' and ') or nil;
 end
 
 -- MeebUI unloads: a pick loaded but never drawn (that part off) was not tried yet

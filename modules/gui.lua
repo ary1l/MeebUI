@@ -918,6 +918,14 @@ local function page_look()
     imgui.SameLine();
     if (imgui.Button('1x##gui_ui_scale_reset') and G.on_scale ~= nil) then G.on_scale(1.0); end
 
+    W.section('Font', 'Every MeebUI window\'s font: any font installed in Windows, for every character on this PC. Also: /meebui font reset '
+        .. 'puts the default back.');
+    FP.setting('Font everywhere', 'all', imgui.GetFontSize(), 'The font of every MeebUI window: settings, hotbars, timers, meeb menus, treasure pool, minimap and the rest. '
+        .. 'Point at one in the list to see it.');
+    local own = FP.own();
+    if (own ~= nil) then W.warn('With a font of their own, picked on their pages: ' .. own .. '.', true); end
+    W.warn('The party list and ZoneLines\' labels have their own Font settings, on their pages.', true);
+
     W.section('All characters');
     if (imgui.Button('Apply look to all characters##gui_look_all')) then
         AshitaCore:GetChatManager():QueueCommand(-1, ('/mss /meebui look set %s %s %s %s %s %.2f'):fmt(
@@ -1889,7 +1897,7 @@ local PAGES = {
 };
 -- what each page is, one line (Home's tiles)
 local BLURB = {
-    gameui = 'Colours, size, game frames, meeb menus', party = 'Your party and alliance', bar = 'Target, cast, debuffs',
+    gameui = 'Colours, font, meeb menus', party = 'Your party and alliance', bar = 'Target, cast, debuffs',
     hotbar = 'Macro and action bars', timers = 'Your buffs and recasts', ring = 'A ring under your target',
     cursor = 'A cursor over your target', geo = 'Rings for GEO bubbles', map = 'A map of the zone',
     content = 'Content helpers', aaev = 'Auto-attack chart', chat = 'Battle messages, filtered',
@@ -2282,7 +2290,8 @@ local function page_home(cfg, party)
                 if (on ~= nil) then
                     local t = on and 'On' or 'Off';
                     local w = imgui.CalcTextSize(t) or 0;
-                    DL.AddText(dl, { x + pw - pad - w, y + fs * 0.35 }, on and col_on or col_dim, t);
+                    -- (no room beside a long name in a wide font: the edge still says On)
+                    if (2 * pad + w + (imgui.CalcTextSize(q[2]) or 0) <= pw) then DL.AddText(dl, { x + pw - pad - w, y + fs * 0.35 }, on and col_on or col_dim, t); end
                 end
                 if (DL.PushClipRect and DL.PopClipRect) then DL.PopClipRect(dl); end
                 if (hov) then hilite.hover(q[1]); end
@@ -2491,11 +2500,14 @@ local function welcome(cfg, ring, aaev, party)
         if (G.hotbar ~= nil and G.hotbar.layout_kind ~= nil) then
             W.section('Bars');
             local k = G.hotbar.layout_kind();
-            for _, c in ipairs({ { 'hotbar', 'Hotbar (keyboard)' }, { 'crossbar', 'Crossbar (controller)' }, { 'both', 'Both' }, { 'none', 'None' } }) do
+            local right = (imgui.GetCursorPosX() or 0) + (imgui.GetContentRegionAvail() or 0);
+            for i, c in ipairs({ { 'hotbar', 'Hotbar (keyboard)' }, { 'crossbar', 'Crossbar (controller)' }, { 'both', 'Both' }, { 'none', 'None' } }) do
+                if (i > 1) then
+                    imgui.SameLine();
+                    if (imgui.GetCursorPosX() + W.button_w(c[2]) > right) then imgui.NewLine(); end   -- no room: the next row
+                end
                 if (W.choice(c[2], k == c[1], 'wl_kind_' .. c[1])) then G.hotbar.set_layout_kind(c[1]); end
-                imgui.SameLine();
             end
-            imgui.NewLine();
             W.hover('The other kind is turned off, not deleted (None: every bar): tick it back on any time at the top of the Hotbars page, or /mui hb on.');
         end
         if (imgui.Button('Set up hotbars##wl_hb')) then G.show_page('hotbar'); end

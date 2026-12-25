@@ -628,6 +628,7 @@ local function draw(id, rows, title, row, rect)
         imgui.BeginChild('##gitems_list_' .. key, { w, theme.px(260) }, BORDER);
         ML.child_pop();
         local lit, lit_e = nil, nil;
+        local ix, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();   -- the rows' room beside the scroll bar
         for n, e in ipairs(rows) do
             local nm, res = iname(e.id);
             -- worn / bazaar pieces (and, beside an open wardrobe, inventory items that can't go in): dimmed with the
@@ -646,8 +647,8 @@ local function draw(id, rows, title, row, rect)
             elseif (e.stuck ~= nil or block ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
             -- the right column as wide as its text ('not gear' was cut to 'not g', dev 12-19)
             local rw = (right ~= '') and (imgui.CalcTextSize(right) + theme.px(6)) or 0;
-            rw = math.max(theme.px(60), rw);
-            local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { w - rw - iw, 0 });
+            rw = math.max(rw, math.min(theme.px(60), cw - iw - (imgui.CalcTextSize(nm) or 0) - theme.px(6)));   -- (a long name takes the spare)
+            local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { cw - rw - iw, 0 });
             if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (picked and not snap.all and not SHOP[id]) then
@@ -664,7 +665,7 @@ local function draw(id, rows, title, row, rect)
                 end
             end
             if (on and row ~= last_row[key]) then imgui.SetScrollHereY(0.5); end
-            if (right ~= '') then imgui.SameLine(w - rw + theme.px(4)); imgui.TextDisabled(right); end
+            if (right ~= '') then imgui.SameLine(ix + cw - rw + theme.px(6)); imgui.TextDisabled(right); end
         end
         last_row[key] = row;
         imgui.EndChild();

@@ -94,15 +94,22 @@ function M.render()
         imgui.BeginChild('##meebui_scan_rows', { w, theme.px(300) }, BORDER);
         ML.child_pop();
         ML.sel_push();
+        -- name, then level and distance in columns of their own, measured (any font), at the right end
+        local x0, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();
+        local dw = imgui.CalcTextSize('8888') or 0;
+        local lw = (imgui.CalcTextSize('Lv888') or 0) + theme.px(10);
         for i, v in ipairs(rows) do
             local dist = math.floor(math.sqrt(v.x * v.x + v.z * v.z) + 0.5);
             imgui.PushStyleColor(ImGuiCol_Text, KIND_COL[v.kind] or KIND_COL[0]);
-            local lbl = ('%-18s %s %4d'):format(v.name, (v.lv > 0) and ('Lv%-3d'):format(v.lv) or '     ', dist);
-            if (ML.selectable(lbl .. '##scan' .. i, false) and not snap.all) then pcall(track, v.idx); end
-            imgui.PopStyleColor(1);
+            if (ML.selectable(v.name .. '##scan' .. i, false) and not snap.all) then pcall(track, v.idx); end
             if (imgui.IsItemClicked(1)) then
                 pcall(function () AshitaCore:GetMemoryManager():GetTarget():SetTarget(v.idx, false); end);
             end
+            if (v.lv > 0) then imgui.SameLine(x0 + cw - dw - lw); imgui.Text('Lv' .. v.lv); end
+            local ds = tostring(dist);
+            imgui.SameLine(x0 + cw - (imgui.CalcTextSize(ds) or 0));
+            imgui.Text(ds);
+            imgui.PopStyleColor(1);
         end
         ML.sel_pop();
         if (#rows == 0) then imgui.TextDisabled((#list == 0) and 'Nothing yet: run a wide scan.' or 'No name matches.'); end

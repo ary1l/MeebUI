@@ -186,8 +186,9 @@ do
             local r = CF.add(dir .. f);
             if (r ~= nil) then
                 jp_font = r;
-                local m = CF.face('chat') and CF.check(dir .. f);
+                local m = (CF.face('chat') or theme.all) and CF.check(dir .. f);
                 M.jp_asc = m and m.asc or nil;
+                CF.jp, CF.jp_asc = r, M.jp_asc;   -- (for the other windows' text)
                 break;
             end
         end

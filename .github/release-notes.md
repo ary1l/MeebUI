@@ -12,6 +12,11 @@
 - Hotbar Undo still works after a reload or relog (the last 30 steps).
 - Deleting a palette names it and asks first, and it can be put back later, even after a relog.
 
+**One font for every window**
+- Settings > Look & game UI > Look > **Font**: any font installed in Windows, for settings, hotbars, timers, meeb menus, treasure pool, minimap and the rest. Pick one, then press Reload MeebUI now. meebChat and the target bar follow it unless you give them their own. The party list and ZoneLines' labels keep their own Font settings.
+- `/mui font reset` puts the default font back if you can't read the one you picked.
+- meeb menus get wider when the font needs it. Prices and counts in the Items and Shop lists no longer sit under the scroll bar.
+
 **Target and focus**
 - **Pick the target bar's font**: Settings > Target bar > Target > Font, above Text size, the same way as meebChat's. It covers the bar and its panels, the focus target, the self bar and the meeb action bar. Names too long for a wide font are shortened, and the times under debuffs get smaller so they still fit.
 - Focus target: its cast and ability strip, skillchain window, debuff row and Absorb-TP row stack in the target bar's order and follow its settings (Mob's row, Extra panels stack, Strip below the bar). They no longer cover each other. The mob's debuffs now sit above the focus panel unless you set Mob's row to Below.

@@ -57,8 +57,9 @@ local function ask(kind)
     P_OPEN[1] = true;
     if (imgui.Begin('EXPERIMENTAL: ' .. t[1] .. '##meebui_exp_' .. kind, P_OPEN, FLAGS)) then
         imgui.TextColored(WARN, 'EXPERIMENTAL');
-        imgui.SameLine();
+        imgui.PushTextWrapPos(0);
         imgui.Text(t[1] .. ' is switched on for this character.');
+        imgui.PopTextWrapPos();
         imgui.Separator();
         imgui.PushTextWrapPos(0);
         imgui.Text(t[2]);

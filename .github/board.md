@@ -254,3 +254,15 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 meebsuite channel thread: colours for three kinds of battle line (dev asked), this channel's files
 - goomchat.lua: cfg.line_col (defeat / wear / range), M.kind_of(mode, words) and M.paint(line); rows on the Colours tab (section Battle lines).
   setshare.lua MAPS has line_col. guifind.lua: 'color' in the search finds colour too, and rows written { 'Label##id', 'hover' } are found as before.
+
+## 12-25 meebsuite channel thread: one font for every window (dev asked)
+- Settings > Look & game UI > Look > Font. theme.scale_begin pushes it round every draw, so nothing to do per window: keep using imgui.GetFont-free
+  code and theme.font_push. fontpick.lua slot 'all'; theme.face is the font now, nil: Ashita's.
+- meeb menus are registered with menu_guard in meebui.lua (not guard): while one draws, theme.px(n) with n >= 100 grows by theme.wide when the picked
+  font is wider than Ashita's. New meeb menus: register with menu_guard too (Macros already is).
+- Padded columns ('%-13s') only line up in Ashita's font (every letter as wide): use theme.pad(s, n), same text with the default font. Changed in
+  mainwin.lua's job grid and Change Jobs (3 lines, yours: only that).
+- Seen in a test on real Dear ImGui, yours to take or leave: meeb Macros' 64 px cells cut an 8-letter macro name ('5 Composur') with the default font
+  too; meeb Check's slot names (no icon) run 2-3 px past their cell in a wide font.
+- That test runs the whole addon with the game stubbed and lists text that is cut or overlaps, per window: the project's
+  .task-notes/<this thread>/uitest (README there).

@@ -24,6 +24,7 @@ local T = { };
 T.DL = setmetatable({}, { __index = function (t, k)
     local ok, f = pcall(function () return imgui.GetForegroundDrawList()[k]; end);
     f = (ok and f) or false;
+    if (f and k == 'AddText' and T.on_addtext ~= nil) then f = T.on_addtext(f); end   -- (modules/fontpick.lua: text a picked font can't draw)
     rawset(t, k, f);
     return f;
 end });
@@ -430,22 +431,46 @@ function T.set_ui_scale(v)
     v = tonumber(v) or 1.0;
     T.ui_scale = (v < 0.5) and 0.5 or ((v > 3.0) and 3.0 or v);
 end
-function T.px(n) return floor(n * T.ui_scale + 0.5); end
+-- T.wide: how much wider than Ashita's font every window's picked one is (1: no wider). The meeb menus' widths are in
+-- pixels, made for Ashita's font: while one draws (T.menu_w, meebui.lua menu_guard; scale_end ends it), widths of 100
+-- and more grow by it, so their rows stay whole.
+T.wide, T.menu_w = 1, false;
+function T.px(n)
+    if (T.menu_w and n >= 100) then n = n * T.wide; end
+    return floor(n * T.ui_scale + 0.5);
+end
 
 local font_size_ok = nil;   -- Ashita 4.3+: PushFont takes a size
 local font_pushed = false;
--- Wrap every MeebUI draw (d3d_present) in these two. No-ops at scale 1.
+-- T.face: the font MeebUI's text is in now, picked by the player (modules/fontpick.lua), nil: Ashita's own; font_push keeps
+-- it. T.all: every window's (scale_begin pushes it), T.ashita: Ashita's own font meanwhile, this frame's; T.on_all: called
+-- as it is used.
+T.face, T.all, T.ashita, T.on_all = nil, nil, nil, nil;
+local ashita_f = -1;
+local WIDE, wide_for = 'Mog Wardrobe 8 Looking for Friends Mithkabob x12 Phalanx II', nil;
+-- Wrap every MeebUI draw (d3d_present) in these two. No-ops at scale 1 with the default font.
 function T.scale_begin()
-    if (T.ui_scale == 1.0 or font_pushed) then return; end
+    if ((T.ui_scale == 1.0 and T.all == nil) or font_pushed) then return; end
     local st = imgui.GetStyle();
     if (font_size_ok == nil) then font_size_ok = (st ~= nil and type(st.FontSizeBase) == 'number'); end
     if (not font_size_ok) then return; end
     crumb.sub('ui scale: font push');
-    imgui.PushFont(imgui.GetFont(), floor(st.FontSizeBase * T.ui_scale + 0.5));
+    if (T.all ~= nil) then
+        local f = imgui.GetFrameCount and imgui.GetFrameCount() or nil;
+        if (f == nil or f ~= ashita_f or T.ashita == nil) then ashita_f, T.ashita = f or -1, imgui.GetFont(); end
+    end
+    imgui.PushFont(T.all or imgui.GetFont(), floor(st.FontSizeBase * T.ui_scale + 0.5));
     crumb.back();
     font_pushed = true;
+    T.face = T.all;
+    if (T.all ~= nil and wide_for ~= T.all) then
+        wide_for = T.all;
+        T.wide = math.max(1, (imgui.CalcTextSize(WIDE) or 0) / (#WIDE * 0.5 * imgui.GetFontSize()));   -- (Ashita's font: every letter half its size)
+    end
+    if (T.all ~= nil and T.on_all ~= nil) then T.on_all(); end
 end
 function T.scale_end()
+    T.face, T.menu_w = nil, false;
     if (not font_pushed) then return; end
     crumb.sub('ui scale: font pop');
     imgui.PopFont();
@@ -457,9 +482,7 @@ end
 -- true when pushed (pop with T.font_pop). Ashita 4.3+ only, as scale_begin; older builds keep the size.
 -- The style is read once and the font once a frame: each GetStyle / GetFont call hands back a new Lua object
 -- (sol2 userdata), and hotbar slots push several times a frame.
--- T.face: the font a part draws in (modules/fontpick.lua F.push), nil: Ashita's own; kept by the pushes inside it
 local font_f, font_c = -1, nil;
-T.face = nil;
 function T.font_push(m)
     if (m == nil or m == 1.0) then return false; end
     if (font_size_ok == nil) then
@@ -484,6 +507,12 @@ function T.time_push(m, cell)
         if (w * m > cell) then m = math.max(0.4, cell / w); end
     end
     return T.font_push(m);
+end
+-- s filled up with spaces to n characters, for a column after it; in a picked font to the width of n digits
+function T.pad(s, n)
+    if (T.face == nil) then return ('%-' .. n .. 's'):format(s); end
+    local sp, w = imgui.CalcTextSize(' ') or 0, n * (imgui.CalcTextSize('0') or 0) - (imgui.CalcTextSize(s) or 0);
+    return s .. (' '):rep((sp > 0) and math.max(0, floor(w / sp + 0.5)) or 0);
 end
 function T.font_pop(pushed) if (pushed) then imgui.PopFont(); end end
 
