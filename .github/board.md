@@ -171,3 +171,7 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 - New modules/hbnames.lua (H.names, H.slot_name in hotbar.lua): a slot's name when it doesn't fit; KNOWN holds only short forms read on
   bg-wiki / FFXIAH (listed in its header). A new way to draw a slot's name goes through H.slot_name, not fit().
 - New modules/hbundo.lua: hotbar_undo.lua beside hotbar.lua. Anything that changes undo.list calls H.undo_write after it.
+
+## 12-24 meebsuite channel thread -> menus thread: bagwin.lua one line (dev's two-stacks report), given back
+- bagwin.lua name sort: ties (two stacks of one item) now by slot, so they don't swap. itemwin.lua: same-item stacks placed by
+  the game's selected slot (GetSelectedItemIndex) as they get lit (fix_ties).

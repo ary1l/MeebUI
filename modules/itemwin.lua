@@ -353,6 +353,51 @@ local ORDERS = {
 -- per list: Items ('inventor') and a storage bag's list ('bank    ', dev 12-20: the game showed Mog Case sorted, Wind
 -- Crystal, Wind Cluster, Lightning Cluster, Antacid... while meeb showed it in slot order)
 local use_order_of = {};
+-- Two or more stacks of one item (dev 12-24: Old Identification Card x99 and x82, meeb's order wasn't the game's): the
+-- sorts above can't tell them apart, and the game's rule for them isn't known, so it isn't guessed. Each time the game
+-- lights one, its slot (GetSelectedItemIndex) is kept with the row it sits on; within a run of one item, stacks seen
+-- go back on their rows and the rest fill the others in slot order. Forgotten when the list closes.
+local tiepos = {};   -- tiepos[list id][bag * 1000 + slot] = the game's row it was lit on
+local function fix_ties(r, row, id, sel)
+    local okx, sx = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemIndex(); end);
+    local tp = tiepos[id];
+    if (okx and sx ~= nil and sx > 0 and row ~= nil and r[row] ~= nil and r[row].id == sel) then
+        -- the lit stack: the one row of this item whose slot is the game's selected one
+        local hit = nil;
+        for _, v in ipairs(r) do
+            if (v.id == sel and v.slot == sx) then if (hit ~= nil) then hit = false; break; end hit = v; end
+        end
+        if (hit) then
+            if (tp == nil) then tp = {}; tiepos[id] = tp; end
+            local k = (hit.bag or 0) * 1000 + hit.slot;
+            for kk, p in pairs(tp) do if (p == row and kk ~= k) then tp[kk] = nil; end end
+            tp[k] = row;
+        end
+    end
+    if (tp == nil or next(tp) == nil) then return r; end
+    local i = 1;
+    while (i <= #r) do
+        local j = i;
+        while (j < #r and r[j + 1].id == r[i].id and r[j + 1].bag == r[i].bag) do j = j + 1; end
+        if (j > i) then
+            local run, placed, free = {}, {}, {};
+            for k = i, j do run[#run + 1] = r[k]; end
+            for _, v in ipairs(run) do
+                local p = tp[(v.bag or 0) * 1000 + (v.slot or 0)];
+                if (p ~= nil and p >= i and p <= j and placed[p] == nil) then placed[p] = v; else free[#free + 1] = v; end
+            end
+            if (next(placed) ~= nil) then
+                table.sort(free, function (a, b) return (a.slot or 0) < (b.slot or 0); end);
+                local f = 1;
+                for k = i, j do
+                    if (placed[k] ~= nil) then r[k] = placed[k]; else r[k] = free[f]; f = f + 1; end
+                end
+            end
+        end
+        i = j + 1;
+    end
+    return r;
+end
 local function ordered_rows(rows, row, id)
     id = id or 'inventor';
     local use_order = use_order_of[id] or 1;
@@ -376,10 +421,10 @@ local function ordered_rows(rows, row, id)
         for i = 0, #ORDERS - 1 do
             local n = (use_order - 1 + i) % #ORDERS + 1;
             local r = by(n);
-            if (r[row] ~= nil and r[row].id == sel) then use_order_of[id] = n; return r; end
+            if (r[row] ~= nil and r[row].id == sel) then use_order_of[id] = n; return fix_ties(r, row, id, sel); end
         end
     end
-    return by(use_order);
+    return fix_ties(by(use_order), nil, id, nil);
 end
 -- the first rows in resource id order, for the chat line when no order matches
 local function rid_preview(rows)
@@ -793,6 +838,7 @@ render_lists = function ()
             give_back(id);
             mism[id], good[id] = nil, nil;
             if (id == 'inventor') then inv_bad, inv_t = false, nil; end   -- closed: the next open checks again
+            tiepos[id] = nil;   -- (stacks may have moved before it opens again)
         end
         ::next_id::
     end

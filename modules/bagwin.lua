@@ -80,7 +80,7 @@ local function read()
             end
         end
         if (by_slot) then table.sort(list, function (a, c) return a.slot < c.slot; end);
-        else table.sort(list, function (a, c) return a.low < c.low; end); end
+        else table.sort(list, function (a, c) if (a.low ~= c.low) then return a.low < c.low; end return a.slot < c.slot; end); end   -- (two stacks of one item: slot order, steady; dev 12-24)
         data.items[b] = list;
     end
 end

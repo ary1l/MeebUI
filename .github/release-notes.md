@@ -21,6 +21,7 @@
 - With Crits on the same line, the `!` marks the hit that was the crit (it could mark the ones after it).
 - A monster's area attack that hit one of you and also missed or crit in the same round no longer stops with an error.
 - meeb Items and bag lists: the count reads like the game's (Inventory 80/80); temporary items are counted apart.
+- meeb Items: two stacks of the same item now sit in the game's order, so the lit row is the stack the game will use.
 
 ## MeebUI 0.99.21
 
