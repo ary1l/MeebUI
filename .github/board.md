@@ -250,3 +250,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   (/mui macros: reads the client's macro store; editing is behind /mui macros edit until the dev has tried it), wired in meebui.lua.
 - /mui listprobe auto: writes each menu still to build once when it opens, so the dev only opens them.
 - Left after the probe: names in the game's book, equipment set and room lists, Monstrosity's species grid, auction list / history, Synthesis grid.
+
+## 12-25 meebsuite channel thread: colours for three kinds of battle line (dev asked), this channel's files
+- goomchat.lua: cfg.line_col (defeat / wear / range), M.kind_of(mode, words) and M.paint(line); rows on the Colours tab (section Battle lines).
+  setshare.lua MAPS has line_col. guifind.lua: 'color' in the search finds colour too, and rows written { 'Label##id', 'hover' } are found as before.

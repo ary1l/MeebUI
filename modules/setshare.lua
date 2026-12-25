@@ -253,7 +253,7 @@ end
 -- tables keyed by window, zone, id... (absent = none): replaced whole, so the paster's own entries don't stay
 -- (dev 12-20: Shay's layout pasted kept this character's snap_links.goomchat2, so meebChat 2 stayed attached)
 local MAPS = { snap_links = true, solo_pos = true, sortie_idx = true, zooms = true, marks_off = true,
-    glyph_col = true, hide = true, filters = true, zoneline_overrides = true, profiles = true, owners = true }
+    glyph_col = true, line_col = true, hide = true, filters = true, zoneline_overrides = true, profiles = true, owners = true }
 local function has_num_key(t)
     for k in pairs(t) do if type(k) == 'number' then return true end end
     return false

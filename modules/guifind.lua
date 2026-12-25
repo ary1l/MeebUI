@@ -135,7 +135,9 @@ function F.find(q, max, page_name)
     local out, seen, by = {}, {}, { {}, {}, {} };
     if (#words == 0) then return out; end
     local function has(s)
-        for _, w in ipairs(words) do if (not s:find(w, 1, true)) then return false; end end
+        for _, w in ipairs(words) do   -- 'color' finds colour too
+            if (not s:find(w, 1, true) and not (w:sub(1, 5) == 'color' and s:find('colour' .. w:sub(6), 1, true))) then return false; end
+        end
         return true;
     end
     for _, r in ipairs(idx) do

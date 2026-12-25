@@ -118,6 +118,7 @@ M.defaults = T{
     marks_off = T{ combat = true },   -- channels that get no mark
     colors    = T{ },      -- channel -> { r, g, b } text colour (0-255), in place of the built-in one
     glyph_col = T{ },      -- glyph kind -> { r, g, b }
+    line_col  = T{ },      -- line kind (M.kind_of) -> { r, g, b }: its plain words' colour; none: as the line's channel
     glyph_size = 100,      -- action glyphs, % of the text size
     look_own = false,      -- own background / frame below in place of the theme's panel
     bg = T{ 32, 34, 36, 220 },          -- background colour and opacity (0-255)
@@ -396,8 +397,42 @@ local function strip_stamp(p, plain)
 end
 M.strip_stamp = strip_stamp;
 
+-- Kinds of battle line with a colour of their own for the plain words (Colours tab; dev 12-25). None picked: the
+-- channel's colour, as before. Names, statuses and spells with a colour keep theirs. Told by the words, so the game's
+-- own line, the battle log's and an action's all count. Wording and modes: the action message table
+-- (chatlog/lib/res/action_messages.lua, Windower's), ids by kind:
+--   defeat ... 6, 20, 97, 113, 406, 605, 646, 756
+--   wear ..... 206, 321, 322, 251 and the "is no longer" lines 64, 204, 350, 531 (mode 191, as 206)
+--   range .... 4, 78, 154, 198, 313, 328 and the "can't do that" lines of the same modes (121-123, 56, 141): Unable to
+--              ..., You cannot ..., You must ..., is unable to ...
+local KIND_OF = { modes = { [56] = true, [121] = true, [122] = true, [123] = true, [141] = true } };
+KIND_OF.defeat = { ' defeats ', ' defeat ', ' defeated by ', ' falls to the ground', ' fall to the ground' };
+KIND_OF.range = { ' out of range', ' too far away', 'nable to ', 'annot ', ' can\'t ', 'You must ' };
+function KIND_OF.any(plain, list)
+    for _, t in ipairs(list) do if (plain:find(t, 1, true)) then return true; end end
+    return false;
+end
+function M.kind_of(mode, plain)
+    local ch = channel_of(mode);
+    if (ch == 'combat' and KIND_OF.any(plain, KIND_OF.defeat)) then return 'defeat'; end
+    if ((ch == 'combat' or mode == 123) and (plain:find(' wears? off') or (mode == 191 and plain:find(' no longer ', 1, true)))) then
+        return 'wear';
+    end
+    if (KIND_OF.modes[mode] and KIND_OF.any(plain, KIND_OF.range)) then return 'range'; end
+    return nil;
+end
+-- the plain words of such a line (l.p and l.bare: the pieces listed in l.at) in the colour set now
+function M.paint(l)
+    local own = cfg ~= nil and cfg.line_col[l.kd];
+    local col = u32((type(own) == 'table') and own or CH[l.bch].text);
+    for _, a in ipairs(l.at) do
+        for i = 2, #a do a[1][a[i]] = col; end
+    end
+    l.key = nil;
+end
+
 local function norm(t) return (t or ''):gsub('%s+', ''); end
-local function push(ch, p, plain, via, g)
+local function push(ch, p, plain, via, g, mode, raw)
     -- NPC talk reaches the log twice: as NPC (mode 150 / 151) and again in another mode; the second copy (any
     -- channel but NPC, same words within 5 s of an NPC line) is dropped
     if (ch ~= 'npc') then
@@ -415,6 +450,20 @@ local function push(ch, p, plain, via, g)
     last = last + 1;
     lines[last] = { t = os.time(), ch = ch, p = p, plain = plain, via = via, bare = strip_stamp(p, plain), g = g,
         p0 = p, plain0 = plain };
+    local kd = mode ~= nil and M.kind_of(mode, plain);
+    if (kd) then
+        -- read again with 0 as the plain words' colour, so a name in the very same colour isn't taken for them
+        local l = lines[last];
+        l.kd, l.bch, l.at = kd, channel_of(mode), { };
+        l.p = pieces(raw, 0);
+        l.p0, l.bare = l.p, strip_stamp(l.p, plain);
+        for _, t in ipairs({ l.p, l.bare }) do
+            local a = { t };
+            for k = 2, #t, 2 do if (t[k] == 0) then a[#a + 1] = k; end end
+            l.at[#l.at + 1] = a;
+        end
+        M.paint(l);
+    end
     local keep = (cfg and cfg.keep) or 1000;
     while (last - first + 1 > keep) do lines[first] = nil; first = first + 1; end
     last_add = os.clock();
@@ -484,7 +533,7 @@ local function text_in(e)
     pieces_mode = mode;
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
         local p, plain = pieces(part, base);
-        if (plain:find('%S')) then push(ch, p, plain); end
+        if (plain:find('%S')) then push(ch, p, plain, nil, nil, mode, part); end
     end
     pieces_mode = nil;
     -- a tell from someone: the sender the server named in its chat packet just before (tell_from), kept on the line
@@ -512,7 +561,7 @@ function M.take_combat(mode, msg, g)
     local base = u32(CH[channel_of(mode)].text);
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
         local p, plain = pieces(part, base);
-        if (plain:find('%S')) then push(ch, p, plain, nil, g); end
+        if (plain:find('%S')) then push(ch, p, plain, nil, g, mode, part); end
     end
     return true;
 end
@@ -741,6 +790,7 @@ function M.set_cfg(s)
     if (type(cfg.marks_off) ~= 'table') then cfg.marks_off = T{ combat = true }; end
     if (type(cfg.colors) ~= 'table') then cfg.colors = T{ }; end
     if (type(cfg.glyph_col) ~= 'table') then cfg.glyph_col = T{ }; end
+    if (type(cfg.line_col) ~= 'table') then cfg.line_col = T{ }; end
     for k, c in pairs(CH) do
         local o = cfg.colors[k];
         c.text = (type(o) == 'table' and tonumber(o[1]) and tonumber(o[2]) and tonumber(o[3])) and { o[1], o[2], o[3] } or c.def;
@@ -2312,7 +2362,9 @@ function M.page_colours()
                     cfg.colors[c[1]] = T{ ch.text[1], ch.text[2], ch.text[3] };
                     local new = u32(ch.text);
                     for _, l in pairs(lines) do   -- lines already shown take the new colour too
-                        if (l.ch == c[1]) then
+                        if (l.kd ~= nil) then
+                            if (l.bch == c[1]) then M.paint(l); end
+                        elseif (l.ch == c[1]) then
                             for _, p in ipairs({ l.p, l.p0, l.bare }) do
                                 if (p ~= nil) then for k = 2, #p, 2 do if (p[k] == old) then p[k] = new; end end end
                             end
@@ -2335,6 +2387,38 @@ function M.page_colours()
             save();
         end
         W.hover('Back to meebChat\'s own colours (new lines).');
+
+        W.section('Battle lines', 'Three kinds of battle line can have a text colour of their own. Names and effects keep '
+            .. 'theirs. Click a colour to change it; lines already in the chat change too.');
+        local rows = {
+            { 'Defeats##defeat', 'The words of "defeats the Goblin", "was defeated by" and "falls to the ground": monsters and players.' },
+            { 'Effect wears off##wear', 'The words of "Haste effect wears off", "is about to wear off" and "is no longer asleep".' },
+            { 'Out of range, unable to##range', 'The words of "is out of range", "is too far away" and the other lines that say why not: "Unable to use job ability", "Unable to see", "You cannot ...", "You must wait longer ...".' },
+        };
+        for _, row in ipairs(rows) do
+            local name, k = row[1]:match('^(.-)##(.+)$');
+            local own = cfg.line_col[k];
+            local rgb = (type(own) == 'table') and own or CH.combat.text;
+            local v = { rgb[1] / 255, rgb[2] / 255, rgb[3] / 255, 1 };
+            local function set(c)
+                cfg.line_col[k] = c;
+                for _, l in pairs(lines) do if (l.kd == k) then M.paint(l); end end
+            end
+            local changed = imgui.ColorEdit4('##gc_lcol_' .. k, v, flags);
+            if (changed) then
+                set(T{ math.floor(v[1] * 255 + 0.5), math.floor(v[2] * 255 + 0.5), math.floor(v[3] * 255 + 0.5) });
+            end
+            if (W.released(changed)) then save(); end
+            imgui.SameLine();
+            imgui.Text(name);
+            W.hover(row[2]);
+            imgui.SameLine();
+            if (type(own) ~= 'table') then imgui.TextDisabled('default');
+            else
+                if (imgui.SmallButton('Default##gc_lcol_x_' .. k)) then set(nil); save(); end
+                W.hover('No colour of its own again: the Battle text colour (System\'s for the few lines that come as System).');
+            end
+        end
 
         W.section('Action glyphs', 'The small pictures on battle lines (Window tab > Action glyphs). Click a colour '
             .. 'to change it.');
