@@ -400,3 +400,13 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - With the order read, a change in the bag keeps the last rows up to 0.8 s, and a mismatch is no longer for the whole open: meeb's list comes back when it fits.
 - /mui items why says whether the order was read. winprobe.lua's auto probe also writes 'inventor', 'bank    ' and 'shop    '. Checks: it.lua, bank.lua. Files given back.
 - If it holds in game: a merchant's Sell list, Set Prices and the lists beside a trade could be drawn the same way, and the three stack stops aren't needed.
+
+## 12-25 18:20Z 1.0 prep thread: linkshell picker, Search Results, and every small menu that had silently stayed the game's (mirrorwin, mainwin, optmenus, boxwin)
+- Dev's shots: link5 (with link6) and scresult showed the game's look. Both were listed in mirrorwin.lua, but their rows carry no text, so it left them to the game.
+  Now read from the rows' own data (list object +0x38, 0x54 a row, data at +0x48), each row checked, else the game's window as before. link12 also shows job, rank and place.
+- The same silent miss: every menu whose labels are pictures (88 wide). 38 of them moved to optmenus.lua with labels and button numbers from the client's menu file:
+  linkshell menus, the Auction House's menus and sorting, Search's Refine lists, comment lists, friend menus, Magic kinds, safes, map markers, chat links.
+  The dev's probe has auc1 and auc2: same button numbers and order.
+- emote: read from its own list (the dev's probe). Any other textless list in mirrorwin.lua is tried by its rows' own text pointers (cell_rows).
+- New: mainwin M.solo_at(id); optmenus by = the meeb list a menu opens from. Checks: tools/editor-headless mirror.lua, om.lua (77 lists). Not tried in game. Files given back.
+- Still the game's: Search by name / level / master level (entry boxes), naming a new linkshell, the Message List and message writing, Unity rankings, tutorial pages, chocobo race boards.

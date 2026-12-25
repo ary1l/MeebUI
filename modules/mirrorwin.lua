@@ -26,29 +26,21 @@ local M = {};
 
 -- ids and titles (XIUI+ names, docs/native-window-ids.md)
 local TITLE = {
-    ['link1   '] = 'Linkshell', ['link2   '] = 'Linkshell Members', ['link3   '] = 'Linkshell Member',
-    ['link4   '] = 'Linkshell', ['link5   '] = 'Linkshell', ['link7   '] = 'Linkshell Administration',
-    ['link8   '] = 'Linkshell Invitations', ['link9   '] = 'Linkshell Member', ['link10  '] = 'Linkshell',
+    -- (menus whose labels are pictures, so nothing here could read them: modules/optmenus.lua since 12-25: link1 - 3, 7, 8, 10,
+    -- the Auction House's menus, Search's filters, Storage's two safes, Change Jobs)
+    ['link4   '] = 'Linkshell', ['link5   '] = 'Linkshell', ['link9   '] = 'Linkshell Member',
     ['link12  '] = 'Linkshell Members', ['link13  '] = 'Linkshell',
     ['levelsyn'] = 'Level Sync',
     ['missionm'] = 'Missions', ['miss00  '] = 'Missions',
     ['quest00 '] = 'Quests', ['quest01 '] = 'Quests', ['quset   '] = 'Quests',
     -- plain menus (12-17 later): no prices, counts or entry boxes in them
-    ['bankmenu'] = 'Storage',   -- (roomlist, Remodel's styles: optmenus.lua)
     ['mogdoor '] = 'Mog House Exit',
     -- a Moogle's Change Jobs (main / support pick and the job list) and Delivery Box's first menu (12-22, XIUI+ ids
     -- jobchang / jobcsel / post1, not probed: rows with no text leave the game's window as it is)
-    ['jobchang'] = 'Change Jobs', ['jobcsel '] = 'Jobs', ['post1   '] = 'Delivery Box',
-    ['auc1    '] = 'Auction House', ['auc2    '] = 'Auction', ['aucweapo'] = 'Weapons', ['aucarmor'] = 'Armor',
-    ['aucammo '] = 'Ammunition', ['aucmagic'] = 'Magic', ['aucmater'] = 'Materials', ['aucfood '] = 'Food',
-    ['aucmeals'] = 'Meals', ['aucitem '] = 'Items', ['wepsort '] = 'Weapons', ['armsort '] = 'Armor',
-    ['guide00 '] = 'Tutorial', ['faqmain '] = 'Help', ['friend  '] = 'Friend List',
+    ['jobcsel '] = 'Jobs', ['post1   '] = 'Delivery Box',
+    ['guide00 '] = 'Tutorial', ['faqmain '] = 'Help', ['faqsub  '] = 'Help', ['friend  '] = 'Friend List',
     ['titlehan'] = 'Titles',   -- a title NPC's list of titles
-    -- Search's filter lists (menus thread's split, 12-17): picks only, the search itself is the game's
-    ['acoption'] = 'Search', ['scsibori'] = 'Search Filters', ['searchjo'] = 'Jobs', ['searchra'] = 'Races',
-    ['searchna'] = 'Nations',
-    -- Search Results (dev's probe 12-19: 'scresult' 16,48 to 382,296, 15 rows a page of 36). A row's text read as the
-    -- other lists' (job / name columns not checked in game: /mui lists dump shows what reads)
+    -- Search Results (dev's probe 12-19: 'scresult' 16,48 to 382,296, 15 rows a page of 36): M.search_rows
     ['scresult'] = 'Search Results',
     -- Search > Area's region list (dev's probe 12-17: 16,690 to 382,778, 5 rows a page of 52; its rows carry no text,
     -- so the names come from M.area_rows)
@@ -60,10 +52,10 @@ local TITLE = {
 local GROUP = {};
 for id in pairs(TITLE) do
     local g = id:match('^link') and 'linkshell' or (id == 'levelsyn') and 'levelsync' or id:match('^miss') and 'missions'
-        or (id:match('^quest') or id == 'quset   ') and 'quests' or id:match('^auc') and 'auction'
-        or (id == 'wepsort ' or id == 'armsort ') and 'auction' or (id == 'guide00 ' or id == 'faqmain ') and 'help'
+        or (id:match('^quest') or id == 'quset   ') and 'quests'
+        or (id == 'guide00 ' or id:match('^faq')) and 'help'
         or (id == 'friend  ' or id == 'blkmain ') and 'friends' or (id == 'titlehan') and 'titles'
-        or (id == 'acoption' or id == 'arealist' or id:match('^sc') or id:match('^search')) and 'search'
+        or (id == 'arealist' or id == 'scresult') and 'search'
         or (id == 'emote   ') and 'emotes' or 'moghouse';
     GROUP[id] = g;
 end
@@ -160,8 +152,11 @@ local function read(id)
         if (nxt == node) then break; end
         node = nxt;
     end
-    if (#rows == 0 and id == 'link12  ') then M.ls_rows(win, blanks, rows); end
-    if (#rows == 0 and id == 'arealist') then M.area_rows(win, blanks, rows); end
+    if (#rows == 0 and #blanks > 0) then
+        local f = (id == 'link12  ') and M.ls_rows or (id == 'arealist') and M.area_rows or (id == 'link5   ') and M.shell_rows
+            or (id == 'scresult') and M.search_rows or (id == 'emote   ') and M.emote_rows or M.cell_rows;
+        f(win, blanks, rows, id);
+    end
     local p = PIC[id];
     if (#rows == 0 and p ~= nil and #pics == #p.help) then
         table.sort(pics, function (a, b) return a[3] < b[3]; end);
@@ -217,7 +212,7 @@ end
 
 -- drawn this frame: [id] = { x, y, w, h, at, liy (the lit row's top) }; PARENT: the meeb list a menu opens from
 M.drawn = {};
-local PARENT = { ['link9   '] = 'link12  ' };
+local PARENT = { ['link9   '] = 'link12  ', ['link4   '] = 'link5   ', ['link13  '] = 'link5   ' };
 -- more: { up, down } when the game's list scrolls (rows above / below the page shown), else nil
 -- The Linkshell header (link6, over the member list: dev's probe 12-19, 16,48 to 382,104, no row texts). Dev 12-22:
 -- "meeb ls header": hidden while the member list is meeb, and meeb's list shows the shell's name in its colour and the
@@ -276,6 +271,11 @@ ashita.events.register('packet_in', 'meebui_mirror_lsworn', function (e)
     if (n ~= 0 and n ~= 1) then return; end
     LSW[n] = (idx ~= 0) and { bag, idx } or nil;
 end);
+local COUNT_C = { 0.75, 0.75, 0.8, 1 };
+local function found_line()   -- Search Results: how many people, the list's own count less its first row
+    local okl, page, top, cnt = pcall(U.game_window_list, 'scresult');
+    if (okl and cnt ~= nil and cnt > 0) then imgui.TextColored(COUNT_C, ('%d found'):format(cnt - 1)); end
+end
 local function ls_header(nrows)
     local okc, count = false, nil;
     local okl, page, top, cnt = pcall(U.game_window_list, 'link12  ');
@@ -286,6 +286,12 @@ local function ls_header(nrows)
         if (count ~= nil) then imgui.SameLine(); end
     end
     if (count ~= nil) then imgui.TextColored({ 0.75, 0.75, 0.8, 1 }, ('%d member%s'):format(count, count == 1 and '' or 's')); end
+end
+
+local function text_w(t)
+    local tw = imgui.CalcTextSize(t);
+    if (type(tw) == 'table') then tw = tw.x or tw[1]; end
+    return tw or 0;
 end
 
 local function draw(id, rows, cur, rect, focused, more)
@@ -333,17 +339,32 @@ local function draw(id, rows, cur, rect, focused, more)
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title(TITLE[id] or id);
         if (id == 'link12  ') then pcall(ls_header, #rows); end
+        if (id == 'scresult') then pcall(found_line); end
         local w = theme.px(220);
+        -- (rows with more columns, r.cols: where each starts)
+        local ncol, cw = 0, {};
         for i = 1, #rows do
-            local tw = imgui.CalcTextSize(rows[i][6]);
-            if (type(tw) == 'table') then tw = tw.x or tw[1]; end
-            if (tw ~= nil and tw + theme.px(24) > w) then w = tw + theme.px(24); end
+            local tw = text_w(rows[i][6]);
+            if (rows[i].cols ~= nil) then
+                if (not rows[i].wide) then cw[0] = math.max(cw[0] or 0, tw); end
+                for c, t in ipairs(rows[i].cols) do ncol = math.max(ncol, c); cw[c] = math.max(cw[c] or 0, text_w(t)); end
+            end
+            if (tw + theme.px(24) > w) then w = tw + theme.px(24); end
+        end
+        local cx = {};
+        if (ncol > 0) then
+            local x = cw[0] or 0;
+            for c = 1, ncol do
+                if ((cw[c] or 0) > 0) then x = x + theme.px(14); cx[c] = x; x = x + cw[c]; end
+            end
+            if (x + theme.px(24) > w) then w = x + theme.px(24); end
         end
         local dr = M.drawn[id] or {};
         M.drawn[id] = dr;
         dr.x, dr.y, dr.w, dr.h, dr.at, dr.liy = wx, wy, ww, wh, os.clock(), nil;
         for i, r in ipairs(rows) do
             local on = focused and (r[1] == cur);
+            local x0 = (ncol > 0) and imgui.GetCursorPosX() or 0;
             ML.sel_push();
             ML.lit(on, not focused, w);
             local rx, ry = imgui.GetCursorScreenPos();
@@ -352,6 +373,12 @@ local function draw(id, rows, cur, rect, focused, more)
             -- the row under the mouse lights the game's cursor too (dev 12-22: easy for players who don't read)
             if (ML.hover_new(key, i) and focused and not on and not snap.all) then pcall(U.game_pick, id, r[1], true, 'move'); end
             ML.sel_pop();
+            if (r.cols ~= nil) then
+                for c = 1, ncol do
+                    local t = r.cols[c];
+                    if (cx[c] ~= nil and t ~= nil and t ~= '') then imgui.SameLine(x0 + cx[c]); imgui.TextColored((c == 1) and ML.text() or COUNT_C, t); end
+                end
+            end
             if (more ~= nil and ((i == 1 and more[1]) or (i == #rows and more[2]))) then
                 more_mark(rx, ry, w, i == 1 and more[1]);
             end
@@ -417,15 +444,16 @@ function M.render()
             -- a scrolling list (pagemax, first row shown from 0, count): arrows on the first / last row
             local okl, page, top, count = pcall(U.game_window_list, id);
             local more = nil;
+            if (rows.list ~= nil) then okl, page, top, count = true, rows.list[1], rows.list[2], rows.list[3]; end
             if (okl and page ~= nil and count > page) then more = { top > 0, top + page < count }; end
             draw(id, rows, cur, { out[2], out[3] }, okf and focus == id, more);
-            if (id == 'link12  ') then ls_head_hidden = true; pcall(U.game_windows_vis, LS_HEAD, 0); end
+            if (id == 'link12  ' or id == 'link5   ') then ls_head_hidden = true; pcall(U.game_windows_vis, LS_HEAD, 0); end
         else
             give_back(id);
         end
         ::continue::
     end
-    -- the header back once the member list isn't meeb (closed, unreadable or its group off)
+    -- the header back once neither the shells nor the member list is meeb (closed, unreadable or its group off)
     if (head_was and not ls_head_hidden) then pcall(U.game_windows_vis, LS_HEAD, 1); end
 end
 
@@ -454,11 +482,115 @@ local function can_read(p, len)
     end);
     return ok and r == true;
 end
+-- The game's list windows keep their rows at the list object's (window +0x0C) +0x38, 0x54 bytes apart (dev's probes: link12,
+-- arealist 12-19; auclist, auchisto, cmbhlst, blklist, mp_invnt, roomlist, msglist 12-25). Row i of the page is entry top + i.
+-- fn(entry, k) gives a row's text and its other columns, or nil, which leaves the list the game's own.
+local ROW = 0x54;
+local function each_row(win, id, btns, rows, fn)
+    local cls = rd32(win + 0x0C);
+    local b = ptr_ok(cls) and rd32(cls + 0x38) or 0;
+    if (not ptr_ok(b)) then return; end
+    local okl, page, top, count = pcall(U.game_window_list, id);
+    if (not okl or page == nil or top == nil or count == nil or count < 1 or count > 2048 or top < 0 or top >= count) then return; end
+    local bl = {};
+    for _, r in ipairs(btns) do if (r.blank) then bl[#bl + 1] = r; end end
+    table.sort(bl, function (a, c) return a[3] < c[3]; end);
+    local new = {};
+    for i, r in ipairs(bl) do
+        local k = top + i - 1;
+        if (k >= count) then break; end
+        local e = b + k * ROW;
+        if (not can_read(e, ROW)) then return; end
+        local t, cols, wide = fn(e, k);
+        if (t == nil) then return; end
+        new[#new + 1] = { r[1], r[2], r[3], r[4], r[5], t, cols = cols, wide = wide };
+    end
+    for _, r in ipairs(new) do rows[#rows + 1] = r; end
+end
+-- a plain text at p, up to max letters and its 0; nil when anything else is there
+local function plain_at(p, max)
+    if (not can_read(p, max + 1)) then return nil; end
+    local ok, t = pcall(ffi.string, ffi.cast('const char*', p), max + 1);
+    t = ok and t ~= nil and t:match('^(%Z*)%z') or nil;
+    if (t == nil or #t < 2 or t:find('[^\32-\126]') or not t:find('%w')) then return nil; end
+    return t;
+end
+
+-- A person in the search results or the linkshell's member list. The row's data (+0x48) is a record the search server
+-- sent: vana-client docs/modlog/menus.md, from the client's own code (name @4, nation @0x1C, race @0x1D, rank @0x1E, jobs @0x20 /
+-- @0x21, levels @0x22 / @0x23, master level @0x24, zone @0x28, flags @0x30, linkshell ranks @0x38 and ids @0x3C).
+-- link12's dump (12-19) has the same name at row 1's +0x2C + 4 and +0x48 + 8, so the record is at +0x48 + 4 or +0x2C.
+local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
+    'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN', 'MON' };
+local RACES = { 'Hume', 'Hume', 'Elvaan', 'Elvaan', 'Tarutaru', 'Tarutaru', 'Mithra', 'Galka' };
+local NATIONS = { [0] = 'San d\'Oria', [1] = 'Bastok', [2] = 'Windurst' };
+local function flag(f, b) return bit.band(f, b) ~= 0; end
+local function person_at(p)
+    if (not can_read(p, 0x48)) then return nil; end
+    local ok, nm = pcall(ffi.string, ffi.cast('const char*', p + 4));
+    if (not ok or nm == nil or #nm < 3 or #nm > 15 or not nm:match('^%u%l+$')) then return nil; end
+    local r = { name = nm, nation = rd8(p + 0x1C), race = rd8(p + 0x1D), rank = rd8(p + 0x1E), mj = rd8(p + 0x20), sj = rd8(p + 0x21),
+        ml = rd8(p + 0x22), sl = rd8(p + 0x23), master = rd8(p + 0x24), zone = rd16(p + 0x28), flags = rd32(p + 0x30), at = p };
+    if (r.nation > 2 or r.race > 8 or r.mj > 23 or r.sj > 23 or r.ml > 99 or r.sl > 99 or r.zone < 0 or r.zone > 0x3FF) then return nil; end
+    return r;
+end
+local function person_row(e)
+    return person_at(rd32(e + 0x48) + 4) or person_at(rd32(e + 0x2C));
+end
+local function person_job(r)
+    if (flag(r.flags, 0x4000) or JOBS[r.mj] == nil or r.ml == 0) then return 'anonymous'; end
+    local t = JOBS[r.mj] .. r.ml;
+    if (JOBS[r.sj] ~= nil and r.sl > 0) then t = t .. '/' .. JOBS[r.sj] .. r.sl; end
+    if (flag(r.flags, 0x40000000) and r.master > 0) then t = t .. ' ML' .. r.master; end
+    return t;
+end
+local function person_note(r)
+    local f = r.flags;
+    return flag(f, 0x800) and 'disconnected' or flag(f, 0x8000) and 'looking for party' or flag(f, 0x100) and 'away'
+        or flag(f, 0x8) and 'party leader' or flag(f, 0x2000) and 'in a party' or flag(f, 0x1) and 'mentor' or flag(f, 0x10) and 'comment' or '';
+end
+local function person_zone(r)
+    if (r.zone == 0) then return ''; end
+    local ok, z = pcall(function () return AshitaCore:GetResourceManager():GetString('zones.names', r.zone); end);
+    return ok and type(z) == 'string' and z or '';
+end
+M.person_at = person_at;
+
+-- Search Results (dev's shot 12-25: the first row is the game's own 'Search Results [15] more...', whose Enter opens Refine by
+-- Type; the people follow).
+function M.search_rows(win, btns, rows)
+    each_row(win, 'scresult', btns, rows, function (e, k)
+        local r = person_row(e);
+        if (r == nil) then
+            if (k == 0) then return 'Narrow this search...', nil, true; end
+            return nil;
+        end
+        local anon = flag(r.flags, 0x4000);
+        return r.name, { person_job(r), anon and '' or (RACES[r.race] or ''),
+            anon and '' or (NATIONS[r.nation] .. ' ' .. math.max(1, r.rank)), person_note(r), person_zone(r) };
+    end);
+end
+
 -- Linkshell member list (link12): its row buttons carry no text (dumps 12-19). Dev's /meebui lists find 12-19: the
 -- members are records 0x4C apart, the first at (class instance +0x38) +0x2C, each with its name (16 bytes) at +4; the
 -- next record's name followed Shaymin's 0x4C on. Row i of the window is record top + i (U.game_window_list). Any name
--- that doesn't read as a name leaves the list the game's own.
+-- that doesn't read as a name leaves the list the game's own. Job, rank in the shell and place are shown when every row on the
+-- page reads as a whole record (person_at); the shell is the one linkshell id all of them share.
 M.LS = { step = 0x4C, name = 4 };
+local LS_RANK = { 'Holder', 'Sack', 'Pearl' };
+local function shared_shell(ps)
+    if (#ps < 2) then return nil; end
+    local ids = {};
+    for n = 0, 2 do ids[rd32(ps[1].at + 0x3C + n * 4)] = true; end
+    ids[0] = nil;
+    for i = 2, #ps do
+        local has = {};
+        for n = 0, 2 do has[rd32(ps[i].at + 0x3C + n * 4)] = true; end
+        for v in pairs(ids) do if (not has[v]) then ids[v] = nil; end end
+    end
+    local v = next(ids);
+    if (v ~= nil and next(ids, v) == nil) then return v; end
+end
 function M.ls_rows(win, btns, rows)
     local cls = rd32(win + 0x0C);
     local b = ptr_ok(cls) and rd32(cls + 0x38) or 0;
@@ -469,7 +601,7 @@ function M.ls_rows(win, btns, rows)
     local bl = {};
     for _, r in ipairs(btns) do if (r.blank) then bl[#bl + 1] = r; end end
     table.sort(bl, function (a, c) return a[3] < c[3]; end);
-    local out = {};
+    local out, ps, whole = {}, {}, true;
     for i, r in ipairs(bl) do
         local k = top + i - 1;
         if (k >= count) then break; end
@@ -478,38 +610,183 @@ function M.ls_rows(win, btns, rows)
         local okn, nm = pcall(ffi.string, ffi.cast('const char*', np));
         if (not okn or nm == nil or #nm < 3 or #nm > 15 or not nm:match('^%a+$')) then return; end
         out[#out + 1] = { r[1], r[2], r[3], r[4], r[5], nm };
+        local p = whole and person_at(np - M.LS.name) or nil;
+        if (p == nil) then whole = false; else ps[#ps + 1] = p; end
+    end
+    if (whole) then
+        local shell = shared_shell(ps);
+        for i, r in ipairs(out) do
+            local p, rank = ps[i], '';
+            for n = 0, 2 do
+                if (shell ~= nil and rd32(p.at + 0x3C + n * 4) == shell) then rank = LS_RANK[rd8(p.at + 0x38 + n)] or ''; break; end
+            end
+            r.cols = { person_job(p), rank, person_note(p), person_zone(p) };
+        end
     end
     for _, r in ipairs(out) do rows[#rows + 1] = r; end
+end
+
+-- The Linkshell menu's first list (link5; dev's shot 12-25): your shells by name. A row's data is { slot, bag, state, name }
+-- (vana-client docs/modlog/menus.md); where in the row it is pointed at from isn't seen in a probe, so each pointer in the row is
+-- tried, and taken only when that slot of that bag holds a linkshell item with that very name. With one shell and one row
+-- there is nothing to mix up. Else the game's own list stays.
+local SHELL_BAGS = { 0, 5, 6, 7 };   -- Inventory, Satchel, Sack, Case (menus.md: the bags link5 lists)
+local shell_c = { at = -10, list = {} };
+local function shells()
+    local now = os.clock();
+    if (now - shell_c.at < 0.5) then return shell_c.list; end
+    local list = {};
+    local inv = AshitaCore:GetMemoryManager():GetInventory();
+    for _, bag in ipairs(SHELL_BAGS) do
+        for slot = 1, 80 do
+            local it = inv:GetContainerItem(bag, slot);
+            local id = it ~= nil and it.Id or 0;
+            if (id >= 512 and id <= 515) then   -- New Linkshell, Linkshell, Pearlsack, Linkpearl
+                list[#list + 1] = { bag = bag, slot = slot, id = id, name = ls_decode(it.Extra) or '', worn = it.Flags == 19 };
+            end
+        end
+    end
+    shell_c.at, shell_c.list = now, list;
+    return list;
+end
+local SHELL_KIND = { [512] = 'New Linkshell', [513] = 'Linkshell', [514] = 'Pearlsack', [515] = 'Linkpearl' };
+local function shell_of(e, list)
+    for o = 0, ROW - 4, 4 do
+        local p = rd32(e + o);
+        if (can_read(p, 24)) then
+            local slot, bag = rd8(p), rd8(p + 1);
+            for _, s in ipairs(list) do
+                if (s.slot == slot and s.bag == bag and s.name ~= '' and plain_at(p + 3, 20) == s.name) then return s; end
+            end
+            for _, s in ipairs(list) do   -- (or straight at its name, when no other shell is called that)
+                if (s.name ~= '' and s.same ~= true and plain_at(p, 20) == s.name) then return s; end
+            end
+        end
+    end
+end
+function M.shell_rows(win, btns, rows)
+    local list = shells();
+    for _, a in ipairs(list) do
+        for _, b in ipairs(list) do if (a ~= b and a.name == b.name) then a.same = true; end end
+    end
+    local okl, page, top, count = pcall(U.game_window_list, 'link5   ');
+    local seen = {};
+    each_row(win, 'link5   ', btns, rows, function (e)
+        local s = shell_of(e, list);
+        if (s == nil and okl and count == 1 and #list == 1) then s = list[1]; end
+        if (s == nil or seen[s]) then return nil; end
+        seen[s] = true;
+        local on = '';
+        for n = 0, 1 do
+            local w = LSW[n];
+            if (w ~= nil and w[1] == s.bag and w[2] == s.slot) then on = 'on, No.' .. (n + 1); end
+        end
+        if (on == '' and s.worn) then on = 'on'; end
+        return (s.name ~= '') and s.name or SHELL_KIND[s.id], { (s.name ~= '') and SHELL_KIND[s.id] or '', on };
+    end);
 end
 
 -- Search > Area (arealist): its rows carry no text either. Dev's /meebui lists find jeuno 12-19: (class instance +0x38)
 -- is an array of 0x54-byte entries, each with a pointer at +0x28 to its name; entry 6 pointed at "Jeuno" and entries
 -- 3, 4, 5 at the three names just before it, packed one after another as the game's region order has them (San d'Oria,
--- Bastok, Windurst). Row i of the window is entry top + i, as with the LS members (not checked in game). Any entry
--- whose name doesn't read leaves the list the game's own.
-M.AREA = { step = 0x54, name = 0x28 };
+-- Bastok, Windurst). Any entry whose name doesn't read leaves the list the game's own.
+M.AREA = { step = ROW, name = 0x28 };
 function M.area_rows(win, btns, rows)
-    local cls = rd32(win + 0x0C);
-    local b = ptr_ok(cls) and rd32(cls + 0x38) or 0;
-    if (not ptr_ok(b)) then return; end
-    local okl, page, top, count = pcall(U.game_window_list, 'arealist');
-    if (not okl or page == nil or top == nil or count == nil or count < 1 or count > 128 or top < 0 or top >= count) then return; end
-    local bl = {};
-    for _, r in ipairs(btns) do if (r.blank) then bl[#bl + 1] = r; end end
-    table.sort(bl, function (a, c) return a[3] < c[3]; end);
-    local out = {};
-    for i, r in ipairs(bl) do
-        local k = top + i - 1;
-        if (k >= count) then break; end
-        local e = b + k * M.AREA.step;
-        if (not can_read(e, M.AREA.step)) then return; end
-        local np = rd32(e + M.AREA.name);
-        if (not can_read(np, 32)) then return; end
-        local okn, nm = pcall(ffi.string, ffi.cast('const char*', np));
-        if (not okn or nm == nil or #nm < 2 or #nm > 31 or not nm:match('^[%w][%w%s%p]*$')) then return; end
-        out[#out + 1] = { r[1], r[2], r[3], r[4], r[5], nm };
+    each_row(win, 'arealist', btns, rows, function (e)
+        local t = plain_at(rd32(e + M.AREA.name), 31);
+        return (t ~= nil and t:match('^%w')) and t or nil;
+    end);
+end
+
+-- Communication > Emote List (dev's probe 12-25): the Magic list's kind of object (modules/bar.lua menu_list: +0x30 the row lit,
+-- from 0; +0x40 rows; +0x48 rows a page), its order at +0x20 (ids, 8 bytes apart) and the emotes at +0x64: a count, then
+-- 0x20 bytes each: id, name number, help number, the folder it is in (u16 each; 0 the top), command @8, argument @0x18 (the
+-- tree in vana-client docs/modlog/menus.md). A folder (Bell, Jobemote, Sitchair) has no command: named by what is in it. Shown only when the rows are
+-- all the emotes of one folder; else the game's own list stays.
+local emo = { at = -10 };
+local function emotes(obj, n)
+    local order, tbl = rd32(obj + 0x20), rd32(obj + 0x64);
+    if (n < 1 or n > 256 or not can_read(order, n * 8) or not can_read(tbl, 4)) then return nil; end
+    local total = rd32(tbl);
+    if (total < 1 or total > 256 or not can_read(tbl + 4, total * 0x20)) then return nil; end
+    local by, held = {}, {};
+    for i = 1, total - 1 do
+        local e = tbl + 4 + i * 0x20;
+        if (rd16(e) ~= i) then return nil; end
+        local cmd = ffi.string(ffi.cast('const char*', e + 8), 16):match('^%Z*');
+        local arg = ffi.string(ffi.cast('const char*', e + 0x18), 8):match('^%Z*');
+        if ((cmd .. arg):find('[^\33-\126]')) then return nil; end
+        local up = rd16(e + 6);
+        by[i] = { cmd = cmd, arg = arg, up = up };
+        held[up] = held[up] or { n = 0, cmd = cmd };
+        held[up].n = held[up].n + 1;
     end
-    for _, r in ipairs(out) do rows[#rows + 1] = r; end
+    local names, up = {}, nil;
+    for i = 0, n - 1 do
+        local id = rd32(order + i * 8);
+        local r = by[id];
+        if (r == nil or (up ~= nil and r.up ~= up)) then return nil; end
+        up = r.up;
+        if (r.cmd ~= '') then names[i + 1] = '/' .. r.cmd .. (r.arg ~= '' and ' ' .. r.arg or '');
+        elseif (held[id] ~= nil and held[id].cmd ~= '') then names[i + 1] = '/' .. held[id].cmd .. '  ...';
+        else return nil; end
+    end
+    if (held[up].n ~= n) then return nil; end
+    return names;
+end
+function M.emote_rows(win, btns, rows)
+    local obj = rd32(win + 0x0C);
+    if (not can_read(obj, 0x68)) then return; end
+    local n, page = rd32(obj + 0x40), rd32(obj + 0x48);
+    local top = rd32(obj + 0x30) + 1 - rd16(win + 0x4C);
+    if (page < 1 or page > 32 or top < 0 or top >= n) then return; end
+    local now = os.clock();
+    if (emo.obj ~= obj or emo.n ~= n or now - emo.at > 0.3) then
+        local ok, t = pcall(emotes, obj, n);
+        emo.obj, emo.n, emo.at, emo.names = obj, n, now, ok and t or nil;
+    end
+    if (emo.names == nil) then return; end
+    local bl = {};
+    for _, r in ipairs(btns) do if (r[4] == btns[1][4]) then bl[#bl + 1] = r; end end
+    table.sort(bl, function (a, c) return a[3] < c[3]; end);
+    if (#bl < math.min(page, n)) then return; end
+    for i = 1, math.min(page, n - top) do
+        local r = bl[i];
+        rows[#rows + 1] = { r[1], r[2], r[3], r[4], r[5], emo.names[top + i] };
+    end
+    rows.list = { page, top, n };
+end
+
+-- Any other list window here whose buttons carry no text (Level Sync, Emotes, Titles, Help ...): its rows' own text columns,
+-- the pointers at +0x28 on. A column counts only when every row on the page has a plain text there.
+function M.cell_rows(win, btns, rows, id)
+    for _, r in ipairs(btns) do if (r[4] ~= btns[1][4]) then return; end end   -- (a page with other buttons beside its rows)
+    local got, use = {}, nil;
+    each_row(win, id, btns, {}, function (e)
+        local g = {};
+        for c = 0, 7 do g[c] = plain_at(rd32(e + 0x28 + c * 4), 60); end
+        if (use == nil) then use = {}; for c = 0, 7 do use[c] = true; end end
+        for c = 0, 7 do if (g[c] == nil) then use[c] = false; end end
+        got[#got + 1] = g;
+        return '-';
+    end);
+    if (use == nil) then return; end
+    local at = {};
+    for c = 0, 7 do
+        if (use[c]) then
+            local new = (#at == 0);   -- (the same text twice, as a label and its data: once)
+            for _, g in ipairs(got) do if (#at > 0 and g[c] ~= g[at[#at]]) then new = true; break; end end
+            if (new) then at[#at + 1] = c; end
+        end
+    end
+    if (#at == 0) then return; end
+    local i = 0;
+    each_row(win, id, btns, rows, function ()
+        i = i + 1;
+        local cols = nil;
+        for n = 2, #at do cols = cols or {}; cols[#cols + 1] = got[i][at[n]]; end
+        return got[i][at[1]], cols;
+    end);
 end
 
 local function runs(p, len, tag, out, cap)

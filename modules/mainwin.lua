@@ -386,7 +386,7 @@ local SOLO = {
     -- Search Results' Options ('scoption', Member List or Search > Enter on a name; dev's probe 12-17 23:07: 2432,48 to
     -- 2544,138, count 6, cursor 1 on Tell). Labels and button order from the client's file 12-25.
     ['scoption'] = { 'Options', { 'Tell', 'Request', 'Cancel Request', 'Send Message', 'Invite' },
-        ord = { 1, 4, 5, 2, 3 }, alt = 6, chk = true },
+        ord = { 1, 4, 5, 2, 3 }, alt = 6, chk = true, by = 'scresult' },
     -- meeb Commands > Abilities' list of kinds ('abiselec': dev's /meebui lists dump 12-18 with it open from the
     -- game's command menu: count 6 with its title, buttons 1-5 top to bottom by y at 790, 806, 822, 854, 838, so Mount is
     -- button 5 and Pet Command button 4; labels from dev's screenshot 12-18). cmd: drawn while meeb Commands hands
@@ -405,6 +405,11 @@ for k, v in pairs(OPT.LIST) do if (SOLO[k] == nil) then SOLO[k] = v; end end
 local SOLOW = {};
 for k in pairs(SOLO) do SOLOW[k] = true; end
 local solo_out, solo_open, solo_rect = {}, {}, {};
+-- where one of these lists is drawn now: x, y, width, height; nil while it isn't (boxwin.lua puts its boxes beside it)
+function M.solo_at(id)
+    local r = solo_open[id] and solo_rect[id] or nil;
+    if (r ~= nil) then return r[1], r[2], r[3], r[4]; end
+end
 local function solo_restore(keep)
     for id in pairs(solo_open) do
         if (keep == nil or not keep[id]) then
@@ -559,6 +564,11 @@ local function solo_render(only_cmd)   -- only_cmd: just the lists meeb Commands
         local x, y = math.floor(fx * d.x), math.floor(fy * d.y);
         local pr = sub.parent and found[sub.parent] and solo_rect[sub.parent];
         if (pr) then x, y = pr[1] + pr[3] + theme.px(6), pr[2]; end
+        if (sub.by ~= nil) then   -- beside the meeb list it opens from, at its lit row (mirrorwin.lua)
+            local mw = package.loaded['modules/mirrorwin'];
+            local r = mw ~= nil and mw.drawn ~= nil and mw.drawn[sub.by] or nil;
+            if (r ~= nil and r.at ~= nil and os.clock() - r.at < 0.5) then x, y = r.x + r.w + theme.px(6), r.liy or r.y; end
+        end
         local sp = (sub.parent == nil and type(cfg.solo_pos) == 'table') and cfg.solo_pos['solo_' .. id:gsub(' ', '')] or nil;
         local placed = type(sp) == 'table' and tonumber(sp[1]) ~= nil and tonumber(sp[2]) ~= nil;
         if (placed) then x, y = tonumber(sp[1]), tonumber(sp[2]); end   -- where it was moved (Move windows)

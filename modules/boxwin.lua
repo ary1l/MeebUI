@@ -283,6 +283,14 @@ local function find(want)
     if (not ok or (n or 0) == 0) then return nil; end
     local r = { 0, 1 };
     for i = 0, n - 1 do r[1], r[2] = math.max(r[1], out[i * 5 + 4]), math.min(r[2], out[i * 5 + 3]); end
+    -- (a menu meeb draws itself is wider than the game's: beside meeb's)
+    local MN, sw = package.loaded['modules/mainwin'], imgui.GetIO().DisplaySize.x;
+    if (MN ~= nil and MN.solo_at ~= nil and sw > 0) then
+        for i = 0, n - 1 do
+            local x, _, w = MN.solo_at(out[i * 5 + 1]);
+            if (x ~= nil) then r[1] = math.max(r[1], (x + w) / sw); end
+        end
+    end
     return r;
 end
 

@@ -7,13 +7,16 @@
 * already confirmed in game (Macros, Abilities' kinds, Distribution, Items' sort, Communication), so these are read, not
 * guessed. ord: button numbers top to bottom where that isn't 1, 2, 3; alt: the count with the menu's title.
 * chk: drawn only while the open window's own buttons have these numbers in this order, else the game's own shows.
+* by: opened from one of the meeb lists in mirrorwin.lua: drawn beside it, at its lit row.
 * one: a click picks at once, except the rows in M.CARE (they throw something away: a first click only lights them).
 * Not here: pages with lists of your own names (books, sets, friends), handled elsewhere.
 --]]
 local M = {};
 
 M.CARE = { ['Delete'] = true, ['Delete Line'] = true, ['Remove All'] = true, ['Empty Pot'] = true, ['Dry Flowers'] = true,
-    ['Paste'] = true, ['Paste Line'] = true, ['Dissolve'] = true, ['Disband'] = true, ['Remove'] = true };
+    ['Paste'] = true, ['Paste Line'] = true, ['Dissolve'] = true, ['Disband'] = true, ['Remove'] = true,
+    ['Drop'] = true, ['Kick'] = true, ['Stop Sale'] = true, ['Warn Player'] = true, ['Mute Player'] = true,
+    ['Ignore Sender'] = true, ['Decline'] = true };
 
 local FAMILY = { 'Aquans', 'Amorphs', 'Arcana', 'Undead', 'Vermin', 'Demons', 'Dragons', 'Birds', 'Beasts', 'Plantoids',
     'Lizards', 'Luminians', 'Luminions', 'Beastmen', 'Empty', 'Vorageans', 'Archaics', 'Elementals' };
@@ -71,6 +74,63 @@ M.LIST = {
         'Empty', 'Demons', 'Dragons', 'Birds', 'Beasts', 'Plantoids', 'Lizards', 'Luminians', 'Luminions', 'Beastmen',
         'Other', 'Unsort' } },
     ['mp_dead '] = { 'Monstrosity', { 'Retry', 'Cancel' } },
+    -- Linkshell > a shell's menu, and a member's (12-25: these were listed in mirrorwin.lua, but their labels are pictures,
+    -- so they had stayed the game's). link2 / link3 open only for a worn shell: their picture says Equip, the game draws
+    -- Unequip over it (as the dev's shot of link4). by: the meeb list it opens from.
+    ['link1   '] = { 'Linkshell', { 'Name Link', 'Drop' }, alt = 3, by = 'link5   ' },
+    ['link2   '] = { 'Linkshell', { 'Link List', 'Unequip', 'Create Pearl' }, alt = 4, by = 'link5   ' },
+    ['link3   '] = { 'Linkshell', { 'Link List', 'Unequip', 'Create Pearl' }, alt = 4, by = 'link5   ' },
+    ['link7   '] = { 'Linkshell', { 'Tell', 'To Sack', 'Kick' }, alt = 4, by = 'link12  ' },
+    ['link8   '] = { 'Linkshell', { 'Tell', 'To Pearl', 'Kick' }, alt = 4, by = 'link12  ' },
+    ['link10  '] = { 'Linkshell', { 'Tell' }, alt = 2, by = 'link12  ' },
+    ['lscswin '] = { 'Languages', { 'View All', 'Japanese', 'English', 'Other' }, by = 'link5   ' },
+    -- Search: Refine (Search Results' first row), its lists, and Edit Comment's second lists
+    ['scsibori'] = { 'Narrow by', { 'Area', 'Name', 'Job', 'Country', 'Race', 'Level', 'Master Level', 'Rank', 'Request', 'Unity',
+        'Friend', 'Linkshell', 'Linkshell 2', 'Ballista', 'Comment' }, ord = { 1, 2, 3, 4, 5, 6, 15, 7, 14, 12, 8, 9, 13, 10, 11 },
+        alt = 16, by = 'scresult' },
+    ['searchjo'] = { 'Job', { 'Warrior', 'Monk', 'White Mage', 'Black Mage', 'Red Mage', 'Thief', 'Paladin', 'Dark Knight',
+        'Beastmaster', 'Bard', 'Ranger', 'Samurai', 'Ninja', 'Dragoon', 'Summoner', 'Blue Mage', 'Corsair', 'Puppetmaster',
+        'Dancer', 'Scholar', 'Geomancer', 'Rune Fencer' }, alt = 23 },
+    ['searchra'] = { 'Race', { 'Hume', 'Elvaan', 'Tarutaru', 'Mithra', 'Galka' }, alt = 6 },
+    ['searchna'] = { 'Country', { 'San d\'Oria', 'Bastok', 'Windurst' }, alt = 4 },
+    ['acoption'] = { 'Options', { 'Delete' }, alt = 2, by = 'scresult' },
+    ['sccompar'] = { 'Comment', { 'Seek Party', 'Find Member', 'Other' }, alt = 4 },
+    ['sccomite'] = { 'Comment', { 'Want to Sell', 'Want to Buy', 'Other' }, alt = 4 },
+    ['sccomls '] = { 'Comment', { 'Looking for LS', 'Recruiting', 'Other' }, alt = 4 },
+    -- Auction House: the first menu, the categories, sorting, and an item's menu
+    ['auc1    '] = { 'Auction House', { 'Bid', 'Sell', 'Sales Status' }, alt = 4 },
+    ['auc2    '] = { 'Auction House', { 'Weapons', 'Armor', 'Scrolls', 'Medicines', 'Furnishings', 'Materials', 'Food',
+        'Crystals', 'Others' }, alt = 10 },
+    ['aucweapo'] = { 'Weapons', { 'Hand-to-Hand', 'Daggers', 'Swords', 'Great Swords', 'Axes', 'Great Axes', 'Scythes',
+        'Polearms', 'Katana', 'Great Katana', 'Clubs', 'Staves', 'Ranged', 'Instruments', 'Ammo & Misc.' }, alt = 16 },
+    ['aucarmor'] = { 'Armor', { 'Shields', 'Head', 'Neck', 'Body', 'Hands', 'Waist', 'Legs', 'Feet', 'Back', 'Earrings',
+        'Rings' }, alt = 12 },
+    ['aucammo '] = { 'Ammo & Misc.', { 'Ammunition', 'Fishing Gear', 'Pet Items', 'Grips' }, alt = 5 },
+    ['aucmagic'] = { 'Scrolls', { 'White Magic', 'Black Magic', 'Songs', 'Ninjutsu', 'Summoning', 'Dice', 'Geomancy' }, alt = 8 },
+    ['aucmater'] = { 'Materials', { 'Smithing', 'Goldsmithing', 'Clothcraft', 'Leathercraft', 'Bonecraft', 'Woodworking',
+        'Alchemy', 'Alchemy 2' }, alt = 9 },
+    ['aucfood '] = { 'Food', { 'Meals', 'Ingredients', 'Fish' }, alt = 4 },
+    ['aucmeals'] = { 'Meals', { 'Meat & Eggs', 'Seafood', 'Vegetables', 'Soups', 'Breads & Rice', 'Sweets', 'Drinks' }, alt = 8 },
+    ['aucitem '] = { 'Others', { 'Misc.', 'Misc. 2', 'Misc. 3', 'Beast-made', 'Cards', 'Ninja Tools', 'Cursed Items',
+        'Automaton' }, ord = { 1, 7, 8, 2, 3, 4, 5, 6 }, alt = 9 },
+    ['auc3    '] = { 'Auction', { 'Price History', 'Bid', 'Sort' }, alt = 4 },
+    ['auc4    '] = { 'Auction', { 'Price History', 'Stop Sale' }, alt = 3 },
+    ['wepsort '] = { 'Sort', { 'Reset List', 'By Damage', 'By Delay', 'By Level', 'Job', 'Race' }, alt = 7 },
+    ['armsort '] = { 'Sort', { 'Reset List', 'By Defense', 'By Resistance', 'By Level', 'Job', 'Race' }, alt = 7 },
+    -- a friend's menu and a message that came in
+    ['flmes   '] = { 'Friend', { 'Tell', 'Send Message', 'View Messages' } },
+    ['mes1rcv '] = { 'Message', { 'Reply', 'Ignore Sender', 'Leave Unread', 'Exit' }, alt = 5 },
+    ['mes2frnd'] = { 'Friend request', { 'Accept', 'Decline', 'Ignore Sender', 'Leave Unread' }, alt = 5 },
+    ['mes3send'] = { 'Message', { 'Send', 'Cancel' }, alt = 3 },
+    -- the rest that had no meeb version
+    ['magselec'] = { 'Magic', { 'White Magic', 'Black Magic', 'Songs', 'Ninjutsu', 'Summoning', 'Blue Magic', 'Geomancy' }, cmd = true },
+    ['bankmenu'] = { 'Storage', { 'Mog Safe', 'Mog Safe 2' } },
+    ['mapv2   '] = { 'Markers', { 'Check', 'Markers', 'Change Name' }, alt = 4 },
+    ['charlnk '] = { 'Player', { 'Tell', 'Request', 'Cancel Request', 'Copy to Clipboard', 'Search', 'Target', 'Warn Player',
+        'Thumbs Up', 'Mute Player' }, ord = { 1, 4, 5, 9, 2, 3, 6, 8, 7 } },
+    ['mcrmogc '] = { 'Storage', { 'Inventory', 'Mog Safe', 'Mog Safe 2', 'Storage', 'Mog Locker', 'Mog Satchel', 'Mog Sack',
+        'Mog Case', 'Mog Wardrobe', 'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6',
+        'Mog Wardrobe 7', 'Mog Wardrobe 8' }, ord = { 1, 2, 9, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 } },
 };
 for _, v in pairs(M.LIST) do v.chk, v.one = true, true; end
 
