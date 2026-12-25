@@ -1,16 +1,18 @@
 --[[
-* MeebUI: the Auction House's item list and price history, in place of the game's, part of meeb lists (its switch and text
-* size: lists_replace, lists_fs; group auction). dev 12-25: 1.0 should run on meeb menus.
+* MeebUI: the Auction House's item list and price history and Synthesis > History, in place of the game's, part of meeb
+* lists (its switch and text size: lists_replace, lists_fs; groups auction, synthesis). dev 12-25: 1.0 should run on meeb menus.
 *   Item list: the game's own rows in its own order, how many are up for sale (single and stacks), a Find box, and the lit
 *     item's description. A click opens the item's menu, as Enter does in the game; the game keeps the keys and the pad.
 *   Price history: the last sales, newest on top: price, when (your clock), seller and buyer.
+*   Synthesis History: what you made, by name; a click puts its ingredients in, as Enter does in the game.
 * Read only: nothing is sent or written but the game's own window hidden while this one shows. Bidding and selling stay the
 * game's. When the rows don't read as they should, or the lit row isn't the item the game has selected, the game's stays.
 *
-* Sources: the dev's /mui listprobe 12-25 (labels ahlist5, ahhistory):
+* Sources: the dev's /mui listprobe 12-25 (labels ahlist5, ahhistory, synth):
 *   'auclist ' / 'auchisto' are list windows (ui.lua game_window_list); their object's +0x38 points at the rows, 0x54 apart,
 *   each with a pointer to the server's record at +0x48.
 *   list row ...... item id +0x28 and +0x2C. Record: 3 +0, item id +4, singles +8, stacks +0xC (-1: doesn't stack).
+*   'cmbhlst ' has the same rows; the id is what the recipe makes (its lit row 3 was 19788, the game's selected item).
 *   history row ... unix time +0x28. Record: 5 +0, price +4, time +8, first name +0xC, second +0x1C (16 bytes each).
 *   what the fields are: LandSandBoat src/search/packets/auction_list.cpp and auction_history.cpp (notes by atom0s): item,
 *   single amount, stack amount; price, date, seller, buyer, sent oldest first (data_loader.cpp).
@@ -33,7 +35,8 @@ local M = {};
 local cfg = nil;
 function M.set_cfg(t) cfg = t; end
 
-local LIST, HIST, INFO = 'auclist ', 'auchisto', 'iteminfo';
+local LIST, HIST, INFO, SYN = 'auclist ', 'auchisto', 'iteminfo', 'cmbhlst ';
+local KEY = { [LIST] = 'aucwin', [HIST] = 'aucwin', [SYN] = 'synhwin' };   -- (its saved place)
 local STRIDE = 0x54;
 local rd8, rd32 = ashita.memory.read_uint8, ashita.memory.read_uint32;
 
@@ -66,7 +69,10 @@ local function rows_of(id, count)
         local r = at + (i - 1) * STRIDE;
         local rec = rd32(r + 0x48);
         local e = nil;
-        if (WP.readable(rec, 0x2C) == 0x2C) then
+        if (id == SYN) then
+            local it = rd32(r + 0x28);
+            if (it > 0 and it < 65535 and it == rd32(r + 0x2C)) then e = { id = it }; end
+        elseif (WP.readable(rec, 0x2C) == 0x2C) then
             local kind = rd32(rec);
             if (id == LIST) then
                 local it = rd32(r + 0x28);
@@ -105,13 +111,13 @@ end
 -- The game picks only rows of the page showing: a click further down turns its pages first (its own Left / Right keys, one
 -- press at a time, each checked), then picks. Given up when a press doesn't turn the page.
 local seek = nil;   -- { n = row, top = the first row when last pressed, at = when, left = presses left }
-local function seek_step(page, top, count)
-    if (seek == nil) then return; end
+local function seek_step(id, page, top, count)
+    if (seek == nil or seek.id ~= id) then return; end
     if (seek.n > count) then seek = nil; return; end
     if (seek.n > top and seek.n <= top + page) then
         local n = seek.n;
         seek = nil;
-        pcall(U.game_pick, LIST, n);
+        pcall(U.game_pick, id, n);
         return;
     end
     if (seek.top == top) then
@@ -120,12 +126,12 @@ local function seek_step(page, top, count)
     end
     if (seek.left <= 0) then seek = nil; return; end
     seek.top, seek.at, seek.left = top, os.clock(), seek.left - 1;
-    local ok, did = pcall(U.game_key, LIST, (seek.n > top) and 3 or 4);
+    local ok, did = pcall(U.game_key, id, (seek.n > top) and 3 or 4);
     if (not (ok and did)) then seek = nil; end
 end
 
 local hidden = {};   -- id -> true while its game window is hidden by us
-local ONE = { [LIST] = { [LIST] = true }, [HIST] = { [HIST] = true }, [INFO] = { [INFO] = true } };
+local ONE = { [LIST] = { [LIST] = true }, [HIST] = { [HIST] = true }, [INFO] = { [INFO] = true }, [SYN] = { [SYN] = true } };
 local function hide(id)
     pcall(U.game_windows_vis, ONE[id], 0);
     pcall(U.game_windows_cursor, ONE[id], 0);
@@ -137,7 +143,7 @@ local function give_back(id)
     pcall(U.game_windows_cursor, ONE[id], 1);
     hidden[id] = nil;
 end
-function M.restore() for _, id in ipairs({ LIST, HIST, INFO }) do give_back(id); end end
+function M.restore() for _, id in ipairs({ LIST, HIST, INFO, SYN }) do give_back(id); end end
 
 local P_OPEN = { true };
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing,
@@ -146,14 +152,17 @@ local BORDER = ((ashita.interface_version or 0) >= 4.3) and ImGuiChildFlags_Bord
 local FILTER = { '' };
 local moved, last_row, hover, room = false, nil, nil, 0;
 
-local function draw_list(rows, row, w)
-    local g = gil();
-    ML.title(('Auction House  (%d)%s'):format(#rows, (g ~= nil) and ('   ' .. num(g) .. ' gil') or ''));
-    imgui.SetNextItemWidth(w);
-    imgui.InputTextWithHint('##meebui_auc_find', 'Find...', FILTER, 32);
-    local f = (FILTER[1] or ''):lower();
+local function draw_list(id, rows, row, w)
+    local auc, f = id == LIST, '';
+    if (auc) then
+        local g = gil();
+        ML.title(('Auction House  (%d)%s'):format(#rows, (g ~= nil) and ('   ' .. num(g) .. ' gil') or ''));
+        imgui.SetNextItemWidth(w);
+        imgui.InputTextWithHint('##meebui_auc_find', 'Find...', FILTER, 32);
+        f = (FILTER[1] or ''):lower();
+    else ML.title('Synthesis History'); end
     ML.child_push();
-    imgui.BeginChild('##meebui_auc_rows', { w, imgui.GetTextLineHeightWithSpacing() * 15 }, BORDER);
+    imgui.BeginChild('##meebui_auc_rows', { w, imgui.GetTextLineHeightWithSpacing() * (auc and 15 or (math.min(#rows, 14) + 1)) }, BORDER);
     ML.child_pop();
     local x0, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();
     local shown, over = 0, nil;
@@ -163,7 +172,7 @@ local function draw_list(rows, row, w)
             shown = shown + 1;
             local on = (row == n);
             local side, none = '', false;
-            if (e) then
+            if (e and auc) then
                 local t = {};
                 if (e.one > 0) then t[1] = tostring(e.one); end
                 if ((e.stack or 0) > 0) then t[#t + 1] = e.stack .. ((e.stack == 1) and ' stack' or ' stacks'); end
@@ -178,7 +187,7 @@ local function draw_list(rows, row, w)
             if (none or not e) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (imgui.IsItemHovered()) then over = n; end
-            if (picked and e and not snap.all) then seek = { n = n, left = math.ceil(#rows / 5) + 2 }; end
+            if (picked and e and not snap.all) then seek = { id = id, n = n, left = math.ceil(#rows / 5) + 2 }; end
             if (on and row ~= last_row) then imgui.SetScrollHereY(0.5); end
             if (side ~= '') then imgui.SameLine(x0 + cw - sw + theme.px(8)); imgui.TextDisabled(side); end
         end
@@ -219,29 +228,33 @@ local function draw_hist(rows, w)
     if (id ~= nil and id > 0 and id < 65535 and item(id) ~= nil) then imgui.Separator(); NI.body(item(id), w); end
 end
 
-local anchor = nil;
+local anchor = {};
+M.drawn = {};   -- id -> { right edge, top, when }, for the synthesis panel beside it (boxwin.lua)
 local function draw(id, rows, row, rect)
     local d = imgui.GetIO().DisplaySize;
-    local ex, ey = tonumber(cfg.aucwin_x), tonumber(cfg.aucwin_y);
+    local key = KEY[id];
+    local kx, ky = key .. '_x', key .. '_y';
+    local ex, ey = tonumber(cfg[kx]), tonumber(cfg[ky]);
     if (ex == nil or ey == nil) then
-        if (anchor == nil) then anchor = { math.floor(rect[1] * d.x), math.floor(rect[2] * d.y) }; end
-        ex, ey = anchor[1], anchor[2];
+        if (anchor[key] == nil) then anchor[key] = { math.floor(rect[1] * d.x), math.floor(rect[2] * d.y) }; end
+        ex, ey = anchor[key][1], anchor[key][2];
     end
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
-    snap.raise('aucwin');
-    snap.pre('aucwin', true);
+    snap.raise(key);
+    snap.pre(key, true);
     local fp = theme.font_push((tonumber(cfg.lists_fs) or 100) / 100);
-    if (imgui.Begin('##meebui_aucwin', P_OPEN, FLAGS)) then
-        snap.post('aucwin', snap.all);
-        snap.grab('aucwin');
+    if (imgui.Begin('##meebui_' .. key, P_OPEN, FLAGS)) then
+        snap.post(key, snap.all);
+        snap.grab(key);
         local wx, wy = imgui.GetWindowPos();
-        if (snap.dragging('aucwin')) then
-            if (wx ~= cfg.aucwin_x or wy ~= cfg.aucwin_y) then cfg.aucwin_x, cfg.aucwin_y, moved = wx, wy, true; end
+        if (snap.dragging(key)) then
+            if (wx ~= cfg[kx] or wy ~= cfg[ky]) then cfg[kx], cfg[ky], moved = wx, wy, true; end
         elseif (moved) then moved = false; pcall(settings.save, 'bar'); end
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
-        local w = theme.px(340);
-        if (id == LIST) then draw_list(rows, row, w); else draw_hist(rows, w); end
+        M.drawn[id] = { wx + ww, wy, os.clock() };
+        local w = theme.px((id == SYN) and 280 or 340);
+        if (id == HIST) then draw_hist(rows, w); else draw_list(id, rows, row, w); end
         ML.back(id);   -- right click: back, as Escape
     end
     imgui.End();
@@ -267,14 +280,14 @@ local function one(id)
     local cache = caches[id];
     if (cache == nil or cache.n ~= count or now - cache.at > 0.25) then
         local okr, rows = pcall(rows_of, id, count);
-        if (cache == nil and id == LIST) then room, last_row, seek, FILTER[1] = 0, nil, nil, ''; end
+        if (cache == nil and id ~= HIST) then room, last_row, seek, FILTER[1] = 0, nil, nil, ''; end
         cache = { n = count, at = now, rows = okr and rows or nil };
         caches[id] = cache;
     end
     local okc, cur = pcall(U.game_window_cursor, id);
     local row = (okc and cur ~= nil) and top + cur or nil;
     local fits = cache.rows ~= nil;
-    if (fits and id == LIST) then
+    if (fits and id ~= HIST) then
         local e, sel = cache.rows[row or 0], selected();
         if (e and sel ~= nil and sel ~= 0 and sel ~= e.id) then fits = false; end
     end
@@ -283,7 +296,7 @@ local function one(id)
         if (cache.rows == nil or not hidden[id] or now - bad_at[id] > GRACE) then give_back(id); seek = nil; return false; end
     else bad_at[id] = nil; end
     hide(id);
-    if (id == LIST) then seek_step(page, top, count); end
+    seek_step(id, page, top, count);
     draw(id, cache.rows, row, rect);
     return true;
 end
@@ -291,13 +304,18 @@ end
 function M.render()
     if (cfg == nil) then return; end
     local off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
-    if (cfg.lists_replace ~= true or off.auction) then M.restore(); return; end
-    local a = one(LIST);
-    local b = one(HIST);
-    if (a or b) then hide(INFO); else give_back(INFO); end   -- (its item is under meeb's rows)
-    if (not a and not b) then anchor = nil; end
+    if (cfg.lists_replace ~= true) then M.restore(); return; end
+    local a, b, c = false, false, false;
+    if (not off.auction) then a, b = one(LIST), one(HIST); else give_back(LIST); give_back(HIST); end
+    if (not off.synthesis) then c = one(SYN); else give_back(SYN); end
+    if (a or b or c) then hide(INFO); else give_back(INFO); end   -- (its item is under meeb's rows)
+    if (not a and not b) then anchor.aucwin = nil; end
+    if (not c) then anchor.synhwin = nil; end
 end
 
-function M.reset() if (cfg ~= nil) then cfg.aucwin_x, cfg.aucwin_y = nil, nil; pcall(snap.detach, 'aucwin'); end end
+function M.reset()
+    if (cfg == nil) then return; end
+    for _, k in ipairs({ 'aucwin', 'synhwin' }) do cfg[k .. '_x'], cfg[k .. '_y'] = nil, nil; pcall(snap.detach, k); end
+end
 
 return M;

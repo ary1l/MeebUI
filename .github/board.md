@@ -311,3 +311,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 1.0 prep thread: equipment sets
 - Done: modules/equipsetwin.lua (/mui equipsets, or beside 'mcres20'): the game's saved sets read from its es0.dat .. es9.dat, a click sends
   /equipset N. Never writes there. Not tested in game. The friend messages list ('msglist') was empty in the probe, so it stays the game's for now.
+
+## 12-25 1.0 prep thread: Synthesis (from the dev's synth probe step)
+- boxwin.lua: a Synthesis panel beside 'tskill1' (crystal and ingredients, read from the window's object +0x20, u16 each). aucwin.lua also draws Synthesis >
+  History ('cmbhlst '), so that id is out of mirrorwin.lua's TITLE (its rows carry no text there). Group synthesis of meeb lists. Not tested in game.
+- Nothing left waits on the probe here but the friend messages (empty in it), Mog House > Layout, Blacklist and Monstrosity windows (text lists are in already).

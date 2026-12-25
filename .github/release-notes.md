@@ -59,6 +59,7 @@
 - Auction House with meeb lists on: a category's items in meeb's look with how many are up for sale (singles and stacks), a Find box, and what each item does. One click opens an item, also further down the list. Price history shows the last sales newest first: price, when, seller and buyer.
 - With the meeb main menu on, the game's small option menus are meeb lists too: sorting, item moves, friends, party languages, macro and equipment set options, gardening, furniture layout and Monstrosity. One click picks; rows that throw something away need a second click.
 - meeb Macros (`/mui macros`, or beside the game's Edit Macro): the set you're on by name, what each macro does, and buttons to change set or book. Editing stays in the game's own editor.
+- Synthesis with meeb lists on: beside the game's window, the crystal and ingredients you put in, how many of each you have and how many times that is enough. Synthesis > History is a meeb list too; one click puts a recipe's ingredients in.
 - meeb Equipment Sets (`/mui equipsets`, or beside the game's Edit Equip.Set): your saved sets by name with every piece in them. One click wears a set.
 - meeb lists for Gardening (what's in each pot and when to harvest or feed it), Mog House furniture (what's placed) and Monstrosity (your species, levels and instincts).
 - Target bar: while the target arrow is up for an item (used from Items, or a hotbar item with <st>), it names the item.

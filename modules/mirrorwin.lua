@@ -53,8 +53,8 @@ local TITLE = {
     -- Search > Area's region list (dev's probe 12-17: 16,690 to 382,778, 5 rows a page of 52; its rows carry no text,
     -- so the names come from M.area_rows)
     ['arealist'] = 'Search Area',
-    -- Synthesis > History's recipe list (XIUI+ id, not probed) and Communication > Emote List (dev's probe 12-17)
-    ['cmbhlst '] = 'Synthesis History', ['emote   '] = 'Emotes',
+    -- Communication > Emote List (dev's probe 12-17). Synthesis > History's list carries no text: modules/aucwin.lua
+    ['emote   '] = 'Emotes',
 };
 -- groups each can be turned off on its own (/meebui lists off <group>), in case one reads wrong
 local GROUP = {};
@@ -64,7 +64,7 @@ for id in pairs(TITLE) do
         or (id == 'wepsort ' or id == 'armsort ') and 'auction' or (id == 'guide00 ' or id == 'faqmain ') and 'help'
         or (id == 'friend  ' or id == 'blkmain ') and 'friends' or (id == 'titlehan') and 'titles'
         or (id == 'acoption' or id == 'arealist' or id:match('^sc') or id:match('^search')) and 'search'
-        or (id == 'cmbhlst ') and 'synthesis' or (id == 'emote   ') and 'emotes' or 'moghouse';
+        or (id == 'emote   ') and 'emotes' or 'moghouse';
     GROUP[id] = g;
 end
 local GROUPS = { linkshell = true, levelsync = true, missions = true, quests = true, moghouse = true, auction = true,

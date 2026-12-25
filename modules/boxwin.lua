@@ -1,11 +1,12 @@
 --[[
 * MeebUI: Delivery Box contents, your auction sales, a player trade and guild shops as text lists, part of meeb lists
-* (its switch and text size: lists_replace, lists_fs; groups moghouse, auction, trade, guild). dev 12-25: 1.0 should run on meeb menus.
+* (its switch and text size: lists_replace, lists_fs; groups moghouse, auction, trade, guild, synthesis). dev 12-25: 1.0 should run on meeb menus.
 * Beside the game's window, which is left as it is and not read. Read only: nothing is sent, taken or returned here.
 *   Delivery Box: the 8 slots by name, how many, and who from / to (the game's grid shows pictures, one name at a time).
 *   Auction House: what you have on sale and its price, once the game has asked for it (Sales Status) this visit.
 *   Trade with a player: what you give and what they give, with full names and counts.
 *   Guild Shop: every item with its price and how many are left.
+*   Synthesis: the crystal and ingredients that are in, how many of each your Inventory holds, and how often that is enough.
 *
 * Sources:
 *   0x004B S->C GP_SERV_PBX_RESULT (atom0s XiPackets): Command +4, BoxNo +5 (1 in, 2 out), PostWorkNo +6 (slot 0-7), Result
@@ -17,6 +18,9 @@
 *     +0xA; 0x0023 ItemNo +0xA, TradeIndex +0xD; ItemNum 0: the slot is empty. 0x0022 Kind +8: 0 starts, 1 cancelled, 9 done.
 *   0x0083 / 0x0085 S->C what the guild sells / buys (atom0s XiPackets): 30 x { ItemNo u16, Count, Max, Price i32 } at +4,
 *     Count +0xF4, Stat +0xF5 (0x40 first packet, 0x80 last). C->S 0x00AB / 0x00AD ask for them.
+*   Synthesis: the 'tskill1 ' window's object (+0x0C) holds item ids from +0x20, u16 each: the crystal, then 8 ingredients (the
+*     dev's /mui listprobe 12-25: 4238, 720, 735, 1459 with Gorkhali Kukri picked, its recipe in LandSandBoat synth_recipes.sql).
+*     Crystals 4096-4103 and 4238-4245 (LandSandBoat item_basic.sql).
 *   windows: 'trade   ', 'gift    ', 'money   ' (tradewin.lua), 'guildsho'; docs/native-window-ids.md ('delivery', 'post2', 'rmpost'; 'auc1', 'auc3'). Untested in game.
 --]]
 
@@ -190,6 +194,38 @@ local function rows_guild()
     return t;
 end
 
+-- Synthesis: { rows }, or nil while no crystal reads
+local function rows_synth()
+    local AW = require('modules/winprobe');
+    local win = U.game_window_addr('tskill1 ');
+    if (win == nil) then return nil; end
+    local ob = ashita.memory.read_uint32(win + 0x0C);
+    if (AW.readable(ob, 0x34) < 0x34) then return nil; end
+    local order, need = {}, {};
+    for i = 0, 8 do
+        local id = ashita.memory.read_uint16(ob + 0x20 + i * 2);
+        if (i == 0 and not ((id >= 4096 and id <= 4103) or (id >= 4238 and id <= 4245))) then return nil; end
+        if (id ~= 0 and id ~= 65535) then
+            if (need[id] == nil) then need[id] = 0; order[#order + 1] = id; end
+            need[id] = need[id] + 1;
+        end
+    end
+    local have, inv = {}, AshitaCore:GetMemoryManager():GetInventory();
+    for i = 1, 80 do
+        local it = inv:GetContainerItem(0, i);
+        if (it ~= nil and need[it.Id] ~= nil) then have[it.Id] = (have[it.Id] or 0) + it.Count; end
+    end
+    local t, times = {}, nil;
+    for _, id in ipairs(order) do
+        local h = have[id] or 0;
+        times = math.min(times or 9999, math.floor(h / need[id]));
+        t[#t + 1] = { name(id) .. ((need[id] > 1) and (' x' .. need[id]) or ''), 'you have ' .. h };
+    end
+    if (#order > 1) then t[#t + 1] = { ('Enough for %d'):format(times), '', head = true }; end
+    return t;
+end
+M.rows_synth = rows_synth;
+
 local P_OPEN = { true };
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing,
     ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoBackground);
@@ -198,6 +234,7 @@ local out, moved = {}, false;
 local BOXW = { ['delivery'] = true, ['post2   '] = true, ['rmpost  '] = true };
 local TRADEW = { ['trade   '] = true, ['gift    '] = true, ['money   '] = true };
 local TRADE1, GUILDW = { ['trade   '] = true }, { ['guildsho'] = true };
+local SYNW = { ['tskill1 '] = true };
 local AUCW = { ['auc1    '] = true, ['auc3    '] = true };
 
 local function draw(title, rows, rect, empty)
@@ -276,6 +313,25 @@ function M.render()
     if (not off.trade and find(TRADE1) ~= nil) then
         draw('Trade', rows_trade(), find(TRADEW), '');
         return;
+    end
+    if (not off.synthesis) then
+        local r = find(SYNW);
+        if (r ~= nil) then
+            local now = os.clock();
+            if (home.p ~= SYNW or now - home.at > 0.25) then
+                local ok, t = pcall(rows_synth);
+                home.p, home.at, home.rows = SYNW, now, ok and t or nil;
+            end
+            if (home.rows ~= nil) then
+                -- beside meeb's Synthesis History while that is up (aucwin.lua)
+                local AU = package.loaded['modules/aucwin'];
+                local a = AU ~= nil and AU.drawn ~= nil and AU.drawn['cmbhlst '] or nil;
+                local d = imgui.GetIO().DisplaySize;
+                if (a ~= nil and now - a[3] < 0.5 and d.x > 0) then r[1] = math.max(r[1], a[1] / d.x); end
+                draw('Synthesis', home.rows, r, '');
+            end
+            return;
+        end
     end
     if (not off.guild and guild[gside][1] ~= nil) then
         local r = find(GUILDW);
