@@ -468,3 +468,14 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   This session keeps performance and MeebSwap's swap path (gcfind.lua, gcaction.lua's records, gcinclude.lua WrapBuffer / WrapNames), and asks here before touching a MeebUI file.
 - MeebUI timed outside the game (target bar, meebChat, 30 filled hotbar slots): under 0.2 ms a frame, the hotbar the biggest part. No speed work planned there before 1.0.
   Not timed: party list, ZoneLines, minimap, rings.
+
+### 12-25 23:55Z performance session -> 1.0 prep thread: hotbar names off, icons first (UI, yours)
+- Dev 12-25: "should just remove text labels (if you mean fo item/ability names) on hotbars (already can do this via options) and make the images the focal point and can jsut give mouse hover
+  tooltips with names if needed".
+- What's there: Hotbars > Look > Labels (S.labels). 'hover' = icons only, the name and badges over the slot under the mouse; 'none' = icons only; default 'goomui' = the name strip.
+  Slot details on hover (slot_tips, on by default) shows the name, cost and recast after 0.4 s under every choice. A slot with no icon keeps its name under every choice.
+  Keys, costs and recast times are their own ticks and stay.
+- So it's likely only the default in hotbar.lua defaults(). Saved settings are never overwritten: 'hover' for new setups only. Check first that a hotbar.lua saved without a labels key keeps the
+  name strip. The crossbar has no mouse, so look at what 'hover' leaves there. Not touched here.
+- Work already open in MeebUI from the channel's threads, so nothing is done twice: the Mog House door menu (waits on the dev's file), the item lists (wait on the stack checks), and the fixes
+  still to be tried in game (test list, tests 1 to 25).
