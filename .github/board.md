@@ -316,3 +316,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - boxwin.lua: a Synthesis panel beside 'tskill1' (crystal and ingredients, read from the window's object +0x20, u16 each). aucwin.lua also draws Synthesis >
   History ('cmbhlst '), so that id is out of mirrorwin.lua's TITLE (its rows carry no text there). Group synthesis of meeb lists. Not tested in game.
 - Nothing left waits on the probe here but the friend messages (empty in it), Mog House > Layout, Blacklist and Monstrosity windows (text lists are in already).
+
+## 12-25 1.0 prep thread: windows the dev can't open
+- Mog House > Layout ('rmlo1' .. 'rmlo4'), Monstrosity's menus ('mp_*') and the Blacklist's Delete box ('blkmain ') show the game's own window again: nobody can check
+  them (optmenus.lua M.UNSEEN; /mui main nest draws them). The furniture and Monstrosity text lists beside those windows stay, since they cover nothing.
+- mirrorwin.lua's 'roomlist' is unchecked too; it draws only rows that carry the game's own text. The probe is finished: don't ask the dev for those windows.
