@@ -52,11 +52,10 @@ local function skill_name(id, actor)
     return s;
 end
 
--- A weapon skill start (cmd 7): XiPackets leaves its result value undocumented for cmd 7, and a player's newer weapon
--- skills read wrong there (dev 12-25: Ruthless Stroke, id 232 in Windower's and LandSandBoat's tables, showed as
--- Avalanche Axe, id 67). So a player's start is named only from what is certain: your own from the weapon skill your
--- client just asked for (0x01A ActionID 7, ActionBuf[0] = the skill id, +8192 for ids from 256: XiPackets
--- client/0x001A), anyone else's as 'Weapon skill' until its finish names it (cmd 3: cmd_arg = the weapon skill id).
+-- A weapon skill start (cmd 7): XiPackets leaves its result value undocumented for cmd 7, so a player's start is named
+-- only from what is certain: your own from the weapon skill your client just asked for (0x01A ActionID 7, ActionBuf[0]
+-- = the skill id, +8192 for ids from 256: XiPackets client/0x001A), anyone else's as 'Weapon skill' until its finish
+-- names it (cmd 3: cmd_arg = the weapon skill id).
 local own_ws = nil;   -- { id, t }
 function M.packet_out(e)
     if (e.id ~= 0x01A or e.data == nil or #e.data < 0x10) then return; end
@@ -102,6 +101,29 @@ local function start(a, now)
     M.list[a.actor] = e;
 end
 
+-- Category 3 (skill finish) also carries some job abilities: Jump, High Jump, Super Jump, Spirit Jump, Soul Jump,
+-- Angon, Shield Bash, Weapon Bash, Blade Bash, Steal, Mug, Despoil, Larceny, Intervene, Tomahawk, Eagle Eye Shot,
+-- Shadowbind, Bounty Shot (LandSandBoat data/abilities.yaml, category skill_finish). Their cmd_arg is the job ability
+-- id, so read as a weapon skill High Jump (67) named Avalanche Axe (weapon skill 67) (dev 12-25, DNC/DRG). They are
+-- told apart by the message: these are the messages whose text names an ability, not a weapon skill (Windower
+-- resources action_messages: '${ability}' and no '${weapon_skill}').
+local JA_MSG = {};
+for _, m in ipairs({ 100, 102, 108, 110, 115, 116, 117, 118, 119, 120, 121, 122, 123, 125, 126, 127, 129, 131, 133,
+    134, 136, 137, 138, 139, 140, 141, 143, 144, 146, 148, 150, 153, 156, 158, 306, 317, 318, 319, 320, 321, 322, 323,
+    324, 326, 364, 379, 414, 417, 420, 421, 422, 424, 425, 426, 427, 435, 437, 439, 441, 443, 444, 451, 452, 453, 519,
+    520, 521, 522, 525, 526, 527, 528, 529, 532, 560, 585, 591, 593, 594, 595, 596, 597, 598, 599, 602, 608, 644, 645,
+    646, 647, 657, 658, 663, 664, 667, 668, 670, 671, 672, 674, 730, 734, 736, 737, 738, 743, 746, 798, 799, 802, 803,
+    804 }) do JA_MSG[m] = true; end
+local function cat3_ja(a)   -- a player's category 3 that is a job ability
+    if (a.category ~= 3 or a.actor <= 0 or a.actor >= 0x01000000) then return false; end
+    for _, tg in ipairs(a.targets) do
+        for _, x in ipairs(tg.results) do
+            if (JA_MSG[x.message]) then return true; end
+        end
+    end
+    return false;
+end
+
 local function stop(a, now, why)
     local e = M.list[a.actor];
     if (e == nil or e.state ~= 'go') then return; end
@@ -113,6 +135,14 @@ local function finish(a, now)
     local c = a.category;
     local t, r = first(a);
     if (c == 4 and r ~= nil and r.message == 78) then return stop(a, now, 'too far'); end
+    if (cat3_ja(a)) then
+        -- a job ability: its own entry, never a weapon skill's name, and it doesn't end a weapon skill under way
+        if (not M.ja or (e ~= nil and e.state == 'go')) then return; end
+        local name = rname(rm():GetAbilityById(a.param + 0x200));
+        if (name == nil) then return; end
+        M.list[a.actor] = { kind = 'ja', id = a.param, name = name, tgt = t and t.id or nil, t0 = now, state = 'ok', t_end = now };
+        return;
+    end
     if (e == nil or e.state ~= 'go') then
         -- an action with no start (abilities, instant weapon skills): shown as finished
         local name, kind;
