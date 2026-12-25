@@ -43,6 +43,7 @@ local lastcur = nil;
 local INFO = { ['iteminfo'] = true };
 local iout = {};
 local info_moved = false;
+M.has_info = false;   -- the game's item box is up under this list and put away here (modules/npcitem.lua leaves it alone)
 
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground,
@@ -97,6 +98,7 @@ local function read()
 end
 
 local function give_back()
+    M.has_info = false;
     if (info_moved) then
         pcall(MW.unmove_id, 'iteminfo');
         info_moved = false;
@@ -171,8 +173,14 @@ local function draw(title, opts, cur, top, win, rect, info)
         lastcur = cur;
         imgui.EndChild();
         if (info) then
-            local d = item_desc(opts[cur + 1]);
-            if (d ~= nil) then
+            -- the item in the game's box itself (modules/npcitem.lua); the row's name looked up only when that can't be read
+            local okn, NI = pcall(require, 'modules/npcitem');
+            local res = okn and NI.read() or nil;
+            local d = (res == nil) and item_desc(opts[cur + 1]) or nil;
+            if (res ~= nil) then
+                imgui.Separator();
+                NI.body(res, w);
+            elseif (d ~= nil) then
                 imgui.Separator();
                 imgui.PushTextWrapPos(imgui.GetCursorPosX() + w);
                 imgui.TextColored({ 0.85, 0.85, 0.85, 1 }, d);
@@ -197,6 +205,7 @@ function M.render()
         hidden = true;
         local oki, ni = pcall(U.game_windows, INFO, iout, false, true);
         local info = oki and (ni or 0) > 0;
+        M.has_info = info;
         if (info) then
             pcall(MW.move_one, iout[1], iout[2], iout[3]);
             info_moved = true;
@@ -222,6 +231,7 @@ function M.command(arg)
     if (arg == 'reset') then
         cfg.choice_x, cfg.choice_y = nil, nil;
         pcall(snap.detach, 'choice');
+        pcall(function () require('modules/npcitem').reset(); end);   -- and the item box's
         pcall(settings.save, 'bar');
         return 'meeb Choices: back where the game\'s list opens.';
     end

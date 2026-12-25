@@ -271,3 +271,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Dev gave this thread the game's item box at the Temenos Furnace (fusing gear, box up during the text, closed before "Proceed?"). Same window as
   your Porter Moogle one (R255), so please don't build it as well. New file modules/npcitem.lua; itemwin.lua is not touched. Everything else in your list stays yours.
 - /mui items infoprobe isn't needed for it: the id is behind two pointers (window +0x0C, +0x1C, +0x14B8, then the id), further than the probe looks.
+- Done, untested in game: modules/npcitem.lua (part of meeb Choices' switch and size; wired in meebui.lua, hover in gui.lua). It shows the item only when
+  the number and the name read from the game's box agree; else the game's box stays and one chat line says why.
+- choicewin.lua: the item under an NPC's list now comes from that read too (M.read / M.body), so a storage slip whose row name isn't the item's name shows.
+  itemwin.lua, or an auction / shop list, can use npcitem.read() for the item the game's box shows. Files given back.

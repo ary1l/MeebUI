@@ -1138,7 +1138,8 @@ local GU_MENUS = {
         .. 'invites: who asks, and Join / Decline. Invites Autojoin answers itself are left to it.' },
     { 'choice_replace', 'NPC choices', 'choice_fs', '/mui choice', 'In place of the list an NPC shows when it asks you '
         .. 'to choose. A click on a row moves the game\'s cursor there; a click on the lit row picks it. When an NPC asks '
-        .. 'for a number or a word, a box shows what you type; the game\'s own box stays too.' },
+        .. 'for a number or a word, a box shows what you type; the game\'s own box stays too. The item an NPC is talking '
+        .. 'about shows in a meeb box in place of the game\'s.' },
     { 'lists_replace', 'Other game lists', 'lists_fs', '/mui lists', 'Linkshell, Level Sync, Missions, Quests, the Mog '
         .. 'House and Auction House menus, Help, Friend List, Blacklist, Titles, Search filters, Synthesis History and '
         .. 'Emotes as meeb lists with the game\'s own rows. Beside the game\'s windows: what is in the Delivery Box, your '
