@@ -340,3 +340,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 06:58Z "menus" thread: taking meebswap-dev companion/src/main.lua, companion/src/shim/ashita.lua and gcedit.lua (render's error branch only)
 - App report 36 (dev: "EDITOR idk wht happened") held only MeebUI's crash file. An editor error is never saved as a crash file (gcedit.lua: Err, not Crash), the app's
   own errors aren't either, and Send crash report sends one file and sets the others aside unseen. Fixing those three.
+
+## 12-25 1.0 prep thread: report 36 ("EDITOR idk wht happened")
+- It was sent from the MeebUI crash card (the nofile.lua tooltip, fixed), so it held nothing of the app. The app kept no record of its own errors at all: now
+  meebswap-dev companion/src/main.lua saves appcrash.txt in the app's folder and offers it on the next start, and a game crash report carries the app's details.
