@@ -896,7 +896,7 @@ function M.set_self_pick(name)
 end
 
 function M.set_st_pending(kind, id, name, flags)
-    if (kind ~= 'ma' and kind ~= 'ja' and kind ~= 'ws') or id == nil then st_pending = nil; return end
+    if (kind ~= 'ma' and kind ~= 'ja' and kind ~= 'ws' and kind ~= 'item') or id == nil then st_pending = nil; return end   -- (item: a hotbar /item <st>, dev 12-25)
     st_pending = { kind = kind, id = id, name = name or '?', t = os.clock(), seen = false, flags = flags }
 end
 
@@ -3424,6 +3424,27 @@ end
 -- The game's party cursor (menus that pick a member: Quartermaster, Chg. Leader, a spell's <stpt>) on your own row
 -- while the party list hides it (dev 12-17: the pick looked like it skipped you). Same read as the party list's
 -- (XIUI libs/target.lua GetStPartyIndex): 'party' pointer, +0x54 non-zero while the cursor is up, +0x50 the member.
+-- An item used from Items (the game's list or meeb's, which picks in the game's): the target arrow names it (dev 12-25:
+-- the arrow came up on a S. Salis. Steak with nothing saying what it was for). The game's Item box ('iuse': Use / Drop,
+-- mainwin.lua) is open on the item just before Use brings the arrow up; its item is the game's selected one (Ashita
+-- IInventory GetSelectedItemName). Named only for an arrow that opened within 1.5 s of that box, kept while that arrow
+-- stays up, gone when it closes; anything else shows no item.
+C.IUSE, C.IUSE_OUT = { ['iuse    '] = true }, {}
+function C.item_pick_step(targ, sub_raw, now)
+    local okw, nw = pcall(ui.game_windows, C.IUSE, C.IUSE_OUT, false, true)
+    if okw and (nw or 0) > 0 then
+        local okn, nm = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemName() end)
+        C.iuse_at, C.iuse_name = now, (okn and nm ~= nil and nm ~= '') and nm or nil
+    end
+    local okf, f = pcall(function () return targ:GetSubTargetFlags() end)
+    local up = (sub_raw ~= 0) or (okf and (f or 0) ~= 0) or C.st_self()
+    if not up then C.item_pick, C.item_up = nil, false; return end
+    if not C.item_up then   -- the arrow just came up: from the Item box, or not
+        C.item_up = true
+        C.item_pick = (C.iuse_at ~= nil and now - C.iuse_at < 1.5) and C.iuse_name or nil
+        if C.item_pick ~= nil then last_menu_update = 0 end
+    end
+end
 function C.st_self()
     local P = package.loaded['modules/party']
     if P == nil or P.hide_self == nil or not P.hide_self() then return false end
@@ -4073,6 +4094,7 @@ function M.render(preview, odyssey)
                 st_pending, last_menu_update = nil, 0
             end
         end
+        C.item_pick_step(targ, sub_raw, now)
         local sub_idx
         if sub_raw ~= 0 and current_sub_idx ~= 0 then
             sub_target_persistence = current_sub_idx
@@ -4215,6 +4237,7 @@ function M.render(preview, odyssey)
     if menu_shown == '' and st_pending ~= nil and st_pending.seen then menu_shown = '(' .. st_pending.name .. ')' end
     if rcache.self_pick ~= nil then menu_shown = '(' .. rcache.self_pick.name .. ')' end
     if rcache.pick_name ~= nil then menu_shown = '(' .. rcache.pick_name .. ')' end
+    if menu_shown == '' and C.item_pick ~= nil then menu_shown = '(' .. C.item_pick .. ')' end
 
     -- the pick is the held target (an item's pick opens on you while you target yourself): one panel, the main one
     -- A pick on the held mob (Switch Target, an offensive spell) keeps both panels, as the game's own (dev 12-17 01:47).
