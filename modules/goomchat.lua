@@ -1089,58 +1089,92 @@ local function draw_tabs(dl, x, y, fs, wn)
     return h;
 end
 
--- Action glyphs: line art on a 16 x 16 grid, drawn with the draw list (no font needed). Picked by dev 13 Dec:
--- WS crossed blades, ranged bow, crit crescent, offensive magic slash with sparks, other magic star, heal plus.
+-- Action glyphs: our own shapes on a 16 x 16 grid (2 to 14 used), drawn with the draw list (no font needed). One line
+-- weight for all. Per kind: r, g, b, then
+--   line  { x1, y1, x2, y2, ... } a run of points, round ends and corners     ring { x, y, r }     dot { x, y, r }
+--   tri   { x1, y1, x2, y2, x3, y3 } filled     box { x1, y1, x2, y2 } filled     dark: dots over the shape, in black
+--   curve { cubic: 4 points }     sweep { cubic, width } a curve thin at both ends
 local GLYPH = {
-    melee  = { 230, 230, 230, { { 3, 13, 13, 3 } } },
-    crit   = { 240, 200, 80, nil, { { 3, 13, 3, 6, 7, 3, 13, 3 }, { 13, 3, 9, 5, 6, 8, 3, 13 } } },
-    miss   = { 140, 140, 140, { { 3, 13, 7, 9 }, { 9, 7, 13, 3 } } },
-    ranged = { 230, 230, 230, { { 5, 2, 5, 14 }, { 3, 8, 14, 8 }, { 12, 6, 14, 8 }, { 14, 8, 12, 10 } }, { { 5, 2, 11, 4, 11, 12, 5, 14 } } },
-    ws     = { 80, 210, 200, { { 3, 13, 13, 3 }, { 3, 3, 13, 13 }, { 2, 11, 5, 14 }, { 11, 2, 14, 5 } } },
-    nuke   = { 255, 130, 80, { { 2, 14, 10, 6 }, { 12, 2, 12, 5 }, { 14, 4, 11, 4 }, { 14, 2, 12, 4 } } },
-    spell  = { 140, 190, 255, { { 8, 2, 8, 14 }, { 2, 8, 14, 8 }, { 6, 6, 10, 10 }, { 6, 10, 10, 6 } } },
-    heal   = { 110, 220, 110, { { 8, 3, 8, 13 }, { 3, 8, 13, 8 } } },
-    ja     = { 240, 170, 60, { { 4, 4, 9, 8 }, { 9, 8, 4, 12 }, { 9, 4, 14, 8 }, { 14, 8, 9, 12 } } },
-    buff   = { 110, 220, 110, nil, nil, { 8, 3, 13, 12, 3, 12 } },
-    debuff = { 230, 90, 90, nil, nil, { 3, 4, 13, 4, 8, 13 } },
-    resist = { 140, 140, 140, { { 4, 12, 12, 4 } }, nil, nil, { { 8, 8, 5.5 } } },
-    sc     = { 120, 220, 255, nil, nil, nil, { { 6, 8, 4 }, { 10, 8, 4 } } },
-    mb     = { 255, 230, 90, { { 8, 4, 8, 12 }, { 4, 8, 12, 8 } }, nil, nil, { { 8, 8, 6.5 } } },
-    defeat = { 230, 90, 90, { { 5, 5, 11, 11 }, { 5, 11, 11, 5 } } },
+    melee  = { 230, 230, 230, line = { { 13.5, 2.5, 2.5, 13.5 }, { 3.2, 8.2, 7.8, 12.8 } } },
+    crit   = { 240, 200, 80, sweep = { 2.6, 14, 0.8, 6.2, 6.2, 0.8, 14, 2.6, 4.2 } },
+    miss   = { 140, 140, 140, line = { { 2, 9.6, 9.6, 2 }, { 6.4, 14, 14, 6.4 } } },
+    ranged = { 230, 230, 230, line = { { 5.5, 2, 2.5, 8, 5.5, 14 }, { 2.5, 8, 14, 8 }, { 11.6, 5.6, 14, 8, 11.6, 10.4 } },
+        curve = { { 5.5, 2, 10.5, 4.5, 10.5, 11.5, 5.5, 14 } } },
+    ws     = { 80, 210, 200, line = { { 2.5, 2.5, 13.5, 13.5 }, { 13.5, 2.5, 2.5, 13.5 }, { 2.4, 9.2, 6.8, 13.6 }, { 13.6, 9.2, 9.2, 13.6 } } },
+    nuke   = { 255, 130, 80, dot = { { 10.6, 5.4, 3.6 } }, line = { { 7, 9, 2.4, 13.6 }, { 5.2, 6.4, 2.4, 9.2 }, { 9.6, 10.8, 6.8, 13.6 } } },
+    spell  = { 140, 190, 255, tri = { { 8, 1, 10.2, 8, 5.8, 8 }, { 8, 15, 10.2, 8, 5.8, 8 }, { 1, 8, 8, 5.8, 8, 10.2 }, { 15, 8, 8, 5.8, 8, 10.2 } } },
+    heal   = { 110, 220, 110, box = { { 6, 2, 10, 14 }, { 2, 6, 14, 10 } } },
+    ja     = { 240, 170, 60, line = { { 3, 3.5, 7.5, 8, 3, 12.5 }, { 8.5, 3.5, 13, 8, 8.5, 12.5 } } },
+    buff   = { 110, 220, 110, tri = { { 8, 1.5, 14, 8.5, 2, 8.5 } }, box = { { 5.8, 8, 10.2, 14 } } },
+    debuff = { 230, 90, 90, tri = { { 8, 14.5, 14, 7.5, 2, 7.5 } }, box = { { 5.8, 2, 10.2, 8 } } },
+    resist = { 140, 140, 140, line = { { 3, 3, 13, 3, 13, 8, 11.5, 11, 8, 13.8, 4.5, 11, 3, 8, 3, 3 } } },
+    sc     = { 120, 220, 255, ring = { { 5.4, 8, 3.7 }, { 10.6, 8, 3.7 } } },
+    mb     = { 255, 230, 90, dot = { { 8, 8, 4 } }, tri = { { 8.0, 1.0, 6.5, 4.4, 9.5, 4.4 }, { 12.9, 3.1, 9.5, 4.4, 11.6, 6.5 }, { 15.0, 8.0, 11.6, 6.5, 11.6, 9.5 }, { 12.9, 12.9, 11.6, 9.5, 9.5, 11.6 },
+        { 8.0, 15.0, 9.5, 11.6, 6.5, 11.6 }, { 3.1, 12.9, 6.5, 11.6, 4.4, 9.5 }, { 1.0, 8.0, 4.4, 9.5, 4.4, 6.5 }, { 3.1, 3.1, 4.4, 6.5, 6.5, 4.4 } } },
+    defeat = { 230, 90, 90, dot = { { 8, 7, 5.6 } }, box = { { 5, 10, 11, 14.5 } }, dark = { { 5.8, 7.4, 1.6 }, { 10.2, 7.4, 1.6 } } },
+    cast   = { 140, 190, 255, line = { { 3.5, 2.2, 12.5, 2.2 }, { 3.5, 13.8, 12.5, 13.8 } }, tri = { { 4, 3, 12, 3, 8, 8.6 }, { 4, 13, 12, 13, 8, 7.4 } } },
+    ready  = { 240, 170, 60, tri = { { 5, 1.6, 11, 1.6, 8, 12 } }, dot = { { 8, 13, 1.7 } } },
+    drain  = { 200, 120, 230, tri = { { 8, 1, 12, 8, 4, 8 } }, dot = { { 8, 10, 4.5 } } },
 };
 M.GLYPH = GLYPH;
 local GV1, GV2, GV3 = { 0, 0 }, { 0, 0 }, { 0, 0 };
+local function bez(c, u)
+    local a, b, d, e = (1 - u) ^ 3, 3 * (1 - u) ^ 2 * u, 3 * (1 - u) * u * u, u ^ 3;
+    return a * c[1] + b * c[3] + d * c[5] + e * c[7], a * c[2] + b * c[4] + d * c[6] + e * c[8];
+end
+local NONE = { };
 local function draw_glyph(dl, kind, x, y, s)
     local g = GLYPH[kind];
     local o = cfg and cfg.glyph_col and cfg.glyph_col[kind];
     local col = (type(o) == 'table') and A(theme.u32(o[1], o[2], o[3])) or A(theme.u32(g[1], g[2], g[3]));
     local k = s / 16;
-    local t = math.max(1.2, s * 0.11);
-    for _, ln in ipairs(g[4] or { }) do
-        GV1[1], GV1[2], GV2[1], GV2[2] = x + ln[1] * k, y + ln[2] * k, x + ln[3] * k, y + ln[4] * k;
-        DL.AddLine(dl, GV1, GV2, col, t);
+    local t = math.max(1.5, s * 0.125);
+    local function dot(px, py, r, c)
+        GV1[1], GV1[2] = x + px * k, y + py * k;
+        DL.AddCircleFilled(dl, GV1, r, c, 12);
     end
-    for _, c in ipairs(g[5] or { }) do   -- cubic curves as short segments
+    local function seg(ax, ay, bx, by)
+        GV1[1], GV1[2], GV2[1], GV2[2] = x + ax * k - 0.5, y + ay * k - 0.5, x + bx * k - 0.5, y + by * k - 0.5;
+        DL.AddLine(dl, GV1, GV2, col, t);
+        if (s >= 22) then dot(ax, ay, t / 2, col); dot(bx, by, t / 2, col); end   -- round ends: not seen at chat size
+    end
+    for _, p in ipairs(g.line or NONE) do
+        for i = 1, #p - 3, 2 do seg(p[i], p[i + 1], p[i + 2], p[i + 3]); end
+    end
+    for _, c in ipairs(g.curve or NONE) do
         local px, py = c[1], c[2];
         for i = 1, 8 do
-            local u = i / 8;
-            local a, b, d, e = (1 - u) ^ 3, 3 * (1 - u) ^ 2 * u, 3 * (1 - u) * u * u, u ^ 3;
-            local qx = a * c[1] + b * c[3] + d * c[5] + e * c[7];
-            local qy = a * c[2] + b * c[4] + d * c[6] + e * c[8];
-            GV1[1], GV1[2], GV2[1], GV2[2] = x + px * k, y + py * k, x + qx * k, y + qy * k;
-            DL.AddLine(dl, GV1, GV2, col, t);
+            local qx, qy = bez(c, i / 8);
+            seg(px, py, qx, qy);
             px, py = qx, qy;
         end
     end
-    local tr = g[6];
-    if (tr ~= nil) then
-        GV1[1], GV1[2], GV2[1], GV2[2], GV3[1], GV3[2] = x + tr[1] * k, y + tr[2] * k, x + tr[3] * k, y + tr[4] * k, x + tr[5] * k, y + tr[6] * k;
+    if (g.sweep ~= nil) then   -- a curve thin at both ends and g.sweep[9] wide in the middle
+        local c, n = g.sweep, (s >= 22) and 14 or 8;
+        local px, py = c[1], c[2];
+        for i = 1, n do
+            local qx, qy = bez(c, i / n);
+            local w = math.max(1, c[9] * k * math.sin(math.pi * (i - 0.5) / n));
+            GV1[1], GV1[2], GV2[1], GV2[2] = x + px * k - 0.5, y + py * k - 0.5, x + qx * k - 0.5, y + qy * k - 0.5;
+            DL.AddLine(dl, GV1, GV2, col, w);
+            if (i < n) then dot(qx, qy, w / 2, col); end
+            px, py = qx, qy;
+        end
+    end
+    for _, r in ipairs(g.tri or NONE) do
+        GV1[1], GV1[2], GV2[1], GV2[2], GV3[1], GV3[2] = x + r[1] * k, y + r[2] * k, x + r[3] * k, y + r[4] * k, x + r[5] * k, y + r[6] * k;
         DL.AddTriangleFilled(dl, GV1, GV2, GV3, col);
     end
-    for _, c in ipairs(g[7] or { }) do
-        GV1[1], GV1[2] = x + c[1] * k, y + c[2] * k;
-        DL.AddCircle(dl, GV1, c[3] * k, col, 16, t);
+    for _, r in ipairs(g.box or NONE) do
+        GV1[1], GV1[2], GV2[1], GV2[2] = x + r[1] * k, y + r[2] * k, x + r[3] * k, y + r[4] * k;
+        DL.AddRectFilled(dl, GV1, GV2, col);
     end
+    for _, r in ipairs(g.ring or NONE) do
+        GV1[1], GV1[2] = x + r[1] * k, y + r[2] * k;
+        DL.AddCircle(dl, GV1, r[3] * k, col, 20, t);
+    end
+    for _, r in ipairs(g.dot or NONE) do dot(r[1], r[2], r[3] * k, col); end
+    for _, r in ipairs(g.dark or NONE) do dot(r[1], r[2], r[3] * k, A(theme.u32(12, 12, 14))); end
 end
 
 -- Text edge (Window tab > Text edge, off by default; dev 12-19: easier to read over the game): a dark copy under each
@@ -1207,7 +1241,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 end
                 if (cfg.glyphs and l.g ~= nil and GLYPH[l.g] ~= nil and not l.inline) then
                     local gs = fs * gscale();
-                    draw_glyph(dl, l.g, ox, top + theme.px(1) + (fs - gs) / 2, gs);
+                    draw_glyph(dl, l.g, ox, top + (fs - gs) / 2, gs);
                 elseif (cfg.chips and not cfg.marks_off[l.ch]) then
                     local c = CH[l.ch];
                     local cs = fs;
@@ -1219,7 +1253,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 for k = 1, #ops, 4 do
                     if (ops[k + 2] == false) then
                         local gs = fs * gscale();
-                        if (GLYPH[ops[k + 3]] ~= nil) then draw_glyph(dl, ops[k + 3], x + ops[k], top + ops[k + 1] + theme.px(1) + (fs - gs) / 2, gs); end
+                        if (GLYPH[ops[k + 3]] ~= nil) then draw_glyph(dl, ops[k + 3], x + ops[k], top + ops[k + 1] + (fs - gs) / 2, gs); end
                     else
                         local v = ops.jp ~= nil and ops.jp[k];
                         local af = v and alt_font(v) or nil;   -- another font than the current one draws this word
@@ -2327,7 +2361,7 @@ function M.page_window()
         .. 'never covers a line or jumps between windows. Off: it sits just under that window.');
     check('Action glyphs##gc_glyphs', 'glyphs', 'Battle log lines start with a small picture of the action: blade '
         .. 'swing, crit, miss, bow, weapon skill, nuke, spell, heal, ability, buff, debuff, resist, skillchain, burst, '
-        .. 'defeat. Needs "Send chat to meebChat only".');
+        .. 'defeat, start of a cast or enemy move, drain. Needs "Send chat to meebChat only".');
     imgui.AlignTextToFramePadding();
     imgui.Text('Channel marks');
     W.hover('Click a mark to show or hide it at the start of that channel\'s lines.');
@@ -2530,7 +2564,8 @@ function M.page_colours()
         local kinds = { { 'melee', 'Melee' }, { 'crit', 'Critical' }, { 'miss', 'Miss' }, { 'ranged', 'Ranged' },
             { 'ws', 'Weapon skill' }, { 'nuke', 'Offensive magic' }, { 'spell', 'Other magic' }, { 'heal', 'Healing' },
             { 'ja', 'Ability' }, { 'buff', 'Buff' }, { 'debuff', 'Debuff' }, { 'resist', 'Resist' },
-            { 'sc', 'Skillchain' }, { 'mb', 'Magic burst' }, { 'defeat', 'Defeat' } };
+            { 'sc', 'Skillchain' }, { 'mb', 'Magic burst' }, { 'defeat', 'Defeat' },
+            { 'cast', 'Starts casting' }, { 'ready', 'Readies a move' }, { 'drain', 'Drain' } };
         local dl = imgui.GetWindowDrawList();
         -- columns as wide as the longest name (swatch, glyph, name, gap), as many as fit (2 - 4): names never overlap
         local gw = 0;

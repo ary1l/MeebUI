@@ -85,7 +85,8 @@ local function boot(env)
         debuff = { 142, 242, 270, 277, 279, 652, 776,              -- "is <status>" and stats down, TP loss, chainbound
             231, 342, 344, 362, 363, 405, 431, 757, 792 },         -- effects removed (Dispelga ...), TP reduced
         melee  = { 33, 536 },                                      -- counter, retaliation
-        heal   = { 370 },                                          -- as the other drains
+        cast   = { 3, 327, 716 },                                  -- starts casting
+        ready  = { 43, 326, 675 },                                 -- readies a move
         [0]    = { 42, 101, 109, 135, 221, 309, 316, 418, 734 },   -- plain "casts / uses X": by the kind of action
     }) do for _, id in ipairs(ids) do GKIND[id] = kind; end end
     -- meebChat: action lines go to it straight, tagged with a glyph kind, while it takes the game's lines
@@ -96,6 +97,7 @@ local function boot(env)
         if (en:find('^Skillchain')) then return 'sc'; end
         if (en:find('Magic Burst', 1, true) or (type(unknown) == 'number' and bit.band(unknown, 4) == 4)) then return 'mb'; end
         if (en:find('defeat', 1, true)) then return 'defeat'; end
+        if (en:find('drain', 1, true)) then return 'drain'; end   -- HP / MP / TP / effects taken from the target
         local own = GKIND[id];
         if (own ~= nil and own ~= 0) then return own; end
         if (own == 0) then col = nil; end
