@@ -11,6 +11,11 @@
 *   packets ...... (atom0s XiPackets) in 0x0017 GP_SERV_CHAT_STD: Kind 0x04 (tell 3, linkshell 5, linkshell 2 27),
 *                  sName[15] 0x08, Mes 0x17. out 0x00B5 GP_CLI_CHAT_STD: Kind 0x04 (linkshell 5, linkshell 2 27),
 *                  Str 0x06: your own linkshell lines, which the server does not send back.
+*   one shell .... two characters in one linkshell both get a line. Each occurrence (sender, text, linkshell) shows once:
+*                  occur(). A relayed line this character's own game is about to show waits HOLD seconds for it, and shows
+*                  only if the game never does. Which shell a character wears goes round in its heartbeat ('hb', arg
+*                  'id,id', 0 = not known): in 0x00E0 GP_SERV_GROUP_COMLINK (LinkshellNum 0x04, ItemIndex 0x05, Category
+*                  0x06) and the item's extra data (id u32 at 0, as Windower's libs/extdata.lua decode.Linkshell).
 *   colours ...... numbered as the battle log's (modules/chatlog.lua colour_text), picked on the Colours page's picker.
 *   addon ........ while the standalone hivemind addon is loaded, this does nothing (/addon unload hivemind).
 *
@@ -57,12 +62,14 @@ local H = { };
 H.defaults = T{
     relay_tells     = true,
     relay_linkshell = true,
+    relay_ls1       = true,    -- what this character passes on: its linkshell, its linkshell 2
+    relay_ls2       = true,
     relay_own       = true,    -- linkshell lines you type yourself
     plain_output    = false,   -- as MeebUI messages, not as tell / linkshell lines
     online_timeout  = 20,      -- seconds without a heartbeat before a character counts as gone
     heartbeat       = 5,
     poll_interval   = 0.2,
-    dedupe_window   = 6,       -- seconds the same sender and text is shown once (one linkshell on two characters)
+    dedupe_window   = 6,       -- seconds two characters' copies of one linkshell line count as the same line
     in_mode   = T{ tell = 3, ls1 = 5, ls2 = 27 },   -- 0x0017 Kind
     send_mode = T{ ls1 = 5, ls2 = 27 },             -- 0x00B5 Kind
     out_mode  = T{ tell = 3, ls1 = 5, ls2 = 5 },    -- chat log type the relayed line is added as
@@ -165,7 +172,7 @@ end
 ----------------------------------------------------------------------------------------------------
 -- relay
 ----------------------------------------------------------------------------------------------------
-local st = { me = nil, me_l = nil, hb = nil, roster = { }, seen = { }, last_poll = 0, last_beat = 0 };
+local st = { me = nil, me_l = nil, roster = { }, lines = { }, last_poll = 0, last_beat = 0 };
 -- packet trace and counters (Advanced; not saved)
 local diag = { on = false, p017 = 0, p0b5 = 0, imodes = { }, omodes = { }, cap = 0, own = 0, tx = 0, rx = 0,
     shown = 0, dedup = 0 };
@@ -197,41 +204,114 @@ local function unesc(s) return (s:gsub('\\(.)', UNESC)); end
 local function pack(kind, arg, body) return esc(kind) .. '|' .. esc(st.me) .. '|' .. esc(arg) .. '|' .. esc(body); end
 local function send(kind, arg, body) if (st.me ~= nil) then ipc_write(pack(kind, arg, body)); end end
 
+-- The linkshells worn. SH.at: slot 0 / 1 -> { bag, index } from 0x00E0 (false: none there), nil until one came (after
+-- a reload: the server sends them at zone-in). SH.worn: [id] = true, every shell worn. SH.mine: { ls1 = id, ls2 = id },
+-- nil where the slot isn't known. SH.of: the others', from their heartbeats. Flags 19: worn (as modules/itemwin.lua).
+local SH = { at = { }, worn = { }, mine = { }, of = { } };
+local function shell_id(inv, bag, i)
+    local it = inv:GetContainerItem(bag, i);
+    if (it == nil or it.Flags ~= 19 or type(it.Extra) ~= 'string' or #it.Extra < 9) then return nil; end
+    local a, b, c, d = it.Extra:byte(1, 4);
+    local id = a + b * 0x100 + c * 0x10000 + d * 0x1000000;
+    return (id ~= 0) and id or nil;
+end
+function SH.read()
+    local inv, m, worn, list = AshitaCore:GetMemoryManager():GetInventory(), { }, { }, { };
+    local function wear(id) if (id ~= nil and not worn[id]) then worn[id] = true; list[#list + 1] = id; end end
+    for n = 1, 2 do
+        local w = SH.at[n - 1];
+        if (w) then m[n] = shell_id(inv, w[1], w[2]); wear(m[n]); end
+    end
+    for _, bag in ipairs({ 0, 5, 6, 7 }) do   -- Inventory, Satchel, Sack, Case
+        for i = 1, 80 do wear(shell_id(inv, bag, i)); end
+    end
+    if (#list == 1) then m[1], m[2] = list[1], list[1];   -- one worn: whichever slot a line comes in, it is that one
+    elseif (#list == 2 and (m[1] == nil) ~= (m[2] == nil)) then
+        local k = (m[1] ~= nil) and 1 or 2;
+        m[3 - k] = (list[1] == m[k]) and list[2] or list[1];
+    end
+    SH.worn, SH.mine = worn, { ls1 = m[1], ls2 = m[2] };
+end
+-- does this character's own game show that linkshell's lines? nil: can't tell
+function SH.shared(id)
+    if (SH.at[0] == false and SH.at[1] == false) then return false; end   -- none worn
+    if (id == 0 or next(SH.worn) == nil) then return nil; end
+    return SH.worn[id] == true;
+end
+
+local function beat()
+    st.last_beat = os.clock();
+    pcall(SH.read);
+    send('hb', ('%d,%d'):fmt(SH.mine.ls1 or 0, SH.mine.ls2 or 0), '');
+end
 local function set_me(n)
     if (st.me ~= nil) then send('bye', '', ''); end   -- character switch
     st.me, st.me_l = n, n:lower();
-    st.hb = pack('hb', '', '');
-    ipc_write(st.hb);
+    beat();
 end
 
--- sender|text, no kind: one linkshell can be slot 1 on one character and slot 2 on another
-local function duplicate(key)
-    local t = os.clock();
-    for k, v in pairs(st.seen) do if (t - v > cfg.dedupe_window) then st.seen[k] = nil; end end
-    if (st.seen[key] ~= nil) then return true; end
-    st.seen[key] = t;
-    return false;
+-- One entry per time a line was said, with who got it (got: '' = this character's own game). A line from someone who
+-- already has their copy of an entry is the next one: said twice, it shows twice. No slot in it: one linkshell can be
+-- slot 1 on one character and slot 2 on another. The shell counts when both are known: the same words in two
+-- linkshells are two lines. Returns the entry, and true when it is new.
+local HOLD = 2;
+local function occur(src, sender, body, id)
+    local t, key, l = os.clock(), sender:lower() .. '|' .. body, st.lines;
+    for i = #l, 1, -1 do
+        if (l[i].held == nil and t - l[i].t > cfg.dedupe_window) then table.remove(l, i); end
+    end
+    for _, e in ipairs(l) do
+        if (e.key == key and not e.got[src] and (e.id == 0 or id == 0 or e.id == id)) then
+            e.got[src] = true;
+            if (e.id == 0) then e.id = id; end
+            return e, false;
+        end
+    end
+    local e = { key = key, id = id, t = t, got = { [src] = true } };
+    l[#l + 1] = e;
+    return e, true;
+end
+-- a linkshell line this character's own game shows (heard, or typed here)
+local function own_line(sender, body, kind)
+    local e = occur('', sender, body, SH.mine[kind] or 0);
+    if (e.held ~= nil) then e.held = nil; diag.dedup = diag.dedup + 1; end
 end
 
 local function handle(kind, from, arg, body)
     if (from == '' or from == st.me) then return; end
-    if (kind == 'bye') then st.roster[from] = nil; return; end
+    if (kind == 'bye') then st.roster[from], SH.of[from] = nil, nil; return; end
     st.roster[from] = os.time();
-    if (kind == 'tell') then
+    if (kind == 'hb') then
+        local a, b = arg:match('^(%d+),(%d+)$');   -- (nothing there: the hivemind addon)
+        SH.of[from] = (a ~= nil) and { ls1 = tonumber(a), ls2 = tonumber(b) } or nil;
+    elseif (kind == 'tell') then
         diag.rx = diag.rx + 1;
-        if (not cfg.relay_tells) then return; end
+        if (not cfg.relay_tells or arg:lower() == st.me_l) then return; end   -- (your own tell to that character)
         diag.shown = diag.shown + 1;
         add_line('tell', ('[%s] %s >> %s'):fmt(from, arg, body));
     elseif (kind == 'ls1' or kind == 'ls2') then
         diag.rx = diag.rx + 1;
-        if (not cfg.relay_linkshell) then return; end
-        if (duplicate(arg .. '|' .. body)) then
+        if (not cfg.relay_linkshell or arg:lower() == st.me_l) then return; end   -- (what you said, heard there)
+        local id = SH.of[from] ~= nil and SH.of[from][kind] or 0;
+        local e, new = occur(from, arg, body, id);
+        if (not new) then
             diag.dedup = diag.dedup + 1;
             if (diag.on) then say(('rx %s from %s dropped (duplicate)'):fmt(kind, from)); end
             return;
         end
-        diag.shown = diag.shown + 1;
-        add_line(kind, ('[%s][%s] %s: %s'):fmt(from, (kind == 'ls1') and 'LS1' or 'LS2', arg, body));
+        e.held = { os.clock() + ((SH.shared(id) == false) and 0 or HOLD), kind,
+            ('[%s][%s] %s: %s'):fmt(from, (kind == 'ls1') and 'LS1' or 'LS2', arg, body) };
+    end
+end
+-- the lines whose wait is over
+local function flush(t)
+    for _, e in ipairs(st.lines) do
+        local h = e.held;
+        if (h ~= nil and t >= h[1]) then
+            e.held = nil;
+            diag.shown = diag.shown + 1;
+            add_line(h[2], h[3]);
+        end
     end
 end
 
@@ -251,13 +331,14 @@ local function tick()
     if (standalone()) then ipc.last = ipc.shm.seq; return; end   -- the addon relays; skip what it has seen
     local n = player_name();
     if (n == nil) then return; end
-    if (n ~= st.me) then set_me(n); st.last_beat = t; end
-    if (t - st.last_beat >= cfg.heartbeat) then st.last_beat = t; ipc_write(st.hb); end
+    if (n ~= st.me) then set_me(n); end
+    if (t - st.last_beat >= cfg.heartbeat) then beat(); end
     for i = 1, ipc_read() do
         local a, b, c, d = rx[i]:match('^([^|]*)|([^|]*)|([^|]*)|([^|]*)');
         rx[i] = nil;
         if (a ~= nil) then handle(unesc(a), unesc(b), unesc(c), unesc(d)); end
     end
+    flush(os.clock());
 end
 
 local function packet_in(e)
@@ -277,7 +358,10 @@ local function packet_in(e)
     if (kind == 'tell') then
         if (not cfg.relay_tells or sender:lower() == st.me_l) then return; end
     elseif (not cfg.relay_linkshell) then return;
-    else duplicate(sender .. '|' .. body); end
+    else
+        own_line(sender, body, kind);
+        if (cfg['relay_' .. kind] == false) then return; end
+    end
     diag.tx = diag.tx + 1;
     send(kind, sender, body);
 end
@@ -290,13 +374,12 @@ local function packet_out(e)
     diag.omodes[mode] = (diag.omodes[mode] or 0) + 1;
     local sm = cfg.send_mode;
     local kind = (mode == sm.ls1) and 'ls1' or (mode == sm.ls2) and 'ls2' or nil;
-    local relay = kind ~= nil and cfg.relay_own and cfg.relay_linkshell;
+    local relay = kind ~= nil and cfg.relay_own and cfg.relay_linkshell and cfg['relay_' .. kind] ~= false;
     if (not relay and not diag.on) then return; end
     local body = clean(cstr(e.data:sub(0x06 + 1)));
     if (diag.on) then say(('OUT mode=%d | %s'):fmt(mode, body:sub(1, 50))); end
     if (not relay or body == '') then return; end
     diag.own, diag.tx = diag.own + 1, diag.tx + 1;
-    duplicate(st.me .. '|' .. body);
     send(kind, st.me, body);
 end
 
@@ -308,6 +391,20 @@ function H.online()
     end
     if (st.me ~= nil) then l[#l + 1] = st.me; end
     table.sort(l);
+    return l;
+end
+
+-- the characters online that wear a linkshell you wear, with the slot it is in there
+function H.sharing()
+    local l = { };
+    for _, c in ipairs(H.online()) do
+        for _, k in ipairs({ 'ls1', 'ls2' }) do
+            local id = c ~= st.me and SH.of[c] ~= nil and SH.of[c][k] or 0;
+            if (id ~= 0 and SH.shared(id) == true and not (k == 'ls2' and id == SH.of[c].ls1)) then
+                l[#l + 1] = c .. ((SH.of[c].ls1 == SH.of[c].ls2) and '' or (' (%s)'):fmt(k:upper()));
+            end
+        end
+    end
     return l;
 end
 
@@ -367,8 +464,10 @@ local function status()
     if (not ipc.ok) then oops(('Shared memory could not be opened (error %d): nothing is relayed.'):fmt(ipc.err or 0)); end
     local l = H.online();
     say(('Online (%d): %s'):fmt(#l, table.concat(l, ', ')));
+    local same = H.sharing();
+    if (#same > 0) then say('In a linkshell with you: ' .. table.concat(same, ', ')); end
 end
-local TOGGLE = { tells = 'relay_tells', linkshell = 'relay_linkshell', own = 'relay_own', plain = 'plain_output' };
+local TOGGLE = { tells = 'relay_tells', linkshell = 'relay_linkshell', ls1 = 'relay_ls1', ls2 = 'relay_ls2', own = 'relay_own', plain = 'plain_output' };
 local function command(e)
     local a = e.command:args();
     if (#a == 0 or (a[1]:lower() ~= '/hivemind' and a[1]:lower() ~= '/hm')) then return; end
@@ -390,7 +489,7 @@ local function command(e)
             say('Outgoing kinds: ' .. seen_modes(diag.omodes));
         end
     else
-        say('/hivemind (or /hm): open the Hivemind page.  tells|linkshell|own|plain [on|off].  status: who is online.');
+        say('/hivemind (or /hm): open the Hivemind page.  tells|linkshell|ls1|ls2|own|plain [on|off].  status: who is online.');
         say('diag [on|off]: counters, or a trace of every chat line in and out.');
     end
 end
@@ -409,7 +508,7 @@ function H.stop()
     if (not on) then return; end
     if (st.me ~= nil and ipc.ok and not standalone()) then send('bye', '', ''); end
     ipc_close();
-    st.me, st.roster = nil, { };
+    st.me, st.roster, st.lines, SH.of = nil, { }, { }, { };
     on = false;
 end
 function H.running() return on; end
@@ -418,6 +517,14 @@ function H.unload() H.stop(); end
 local report = require('modules/report');
 report.hook('d3d_present', 'goomui_hm_tick', 'Hivemind', tick, H.running);
 report.hook('packet_in', 'goomui_hm_in', 'Hivemind packets', packet_in, H.running);
+-- (kept while Hivemind is off too: the shells are only sent at zone-in and when one is put on or taken off)
+report.hook('packet_in', 'meebui_hm_shell', 'Hivemind packets', function (e)
+    if (e.id ~= 0x00E0 or e.size < 0x07) then return; end
+    local n, i, bag = e.data:byte(5, 7);
+    if (n > 1) then return; end
+    SH.at[n] = (i ~= 0) and { bag, i } or false;
+    st.last_beat = -100;   -- the others hear of it at once
+end, function () return true; end);
 report.hook('packet_out', 'goomui_hm_out', 'Hivemind packets', packet_out, H.running);
 report.hook('command', 'goomui_hm_cmd', 'Hivemind command', command, H.running);
 
@@ -467,6 +574,11 @@ function H.page()
         local l = H.online();
         W.warn(('Online: %s'):fmt(table.concat(l, ', ')), true);
         W.hover('Characters heard from in the last ' .. cfg.online_timeout .. ' seconds, and this one.');
+        local same = H.sharing();
+        if (#same > 0) then
+            W.warn(('In a linkshell with you: %s'):fmt(table.concat(same, ', ')), true);
+            W.hover('Their lines from it are the ones your own game shows, so they are not shown again.');
+        end
     end
 
     W.section('Relay');
@@ -475,6 +587,9 @@ function H.page()
         .. 'A line two of them both hear shows once.');
     if (cfg.relay_linkshell) then
         imgui.Indent(fs);
+        check('Pass on linkshell 1 from here##hm_l1', 'relay_ls1', 'Off: your other characters get nothing from the '
+            .. 'linkshell this character wears. It still shows theirs.');
+        check('Pass on linkshell 2 from here##hm_l2', 'relay_ls2', 'The same for its linkshell 2.');
         check('Your own lines##hm_o', 'relay_own', 'What this character says in a linkshell shows on the others too.');
         imgui.Unindent(fs);
     end

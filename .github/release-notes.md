@@ -34,6 +34,12 @@
 - With Crits on the same line, the `!` marks the hit that was the crit (it could mark the ones after it).
 - A monster's area attack that hit one of you and also missed or crit in the same round no longer stops with an error.
 
+**Hivemind**
+- Characters in the same linkshell no longer get a line twice (once from their own game and once from the other character), also when it is linkshell 1 on one and linkshell 2 on the other.
+- Someone saying the same thing twice shows twice on your other characters, and the same words in two different linkshells both show.
+- What you say in a linkshell, or tell another of your characters, no longer comes back to you through that character.
+- New: Settings > Hivemind can stop a character passing on its linkshell or its linkshell 2 (`/hm ls1 off`, `/hm ls2 off`). Both start on. The page and `/hm status` name the characters in a linkshell with you.
+
 **meeb menus (experimental, off by default)**
 - meeb Items and bag lists: the count reads like the game's (Inventory 80/80); temporary items are counted apart.
 - meeb Items: two stacks of the same item now sit in the game's order, so the lit row is the stack the game will use.

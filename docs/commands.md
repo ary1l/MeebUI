@@ -240,11 +240,15 @@ On when Settings > Tourist > Use Tourist is ticked. While the tourist addon is l
 On when Settings > Hivemind > Use Hivemind is ticked, on each character. While the hivemind addon is loaded it does
 nothing (`/addon unload hivemind`); characters on the addon and on MeebUI still hear each other.
 
+It passes on tells and both linkshells, not party, say, shout or yell. A line two of your characters both hear shows
+once in each window: your own game's when it has it, else the first character's that passed it on. Set it per character.
+
 | Command | |
 |---|---|
 | `/hivemind` or `/hm` | open the Hivemind page |
 | `/hm tells` / `linkshell` / `own` / `plain` `[on\|off]` | switch that option |
-| `/hm status` | who is online |
+| `/hm ls1` / `ls2` `[on\|off]` | whether this character passes on its linkshell / its linkshell 2 (it still shows the others' lines) |
+| `/hm status` | who is online, and who wears a linkshell you wear |
 | `/hm diag` / `/hm diag on\|off` | counters / a trace of every chat line in and out |
 
 ## Game windows (alpha builds only)
