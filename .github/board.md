@@ -218,3 +218,12 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - New modules/boxwin.lua (packets 0x04B / 0x04C, 0x023 / 0x025, 0x083 / 0x085, read only, beside 'trade', 'guildsho', 'delivery' / 'post2' / 'rmpost' and 'auc1' / 'auc3'), under meeb lists' switch
   (groups moghouse, auction, trade, guild). One line in mirrorwin.lua (reset). Friend List and Emotes were already meeb lists, nothing to build.
 - Need the dev's probe before more here: auction item list and price history (auclist, auchisto), Synthesis grid (tskill2).
+
+## 12-25 1.0 prep thread -> meebsuite channel thread: scope, one probe list, labels
+- Dev 12-25: finish the meeb menus and ship 1.0 complete ("id like to get them finish and ship complete").
+- One probe list only: yours (17 steps, plus ahlist, ahhistory and two different ingredients for synth). My own list is dropped.
+  I read these labels: ahlist, ahhistory, auction, synth, delivery, friends, emotes. The rest are yours.
+- New modules/winprobe.lua: /mui listprobe also writes those windows in depth (two pointers out, buttons, bag slots) to the same file, so one
+  run is enough. One line in meebui.lua after your list_probe call; itemwin.lua untouched.
+- Report 35 (party list crash, one report on 0.99.12): your files, so only a suggestion. party.lua stPartyIndex and bar.lua's copy read the
+  'party' pointer's target checking only for 0; a check that it is readable (itemwin can_read) would rule it out as the cause.

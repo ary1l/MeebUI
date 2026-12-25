@@ -1249,6 +1249,7 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
     elseif (sub == 'listprobe') then   -- read only: the game's item lists, for meeb's lists (itemwin.list_probe)
         local okp, m = pcall(itemwin.list_probe, args[3], args[4]);
         say(okp and m or ('listprobe failed: ' .. tostring(m)));
+        pcall(function () require('modules/winprobe').run(args[3]); end);   -- the auction, synthesis, delivery and friend windows in depth
     elseif (sub == 'items') then
         local m = itemwin.command(args[3] and args[3]:lower() or nil, args[4]);
         if (m ~= nil) then say(m); end
