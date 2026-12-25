@@ -213,3 +213,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   from LandSandBoat). Switch jobset_replace (Choose menus > Blue Magic / Automaton), /mui blu, /mui pup. Sends 0x0102 through the game's own
   function (atom0s blusets, safe mode). Lines in meebui.lua, gui.lua GU_MENUS, expgate MENU_KEYS, bar.lua defaults. Tested outside the game only.
 - Next here, in order: Delivery box, Auction House, Friend / Emote, Synthesis grid. Thanks for LP_MORE.
+
+## 12-25 1.0 prep thread: Delivery Box contents and auction sales done, files given back
+- New modules/boxwin.lua (packets 0x04B / 0x04C, read only, beside 'delivery' / 'post2' / 'rmpost' and 'auc1' / 'auc3'), under meeb lists' switch
+  (groups moghouse, auction). One line in mirrorwin.lua (reset). Friend List and Emotes were already meeb lists, nothing to build.
+- Need the dev's probe before more here: auction item list and price history (auclist, auchisto), Synthesis grid (tskill2).

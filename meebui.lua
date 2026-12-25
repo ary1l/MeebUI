@@ -166,6 +166,7 @@ local mobdebuff = require('modules/mobdebuff');
 local mobmarks = require('modules/mobmarks'); -- TH tag / level, skillchain burst window (Target bar page)
 local absorb   = require('modules/absorb');   -- Absorb-TP row on the target bar (Target bar page)
 local pool     = require('modules/pool');
+local boxwin   = require('modules/boxwin');    -- meeb lists: Delivery Box contents, auction sales
 local jobsetwin = require('modules/jobsetwin'); -- meeb Blue Magic / Automaton sets (/meebui blu, /meebui pup)
 local scanwin  = require('modules/scanwin');   -- meeb Widescan (off by default, /meebui scan)
 local sortie   = require('modules/sortie'); -- Sortie NM / Bitzer radar (Outer Ra'Kaznar)
@@ -366,6 +367,7 @@ local function adopt_bar(s)
     cfg.bar = s;
     bar.set_cfg(s);
     pool.set_cfg(s);       -- pool window keys live in bar.lua
+    boxwin.set_cfg(s);
     jobsetwin.set_cfg(s);
     scanwin.set_cfg(s);    -- and meeb Widescan's
     vclock.set_cfg(s);     -- and the meeb clock's
@@ -955,6 +957,7 @@ ashita.events.register('d3d_present', 'thud_pool_draw', guard('Treasure pool win
     pool.render(gui.open[1] and gui.page == 'content');
     theme.font_pop(fp);
 end));
+ashita.events.register('d3d_present', 'meebui_boxwin_draw', guard('meeb Delivery Box', function () boxwin.render(); end));
 ashita.events.register('d3d_present', 'meebui_jobset_draw', guard('meeb Blue Magic / Automaton', function () jobsetwin.render(); end));
 ashita.events.register('d3d_present', 'meebui_scan_draw', guard('meeb Widescan', function () scanwin.render(); end));
 ashita.events.register('d3d_present', 'meeb_nofile_draw', guard('No MeebSwap file line', function () nofile.render(); end));

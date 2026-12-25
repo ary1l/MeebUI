@@ -704,6 +704,7 @@ function M.command(arg, arg2)
         return ('meeb lists: %s %s.'):format(g, arg);
     end
     if (arg == 'reset') then
+        pcall(function () require('modules/boxwin').reset(); end);
         cfg.lists_pos = nil;
         for id in pairs(TITLE) do pcall(snap.detach, 'lists_' .. id:gsub(' ', '')); end
         pcall(settings.save, 'bar');

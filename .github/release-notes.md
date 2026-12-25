@@ -32,6 +32,7 @@
 - meeb Widescan (off by default, `/mui scan`): beside the game's Widescan list, find a name, nearest first; click tracks, right click targets.
 - meeb Blue Magic (`/mui blu`, or beside the game's Set Blue Magic menu): every spell you can set, with its points and job trait. One click sets it or takes it off, and a Find box finds it.
 - meeb Automaton (`/mui pup`, or beside the game's equipment menu for it): head, frame and attachments the same way, with the room left per element.
+- meeb lists: the Delivery Box's contents by name with who sent them, and at the Auction House what you have on sale and for how much, beside the game's windows.
 
 ## MeebUI 0.99.21
 

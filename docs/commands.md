@@ -263,7 +263,7 @@ The meeb versions of the game's own windows, set on the Look & game UI page. The
 | `/meebui yesno` | meeb Yes/No in place of the game's yes/no questions; `reset` |
 | `/meebui choice` | meeb Choices in place of an NPC's choice list, and a box for a number or word an NPC asks for; `reset` |
 | `/meebui blu` / `/meebui pup` | meeb Blue Magic / Automaton: everything you can set, one click sets it or takes it off; again closes it; `reset` puts it back where it opens |
-| `/meebui lists` | meeb lists for Linkshell, Level Sync, Missions, Quests, Mog House, Auction categories, Help, Friends, a title NPC's Titles, Search's filters, Synthesis History and the Emote list (alpha); `reset`, `dump [secs]`, `off <group>` / `on <group>` |
+| `/meebui lists` | meeb lists for Linkshell, Level Sync, Missions, Quests, Mog House, Auction categories, Help, Friends, a title NPC's Titles, Search's filters, Synthesis History, the Emote list, the Delivery Box's contents and your auction sales (alpha); `reset`, `dump [secs]`, `off <group>` / `on <group>` |
 | `/meebui lift` | the game's menus above meebChat |
 | `/meebui poolhide` | hide the game's treasure pool window while MeebUI's shows |
 
