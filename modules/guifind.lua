@@ -18,7 +18,7 @@ local SRC = {
         rc_spells = { 'timers', 3 }, tab_tb_panels = { 'bar', 1 }, tab_tb_target = { 'bar', 2 },
         tab_tb_debuffs = { 'bar', 3 }, tab_tb_mobinfo = { 'bar', 2 }, tab_tb_position = { 'bar', 1 }, tab_tb_you = { 'bar', 4 }, you_detach = { 'bar', 4 }, you_where = { 'bar', 4 } } },
     { 'party.lua', { draw_options = { 'party' }, filter_picker = { 'party' } } },
-    { 'hbpage.lua', { page = { 'hotbar' } } },
+    { 'hbpage.lua', { page = { 'hotbar' }, page_bars = { 'hotbar' }, page_bar = { 'hotbar' }, page_look = { 'hotbar' }, page_all_chars = { 'hotbar' } } },
     { 'aaev.lua', { tab_display = { 'aaev', 1 }, tab_layout = { 'aaev', 2 }, tab_stats = { 'aaev', 3 },
         tab_weaponskills = { 'aaev', 3 }, tab_effects = { 'aaev', 3 }, tab_pet = { 'aaev', 4 } } },
     { 'chatpage.lua', { tab_messages = { 'chat', 1 }, tab_filters = { 'chat', 2 }, tab_colours = { 'chat', 3 }, schemes = { 'chat', 3 } } },

@@ -4,6 +4,16 @@
 
 Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new character has one 4 x 10 keyboard bar.
 
+## Move it, set it up, turn it off
+
+- **New character:** a box on the empty bar has *Move and resize*, *Add actions* and *Turn it off*. It goes away with your
+  first action, or with *Hide this*. `/meebui hb setup` shows it again.
+- **Any time:** right-click a slot > *Move and resize this bar*, *This bar's settings...* or *Turn this bar off*.
+- **On and off:** the ticks under *Bars* at the top of Settings > Hotbars, or `/meebui hb off` and `/meebui hb on`. A bar
+  that is off keeps its slots, and its keys go back to the game.
+- Empty slots show while nothing is on your bars, while Settings or the Bind window is open, and while a bar is being
+  moved. *Show empty slots* keeps them on always.
+
 ## Binding
 
 - **Bind window** (`/meebui hb lib`): click a slot, then an action, or drag an action onto any slot.

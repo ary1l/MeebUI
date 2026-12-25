@@ -74,7 +74,8 @@ local COLKEY = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=' };
 
 -- A new bar's spot: laid out on a 1920x1080 screen, moved to this one's (modules/starter.lua fit: 1440p, 4K, ultrawide).
 local starter = require('modules/starter');
-local function bar_spot(n) return starter.fit(500, 500 + 60 * (n - 1), 480, 200); end
+-- (x: the bar ends left of the screen's centre, where your character stands; at 500 it lay over them, dev 12-25)
+local function bar_spot(n) return starter.fit(402, 500 + 60 * (n - 1), 480, 200); end
 local function cross_spot() return starter.fit(600, 700, 560, 240); end
 local function new_bar(id, name, rows, cols, keyrows)
     local x, y = bar_spot(id);
@@ -110,7 +111,10 @@ local function defaults()
 end
 
 local S = defaults();
-local function locked() return (S.locked or snap.held()) and not snap.all; end   -- Move windows (snap.lua) unlocks the bars too; Lock all locks them
+local function locked(b)   -- Move windows (snap.lua) unlocks the bars too; Lock all locks them
+    if (b ~= nil and H.moving == b.id) then return false; end   -- this one is being moved (modules/hbstart.lua)
+    return (S.locked or snap.held()) and not snap.all;
+end
 local loaded_path = nil;
 -- the file's text as MeebUI last read or wrote it: MeebSwap's app (its Hotbars view) writes this file too, and a
 -- different text on disk is reloaded (M.render checks every 2 s)
@@ -1640,8 +1644,8 @@ local drag, drop = nil, nil;
 function H.lib_drag(entry, label) if (drag == nil) then drag = { from = 'lib', entry = entry, label = label }; end end
 function H.dragging() return drag ~= nil; end
 
-local function reveal()   -- empty slots drawn (also while nothing is bound at all: right-click one to bind it)
-    return S.show_empty or editing or not locked() or drag ~= nil or F.none or (ui ~= nil and ui.library_open());
+local function reveal(b)   -- empty slots drawn (also while nothing is bound at all: right-click one to bind it)
+    return S.show_empty or editing or not locked(b) or drag ~= nil or F.none or (ui ~= nil and ui.library_open());
 end
 
 local SMALL = 0.8;   -- key, cost and label text: this much of the bar's font
@@ -1662,7 +1666,7 @@ local function draw_slot(dl, b, n, x, y, sz, now)
     local r = theme.panel_round and math.min(theme.panel_round, sz / 4) or 4;
     if (bd == nil) then
         H.names.gone(b.id, n);
-        if (reveal()) then
+        if (reveal(b)) then
             theme.plate(dl, x, y, x + sz, y + sz, C.slot, 'hotbar');
             rect(dl, x + 3, y + 3, x + sz - 3, y + sz - 3, C.empty, r);
         end
@@ -1896,7 +1900,7 @@ local tip = { key = nil, t = 0, seen = false };   -- the hovered slot and since 
 local function slot_input(dl, b, n, x, y, sz)
     -- left click: fires (bars locked), picks the library's target (library open) or edits (settings open);
     -- right click: the slot menu. Unlocked: no buttons, so a drag anywhere moves the bar.
-    if (locked()) then
+    if (locked(b)) then
         VP[1], VP[2] = x, y;
         imgui.SetCursorScreenPos(VP);
         VS[1], VS[2] = sz, sz;
@@ -1952,6 +1956,7 @@ local function slot_menu()
         if (raw ~= nil and imgui.MenuItem('Test (run it)')) then run_binding((slot_binding(b, n))); end
         if (#undo.list > 0 and imgui.MenuItem(('Undo last change (%d)'):fmt(#undo.list))) then undo_last(); end
         H.pal.menu(b);
+        H.start.menu(b);
         imgui.Separator();
         imgui.TextDisabled('Move: Shift + drag onto another slot');
         imgui.TextDisabled('(a plain drag while /meebui is open)');
@@ -1964,7 +1969,7 @@ local BSNAP = { };   -- bar id -> its snap id
 -- window placement shared by bars and the crossbar; returns open, font pushed
 local function bar_begin(b)
     local flags = FLAGS;
-    if (locked()) then flags = bit.bor(flags, ImGuiWindowFlags_NoMove); end
+    if (locked(b)) then flags = bit.bor(flags, ImGuiWindowFlags_NoMove); end
     if (b.force or not moved[b.id]) then
         V1[1], V1[2] = b.x, b.y;
         imgui.SetNextWindowPos(V1, ImGuiCond_Always);
@@ -1986,19 +1991,19 @@ end
 
 local function bar_end(b, open, fp)
     if (open) then
-        snap.post(BSNAP[b.id], not locked());
+        snap.post(BSNAP[b.id], not locked(b));
         local rx, ry = imgui.GetWindowPos();
         local rw, rh = imgui.GetWindowSize();
         local br = bar_rect[b.id];
         if (br == nil) then br = {}; bar_rect[b.id] = br; end
         br[1], br[2], br[3], br[4], br[5] = rx, ry, rx + rw, ry + rh, F.frame;
-        if (not locked()) then
+        if (not locked(b)) then
             -- moved by dragging the window: keep it, save on release
             local wx, wy = imgui.GetWindowPos();
             local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
             if (nx ~= b.x or ny ~= b.y) then b.x, b.y = nx, ny; moved[b.id] = 'drag'; end
             if (moved[b.id] == 'drag' and imgui.IsMouseReleased(0)) then moved[b.id] = true; save(); end
-            theme.text_outlined(imgui.GetWindowDrawList(), wx + 2, wy - imgui.GetFontSize() - 2, C.key, b.name .. '  - drag');
+            if (H.moving ~= b.id) then theme.text_outlined(imgui.GetWindowDrawList(), wx + 2, wy - imgui.GetFontSize() - 2, C.key, b.name .. '  - drag'); end
         end
         if (not moved[b.id]) then moved[b.id] = true; end
         slot_menu();
@@ -2015,7 +2020,7 @@ end
 local function draw_bar(b, now)
     -- out of combat (b.calm): shown, dimmed or hidden; shown while editing, unlocked, dragging or binding
     local calm = (not F.fight) and b.calm or nil;
-    if (calm == 'hide' and locked() and not editing and drag == nil and not ui.library_open()) then return; end
+    if (calm == 'hide' and locked(b) and not editing and drag == nil and not ui.library_open()) then return; end
     local sc = tonumber(b.scale) or 1.0;
     local sz, gap = theme.px((b.size or 44) * sc), theme.px((b.gap or 4) * sc);
     local nr, nc = b.rows, b.cols;
@@ -2036,9 +2041,9 @@ local function draw_bar(b, now)
         end
         if (calm == 'faint') then rect(dl, x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1, 0x99000000, 4); end
         F.hint_until = F.hint_until or (now + 20);
-        if (F.none and now < F.hint_until and b == first_bar()) then
+        if (F.none and now < F.hint_until and b == first_bar() and not H.start.busy()) then
             local fl = imgui.GetForegroundDrawList();
-            local t = 'MeebUI hotbar: right-click a slot to bind it (or /meebui hb lib). Unlock in /meebui > Hotbars to move it.';
+            local t = 'Right-click a slot: put an action on it, move this bar or turn it off.';
             local fs = imgui.GetFontSize();
             local tw = imgui.CalcTextSize(t) or 0;
             rect(fl, x0 - 2, y0 - fs - 8, x0 + tw + 6, y0 - 3, C.band, 3);
@@ -2046,7 +2051,7 @@ local function draw_bar(b, now)
         end
     end
     bar_end(b, open, fp);
-    if (open and locked()) then H.pal.tag(b, bar_rect[b.id], now); end
+    if (open and locked(b)) then H.pal.tag(b, bar_rect[b.id], now); end
 end
 
 -- Crossbar: two halves (left L2 side, right R2 side), each a dpad diamond and a face diamond (tCrossBar classic).
@@ -2060,7 +2065,7 @@ local function draw_cross(b, now)
     local idle = b.idle or 'show';
     local binding = pad.bind_mode();
     local note = (not binding) and H.pal.notice(b, now) or nil;   -- a palette was just switched: how to go back
-    if (mode == 0 and idle == 'hide' and locked() and not editing and not binding and note == nil
+    if (mode == 0 and idle == 'hide' and locked(b) and not editing and not binding and note == nil
         and not ui.library_open()) then return; end
     local sc = tonumber(b.scale) or 1.0;
     local sz, gap = theme.px((b.size or 44) * sc), theme.px((b.gap or 4) * sc);
@@ -2148,6 +2153,12 @@ end
 ------------------------------------------------------------
 H.build_meta = meta;
 H.new_bar, H.new_cross = new_bar, new_cross;
+H.start = require('modules/hbstart').init(H);   -- the box on a bar: move, set up, turn off (first use, /meebui hb setup)
+function H.open_library(b) ui.open_library(b, 1); end
+function H.open_page(b)   -- the Hotbars page at this bar's settings (modules/hbpage.lua page_bar; on_open: meebui.lua)
+    H.show_bar = b.id;
+    if (M.on_open ~= nil) then M.on_open(); end
+end
 ui = require('modules/hbui');
 ui.init(H);
 
@@ -2192,6 +2203,7 @@ end
 
 -- Character switch / load: this character's file, its keys, the game macro bars.
 function M.reload()
+    H.start.reset();
     load_file();
     info = setmetatable({}, { __mode = 'k' });
     for _, b in ipairs(S.bars) do b.force = true; end
@@ -2364,13 +2376,14 @@ function M.render(settings_open)
             end
         end
         F.none = none;
+        H.start.check(none);
     end
     -- Hide when idle (S.idle_hide s; dev 12-20 'hide on idle like chatlog'): the bars go after that long with none of:
     -- the mouse over a bar (its last place), a slot used (key, click, controller), a crossbar trigger held, Ctrl or Alt
     -- held (the keyboard bars' pages), engaged, a drag, Move windows, the Hotbars page open
     local idle_s = tonumber(S.idle_hide) or 0;
     if (idle_s > 0) then
-        local busy = editing or snap.all or drag ~= nil or H.keys_held() or H.palwin.is_open();
+        local busy = editing or snap.all or drag ~= nil or H.keys_held() or H.palwin.is_open() or H.start.busy();
         if (not busy) then
             local mx, my = imgui.GetMousePos();
             for _, r in pairs(bar_rect) do
@@ -2392,6 +2405,7 @@ function M.render(settings_open)
     for _, b in ipairs(S.bars) do
         if (b.on) then if (b.cross) then draw_cross(b, now); else draw_bar(b, now); end end
     end
+    H.start.draw(now, bar_rect, F.frame);
     if (not tip.seen) then tip.key = nil; end
     if (drag ~= nil) then
         if (drag.from == 'slot' and not locked()) then
@@ -2427,13 +2441,14 @@ end
 
 -- Copy hotbar layout to all characters, saved job layouts: modules/hblayout.lua
 
--- /meebui hb <bar id> <slot> | stop | lib | keys | nop | pal | pal <bar id|name> next|prev|last|<name>
+-- /meebui hb <bar id> <slot> | on | off | setup [bar] | stop | lib | keys | nop | pal | pal <bar id|name> next|prev|last|<name>
 function M.command(args)
     local a = args[3] and args[3]:lower() or nil;
     if (a == 'nop') then return nil; end
     if (a == 'stop') then M.stop(); return 'macros stopped'; end
     if (a == 'undo') then return undo_last() and ('undone (%d more)'):fmt(#undo.list) or 'nothing to undo'; end
     if (a == 'lib' or a == 'actions') then ui.open_library(nil, nil); return nil; end
+    if (a == 'on' or a == 'off' or a == 'setup') then return H.start.command(a, args[4]); end
     if (a == 'keys' or a == 'keybinds') then ui.open_keybinds(); return nil; end
     if (a == 'import') then
         local w = args[4] and args[4]:lower() or '';
@@ -2481,7 +2496,7 @@ function M.command(args)
     end
     local id, n = tonumber(args[3]), tonumber(args[4]);
     if (id ~= nil and n ~= nil) then M.activate(id, n); return nil; end
-    return 'hb <bar id> <slot> | hb stop | hb undo | hb lib | hb keys | hb pal | hb pal <bar> next | prev | last | <name> | hb import thotbar | tcrossbar | hb share copy | paste [drop]';
+    return 'hb <bar id> <slot> | hb on | off | setup [bar] | hb stop | hb undo | hb lib | hb keys | hb pal | hb pal <bar> next | prev | last | <name> | hb import thotbar | tcrossbar | hb share copy | paste [drop]';
 end
 
 ------------------------------------------------------------

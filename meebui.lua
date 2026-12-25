@@ -752,6 +752,7 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
         if (f ~= nil) then f:write('shown\n'); f:close(); end
     end
     gui.hotbar = hotbar;   -- Hotbars page
+    hotbar.on_open = function () if (not (gui.open[1] and gui.page == 'hotbar')) then gui.show_page('hotbar'); end end   -- from a bar's own menu
 
     hotbar.set_bar(bar);   -- recast helpers
     -- the settings text (Home > Copy settings) carries the hotbar layout too (dev 12-20); the paster keeps its actions

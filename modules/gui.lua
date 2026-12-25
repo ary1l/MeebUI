@@ -2486,7 +2486,7 @@ local function welcome(cfg, ring, aaev, party)
                 imgui.SameLine();
             end
             imgui.NewLine();
-            W.hover('The other kind is turned off, not deleted (None: every bar): tick it back on any time on the Hotbars page.');
+            W.hover('The other kind is turned off, not deleted (None: every bar): tick it back on any time at the top of the Hotbars page, or /mui hb on.');
         end
         if (imgui.Button('Set up hotbars##wl_hb')) then G.show_page('hotbar'); end
         W.hover('Opens the Hotbars page: bind each bar\'s slots, or import your macros.');
@@ -2507,7 +2507,7 @@ local function welcome(cfg, ring, aaev, party)
             imgui.SameLine();
         end
         if (imgui.Button('All settings##wl_all')) then G.page, G.q[1], G.open[1] = 'home', '', true; end
-        W.hover('The target bar and hotbars move from their pages (unlock, then drag).');
+        W.hover('The target bar moves from its page (unlock, then drag). A hotbar: right-click a slot > Move and resize this bar.');
 
         imgui.Dummy({ 0, fs * 0.4 });
         if (imgui.Button('Done##wl_done', { fs * 6, 0 })) then G.welcome[1] = false; end

@@ -181,3 +181,7 @@ watch_bags does it). Making that automatic is asked of dev, not built.
   stacks); mismatch 0.3 s -> game's list for that open. Items while trading -> game's. Shop window with your own items
   (Sell list, Bazaar > Set Prices) -> game's (bazaar_rows no longer used). tradewin.lua / listwin.lua not touched: tradewin
   only frames the game's own trade windows; no item list order there.
+
+## 12-25 meebsuite channel thread: first-use box on a hotbar (dev asked), this channel's files
+- New modules/hbstart.lua (H.start): move / set up / turn off box, /mui hb on | off | setup. A bar goes off and on through
+  H.start.turn_off / turn_on (keys rebound, the way back shown). hotbar.lua locked(b) takes the bar: H.moving unlocks that one only.

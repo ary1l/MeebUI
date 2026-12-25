@@ -331,12 +331,25 @@ local function page_all_chars()
     if (hb_import_msg ~= nil) then imgui.TextWrapped(hb_import_msg); end
 
 end
--- Hotbars > Bars: one bar's settings (closed: its line only). True when it was deleted (the list changed).
+-- Hotbars > Bars: one bar's on / off and settings (closed: its line only). True when it was deleted (the list changed).
 local function page_bar(idx, b)
     imgui.PushID('hb_bar_' .. b.id);
-    if (not imgui.TreeNode(('%s  (%s %d, %s)###hbbar'):fmt(b.name, b.cross and 'crossbar' or 'bar', b.id, b.on and 'on' or 'off'))) then
+    local on = { b.on == true };
+    if (imgui.Checkbox('##hb_on', on)) then if (on[1]) then H.start.turn_on({ b }); else H.start.turn_off({ b }); end end
+    W.hover('On or off. Off: it leaves the screen and its keys go back to the game; its slots are kept.');
+    imgui.SameLine();
+    if (H.show_bar == b.id) then   -- opened from the bar itself (hotbar.lua H.open_page)
+        H.show_bar = nil;
+        if (imgui.SetNextItemOpen ~= nil) then imgui.SetNextItemOpen(true); end
+        W.jump('Bars');
+    end
+    if (not imgui.TreeNode(('%s  (%s %d%s)###hbbar'):fmt(b.name, b.cross and 'crossbar' or 'bar', b.id, b.on and '' or ', off'))) then
         imgui.PopID();
         return;
+    end
+    if (b.on) then
+        if (imgui.Button('Move and resize##hb_mv')) then H.start.move(b); end
+        W.hover('Drag this bar on screen until you press Done on the box beside it. Also right-click a slot.');
     end
     name_buf[b.id] = name_buf[b.id] or { b.name };
     imgui.PushItemWidth(imgui.GetFontSize() * 10);
@@ -344,7 +357,7 @@ local function page_bar(idx, b)
     if (imgui.IsItemDeactivatedAfterEdit()) then save(); end
     imgui.PopItemWidth();
     if (b.cross) then
-        check('On', b, 'on');
+        imgui.TextDisabled('How to use it');
         W.hover('Hold L2 / R2 (or both, or double tap) and press a dpad or face button. Holding L2 + L1 / R2 + R1 '
             .. 'switches palette. Only the first crossbar that is on takes the controller.');
         local lx = imgui.CalcTextSize('Controller') + imgui.GetFontSize() * 2;
@@ -374,8 +387,6 @@ local function page_bar(idx, b)
             imgui.TreePop();
         end
     else
-        check('On', b, 'on', rebind);
-        imgui.SameLine();
         check('Vertical', b, 'vertical');
         imgui.SameLine();
         check('Default keys', b, 'keyrows', rebind);
@@ -412,7 +423,8 @@ local function page_bar(idx, b)
 end
 -- Hotbars > Bars: each bar, then New bar
 local function page_bars()
-    W.section('Bars', 'Click a bar to open its settings.');
+    W.section('Bars', 'Tick: on or off. Click a bar\'s name to open its settings.');
+    if (M.layout_kind() == 'none') then W.warn('Every bar is off. Tick one to bring it back.'); end
     for idx, b in ipairs(S.bars) do
         if (page_bar(idx, b)) then break; end
     end
@@ -454,6 +466,8 @@ function P.page()
             .. 'Also /meebui hb undo.');
     end
     if (not W.lock_all_box('Lock position##hb_lock')) then check('Lock position##hb_lock', S, 'locked'); end
+    page_bars();   -- (first: on / off and each bar's settings; were at the page's end, dev 12-25)
+    imgui.Dummy({ 0, imgui.GetFontSize() * 0.3 });
     local ist = icon_status();
     if (ist.bad) then imgui.TextColored({ 1.0, 0.82, 0.47, 1.0 }, ist.txt); else imgui.TextDisabled(ist.txt); end
     W.hover('Icons folder: ' .. H.icon_dir());
@@ -471,7 +485,6 @@ function P.page()
     if (S.replace_native) then imgui.TextDisabled('Game macro bars: ' .. nomacro.status); end
 
     page_all_chars();
-    page_bars();
 end
 
 return P;

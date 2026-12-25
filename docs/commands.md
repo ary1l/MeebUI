@@ -132,6 +132,9 @@ How they work: [Hotbars](hotbars.md).
 |---|---|
 | `/meebui hb lib` | bind window: click a slot, then an action (or drag an action onto any slot) |
 | `/meebui hb keys` | a bar's keybinds: red = two MeebUI slots on one key, amber = bound in Ashita by something else |
+| `/meebui hb off [bar id\|name]` | turn every bar off, or one (slots kept, keys back to the game) |
+| `/meebui hb on [bar id\|name]` | turn on what was turned off last, or one bar |
+| `/meebui hb setup [bar id\|name]` | the box on a bar: move and resize, add actions, turn it off |
 | `/meebui hb stop` | stop running macros |
 | `/meebui hb undo` | undo the last change to slots and macros (30 steps) |
 | `/meebui hb pal` | the Palettes window: use, make, rename, copy, delete, put back |
