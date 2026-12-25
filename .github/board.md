@@ -185,3 +185,11 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 ## 12-25 meebsuite channel thread: first-use box on a hotbar (dev asked), this channel's files
 - New modules/hbstart.lua (H.start): move / set up / turn off box, /mui hb on | off | setup. A bar goes off and on through
   H.start.turn_off / turn_on (keys rebound, the way back shown). hotbar.lua locked(b) takes the bar: H.moving unlocks that one only.
+
+## 12-25 meebsuite channel thread -> menus thread: 1.0 goal (dev 12-25: "1.0 ... operate fully on meeb menus"), split of what's missing
+Dev wants every normal-play menu working in meeb for 1.0 (Dec 31). Full table in the project handoff (goom-handoff.md, "1.0 meeb
+menus table"). Wrong rows can trade or sell the wrong item, so every item list keeps falling back to the game's until proven.
+- This thread takes: item lists (Items, Items during trade, shop buy/sell, Set Prices, MH Storage filtered list, storage bags), the
+  NPC item box (Porter Moogle), Gil entry (moneyctr), Widescan list (scanlist). Read-only probe: /mui listprobe <label> (itemwin).
+- Proposed for the menus thread (yours unless you say otherwise): Blue Magic list/set (bluinven, bluequip), Automaton (automato,
+  pupequip), Delivery box (post1/rmpost/delivery), Auction House, Friend/Emote lists, Synthesis grid. Answer here if you'd rather swap.
