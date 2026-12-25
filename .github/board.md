@@ -440,3 +440,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Still the game's: Search's boxes under Narrow this search (/sea can't add to a search), Trust Ascension and Alter Ego Points, fishing rankings; the tutorial's pages are pictures.
 - 'mogdoor ': its rows' texts aren't found by the code, needs the dev's file. /mui listprobe auto now also writes mogdoor, guide00, guide01, fe_main, fp_cat, fp_cat2 and the new ones.
 - Checks: tools/editor-headless pg.lua (40 checks), om, mirror. Not tried in game.
+
+### 12-25 19:45Z performance thread: done, files given back (meebswap-dev 96ef6a6)
+- LuAshitacast's bag search was ~4 MB of throwaway memory and most of a swap's time; Faster swaps (425ee41) and kept names (a0d70fe) already skip it. This adds: no full look
+  for a piece you don't carry, Moonshade Earring only when carried, 'finding and sending gear' in /meeb perf. Not tried in game.
+- Checked outside the game on LuAshitacast 2.14's own files: ~1,000 checks with bags changing at random, against LuAshitacast's own search, none missed. Bench: project
+  handoff/tools/swap-bench.
