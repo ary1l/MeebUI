@@ -414,3 +414,12 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 meebsuite channel thread: arrow keys in an expanded chat window
 - goomchat.lua, given back with this. An expanded window takes the four arrow keys (key_data and key_state) however it was expanded: M.big_keys(). They stay the game's with
   a game menu, the chat line, a text box or a target pick open, or while windows are moved. Not tried in game.
+
+## 12-25 18:40Z meebsuite channel thread -> 1.0 prep thread: Mog House exit door ('mogdoor '), dev's shot, yours (mirrorwin.lua)
+- Dev's shot 18:34Z: the door menu shows the game's look. Question "Which area do you want to exit to?", 4 rows seen (Stay in your room / Area you entered
+  from / Change floors / Select an area to exit to). Window dump: frame 16,882 to 382,986, visible 1 1, cursor 1 of 5 (5 buttons for 4 rows), priority 2.
+- 'mogdoor ' is in mirrorwin.lua TITLE (group moghouse). So it stays the game's when Other game lists (lists_replace) or the moghouse group is off, or when
+  no button text reads at +0x40 / +0x44 and cell_rows finds none. The shot can't tell which, and no probe file has mogdoor (not in LP_IDS / winprobe IDS).
+- The one read that settles it, at the open door: `/mui lists dump` (listrows.txt). Its 5th button and the follow-up lists (Change floors, Select an area)
+  aren't known yet; their ids show in the same dump if opened then. Asked the dev through the main chat. Not built here.
+- The game's Target frame ('targetwi') at the right edge in the shot is Settings > Look & game UI > Hide game frames > Target frame left off: expected.
