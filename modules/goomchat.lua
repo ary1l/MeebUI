@@ -403,7 +403,7 @@ M.strip_stamp = strip_stamp;
 -- own line, the battle log's and an action's all count. Wording and modes: the action message table
 -- (chatlog/lib/res/action_messages.lua, Windower's), ids by kind:
 --   defeat ... 6, 20, 97, 113, 406, 605, 646, 756
---   wear ..... 206, 321, 322, 251 and the "is no longer" lines 64, 204, 350, 531 (mode 191, as 206)
+--   wear ..... (then by whose it is, WEAR below) 206, 321, 322, 251 and the "is no longer" lines 64, 204, 350, 531 (mode 191, as 206)
 --   range .... 4, 78, 154, 198, 313, 328 and the "can't do that" lines of the same modes (121-123, 56, 141): Unable to
 --              ..., You cannot ..., You must ..., is unable to ...
 local KIND_OF = { modes = { [56] = true, [121] = true, [122] = true, [123] = true, [141] = true } };
@@ -422,10 +422,100 @@ function M.kind_of(mode, plain)
     if (KIND_OF.modes[mode] and KIND_OF.any(plain, KIND_OF.range)) then return 'range'; end
     return nil;
 end
+-- Whose effect wore off (dev 12-25): 'self', 'party' (party, alliance, other players, and players' pets and trusts) or
+-- 'enemy'; nil when it can't be told. By the target's server id, not its name or name colour: players' ids are under
+-- 0x1000000 (as modules/einherjar.lua), party trusts are in the party list, a pet, trust or charmed monster is some
+-- player's (GetPet / GetFellow / GetTrustOwnerTargetIndex), and what is left with spawn flag 0x10 is a monster.
+local WEAR = { notes = { }, msgs = { [64] = true, [204] = true, [206] = true, [251] = true, [350] = true, [531] = true } };
+function WEAR.side(id, idx)
+    if (id == nil or id == 0) then return nil; end
+    local mm = AshitaCore:GetMemoryManager();
+    local ent, party = mm:GetEntity(), mm:GetParty();
+    if (party:GetMemberServerId(0) == id) then return 'self'; end
+    if (id < 0x1000000) then return 'party'; end
+    for i = 1, 17 do
+        if (party:GetMemberIsActive(i) ~= 0 and party:GetMemberServerId(i) == id) then return 'party'; end
+    end
+    idx = idx or bit.band(id, 0xFFF);
+    if (idx >= 0x900) then idx = idx - 0x100; end
+    if (idx <= 0 or idx >= 0x900 or ent:GetServerId(idx) ~= id) then return nil; end
+    if (idx >= 0x700 and (ent:GetTrustOwnerTargetIndex(idx) or 0) ~= 0) then return 'party'; end
+    for i = 0x400, 0x6FF do
+        if (ent:GetServerId(i) ~= 0 and (ent:GetPetTargetIndex(i) == idx or ent:GetFellowTargetIndex(i) == idx)) then return 'party'; end
+    end
+    return (bit.band(ent:GetSpawnFlags(idx) or 0, 0x10) ~= 0) and 'enemy' or nil;
+end
+-- two targets on one line: you and others are a party line; with an enemy among them, or one that can't be told: none
+function WEAR.join(a, b)
+    if (a == b) then return a; end
+    if (a == nil or b == nil or a == 'enemy' or b == 'enemy') then return nil; end
+    return 'party';
+end
+-- 0x0029 (battle message) as it comes, before the battle log or the game writes its line (modules/chatlog.lua calls
+-- this): target id at 0x08, target index at 0x16, message at 0x18
+function M.wear_note(e)
+    if (not on or e.id ~= 0x0029 or (e.size or 0) < 0x1A) then return; end
+    local d = e.data;
+    local msg = (d:byte(0x18 + 1) + d:byte(0x19 + 1) * 256) % 0x8000;
+    if (not WEAR.msgs[msg]) then return; end
+    local id = d:byte(9) + d:byte(10) * 0x100 + d:byte(11) * 0x10000 + d:byte(12) * 0x1000000;
+    local idx = d:byte(0x16 + 1) + d:byte(0x17 + 1) * 256;
+    local now, n = os.clock(), WEAR.notes;
+    while (n[1] ~= nil and now - n[1].at > 2) do table.remove(n, 1); end
+    local ent = AshitaCore:GetMemoryManager():GetEntity();
+    n[#n + 1] = { at = now, msg = msg, side = WEAR.side(id, idx),
+        name = (idx > 0 and idx < 0x900 and ent:GetServerId(idx) == id) and ent:GetName(idx) or nil };
+end
+-- name in the line as a whole name
+function WEAR.names(plain, name)
+    local a, b = plain:find(name, 1, true);
+    while (a ~= nil) do
+        if (not plain:sub(a - 1, a - 1):find('%w') and not plain:sub(b + 1, b + 1):find('%w')) then return true; end
+        a, b = plain:find(name, a + 1, true);
+    end
+    return false;
+end
+-- the side of a wear-off line. to: its targets, from the battle log's action lines. Else the messages of the last 2 s
+-- that name it (the battle log gathers one effect's targets for half a second); else, a line of the game's own with no
+-- such message, whoever here has that name. Same name on both sides: nil.
+function WEAR.of(plain, to)
+    local got, side = false, nil;
+    local function add(s) if (got) then side = WEAR.join(side, s); else got, side = true, s; end end
+    if (to ~= nil) then
+        for _, t in ipairs(to) do add(WEAR.side(t.id)); end
+        return side;
+    end
+    local soon, now = plain:find('about to wear off', 1, true) ~= nil, os.clock();
+    for _, n in ipairs(WEAR.notes) do
+        if (now - n.at <= 2 and (n.msg == 251) == soon and (soon or (n.name ~= nil and n.name ~= '' and WEAR.names(plain, n.name)))) then
+            add(n.side);
+        end
+    end
+    if (got or soon) then return side; end
+    local s = plain:gsub('^%s*%[%d%d?:%d%d:?%d?%d?%]%s*', ''):gsub('^.*%. ', ''):gsub('^[Tt]he ', '');
+    local ent, long = AshitaCore:GetMemoryManager():GetEntity(), 0;
+    for i = 1, 0x8FF do
+        local id = ent:GetServerId(i) or 0;
+        local nm = (id ~= 0) and ent:GetName(i) or nil;
+        if (nm ~= nil and #nm >= math.max(long, 1) and s:sub(1, #nm) == nm and s:sub(#nm + 1):find('^[\' ]')) then
+            if (#nm > long) then got, side, long = false, nil, #nm; end   -- the longest name that fits the line's start
+            add(WEAR.side(id, i));
+        end
+    end
+    return side;
+end
+-- a kind's own colour, nil when none is picked. 'wear' (whose can't be told): only when all three are the same
+function M.line_rgb(kd)
+    local c = cfg ~= nil and cfg.line_col or { };
+    if (kd ~= 'wear') then return (type(c[kd]) == 'table') and c[kd] or nil; end
+    local a, b, d = c.wear_self, c.wear_party, c.wear_enemy;
+    if (type(a) ~= 'table' or type(b) ~= 'table' or type(d) ~= 'table') then return nil; end
+    for i = 1, 3 do if (a[i] ~= b[i] or a[i] ~= d[i]) then return nil; end end
+    return a;
+end
 -- the plain words of such a line (l.p and l.bare: the pieces listed in l.at) in the colour set now
 function M.paint(l)
-    local own = cfg ~= nil and cfg.line_col[l.kd];
-    local col = u32((type(own) == 'table') and own or CH[l.bch].text);
+    local col = u32(M.line_rgb(l.kd) or CH[l.bch].text);
     for _, a in ipairs(l.at) do
         for i = 2, #a do a[1][a[i]] = col; end
     end
@@ -433,7 +523,7 @@ function M.paint(l)
 end
 
 local function norm(t) return (t or ''):gsub('%s+', ''); end
-local function push(ch, p, plain, via, g, mode, raw)
+local function push(ch, p, plain, via, g, mode, raw, to)
     -- NPC talk reaches the log twice: as NPC (mode 150 / 151) and again in another mode; the second copy (any
     -- channel but NPC, same words within 5 s of an NPC line) is dropped
     if (ch ~= 'npc') then
@@ -452,6 +542,10 @@ local function push(ch, p, plain, via, g, mode, raw)
     lines[last] = { t = os.time(), ch = ch, p = p, plain = plain, via = via, bare = strip_stamp(p, plain), g = g,
         p0 = p, plain0 = plain };
     local kd = mode ~= nil and M.kind_of(mode, plain);
+    if (kd == 'wear') then
+        local okw, side = pcall(WEAR.of, plain, to);
+        if (okw and side ~= nil) then kd = 'wear_' .. side; end
+    end
     if (kd) then
         -- read again with 0 as the plain words' colour, so a name in the very same colour isn't taken for them
         local l = lines[last];
@@ -551,7 +645,7 @@ end
 
 -- A battle log line handed over straight (modules/chatlog.lua gEmit), with its action glyph kind. Only while the
 -- game's log is not getting meebChat's lines anyway; false: the battle log adds it to the game's chat as usual.
-function M.take_combat(mode, msg, g)
+function M.take_combat(mode, msg, g, to)
     if (not on or cfg == nil or not cfg.hide_game or type(msg) ~= 'string' or msg == '') then return false; end
     mode = bit.band(mode or 0, 0xFF);
     if (mode < 20 or mode > 212) then
@@ -562,7 +656,7 @@ function M.take_combat(mode, msg, g)
     local base = u32(CH[channel_of(mode)].text);
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
         local p, plain = pieces(part, base);
-        if (plain:find('%S')) then push(ch, p, plain, nil, g, mode, part); end
+        if (plain:find('%S')) then push(ch, p, plain, nil, g, mode, part, to); end
     end
     return true;
 end
@@ -792,6 +886,13 @@ function M.set_cfg(s)
     if (type(cfg.colors) ~= 'table') then cfg.colors = T{ }; end
     if (type(cfg.glyph_col) ~= 'table') then cfg.glyph_col = T{ }; end
     if (type(cfg.line_col) ~= 'table') then cfg.line_col = T{ }; end
+    if (type(cfg.line_col.wear) == 'table') then   -- (Dev 1970 had one colour for every wear-off line: now all three)
+        local w = cfg.line_col.wear;
+        for _, k in ipairs({ 'wear_self', 'wear_party', 'wear_enemy' }) do
+            if (type(cfg.line_col[k]) ~= 'table') then cfg.line_col[k] = T{ w[1], w[2], w[3] }; end
+        end
+        cfg.line_col.wear = nil;
+    end
     for k, c in pairs(CH) do
         local o = cfg.colors[k];
         c.text = (type(o) == 'table' and tonumber(o[1]) and tonumber(o[2]) and tonumber(o[3])) and { o[1], o[2], o[3] } or c.def;
@@ -2389,11 +2490,13 @@ function M.page_colours()
         end
         W.hover('Back to meebChat\'s own colours (new lines).');
 
-        W.section('Battle lines', 'Three kinds of battle line can have a text colour of their own. Names and effects keep '
+        W.section('Battle lines', 'These battle lines can have a text colour of their own. Names and effects keep '
             .. 'theirs. Click a colour to change it; lines already in the chat change too.');
         local rows = {
             { 'Defeats##defeat', 'The words of "defeats the Goblin", "was defeated by" and "falls to the ground": monsters and players.' },
-            { 'Effect wears off##wear', 'The words of "Haste effect wears off", "is about to wear off" and "is no longer asleep".' },
+            { 'Effect wears off you##wear_self', 'The words of "Haste effect wears off", "is about to wear off" and "is no longer asleep" when it is yours.' },
+            { 'Effect wears off party##wear_party', 'The same lines for your party and alliance, other players, and players\' pets and trusts (yours too). A line with you and others on it is this one.' },
+            { 'Effect wears off enemies##wear_enemy', 'The same lines for monsters. A line where it can\'t be told whose it is (a monster and a player with one name) keeps the Battle text colour.' },
             { 'Out of range, unable to##range', 'The words of "is out of range", "is too far away" and the other lines that say why not: "Unable to use job ability", "Unable to see", "You cannot ...", "You must wait longer ...".' },
         };
         for _, row in ipairs(rows) do
@@ -2403,7 +2506,7 @@ function M.page_colours()
             local v = { rgb[1] / 255, rgb[2] / 255, rgb[3] / 255, 1 };
             local function set(c)
                 cfg.line_col[k] = c;
-                for _, l in pairs(lines) do if (l.kd == k) then M.paint(l); end end
+                for _, l in pairs(lines) do if (l.kd == k or l.kd == 'wear') then M.paint(l); end end
             end
             local changed = imgui.ColorEdit4('##gc_lcol_' .. k, v, flags);
             if (changed) then

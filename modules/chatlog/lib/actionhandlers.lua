@@ -459,6 +459,7 @@ actionhandlers.parse_action_packet = function(act)
                 local prefix = (not has_line_break or gProfileSettings.mode.simplify) and gActionHandlers.GetPrefix(act.category, m.effect, m.message, m.unknown, reaction_lookup) or ''
                 local prefix2 = has_line_break and gActionHandlers.GetPrefix(act.category, m.effect, m.message, m.unknown, reaction_lookup) or ''
                 local tag = gActionHandlers.MakeCondesedamageNumber(m.number, m.message, m.hits, v.target, m.param)
+                local to = v.target   -- (MeebUI: whose effect wears off, for meebChat's line colours)
                 local v = SUB_VALS
                 v[1] = act.action.spell or 'ERROR 111'
                 v[2] = gFuncs.ColorIt(act.action.ability or 'ERROR 112',gProfileColor.abilcol)
@@ -479,7 +480,7 @@ actionhandlers.parse_action_packet = function(act)
                 if m.message == 377 and act.actor_id == gStatus.PlayerId then
                     gFuncs.SendDelayedMessage:bind1(color):bind1(message):once(0.5)
                 else
-                    gEmit(color, message, gGlyph(act.category, m.message, m.unknown))
+                    gEmit(color, message, gGlyph(act.category, m.message, m.unknown), to)
                 end
                 if not non_block_messages:contains(m.message) then
                     m.message = 0

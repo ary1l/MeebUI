@@ -97,10 +97,10 @@ local function boot(env)
         if (cat == 6 or cat == 13 or cat == 14 or cat == 15) then return 'ja'; end
         return nil;
     end
-    env.gEmit = function (color, message, glyph)
+    env.gEmit = function (color, message, glyph, to)
         local gc = package.loaded['modules/goomchat'];
         if (type(gc) == 'table' and gc.take_combat ~= nil) then
-            local ok, took = pcall(gc.take_combat, color, message, glyph);
+            local ok, took = pcall(gc.take_combat, color, message, glyph, to);
             if (ok and took) then return; end
         end
         AshitaCore:GetChatManager():AddChatMessage(color, false, message);
@@ -125,7 +125,13 @@ local EVENTS = {
 -- callback (character switch at login), where registering an event made Ashita call a nil handler.
 for _, ev in ipairs(EVENTS) do
     local fn = guarded(ev[1], ev[3]);
-    ashita.events.register(ev[1], ev[2], function (e) if (on and E ~= nil) then fn(e); end end);
+    ashita.events.register(ev[1], ev[2], function (e)
+        if (e.id == 0x0029 and ev[1] == 'packet_in') then   -- meebChat: whose effect wears off, before the line is written
+            local gc = package.loaded['modules/goomchat'];
+            if (type(gc) == 'table' and gc.wear_note ~= nil) then pcall(gc.wear_note, e); end
+        end
+        if (on and E ~= nil) then fn(e); end
+    end);
 end
 
 function M.start()

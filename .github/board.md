@@ -252,7 +252,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Left after the probe: names in the game's book, equipment set and room lists, Monstrosity's species grid, auction list / history, Synthesis grid.
 
 ## 12-25 meebsuite channel thread: colours for three kinds of battle line (dev asked), this channel's files
-- goomchat.lua: cfg.line_col (defeat / wear / range), M.kind_of(mode, words) and M.paint(line); rows on the Colours tab (section Battle lines).
+- goomchat.lua: cfg.line_col (defeat / wear_self / wear_party / wear_enemy / range), M.kind_of(mode, words), M.wear_note (0x0029, called by chatlog.lua: whose effect it is) and M.paint(line); rows on the Colours tab (section Battle lines).
   setshare.lua MAPS has line_col. guifind.lua: 'color' in the search finds colour too, and rows written { 'Label##id', 'hover' } are found as before.
 
 ## 12-25 meebsuite channel thread: one font for every window (dev asked)
