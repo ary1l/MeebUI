@@ -337,3 +337,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - optmenus.lua: Layout, Monstrosity and Blacklist's Delete box are drawn again. 'roomlist' is Remodel's list of styles, now there too (out of mirrorwin.lua's TITLE).
 - Ways in: /layout and /remodel in your own nation's Mog House, /blacklist alone for the Blacklist (no menu opens it). Monstrosity needs its quest, then an Odyssean Passage.
 - Still to build: the Blacklist's list ('blklist '), from a probe with /mui listprobe auto on. winprobe.lua also writes 'myroom  ', 'rmlo1   ' and 'blkmain '.
+## 12-25 06:58Z "menus" thread: taking meebswap-dev companion/src/main.lua, companion/src/shim/ashita.lua and gcedit.lua (render's error branch only)
+- App report 36 (dev: "EDITOR idk wht happened") held only MeebUI's crash file. An editor error is never saved as a crash file (gcedit.lua: Err, not Crash), the app's
+  own errors aren't either, and Send crash report sends one file and sets the others aside unseen. Fixing those three.
