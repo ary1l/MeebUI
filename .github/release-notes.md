@@ -55,6 +55,7 @@
 - meeb Blue Magic (`/mui blu`, or beside the game's Set Blue Magic menu): every spell you can set, with its points and job trait. One click sets it or takes it off, and a Find box finds it.
 - meeb Automaton (`/mui pup`, or beside the game's equipment menu for it): head, frame and attachments the same way, with the room left per element.
 - meeb lists, beside the game's windows: the Delivery Box's contents by name with who sent them, what you have on sale at the Auction House and for how much, both sides of a trade by full name and count, and a guild shop's whole list with prices and how many are left.
+- Auction House with meeb lists on: a category's items in meeb's look with how many are up for sale (singles and stacks), a Find box, and what each item does. One click opens an item, also further down the list. Price history shows the last sales newest first: price, when, seller and buyer.
 - With the meeb main menu on, the game's small option menus are meeb lists too: sorting, item moves, friends, party languages, macro and equipment set options, gardening, furniture layout and Monstrosity. One click picks; rows that throw something away need a second click.
 - meeb Macros (`/mui macros`, or beside the game's Edit Macro): the set you're on by name, what each macro does, and buttons to change set or book. Editing stays in the game's own editor.
 - meeb lists for Gardening (what's in each pot and when to harvest or feed it), Mog House furniture (what's placed) and Monstrosity (your species, levels and instincts).

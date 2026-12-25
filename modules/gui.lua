@@ -1141,7 +1141,7 @@ local GU_MENUS = {
         .. 'for a number or a word, a box shows what you type; the game\'s own box stays too. The item an NPC is talking '
         .. 'about shows in a meeb box in place of the game\'s.' },
     { 'lists_replace', 'Other game lists', 'lists_fs', '/mui lists', 'Linkshell, Level Sync, Missions, Quests, the Mog '
-        .. 'House and Auction House menus, Help, Friend List, Blacklist, Titles, Search filters, Synthesis History and '
+        .. 'House and Auction House menus, the auction\'s item list (with a Find box) and price history, Help, Friend List, Blacklist, Titles, Search filters, Synthesis History and '
         .. 'Emotes as meeb lists with the game\'s own rows. Beside the game\'s windows: what is in the Delivery Box, your '
         .. 'auction sales, a trade and a guild shop, by name. /mui lists off <group> leaves one group to the game.' },
     { 'mapw_on', 'Map', nil, '/mui map window', 'The whole map of your zone and floor in place of the game\'s map '

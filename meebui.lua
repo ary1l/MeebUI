@@ -190,6 +190,7 @@ local yesnowin = require('modules/yesnowin'); -- meeb Yes/No in place of the gam
 local winlog = require('modules/winlog'); -- game window log (/meebui winlog, session only)
 local invitewin = require('modules/invitewin'); -- meeb party invite (alpha, /meebui invite)
 local askwin    = require('modules/askwin');   -- meeb number / text box over an NPC's typed question (part of meeb Choices)
+local aucwin    = require('modules/aucwin');     -- meeb lists: the Auction House's item list and price history
 local npcitem   = require('modules/npcitem');   -- meeb item box in place of the game's while an NPC talks about an item (part of meeb Choices)
 local choicewin = require('modules/choicewin'); -- meeb Choices in place of the game's NPC choice list (alpha, /meebui choice)
 local mirrorwin = require('modules/mirrorwin'); -- meeb lists: Linkshell, Level Sync, Missions, Quests (alpha, /meebui lists)
@@ -400,6 +401,7 @@ local function adopt_bar(s)
     invitewin.set_cfg(s);  -- meeb party invite's
     choicewin.set_cfg(s);  -- and meeb Choices'
     askwin.set_cfg(s);     -- and its number / text box
+    aucwin.set_cfg(s);     -- and the auction's item list and price history
     npcitem.set_cfg(s);    -- and its item box
     mirrorwin.set_cfg(s);  -- and the meeb lists'
     mirrorwin.on_roe = function ()   -- Quests' RoE rows open MeebUI's RoE page
@@ -807,6 +809,7 @@ ashita.events.register('unload', 'thud_unload', function ()
     pcall(yesnowin.restore); -- and its yes/no questions
     pcall(choicewin.restore); -- and its NPC choice list
     pcall(npcitem.restore);  -- and its item box
+    pcall(aucwin.restore);   -- and its auction list
     pcall(meritwin.restore); -- and its merit menus
     pcall(mirrorwin.restore); -- and its Linkshell / Level Sync / Missions / Quests lists
     pcall(listwin.restore);  -- the game's spell / ability lists show again
@@ -1007,6 +1010,7 @@ if (ALPHA_BUILD or MEEB_MENUS) then -- the meeb menus: alpha builds only
     ashita.events.register('d3d_present', 'thud_choice_draw', menu_guard('meeb Choices', function () if (expgate.menus_ok()) then choicewin.render(); else pcall(choicewin.restore); end end));
     -- (after meeb Choices: the box under an open list is that one's)
     ashita.events.register('d3d_present', 'thud_npcitem_draw', menu_guard('meeb item box', function () if (expgate.menus_ok()) then npcitem.render(); else pcall(npcitem.restore); end end));
+    ashita.events.register('d3d_present', 'thud_auc_draw', menu_guard('meeb Auction House', function () if (expgate.menus_ok()) then aucwin.render(); else pcall(aucwin.restore); end end));
     ashita.events.register('d3d_present', 'thud_ask_draw', menu_guard('meeb number box', function () if (expgate.menus_ok()) then askwin.render(); end end));
     ashita.events.register('d3d_present', 'thud_lists_draw', menu_guard('meeb lists', function () if (expgate.menus_ok()) then mirrorwin.update(); mirrorwin.render(); else pcall(mirrorwin.restore); end end));
 end

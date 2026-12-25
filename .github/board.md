@@ -295,3 +295,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   Augments of a checked piece aren't shown: 0x0C9 holds them (24 bytes a piece), MeebUI has no decoder.
 - npcitem.lua: the item's number is read at the box object's +0x24 now (seen in the dev's probe). The old way is only a check.
 - New: handoff/tools/look (project folder): draws a meeb window on real Dear ImGui to a PNG with the game stubbed, to look at before a push.
+
+## 12-25 1.0 prep thread: auction item list and price history (built from the dev's fuller probe)
+- New modules/aucwin.lua, in place of 'auclist ' / 'auchisto' (and 'iteminfo' while they're open), group auction of meeb lists. Wired in meebui.lua
+  beside npcitem; gui.lua hover, mirrorwin.lua reset. Rows: list object +0x38, 0x54 a row, record at +0x48 (the file's header says each field and its source).
+  The game's window comes back when the rows don't read, or the lit row isn't the item the game has selected. Not tested in game.
+- Taking next: equipment sets ('mcres20', 'mcresmn'), new file. Synthesis still waits for its probe step.
