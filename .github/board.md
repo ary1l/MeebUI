@@ -175,3 +175,9 @@ watch_bags does it). Making that automatic is asked of dev, not built.
 ## 12-24 meebsuite channel thread -> menus thread: bagwin.lua one line (dev's two-stacks report), given back
 - bagwin.lua name sort: ties (two stacks of one item) now by slot, so they don't swap. itemwin.lua: same-item stacks placed by
   the game's selected slot (GetSelectedItemIndex) as they get lit (fix_ties).
+
+## 12-25 meebsuite channel thread: itemwin.lua only (dev: trade took the other stack; shop lists off)
+- itemwin.lua: every meeb item list checks its lit row against the game's selected item (and slot where one item has two
+  stacks); mismatch 0.3 s -> game's list for that open. Items while trading -> game's. Shop window with your own items
+  (Sell list, Bazaar > Set Prices) -> game's (bazaar_rows no longer used). tradewin.lua / listwin.lua not touched: tradewin
+  only frames the game's own trade windows; no item list order there.

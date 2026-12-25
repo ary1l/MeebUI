@@ -203,8 +203,9 @@ local function rows_for(id, count)
             return idx ~= nil and idx >= 0x400 and idx < 0x700 and idx ~= mm:GetParty():GetMemberTargetIndex(0);
         end);
         if (okt and other) then return nil, #shop; end
-        local okb, b = pcall(bazaar_rows, count);
-        if (okb and b ~= nil) then return b, 'Bazaar'; end
+        -- your own items in a shop window (a merchant's Sell list, Bazaar > Set Prices): the game lists them in an order
+        -- of its own that MeebUI can't read (dev 12-25 at an NPC shop: meeb's 'Bazaar' rows in bag order beside the
+        -- game's sorted Sell list), so the game's own window stays (bazaar_rows is kept for when that order is known)
         return nil, #shop;
     end
     if (id == 'bank    ') then
@@ -441,40 +442,52 @@ end
 -- while the game's box showed Piece of void torsowear: COR / Flask of panacea. On a mismatch held 0.3 s the game's
 -- window stays for the rest of that open, and both are named once in chat (Enter acts on the game's item, so meeb must
 -- not show another). An id of 0 or 65535 (nothing selected) is no mismatch.
-local inv_bad, inv_t, inv_told = false, nil, {};
 local function item_name(i)
     local r = AshitaCore:GetResourceManager():GetItemById(i or 0);
     return (r ~= nil and r.Name ~= nil and r.Name[1]) or tostring(i);
 end
-local function inv_matches(rows, row)
-    if (inv_bad) then return false; end
+-- The lit row is the item the game will act on (dev 12-25: a trade took the x82 stack while meeb lit the x99, and the
+-- shop's lists didn't line up), checked on every meeb list while it has the keys: the game's selected item
+-- (GetSelectedItemId) must be the lit row's item, and where the list holds two stacks of it, the game's selected slot
+-- (GetSelectedItemIndex) must be the lit row's slot. A shop list must have a readable selected item. On a mismatch held
+-- 0.3 s the game's window comes back for the rest of that open; both are named once in chat.
+local bad, bad_t = {}, {};
+local inv_told = {};
+local function inv_matches(rows, row, lid)
+    lid = lid or 'inventor';
+    if (bad[lid]) then return false; end
     -- the game's selected item is the focused list's: with a Moogle bag's list in focus beside Inventory it is that
-    -- bag's item (dev 12-18 in Mog Safe: "the game's item is Themis Orb", the game's Inventory list came back), so
-    -- the check waits until Inventory has focus
+    -- bag's item (dev 12-18 in Mog Safe), so a list is checked while it has the keys
     local okf, f = pcall(U.focus_id);
-    if (okf and f ~= '' and f ~= 'inventor') then inv_t = nil; return true; end
-    -- while trading (a player's or an NPC's trade window open) the game's selected item isn't the lit row's: it kept
-    -- the item last picked in Items (dev 12-18: game's item Panacea, meeb's row 1 Holy Water, and meeb's list matched
-    -- the game's). Not checked then.
-    local okt, nt = pcall(U.game_windows, TRADE_WINS, trade_out, false, true);
-    if (okt and (nt or 0) > 0) then inv_t = nil; return true; end
-    local sel = AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId();
-    if (sel == nil or sel == 0 or sel == 65535 or row == nil or rows[row] == nil or rows[row].id == sel) then
-        inv_t = nil;
-        return true;
+    if (okf and f ~= '' and f ~= lid) then bad_t[lid] = nil; return true; end
+    local inv = AshitaCore:GetMemoryManager():GetInventory();
+    local oks, sel = pcall(function () return inv:GetSelectedItemId(); end);
+    local okx, sx = pcall(function () return inv:GetSelectedItemIndex(); end);
+    sel = oks and sel or nil;
+    sx = okx and sx or nil;
+    local r = row and rows[row] or nil;
+    local ok;
+    if (sel == nil or sel == 0 or sel == 65535 or r == nil) then
+        ok = not SHOP[lid];   -- nothing selected: a bag list is fine (empty / closing); a shop list can't be checked
+    elseif (r.id ~= sel) then
+        ok = false;
+    else
+        ok = true;
+        for i, v in ipairs(rows) do
+            if (i ~= row and v.id == sel) then ok = (sx ~= nil and r.slot ~= nil and r.slot == sx); break; end
+        end
     end
+    if (ok) then bad_t[lid] = nil; return true; end
     local now = os.clock();
-    if (inv_t == nil) then inv_t = now; end
-    if (now - inv_t < 0.3) then return true; end
-    inv_bad = true;
-    local k = ('%d:%d'):format(sel, rows[row].id);
+    if (bad_t[lid] == nil) then bad_t[lid] = now; end
+    if (now - bad_t[lid] < 0.3) then return true; end
+    bad[lid] = true;
+    local k = ('%s:%s:%s:%s'):format(lid, tostring(sel), tostring(sx), r and tostring(r.id) .. '@' .. tostring(r.slot) or '-');
     if (not inv_told[k]) then
         inv_told[k] = true;
-        local okx, sx = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemIndex(); end);
-        print(('[MeebUI] meeb Items: the game\'s item is %s (slot %s), MeebUI\'s lit row %d is %s; the game\'s window stays.')
-            :format(item_name(sel), okx and tostring(sx) or '?', row, item_name(rows[row].id)));
-        local okp, pv = pcall(rid_preview, rows);
-        if (okp) then print('[MeebUI] meeb Items: by resource id the list would start ' .. pv); end
+        print(('[MeebUI] meeb Items: the game\'s item is %s (slot %s), MeebUI\'s lit row %s is %s (slot %s); the game\'s window stays.')
+            :format((sel and sel ~= 0 and sel ~= 65535) and item_name(sel) or 'none', tostring(sx), tostring(row),
+                r and item_name(r.id) or '-', r and tostring(r.slot) or '-'));
     end
     return false;
 end
@@ -736,6 +749,12 @@ render_lists = function ()
                 wardrobe_target = { full = okb and size > 1 and #r >= size };
             end
         end
+        -- trading (an NPC's or a player's trade window): the game's selected item there isn't the lit row's, so the
+        -- lit row can't be checked: the game's own list (dev 12-25: a trade took the other stack of the same item)
+        if (id == 'inventor') then
+            local okt, nt = pcall(U.game_windows, TRADE_WINS, trade_out, false, true);
+            if (okt and (nt or 0) > 0) then give_back(id); goto next_id; end
+        end
         local ok, n = false, 0;
         if (not (equip and id == 'inventor')) then ok, n = pcall(U.game_windows, { [id] = true }, out, false, true); end   -- true: still open while hidden
         local okl, page, top, count = pcall(U.game_window_list, id);
@@ -823,8 +842,8 @@ render_lists = function ()
                 local okm, same = true, true;
                 if (id == 'inventor' and rows == cache.rows) then rows = ordered_rows(rows, row); end
                 if (id == 'bank    ') then rows = ordered_rows(rows, row, id); end
-                if (id == 'inventor') then okm, same = pcall(inv_matches, rows, row); end
-                if (okm and not same) then
+                okm, same = pcall(inv_matches, rows, row, id);   -- every list: the lit row is the game's item
+                if (not okm or not same) then
                     give_back(id);
                 else
                     pcall(U.game_windows_vis, { [id] = true }, 0);
@@ -837,7 +856,7 @@ render_lists = function ()
         else
             give_back(id);
             mism[id], good[id] = nil, nil;
-            if (id == 'inventor') then inv_bad, inv_t = false, nil; end   -- closed: the next open checks again
+            bad[id], bad_t[id] = nil, nil;   -- closed: the next open checks again
             tiepos[id] = nil;   -- (stacks may have moved before it opens again)
         end
         ::next_id::

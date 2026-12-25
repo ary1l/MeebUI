@@ -22,6 +22,7 @@
 - A monster's area attack that hit one of you and also missed or crit in the same round no longer stops with an error.
 - meeb Items and bag lists: the count reads like the game's (Inventory 80/80); temporary items are counted apart.
 - meeb Items: two stacks of the same item now sit in the game's order, so the lit row is the stack the game will use.
+- meeb Items: the lit row is always the item the game will use. If MeebUI can't be sure (two stacks it can't tell apart, a shop list it can't check), the game's own list shows instead. While trading, and in a shop's Sell list, the game's own list shows.
 
 ## MeebUI 0.99.21
 
