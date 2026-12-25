@@ -1033,6 +1033,89 @@ local LP_IDS = { 'inventor', 'bank    ', 'shop    ', 'iteminfo', 'storage2', 'ha
 -- first bytes go to the file as hex, and a number given after the label is searched for in them (the gil typed).
 local LP_MORE = { 'moneyctr', 'money   ', 'post1   ', 'post2   ', 'rmpost  ', 'delivery', 'auc1    ', 'auc2    ',
     'auclist ', 'auchisto', 'auc3    ', 'flistmai', 'friend  ', 'emote   ', 'tskill1 ', 'tskill2 ', 'cmbhlst ', 'scanlist' };
+-- The game's rows, deeper (dev 12-25: the first probe run found no row -> slot table in an item list's own memory or one
+-- pointer away, 57 to 80 rows, six lists). The game draws each row's item name, so that text sits somewhere the list can
+-- reach: from the window and its list object, three pointers out (heap only, not the client's own image, every block
+-- checked readable), each block is searched for the lit item's name and for a row -> slot table. Where a name is found,
+-- the bytes round it and the chain of pointers that led there go to the file. Read only.
+local DEEP_LISTS = { ['inventor'] = true, ['bank    '] = true, ['shop    '] = true };
+local function deep_rows(add, win, mp, sid, sx, row, max)
+    local WP = require('modules/winprobe');
+    local res = AshitaCore:GetResourceManager():GetItemById(sid or 0);
+    local names = {};
+    if (res ~= nil) then
+        for _, n in ipairs({ res.Name and res.Name[1], res.LogNameSingular and res.LogNameSingular[1] }) do
+            if (type(n) == 'string' and #n >= 3) then names[#names + 1] = n; end
+        end
+    end
+    add('   deep: lit item %s, names %s', tostring(sid), table.concat(names, ' | '));
+    local u8 = ffi.typeof('uint8_t*');
+    local rd32 = ashita.memory.read_uint32;
+    local seen, queue, qi, blocks, hits, tabs = {}, {}, 1, 0, 0, 0;
+    queue[1] = { win, 'win', 0 };
+    queue[2] = { mp, 'list', 0 };
+    while (qi <= #queue and blocks < 600 and hits < 24) do
+        local q = queue[qi]; qi = qi + 1;
+        local base, path, depth = q[1], q[2], q[3];
+        local len = WP.readable(base, (depth == 0) and 0x800 or 0x400);
+        if (len > 0 and not seen[base]) then
+            seen[base] = true;
+            blocks = blocks + 1;
+            local m = ffi.cast(u8, base);
+            -- the item's name
+            for _, n in ipairs(names) do
+                local b1 = n:byte(1);
+                for o = 0, len - #n do
+                    if (m[o] == b1) then
+                        local ok = true;
+                        for k = 2, #n do if (m[o + k - 1] ~= n:byte(k)) then ok = false; break; end end
+                        if (ok) then
+                            hits = hits + 1;
+                            local a, t = base + o - (base + o) % 4 - 0x20, {};
+                            for k = 0, 0x5C, 4 do t[#t + 1] = (WP.readable(a + k, 4) == 4) and ('%08X'):format(rd32(a + k)) or '--------'; end
+                            add('   name %q at %08X  %s+0x%X  (block %08X)  around %08X: %s', n, base + o, path, o, base, a, table.concat(t, ' '));
+                            if (hits >= 24) then break; end
+                        end
+                    end
+                end
+            end
+            -- a row -> slot table (bag slots 0..80, 1 or 2 bytes, no repeats, the lit row's slot in place)
+            if (sx ~= nil and row ~= nil and max ~= nil and max >= 2 and max <= 400 and row >= 1 and row <= max and tabs < 12) then
+                for _, sz in ipairs({ 1, 2 }) do
+                    for o = 0, len - max * sz, sz do
+                        local function at(i) local a = o + i * sz; return (sz == 2) and (m[a] + m[a + 1] * 256) or m[a]; end
+                        if (at(row - 1) == sx) then
+                            local ok, dup = true, {};
+                            for i = 0, max - 1 do
+                                local v = at(i);
+                                if (v > 81 or dup[v]) then ok = false; break; end
+                                dup[v] = true;
+                            end
+                            if (ok) then
+                                tabs = tabs + 1;
+                                local vals = {};
+                                for i = 0, math.min(max, 32) - 1 do vals[#vals + 1] = tostring(at(i)); end
+                                add('   table? %s+0x%X (%d-byte, block %08X): %s', path, o, sz, base, table.concat(vals, ' '));
+                                if (tabs >= 12) then break; end
+                            end
+                        end
+                    end
+                    if (tabs >= 12) then break; end
+                end
+            end
+            if (depth < 3) then
+                for o = 0, len - 4, 4 do
+                    local v = rd32(base + o);
+                    if (v ~= base and not seen[v] and v % 4 == 0 and v >= 0x10000) then
+                        queue[#queue + 1] = { v, ('%s+%X>'):format(path, o), depth + 1 };
+                    end
+                end
+            end
+        end
+    end
+    add('   deep: %d blocks read, %d name places, %d tables', blocks, hits, tabs);
+end
+
 local function list_probe(label, find)
     label = (label ~= nil and label ~= '') and label or 'step';
     local inv = AshitaCore:GetMemoryManager():GetInventory();
@@ -1147,6 +1230,10 @@ local function list_probe(label, find)
                         if (hits >= 12) then break; end
                     end
                     add('   %d candidate tables', hits);
+                end
+                if (DEEP_LISTS[id] and max >= 1) then
+                    local okd, err = pcall(deep_rows, add, win, mp, sid, sx, row, max);
+                    if (not okd) then add('   deep stopped: %s', tostring(err)); end
                 end
             end
         end
