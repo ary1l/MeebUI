@@ -344,3 +344,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 1.0 prep thread: report 36 ("EDITOR idk wht happened")
 - It was sent from the MeebUI crash card (the nofile.lua tooltip, fixed), so it held nothing of the app. The app kept no record of its own errors at all: now
   meebswap-dev companion/src/main.lua saves appcrash.txt in the app's folder and offers it on the next start, and a game crash report carries the app's details.
+
+## 12-25 "menus" thread: the app's crash reports, done; meebswap-dev files given back
+- Built on the 1.0 thread's 144d20f, which came in while this was being made: its appcrash.txt is now crash\app-*.txt in the app's folder (newest 10), the same way for
+  the set editor, Hotbars and the app itself, with the app's state then. Send crash report holds the newest file of each (app, MeebUI, MeebSwap).
+- gcedit.lua: an error that closes the editor or Settings goes to gcinclude.Crash (a crash file, with where) instead of Err, in game too.
+- Checks: tools/editor-headless/cr.lua (reports), crash_ed.lua (editor), t8.lua (every button; BST WAR COR GEO WHM BLU SMN BRD, no error). The app itself wasn't started.
