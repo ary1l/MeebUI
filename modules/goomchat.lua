@@ -1117,6 +1117,11 @@ local GLYPH = {
     drain  = { 200, 120, 230, tri = { { 8, 1, 12, 8, 4, 8 } }, dot = { { 8, 10, 4.5 } } },
 };
 M.GLYPH = GLYPH;
+for _, g in pairs(GLYPH) do   -- clockwise on screen: ImGui smooths a shape's edges outward only that way round
+    for _, r in ipairs(g.tri or { }) do
+        if ((r[3] - r[1]) * (r[6] - r[2]) - (r[4] - r[2]) * (r[5] - r[1]) < 0) then r[3], r[4], r[5], r[6] = r[5], r[6], r[3], r[4]; end
+    end
+end
 local GV1, GV2, GV3 = { 0, 0 }, { 0, 0 }, { 0, 0 };
 local function bez(c, u)
     local a, b, d, e = (1 - u) ^ 3, 3 * (1 - u) ^ 2 * u, 3 * (1 - u) * u * u, u ^ 3;
@@ -1129,6 +1134,7 @@ local function draw_glyph(dl, kind, x, y, s)
     local col = (type(o) == 'table') and A(theme.u32(o[1], o[2], o[3])) or A(theme.u32(g[1], g[2], g[3]));
     local k = s / 16;
     local t = math.max(1.5, s * 0.125);
+    x, y = math.floor(x + 0.5), math.floor(y + 0.5);   -- whole pixels: the same edges on every line
     local function dot(px, py, r, c)
         GV1[1], GV1[2] = x + px * k, y + py * k;
         DL.AddCircleFilled(dl, GV1, r, c, 12);
@@ -1166,7 +1172,7 @@ local function draw_glyph(dl, kind, x, y, s)
         DL.AddTriangleFilled(dl, GV1, GV2, GV3, col);
     end
     for _, r in ipairs(g.box or NONE) do
-        GV1[1], GV1[2], GV2[1], GV2[2] = x + r[1] * k, y + r[2] * k, x + r[3] * k, y + r[4] * k;
+        GV1[1], GV1[2], GV2[1], GV2[2] = x + math.floor(r[1] * k + 0.5), y + math.floor(r[2] * k + 0.5), x + math.floor(r[3] * k + 0.5), y + math.floor(r[4] * k + 0.5);
         DL.AddRectFilled(dl, GV1, GV2, col);
     end
     for _, r in ipairs(g.ring or NONE) do
