@@ -1100,7 +1100,7 @@ function debuffHandler.draw(dl, sid, x_pad, width, size, mob, times_on)
     local x0, y0 = imgui.GetCursorScreenPos();
     -- times_on (Target bar > Debuffs > Timers under icons): each one's time in small text under it, the row that
     -- much taller (left off under an icon too narrow for it)
-    local fp = times_on and theme.font_push(0.72) or false;
+    local fp = times_on and theme.time_push(0.72, size + gap - 1) or false;
     local th = times_on and imgui.GetFontSize() or 0;
     V2[1], V2[2] = width, size + th;
     imgui.Dummy(V2);

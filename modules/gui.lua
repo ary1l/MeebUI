@@ -16,6 +16,7 @@ local W        = require('modules/widgets');
 local timers   = require('modules/timers');   -- recast filter list (names seen this session)
 local chat     = require('chat');
 local boxpick  = require('modules/boxpick');   -- which characters a copy goes to
+local FP       = require('modules/fontpick');  -- the Font rows
 local guifind  = require('modules/guifind');   -- the search box: where each option is
 local undo     = require('modules/undo');      -- Undo / Redo (meebui.lua sets it up)
 local hilite   = require('modules/hilite');    -- hover preview: a page's name outlines its part on screen
@@ -233,6 +234,8 @@ local function tab_tb_target(c, bar)
 
     -- Text: size and colours of the whole bar (bar.lua M.text_begin / C.TL)
     W.section('Text');
+    FP.setting('Font', 'bar', imgui.GetFontSize() * (tonumber(c.bar_fs) or 100) / 100, 'The font of the target bar and all that goes with it (its text size is below): sub-target, cast, skillchain, debuff and Absorb-TP '
+        .. 'panels, focus target, self bar and meeb action bar. For every character on this PC: any font installed in Windows. Point at one in the list to see it.');
     slider(c, 'bar', 'Text size##thud_fs', 'bar_fs', 50, 200, '%.0f%%', true, function () bar.update_rcache(); end);
     W.hover('Every panel\'s text, as a % of MeebUI\'s text size (UI scale on the Look tab). Panels grow or shrink '
         .. 'to fit. Needs Ashita 4.3 or later.');

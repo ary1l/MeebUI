@@ -13,6 +13,7 @@
 - Deleting a palette names it and asks first, and it can be put back later, even after a relog.
 
 **Target and focus**
+- **Pick the target bar's font**: Settings > Target bar > Target > Font, above Text size, the same way as meebChat's. It covers the bar and its panels, the focus target, the self bar and the meeb action bar. Names too long for a wide font are shortened, and the times under debuffs get smaller so they still fit.
 - Focus target: its cast and ability strip, skillchain window, debuff row and Absorb-TP row stack in the target bar's order and follow its settings (Mob's row, Extra panels stack, Strip below the bar). They no longer cover each other. The mob's debuffs now sit above the focus panel unless you set Mob's row to Below.
 - Move windows: the name of the target and focus bars sits above the action strip, not on it.
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.

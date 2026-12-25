@@ -1104,7 +1104,7 @@ local ui;
 local SMALL_T = 0.72;
 function M.self_row_h(n, width, size, times_on)
     if (not times_on) then return size; end -- one line, always (draw_self_row shrinks the icons instead)
-    local fp = theme.font_push(SMALL_T);
+    local fp = theme.time_push(SMALL_T, size + M.self_gap(times_on) - 1);
     local h = imgui.GetFontSize();
     theme.font_pop(fp);
     return size + h;
@@ -1152,7 +1152,7 @@ function M.draw_self_row(dl, list, x0, y0, width, size, times_on, kind)
     if (n * (size + gap) - gap > width) then s = math.max(6, math.floor((width + gap) / n) - gap); end
     local step = s + gap;
     local y = y0 + math.floor((size - s) / 2);
-    local fp = times_on and theme.font_push(SMALL_T) or false;
+    local fp = times_on and theme.time_push(SMALL_T, size + gap - 1) or false;
     local th = times_on and imgui.GetFontSize() or 0;
     for i, r in ipairs(list) do
         local x = x0 + (i - 1) * step;

@@ -457,7 +457,9 @@ end
 -- true when pushed (pop with T.font_pop). Ashita 4.3+ only, as scale_begin; older builds keep the size.
 -- The style is read once and the font once a frame: each GetStyle / GetFont call hands back a new Lua object
 -- (sol2 userdata), and hotbar slots push several times a frame.
+-- T.face: the font a part draws in (modules/fontpick.lua F.push), nil: Ashita's own; kept by the pushes inside it
 local font_f, font_c = -1, nil;
+T.face = nil;
 function T.font_push(m)
     if (m == nil or m == 1.0) then return false; end
     if (font_size_ok == nil) then
@@ -466,9 +468,22 @@ function T.font_push(m)
     end
     if (not font_size_ok) then return false; end
     local f = imgui.GetFrameCount and imgui.GetFrameCount() or nil;
-    if (f == nil or f ~= font_f or font_c == nil) then font_f, font_c = f or -1, imgui.GetFont(); end
-    imgui.PushFont(font_c, math.max(6, floor(imgui.GetFontSize() * m + 0.5)));
+    local face = T.face;
+    if (face == nil) then
+        if (f == nil or f ~= font_f or font_c == nil) then font_f, font_c = f or -1, imgui.GetFont(); end
+        face = font_c;
+    end
+    imgui.PushFont(face, math.max(6, floor(imgui.GetFontSize() * m + 0.5)));
     return true;
+end
+-- The small time under an icon: m times the current size, but in a picked font (T.face) smaller when '59m' would be wider
+-- than cell px, so wide fonts keep their times (the default font: m, as always).
+function T.time_push(m, cell)
+    if (T.face ~= nil) then
+        local w = imgui.CalcTextSize('59m') or 0;
+        if (w * m > cell) then m = math.max(0.4, cell / w); end
+    end
+    return T.font_push(m);
 end
 function T.font_pop(pushed) if (pushed) then imgui.PopFont(); end end
 

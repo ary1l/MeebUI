@@ -29,8 +29,9 @@ Per character, `Ashita/config/addons/meebui/<Name>_<id>/` (before login: `.../me
 | `zonelines.lua` | ZoneLines |
 | `chatlog\` | battle log (SimpleLog's files) |
 
-For every character on this PC, `Ashita/config/addons/meebui/chatfont.lua`: meebChat's font, once you pick one
-(Settings > meebChat > Window > Font). Delete it for the default font.
+For every character on this PC, in `Ashita/config/addons/meebui/`, once you pick one: `chatfont.lua` (meebChat's font,
+Settings > meebChat > Window > Font) and `barfont.lua` (the target bar's, Settings > Target bar > Target > Font). Delete
+one for the default font.
 
 ## Starter settings
 

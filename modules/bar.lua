@@ -381,11 +381,23 @@ function M.text_look()
     end
 end
 
--- before each frame's draw (meebui.lua): the Text colours, and the Text size pushed (pop with theme.font_pop)
+-- before each frame's draw (meebui.lua): the Text colours, and the Font and Text size pushed (M.text_end after it)
+C.fp = require('modules/fontpick')
 function M.text_begin()
     M.text_look()
-    return theme.font_push((tonumber(cfg.bar_fs) or 100) / 100)
+    local pushed = C.fp.push('bar', (tonumber(cfg.bar_fs) or 100) / 100)
+    -- a picked font's digits may differ in width: text_w measures with the widest, so a countdown at a panel's right
+    -- end doesn't shift as it runs
+    if C.digit == nil and C.fp.face('bar') ~= nil then
+        local w = -1
+        for d = 0, 9 do
+            local dw = imgui.CalcTextSize(tostring(d)) or 0
+            if dw > w then w, C.digit = dw, tostring(d) end
+        end
+    end
+    return pushed
 end
+function M.text_end(pushed) C.fp.pop(pushed) end
 
 local HP_COLOR_LUT         = {}
 local PERCENT_STR_LUT      = {}
@@ -1084,7 +1096,7 @@ local function text_w(s)
     if s == nil or s == '' then return 0 end
     local w = tw_cache[s]
     if w then return w end
-    w = measure(s)
+    w = measure(C.digit and s:gsub('%d', C.digit) or s)
     tw_n = tw_n + 1
     if tw_n > 256 then table.clear(tw_cache); tw_n = 1 end
     tw_cache[s] = w

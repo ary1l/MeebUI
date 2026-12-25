@@ -221,6 +221,7 @@ local stpick = require('modules/stpick'); -- which target pick is up (bar.lua mo
 local poolhide = require('modules/poolhide'); -- the game's treasure pool window hidden (alpha builds only, /meebui poolhide)
 local menulift = require('modules/menulift'); -- game menus above meebChat (alpha builds only, /meebui lift)
 local expgate  = require('modules/expgate');  -- the opt-in box for the experimental parts (meeb menus, meebChat)
+local fontpick = require('modules/fontpick'); -- the fonts picked for meebChat and the target bar (loaded here, once)
 local goomchat = require('modules/goomchat'); -- meebChat: MeebUI's own chat window in place of the game's log (alpha; off until turned on)
 local hivemind = require('modules/hivemind'); -- Hivemind: tells and linkshell lines between your characters (off until turned on)
 require('modules/einherjar');                  -- Einherjar Entry Gate: /ejenter /ejlamps /ejexit, lamp trades
@@ -819,6 +820,7 @@ ashita.events.register('unload', 'thud_unload', function ()
     pcall(tourist.unload); -- its picture
     pcall(hivemind.unload); -- tells the other characters this one left
     pcall(goomchat.unload); -- the game's chat log gets every line again
+    pcall(fontpick.unload); -- the font previews' text library
     pcall(zonelines.unload); -- its fonts, textures, crests and signs
     pcall(sortie.unload);  -- ends NM tracking
     pcall(minimap.unload); -- frees the map textures
@@ -927,6 +929,7 @@ local function guard(label, fn, noscale)
         crumb.done();
         if (ok) then return; end
         failed = true;
+        theme.face = nil;   -- (its F.pop never ran)
         report.error(label, err);
         print(chat.header(addon.name):append(chat.error(label .. ' off until reload (/meebui bug to report it):')));
         local n = 0;
@@ -951,7 +954,7 @@ ashita.events.register('d3d_present', 'thud_bar_draw',  guard('Target bar', func
     pcall(require('modules/ui').prehide, cfg.bar ~= nil and cfg.bar.menu_prehide == true);   -- (game menus hidden before they draw)
     local fp = bar.text_begin(); -- Target bar > Target > Text: its size and colours
     bar.render(gui.open[1] and (gui.page == 'bar' or gui.page == 'content'), gui.page == 'content');
-    theme.font_pop(fp);
+    bar.text_end(fp);
 end));
 ashita.events.register('d3d_present', 'thud_pool_draw', guard('Treasure pool window', function ()
     local fp = pool.text_begin(); -- Content > Treasure pool > Text
@@ -979,7 +982,11 @@ if (ALPHA_BUILD or MEEB_MENUS) then -- the meeb menus: alpha builds only
     ashita.events.register('d3d_present', 'thud_mapwin_draw', guard('meeb Map', function () if (expgate.menus_ok()) then mapwin.render(); else pcall(mapwin.restore); end end));
     ashita.events.register('d3d_present', 'thud_merit_draw', guard('meeb Merits', function () meritwin.render(); end));
     ashita.events.register('d3d_present', 'thud_ctimer_draw', guard('Content timer', function () ctimer.render(); end));
-    ashita.events.register('d3d_present', 'thud_actbar_draw', guard('meeb action bar', function () actbar.render(); end));
+    ashita.events.register('d3d_present', 'thud_actbar_draw', guard('meeb action bar', function ()
+        local fp = fontpick.push('bar', 1);   -- the target bar's font, MeebUI's text size
+        actbar.render();
+        fontpick.pop(fp);
+    end));
     ashita.events.register('d3d_present', 'thud_stpick_draw', guard('meeb Switch Target pick', function () stpick.update(); end));
     ashita.events.register('d3d_present', 'thud_trade_draw', guard('meeb Trade frame', function () tradewin.render(); end));
     ashita.events.register('d3d_present', 'thud_poolhide_draw', guard('meeb pool hide', function () poolhide.render(); end));

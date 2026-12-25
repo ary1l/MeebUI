@@ -40,7 +40,7 @@ local snap     = require('modules/snap');
 local chatpal  = require('modules/chatpal');
 local report   = require('modules/report');
 local hilite   = require('modules/hilite');
-local CF       = require('modules/chatfont');   -- the font: Ashita's own or one picked on the Window tab
+local CF       = require('modules/fontpick');   -- the font ('chat'): Ashita's own or one picked on the Window tab
 local DL = theme.DL;
 
 local M = { };
@@ -182,21 +182,21 @@ do
         local h = io.open(dir .. f, 'rb');
         if (h ~= nil) then
             h:close();
-            local ok, r = pcall(imgui.AddFontFromFileTTF, dir .. f, 20);
-            if (ok and r ~= nil) then
+            local r = CF.add(dir .. f);
+            if (r ~= nil) then
                 jp_font = r;
-                local m = CF.face and CF.check(dir .. f);
+                local m = CF.face('chat') and CF.check(dir .. f);
                 M.jp_asc = m and m.asc or nil;
                 break;
             end
         end
     end
 end
-local jp_cp = { };   -- code point -> 'jp' when the Japanese font draws it instead, 'base' when Ashita's own does (a font
-                     -- picked in modules/chatfont.lua lacks it), false: the current font
+local jp_cp = { };   -- code point -> 'jp' when the Japanese font draws it instead, 'base' when Ashita's own does (the
+                     -- picked font lacks it), false: the current font
 -- the font s draws in: false (the current one), 'jp' or 'base'
 local function jp(s)
-    if ((jp_font == nil and CF.face == nil) or not s:find('[\128-\255]')) then return false; end
+    if ((jp_font == nil and CF.face('chat') == nil) or not s:find('[\128-\255]')) then return false; end
     local f, out = nil, false;
     for chr in s:gmatch('[\194-\244][\128-\191]+') do
         local b1, cp = chr:byte(1), 0;
@@ -209,7 +209,7 @@ local function jp(s)
             local ok1, has = pcall(f.IsGlyphInFont, f, cp);
             v = false;
             if (ok1 and not has) then
-                if (CF.face ~= nil and CF.base ~= nil) then
+                if (CF.face('chat') ~= nil and CF.base ~= nil) then
                     local ok3, bhas = pcall(CF.base.IsGlyphInFont, CF.base, cp);
                     if (ok3 and bhas == true) then v = 'base'; end
                 end
@@ -227,7 +227,7 @@ local function jp(s)
 end
 -- the font behind jp()'s answer, and how far down its words go to sit on the picked font's base line
 local function alt_font(v) if (v == 'base') then return CF.base; end return jp_font; end
-local function alt_drop(v, fs) return CF.drop(fs, (v == 'jp') and M.jp_asc or nil); end
+local function alt_drop(v, fs) return CF.drop('chat', fs, (v == 'jp') and M.jp_asc or nil); end
 -- width of s in that font at size fs (pushed at its own size, then scaled, as imtext's Measure)
 local function jw(s, fs, v)
     local ok;
@@ -733,7 +733,7 @@ function M.stop()
 end
 -- after another module adds its own text_in handler (battle log), meebChat's goes after it again
 function M.restack() end   -- (order is fixed at load now; kept for callers)
-function M.unload() M.stop(); CF.unload(); end
+function M.unload() M.stop(); end
 
 function M.set_cfg(s)
     cfg = s;
@@ -777,7 +777,7 @@ local function gscale() return math.min(1.4, math.max(0.6, (tonumber(cfg.glyph_s
 -- a line's time takes the same room whatever its digits (a picked font's may differ in width), so the lines start level
 local TS_W = { };
 local function ts_w(ts)
-    if (CF.face == nil) then return tw(ts); end
+    if (CF.face('chat') == nil) then return tw(ts); end
     local key = #ts * 1000 + imgui.GetFontSize();
     if (TS_W[key] == nil) then
         local w = 0;
@@ -1510,7 +1510,7 @@ local function render_win(wn)
             return;
         end
     end
-    local pushed = CF.push((tonumber(cfg.fs) or 100) / 100);
+    local pushed = CF.push('chat', (tonumber(cfg.fs) or 100) / 100);
     -- heights from a line count: chrome (padding, tabs) + rows (see layout / draw_body)
     local fs = imgui.GetFontSize();
     local chrome = theme.px(8) * 2 + fs + theme.px(8) + theme.px(6);
@@ -1604,7 +1604,7 @@ local function render_win(wn)
         if (cut ~= nil) then body_h = math.min(body_h, cut - theme.px(4) - body_y); end
         local ok, err = true, nil;
         if (body_h > 0) then ok, err = pcall(draw_body, dl, wx + pad, body_y, ww - pad * 2, body_h, fs, wn); end
-        if (not ok) then imgui.End(); theme.font_pop(pushed); error(err, 0); end
+        if (not ok) then imgui.End(); CF.pop(pushed); error(err, 0); end
         if (fold and M.fold_show(wx, wy, ww, wh, wn)) then   -- the tab row over the top lines
             local sh = fs + theme.px(8);
             V1[1], V1[2], V2[1], V2[2] = wx + pad - theme.px(3), wy + pad - theme.px(3), wx + ww - pad + theme.px(3), wy + pad + sh + theme.px(3);
@@ -1636,7 +1636,7 @@ local function render_win(wn)
         end
     end
     imgui.End();
-    theme.font_pop(pushed);
+    CF.pop(pushed);
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1958,9 +1958,9 @@ function M.render()
     pcall(fep_frame);
     for wn = 1, #WIN do WIN[wn].r = nil; render_win(wn); end
     if (cfg.input_bar ~= false) then
-        local pushed = CF.push((tonumber(cfg.fs) or 100) / 100);
+        local pushed = CF.push('chat', (tonumber(cfg.fs) or 100) / 100);
         local okb, err = pcall(input_bar, cm, imgui.GetFontSize());
-        theme.font_pop(pushed);
+        CF.pop(pushed);
         if (not okb) then error(err, 0); end
     end
 end
@@ -2199,7 +2199,8 @@ function M.page_window()
     local ep = W.choice_row('Text edge', edges, cfg.text_edge or 'off', 'gc_edge', imgui.GetFontSize() * 7);
     W.hover('A dark shadow or outline round the lines\' text, easier to read over bright places.');
     if (ep ~= nil) then cfg.text_edge = ep; save(); end
-    CF.setting('Font', imgui.GetFontSize() * (tonumber(cfg.fs) or 100) / 100);
+    CF.setting('Font', 'chat', imgui.GetFontSize() * (tonumber(cfg.fs) or 100) / 100, 'The font of meebChat\'s lines, tabs and typing bar (its text size is below), for every character on this PC: '
+        .. 'any font installed in Windows. Point at one in the list to see it. Characters it doesn\'t have (Japanese, symbols) keep showing in the default one.');
     num('Text size %##gc_fs', 'fs', 60, 200, 100, 'meebChat\'s font size, of MeebUI\'s text size.');
     num('Max lines##gc_maxl', 'max_lines', 0, 60, 0, 'Window height in lines. 0: the height you drag it to.');
     num('Expanded lines##gc_expl', 'expand_lines', 5, 120, 40, 'Lines shown while expanded (the arrow at the tabs\' right, or /mchat expand). Its bottom edge stays put.');

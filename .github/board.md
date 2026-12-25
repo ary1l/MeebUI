@@ -233,3 +233,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   libs/imtext.lua). goomchat.lua pushes text through CF.push / CF.pop, not theme.font_push. config/addons/meebui/chatfont.lua, one per PC.
 - guifind.lua: goomchat.lua, zl/ui.lua labels and the party list's font are searched too; label matches first. goomchat.lua's M.page is now
   page_window / page_tabs / page_colours (the search tells tabs apart by function). libs/gdifonts destroy_interface runs once only.
+
+## 12-25 meebsuite channel thread: target bar font (dev asked), this channel's files
+- modules/chatfont.lua is now modules/fontpick.lua, with slots: 'chat' (meebChat) and 'bar' (target bar, its panels, focus, self bar, meeb action
+  bar). F.push(slot, m) / F.pop round a part's draw; F.setting on its page; a file is loaded once however many slots use it.
+- theme.lua: font_push keeps the part's font (T.face) inside such a draw; T.time_push for the small times under icons (mobdebuff.lua, timers.lua's
+  self rows). Nothing changes for windows without a slot. meeb menus have none: a new slot is a row in SLOTS and the push round the draw.

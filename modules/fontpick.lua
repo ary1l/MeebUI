@@ -1,21 +1,27 @@
 --[[
-* meebChat's font (Settings > meebChat > Window > Font): Ashita's own, or one of this PC's fonts.
+* Fonts for MeebUI's own text: Ashita's, or one of this PC's fonts, picked per part (a "slot"):
+*   chat ... meebChat                                         (Settings > meebChat > Window > Font)
+*   bar .... the target bar, its panels, the focus target, the self bar and the meeb action bar
+*                                                             (Settings > Target bar > Target > Font)
 *
 *   when ......... only while MeebUI loads. ImGui's fonts share one atlas, and adding one while a frame is being drawn
 *                  can crash the game (XIUI libs/imtext.lua: EXCEPTION_ACCESS_VIOLATION; it adds fonts in its load
 *                  event only). So a pick is saved, and the page has a button that reloads MeebUI.
-*   what ......... config/addons/meebui/chatfont.lua, for this PC (every character): { name, file, state, pid }. The file is
-*                  there only after a pick; without it nothing here runs and meebChat looks as it always did.
+*   once ......... F.add keeps one ImFont per file: two parts with the same font, and meebChat's Japanese one, share it.
+*   what ......... config/addons/meebui/<slot>font.lua, for this PC (every character): { name, file, state, pid }. The
+*                  file is there only after a pick; without it nothing here runs and the part looks as it always did.
 *   state ........ 'new' (picked) -> 'trying' (written just before the font is added, with this game's process id) ->
 *                  'ok' (drawn). A font found at 'trying' took that game or MeebUI down with it: left out, said once,
 *                  kept as picked. Another game that is still running (boxes reloaded together) doesn't count.
 *   list ......... the fonts Windows lists in its registry (Fonts key, this user's too); .ttf .ttc .otf only.
 *   check() ...... reads the file's own tables before ImGui gets it, by the rules of its loader (stb_truetype,
 *                  stbtt_InitFont): the tables it needs, a Unicode map, every plain letter, digit and sign there.
-*   drawing ...... theme.font_push's place in meebChat: F.push / F.pop. A word with a character the font lacks draws in
-*                  Ashita's font, else the Japanese one (goomchat.lua alt()), moved onto the same base line.
+*   drawing ...... F.push(slot, m) / F.pop in place of theme.font_push: theme.face is the slot's font meanwhile, so
+*                  theme.font_push inside it keeps that font. meebChat: a word with a character the font lacks draws in
+*                  Ashita's font, else the Japanese one (goomchat.lua jp()), moved onto the same base line (F.drop).
 *   preview ...... a picture of a sample line by the text library the party list uses (libs/gdifonts), which can draw
 *                  any installed font at any time without touching ImGui's atlas.
+* A new part: a row in SLOTS, F.push / F.pop round its draw (meebui.lua), F.setting('Font', slot, px, tip) on its page.
 ]]--
 
 require('common');
@@ -27,42 +33,46 @@ local theme = require('modules/theme');
 local textload = require('modules/textload');
 local DL = theme.DL;
 
-local F = { face = nil, base = nil, note = nil };   -- face: the loaded ImFont; base: Ashita's own, this frame's
+local F = { base = nil };   -- base: Ashita's own font, this frame's
+local SLOTS = {
+    chat = { who = 'meebChat', where = 'Settings > meebChat > Font', sample = '10:42  Hello, Vana\'diel!  188 hit, Fire V 24,310' },
+    bar  = { who = 'the target bar', where = 'Settings > Target bar > Target > Font', sample = '18.6  74%  Apex Crab  Lv2  MB 3.6s  1m 45s' },
+};
 
-local SAMPLE = '10:42  Hello, Vana\'diel!  188 hit, Fire V 24,310';
 local BASE_ASC = 0.75;   -- Agave (Ashita's font): ascent / (ascent - descent) in its own hhea table (1536, -512)
 local MAX_MB = 40;       -- the whole file goes into the game's memory: none bigger than this
 
-local function say(s) print(chat.header('meebChat'):append(chat.message(s))); end
-local function path() return ('%sconfig\\addons\\meebui\\chatfont.lua'):format(AshitaCore:GetInstallPath()); end
+local function say(s) print(chat.header('MeebUI'):append(chat.message(s))); end
+local function path(id) return ('%sconfig\\addons\\meebui\\%sfont.lua'):format(AshitaCore:GetInstallPath(), id); end
 local function windir() return (os.getenv('WINDIR') or 'C:\\Windows') .. '\\Fonts\\'; end
 
 ----------------------------------------------------------------------------------------------------
 -- the saved pick
 ----------------------------------------------------------------------------------------------------
-local saved = nil;   -- { name, file, state } or nil (Ashita's own)
-local function read()
-    local fn = textload.file(path());
+-- z.saved: { name, file, state, pid } or nil (Ashita's own); z: the slot
+local function read(id)
+    local fn = textload.file(path(id));
     if (fn == nil) then return nil; end
     local ok, t = pcall(fn);
     if (not ok or type(t) ~= 'table' or type(t.file) ~= 'string' or t.file == '') then return nil; end
     return { name = (type(t.name) == 'string' and t.name ~= '') and t.name or t.file, file = t.file, state = t.state or 'new',
         pid = tonumber(t.pid) };
 end
-local function write()
-    if (saved == nil) then os.remove(path()); return true; end
+local function write(z)
+    local v = z.saved;
+    if (v == nil) then os.remove(path(z.id)); return true; end
     pcall(ashita.fs.create_directory, ('%sconfig\\addons\\meebui\\'):format(AshitaCore:GetInstallPath()));
-    local f = io.open(path(), 'wb');
+    local f = io.open(path(z.id), 'wb');
     if (f == nil) then return false; end
-    f:write(('return { name = %q, file = %q, state = %q, pid = %d };\n'):format(saved.name, saved.file, saved.state, saved.pid or 0));
+    f:write(('return { name = %q, file = %q, state = %q, pid = %d };\n'):format(v.name, v.file, v.state, v.pid or 0));
     f:close();
     return true;
 end
 -- the state alone; another box may have picked another font meanwhile, and its pick stays
-local function set_state(st)
-    saved.state = st;
-    local now = read();
-    if (now ~= nil and now.file == saved.file) then write(); end
+local function set_state(z, st)
+    z.saved.state = st;
+    local now = read(z.id);
+    if (now ~= nil and now.file == z.saved.file) then write(z); end
 end
 for _, d in ipairs({ 'uint32_t __stdcall GetCurrentProcessId();', 'void* __stdcall OpenProcess(uint32_t access, int inherit, uint32_t pid);',
     'uint32_t __stdcall WaitForSingleObject(void* h, uint32_t ms);', 'int __stdcall CloseHandle(void* h);' }) do pcall(ffi.cdef, d); end
@@ -188,45 +198,63 @@ do
     local ok, st = pcall(imgui.GetStyle);
     F.can = ok and st ~= nil and type(st.FontSizeBase) == 'number';
 end
-local loaded, metrics, drawn, failed = nil, nil, 0, nil;   -- loaded: the file in use; failed: the one that isn't (F.note)
-saved = read();
-if (saved ~= nil and F.can) then
-    if (saved.state == 'trying' and not running(saved.pid)) then
-        F.note = saved.name .. ' didn\'t load properly last time, so meebChat uses the default font.';
-    else
-        local m, why = check(saved.file);
-        if (m == nil) then
-            F.note = ('%s can\'t be used (%s), so meebChat uses the default font.'):format(saved.name, why);
-        else
-            if (saved.state ~= 'ok') then saved.state, saved.pid = 'trying', my_pid(); write(); end
-            local ok, r = pcall(imgui.AddFontFromFileTTF, saved.file, 20);
-            if (ok and r ~= nil) then F.face, loaded, metrics = r, saved.file, m;
-            else F.note = saved.name .. ' couldn\'t be loaded, so meebChat uses the default font.'; end
-        end
+-- the font of a file, added once however many parts use it; nil when it can't be. While MeebUI loads only.
+local added = { };   -- path, lower case -> ImFont
+function F.add(file)
+    local k = file:lower();
+    if (added[k] == nil) then
+        local ok, r = pcall(imgui.AddFontFromFileTTF, file, 20);
+        added[k] = (ok and r ~= nil) and r or false;
     end
-    if (F.note ~= nil) then failed = saved.file; end
+    return added[k] or nil;
 end
-local said = false;
+-- z.face: its loaded ImFont; z.loaded: that file; z.m: check()'s numbers; z.failed: the file left out, z.note: why
+for id, z in pairs(SLOTS) do
+    z.id, z.drawn, z.said = id, 0, false;
+    z.saved = read(id);
+    local v = z.saved;
+    if (v ~= nil and F.can) then
+        local tail = ', so ' .. z.who .. ' uses the default font.';
+        if (v.state == 'trying' and not running(v.pid)) then
+            z.note = v.name .. ' didn\'t load properly last time' .. tail;
+        else
+            local m, why = check(v.file);
+            if (m == nil) then
+                z.note = ('%s can\'t be used (%s)%s'):format(v.name, why, tail);
+            else
+                if (v.state ~= 'ok') then v.state, v.pid = 'trying', my_pid(); write(z); end
+                local r = F.add(v.file);
+                if (r ~= nil) then z.face, z.loaded, z.m = r, v.file, m;
+                else z.note = v.name .. ' couldn\'t be loaded' .. tail; end
+            end
+        end
+        if (z.note ~= nil) then z.failed = v.file; end
+    end
+end
+function F.face(id) return SLOTS[id].face; end
 
--- m times MeebUI's text size, in the picked font; returns true when pushed (F.pop). No font picked: theme.font_push.
-function F.push(m)
-    if (F.note ~= nil and not said) then said = true; say(F.note .. ' Settings > meebChat > Font has the others.'); end
-    if (F.face == nil) then return theme.font_push(m); end
+-- m times the current text size, in the slot's font; returns true when pushed (F.pop). No font picked: theme.font_push.
+function F.push(id, m)
+    local z = SLOTS[id];
+    if (z.note ~= nil and not z.said) then z.said = true; say(z.note .. ' ' .. z.where .. ' has the others.'); end
+    if (z.face == nil) then return theme.font_push(m); end
     F.base = imgui.GetFont();
-    imgui.PushFont(F.face, math.max(6, math.floor(imgui.GetFontSize() * (m or 1) + 0.5)));
-    if (saved ~= nil and saved.state == 'trying' and saved.file == loaded) then
-        drawn = drawn + 1;
-        if (drawn > 10) then set_state('ok'); end
+    imgui.PushFont(z.face, math.max(6, math.floor(imgui.GetFontSize() * (m or 1) + 0.5)));
+    theme.face = z.face;
+    if (z.saved ~= nil and z.saved.state == 'trying' and z.saved.file == z.loaded) then
+        z.drawn = z.drawn + 1;
+        if (z.drawn > 10) then set_state(z, 'ok'); end
     end
     return true;
 end
-function F.pop(pushed) theme.font_pop(pushed); end
+function F.pop(pushed) theme.face = nil; theme.font_pop(pushed); end
 
--- how far down (px) a word in another font goes at size fs, so it sits on the picked font's base line
+-- how far down (px) a word in another font goes at size fs, so it sits on the slot's font's base line
 -- (ImGui: base line = ceil(ascent share x size) below the top); asc: that font's share, nil: Ashita's own
-function F.drop(fs, asc)
-    if (metrics == nil) then return 0; end
-    return math.ceil(metrics.asc * fs) - math.ceil((asc or BASE_ASC) * fs);
+function F.drop(id, fs, asc)
+    local m = SLOTS[id].m;
+    if (m == nil) then return 0; end
+    return math.ceil(m.asc * fs) - math.ceil((asc or BASE_ASC) * fs);
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -305,9 +333,9 @@ F.fonts = fonts;
 -- the preview picture
 ----------------------------------------------------------------------------------------------------
 local gdi = nil;       -- libs/gdifonts, false: it didn't load
-local pic = { };       -- 'sel' / 'hov' -> { key, g, tex, w, h, u, v }
+local pic = { };       -- slot .. 'sel' / 'hov' -> { key, g, tex, w, h, u, v }
 local P1, P2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
-local function picture(slot, file, px)
+local function picture(z, which, file, px)
     local m = check(file);
     if (m == nil or m.family == nil) then return nil; end
     if (gdi == nil) then
@@ -317,6 +345,7 @@ local function picture(slot, file, px)
     if (not gdi) then return nil; end
     px = math.max(6, math.floor(px * m.em + 0.5));
     local key = file .. '|' .. px;
+    local slot = z.id .. which;
     local p = pic[slot];
     if (p ~= nil and p.key == key) then return p.tex and p or nil; end
     p = { key = key };   -- (the old picture was last drawn in a frame that is over: the garbage collector frees it)
@@ -324,7 +353,7 @@ local function picture(slot, file, px)
     local ok = pcall(function ()
         if (not gdi:get_font_available(m.family)) then return; end
         p.g = gdi:create_object({ font_family = m.family, font_flags = (m.bold and 1 or 0) + (m.italic and 2 or 0), font_height = px,
-            font_color = 0xFFFFFFFF, outline_width = 0, outline_color = 0, text = SAMPLE }, true);
+            font_color = 0xFFFFFFFF, outline_width = 0, outline_color = 0, text = z.sample }, true);
         local tex, r = p.g:get_texture();
         if (tex == nil or r == nil) then return; end
         local res, desc = tex:GetLevelDesc(0);
@@ -345,47 +374,46 @@ local function draw_picture(p)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Settings > meebChat > Window
+-- the settings row
 ----------------------------------------------------------------------------------------------------
-local q, bad, read_at = { '' }, nil, 0;   -- the filter box; why the last click could not be used; the file last read
-local function pick(name, file)
+local q = { '' };   -- the filter box
+local function pick(z, name, file)
     if (file ~= nil) then
         local m, why = check(file);
-        if (m == nil) then bad = ('%s can\'t be used: %s.'):format(name, why); return; end
+        if (m == nil) then z.bad = ('%s can\'t be used: %s.'):format(name, why); return; end
     end
-    bad = nil;
-    if (file == loaded and file ~= nil) then saved = { name = name, file = file, state = 'ok' };
-    else saved = (file ~= nil) and { name = name, file = file, state = 'new' } or nil; end
-    if (not write()) then bad = 'Not saved: config\\addons\\meebui\\chatfont.lua could not be written.'; end
+    z.bad = nil;   -- why the last click could not be used
+    if (file ~= nil) then z.saved = { name = name, file = file, state = (file == z.loaded) and 'ok' or 'new' }; else z.saved = nil; end
+    if (not write(z)) then z.bad = ('Not saved: config\\addons\\meebui\\%sfont.lua could not be written.'):format(z.id); end
 end
--- text_px: meebChat's own text size now, so the preview is as big as the chat (label first: the settings search reads it)
-function F.setting(label, text_px)
-    local fs = imgui.GetFontSize();
+-- label first, and the tip in the call: the settings search reads both. text_px: the part's own text size now, so the
+-- preview is as big as the part's text
+function F.setting(label, id, text_px, tip)
+    local z, fs = SLOTS[id], imgui.GetFontSize();
+    W.row_label(label, fs * 12);
     if (not F.can) then
-        W.row_label(label, fs * 12);
         imgui.TextDisabled('Default (another font needs Ashita 4.3 or newer)');
         return;
     end
-    if (os.clock() - read_at > 2) then   -- (another box's pick shows here too)
-        read_at = os.clock();
-        if (saved == nil or saved.state ~= 'trying') then saved = read(); end
+    if (os.clock() - (z.read_at or -9) > 2) then   -- (another box's pick shows here too)
+        z.read_at = os.clock();
+        if (z.saved == nil or z.saved.state ~= 'trying') then z.saved = read(id); end
     end
-    W.row_label(label, fs * 12);
     imgui.SetNextItemWidth(fs * 16);
-    if (imgui.BeginCombo('##gc_font', (saved ~= nil) and saved.name or 'Default')) then
+    if (imgui.BeginCombo('##font_' .. id, (z.saved ~= nil) and z.saved.name or 'Default')) then
         if (imgui.IsWindowAppearing()) then q[1] = ''; imgui.SetKeyboardFocusHere(); end
         imgui.SetNextItemWidth(-1);
-        imgui.InputTextWithHint('##gc_fontq', 'type to find a font', q, 64);
+        imgui.InputTextWithHint('##font_q', 'type to find a font', q, 64);
         local s = q[1]:lower();
         if (s == '' or ('default'):find(s, 1, true)) then
-            if (imgui.Selectable('Default##gc_f_', saved == nil)) then pick(nil, nil); end
+            if (imgui.Selectable('Default##font_f_', z.saved == nil)) then pick(z, nil, nil); end
         end
         for _, e in ipairs(fonts()) do
             if (s == '' or e.low:find(s, 1, true)) then
-                if (imgui.Selectable(e.name .. '##gc_f_' .. e.name, saved ~= nil and saved.file == e.file)) then pick(e.name, e.file); end
+                if (imgui.Selectable(e.name .. '##font_f_' .. e.name, z.saved ~= nil and z.saved.file == e.file)) then pick(z, e.name, e.file); end
                 if (imgui.IsItemHovered()) then
                     local m, why = check(e.file);
-                    local p = (m ~= nil) and picture('hov', e.file, text_px) or nil;
+                    local p = (m ~= nil) and picture(z, 'hov', e.file, text_px) or nil;
                     if (m == nil or p ~= nil) then
                         imgui.BeginTooltip();
                         if (p ~= nil) then draw_picture(p); else imgui.Text('Can\'t be used: ' .. why .. '.'); end
@@ -396,32 +424,34 @@ function F.setting(label, text_px)
         end
         imgui.EndCombo();
     end
-    W.hover('The font of meebChat\'s lines, tabs and typing bar, for every character on this PC: any font installed in Windows. '
-        .. 'Point at one in the list to see it. Characters it doesn\'t have (Japanese, symbols) keep showing in the default one.');
-    if (saved ~= nil) then
+    W.hover(tip);
+    local v = z.saved;
+    if (v ~= nil) then
         imgui.SameLine();
-        if (imgui.Button('Back to default##gc_fontdef')) then pick(nil, nil); end
+        if (imgui.Button('Back to default##font_def_' .. id)) then pick(z, nil, nil); v = nil; end
     end
-    if (bad ~= nil) then W.warn(bad); end
-    local p = (saved ~= nil) and picture('sel', saved.file, text_px) or nil;
+    if (z.bad ~= nil) then W.warn(z.bad); end
+    local p = (v ~= nil) and picture(z, 'sel', v.file, text_px) or nil;
     if (p ~= nil) then
         imgui.Dummy({ 0, 0 });
         imgui.SameLine(fs * 12);
         draw_picture(p);
     end
-    if (saved ~= nil and saved.file == failed and saved.state ~= 'new') then
-        W.warn(F.note .. ' Pick it again to retry, or another one.');
-    elseif (((saved ~= nil) and saved.file or nil) ~= loaded) then
-        W.warn('Saved. MeebUI has to reload to show it in the chat; other game windows show it after their own reload.');
-        if (imgui.Button('Reload MeebUI now##gc_fontrl')) then
+    if (v ~= nil and v.file == z.failed and v.state ~= 'new') then
+        W.warn(z.note .. ' Pick it again to retry, or another one.');
+    elseif (((v ~= nil) and v.file or nil) ~= z.loaded) then
+        W.warn('Saved. MeebUI has to reload to show it; other game windows show it after their own reload.');
+        if (imgui.Button('Reload MeebUI now##font_rl_' .. id)) then
             AshitaCore:GetChatManager():QueueCommand(-1, '/addon reload meebui');
         end
     end
 end
 
--- MeebUI unloads: a pick loaded but never drawn (meebChat off) was not tried yet
+-- MeebUI unloads: a pick loaded but never drawn (that part off) was not tried yet
 function F.unload()
-    if (saved ~= nil and saved.state == 'trying' and saved.file == loaded and drawn == 0) then set_state('new'); end
+    for _, z in pairs(SLOTS) do
+        if (z.saved ~= nil and z.saved.state == 'trying' and z.saved.file == z.loaded and z.drawn == 0) then set_state(z, 'new'); end
+    end
     pic = { };
     if (gdi) then pcall(gdi.destroy_interface, gdi); gdi = false; end   -- (once only: the party list does it too)
 end
