@@ -410,3 +410,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - emote: read from its own list (the dev's probe). Any other textless list in mirrorwin.lua is tried by its rows' own text pointers (cell_rows).
 - New: mainwin M.solo_at(id); optmenus by = the meeb list a menu opens from. Checks: tools/editor-headless mirror.lua, om.lua (77 lists). Not tried in game. Files given back.
 - Still the game's: Search by name / level / master level (entry boxes), naming a new linkshell, the Message List and message writing, Unity rankings, tutorial pages, chocobo race boards.
+
+## 12-25 meebsuite channel thread: arrow keys in an expanded chat window
+- goomchat.lua, given back with this. An expanded window takes the four arrow keys (key_data and key_state) however it was expanded: M.big_keys(). They stay the game's with
+  a game menu, the chat line, a text box or a target pick open, or while windows are moved. Not tried in game.

@@ -716,6 +716,10 @@ local function plus_kept()
     if (not okf or f == nil) then return true; end
     return PLUS_FREE[f] == true;
 end
+local function chat_open()
+    local ok, open = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
+    return ok and open ~= nil and open ~= 0;
+end
 -- numpad + / - (the game's keys for growing and shrinking its log) wake meebChat too.
 -- key_state: DirectInput's key array, one byte per DIK scan code (DIK_ADD 0x4E, DIK_SUBTRACT 0x4A)
 ashita.events.register('key_state', 'goomui_goomchat_keys', function (e)
@@ -723,7 +727,7 @@ ashita.events.register('key_state', 'goomui_goomchat_keys', function (e)
     local k = ffi.cast('uint8_t*', e.data_raw);
     if (k[0x4E] ~= 0 or k[0x4A] ~= 0) then last_add = os.clock(); end
     if (cfg.hide_window == true and k[0x4E] ~= 0 and plus_kept()) then k[0x4E] = 0; end   -- held numpad + (repeat) kept from the game
-    if (log_focus) then for c in pairs(LOG_KEYS) do k[c] = 0; end end   -- the log's scroll keys, held, kept too
+    if (log_focus or M.big_keys()) then for c in pairs(LOG_KEYS) do k[c] = 0; end end   -- the log's scroll keys, held, kept too
 end);
 -- numpad + opens the game's log (and its arrow) while meebChat hides it: the press is kept from the game.
 -- key_data = DirectInput GetDeviceData, the initial press; key_state only covers the held repeat
@@ -771,10 +775,6 @@ local function paste()
     pcall(cm.SetInputText, cm, (raw:sub(1, caret) .. text .. raw:sub(caret + 1)):sub(1, 150));
     return true;
 end
-local function chat_open()
-    local ok, open = pcall(function () return AshitaCore:GetChatManager():IsInputOpen(); end);
-    return ok and open ~= nil and open ~= 0;
-end
 ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
     if (e.key == 0x4E and on and cfg ~= nil and cfg.hide_window == true) then
         last_add = os.clock();
@@ -801,6 +801,11 @@ ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
         end
     end
     if (log_focus and not e.down and LOG_KEYS[e.key] ~= nil) then e.blocked = true; return; end
+    if (LOG_KEYS[e.key] ~= nil and M.big_keys() ~= nil) then   -- expanded some other way: the arrows scroll it too
+        if (e.down) then want_scroll = LOG_KEYS[e.key]; end
+        e.blocked = true;
+        return;
+    end
     -- Escape with a chat window expanded and nothing else open (no game menu, no chat line): it goes back
     if (e.key == 0x01 and e.down and any_big and on and not chat_open() and plus_kept()) then
         want_back, e.blocked = true, true;
@@ -1044,6 +1049,28 @@ end
 local WIN = {
     { id = 'goomchat',  name = '##meebui_meebchat',  tab = 'tab',  x = 'x',  y = 'y',  w = 'w',  h = 'h',  scroll = 0, placed = false },
 };
+-- An expanded window has the arrow keys however it was expanded (dev 12-25: Left did nothing after the expand button;
+-- only numpad + gave the log its keys). Not with the chat line, a text box, a game menu, the game's own log or a target
+-- pick (ITarget:GetIsSubTargetActive) open, nor while windows are moved. Returns the window: the last one expanded.
+function M.big_win()
+    local now, best = os.clock(), nil;
+    for _, w in ipairs(WIN) do
+        if (w.big and w.drawn_t ~= nil and now - w.drawn_t < 0.5 and (best == nil or (w.big_t or 0) > (best.big_t or 0))) then best = w; end
+    end
+    return best;
+end
+function M.big_keys()
+    if (not any_big or not on or cfg == nil or snap.all or chat_open() or not plus_kept()) then return nil; end
+    if (cfg.hide_window ~= true) then
+        local okU, U = pcall(require, 'modules/ui');
+        local okf, f = pcall(function () return okU and U.focus_id() or nil; end);
+        if (okf and (f == 'logwindo' or f == 'logwin2 ' or f == 'fulllog ')) then return nil; end
+    end
+    if (imgui.GetIO().WantTextInput == true) then return nil; end
+    local oka, a = pcall(function () return AshitaCore:GetMemoryManager():GetTarget():GetIsSubTargetActive(); end);
+    if (oka and a ~= nil and a ~= 0 and a ~= false) then return nil; end
+    return M.big_win();
+end
 for wn = 2, 4 do
     WIN[wn] = { id = 'goomchat' .. wn, name = '##meebui_meebchat' .. wn, tab = 'tab' .. wn, x = 'x' .. wn, y = 'y' .. wn,
         w = 'w' .. wn, h = 'h' .. wn, scroll = 0, placed = false };
@@ -1684,7 +1711,7 @@ function M.top_row(dl, wx, wy, ww, pad, fs, wn, ws, big)
         imgui.SetCursorScreenPos({ bx, by });
         if (imgui.InvisibleButton('##gc_big' .. wn, { bs, bs }) and not snap.all) then ws.big = not ws.big; end
         local hot = imgui.IsItemHovered();
-        if (hot) then imgui.SetTooltip(big and 'Back to its size (/mchat expand)' or 'Expand: see more of the log (/mchat expand)'); end
+        if (hot) then imgui.SetTooltip(big and 'Back to its size (/mchat expand)' or 'Expand: see more of the log (/mchat expand). The arrow keys scroll it, Escape puts it back.'); end
         V1[1], V1[2], V2[1], V2[2] = bx, by, bx + bs, by + bs;
         -- (a light button with a dark arrow: easy to find on any background, dev 12-15)
         DL.AddRectFilled(dl, V1, V2, A(hot and theme.u32(255, 255, 255, 255) or theme.u32(201, 209, 216, 230)), 4);
@@ -1761,7 +1788,7 @@ local function render_win(wn)
     if (small ~= (ws.small == true)) then ws.small = small; ws.placed = false; end
     -- expanded (as the game's log can be, dev 12-15): expand_lines tall, its bottom edge where it is; not saved
     local big = ws.big == true;
-    if (big ~= (ws.was_big == true)) then ws.was_big = big; ws.placed = false; end
+    if (big ~= (ws.was_big == true)) then ws.was_big = big; ws.placed = false; ws.big_t = os.clock(); end
     if (not ws.placed) then
         if (big) then
             local bottom = cfg[Y] + cfg[Ht];
@@ -1791,7 +1818,7 @@ local function render_win(wn)
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
         ws.big_r = big and { wx, wy, wx + ww, wy + wh } or nil;
-        ws.r = { wx, wy, wx + ww, wy + wh };   -- (M.fep_move)
+        ws.r, ws.drawn_t = { wx, wy, wx + ww, wy + wh }, os.clock();   -- (M.fep_move, M.big_win)
         -- Move windows on: a drag from anywhere in it (tabs and lines too) moves it with snapping, but not from its
         -- edges, which still resize it (dev 12-15: hard to snap chat panels together)
         if (imgui.IsMouseClicked(0)) then ws.press_w, ws.press_h = cfg[Wd], cfg[Ht]; end   -- (resized: size changed since)
@@ -2125,8 +2152,12 @@ function M.render()
     if (not on or cfg == nil) then return; end
     reply_tick();
     do local b = false; for _, w in ipairs(WIN) do if (w.big) then b = true; end end any_big = b; end
-    if (log_focus or want_expand or want_back) then   -- numpad + then Enter / Escape (key_data above)
-        if (log_focus_wn == nil or WIN[log_focus_wn] == nil) then log_focus_wn = input_wn(); end
+    if (log_focus or want_expand or want_back or want_scroll ~= nil) then   -- numpad + then Enter / Escape (key_data above)
+        if (log_focus_wn == nil or WIN[log_focus_wn] == nil) then   -- (the expanded window first, else the typing bar's)
+            log_focus_wn = input_wn();
+            local bw = M.big_win();
+            for n, w in ipairs(WIN) do if (w == bw) then log_focus_wn = n; end end
+        end
         if (want_next and log_focus_wn ~= nil) then   -- + again: the next window drawn last frame (ws.r), round
             for k = 1, #WIN - 1 do
                 local n = (log_focus_wn - 1 + k) % #WIN + 1;
@@ -2137,6 +2168,7 @@ function M.render()
         local ws = log_focus_wn and WIN[log_focus_wn] or nil;
         if (ws ~= nil and want_expand) then ws.big = not ws.big; ws.kbig = ws.big or nil; last_add = os.clock(); end
         if (want_back) then for _, w in ipairs(WIN) do w.big = false; end end   -- Escape: every expanded window back
+        if (want_scroll ~= nil and ws ~= nil and ws.r == nil) then ws = M.big_win() or ws; end   -- (another one expanded over it)
         if (ws ~= nil and want_scroll ~= nil) then   -- (applied in the line walk, where the top is known)
             local pg = math.max(1, #(ws.vis or {}) - 1);
             ws.kscroll = (want_scroll == 'up') and pg or ((want_scroll == 'down') and -pg or want_scroll);
