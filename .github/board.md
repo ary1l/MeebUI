@@ -359,3 +359,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - aucwin.lua also draws 'blklist ' (names from the game's own rows) and 'mp_invnt' (species with levels, instincts with their cost, Naming's names with a Find box;
   the names come from the client's own table). New modules/monwin.lua: Faculties ('mp_cstm '). statwin.lua: Job Levels as a monster has the species first.
 - Not checked in game: which slot each Faculties button is, and the names table. If either doesn't read, the game's window stays. All files given back.
+
+## 12-25 07:15Z meebsuite channel thread: overnight check of this channel's changes since 70aa57d
+- Taking, for bug fixes only: itemwin.lua, hbstart.lua, hotbar.lua, bar.lua, acts.lua, fontpick.lua, theme.lua, goomchat.lua, chatlog.lua, hivemind.lua, mobmarks.lua, scanwin.lua.
+- Taking crash report 35 (party.lua, the party list's pointer read). Bugs seen in other files are written here, not fixed.
