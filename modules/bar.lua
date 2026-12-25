@@ -3460,13 +3460,7 @@ end
 function C.st_self()
     local P = package.loaded['modules/party']
     if P == nil or P.hide_self == nil or not P.hide_self() then return false end
-    local p = AshitaCore:GetPointerManager():Get('party')
-    if p == nil or p == 0 then return false end
-    p = ashita.memory.read_uint32(p)
-    if p == 0 then return false end
-    p = ashita.memory.read_uint32(p)
-    if p == 0 or ashita.memory.read_uint32(p + 0x54) == 0 then return false end
-    return ashita.memory.read_uint8(p + 0x50) == 0
+    return ui.party_pick() == 0
 end
 C.SB_ROLE = { al = { 1, 0.70, 0.10, 1 }, l = { 1, 0.93, 0.30, 1 }, aq = { 1, 0.70, 0.10, 1 }, q = { 0.30, 0.85, 0.35, 1 } }
 function C.sb_roles(party)

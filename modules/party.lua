@@ -243,22 +243,10 @@ local function uiBlocked()
     return uiCache;
 end
 
--- same as XIUI libs/target.lua GetStPartyIndex
-local function stPartyIndex()
-    local p = AshitaCore:GetPointerManager():Get('party');
-    if (p == nil or p == 0) then return nil; end
-    p = ashita.memory.read_uint32(p);
-    if (p == 0) then return nil; end
-    p = ashita.memory.read_uint32(p);
-    if (p == 0) then return nil; end
-    if (ashita.memory.read_uint32(p + 0x54) == 0) then return nil; end
-    return ashita.memory.read_uint8(p + 0x50);
-end
-
 -- held target idx, subtarget idx, party-cursor member idx
 local function getTargets()
     local t = mm:GetTarget();
-    local st = stPartyIndex();
+    local st = ui.party_pick();
     if (st ~= nil) then return t:GetTargetIndex(0), 0, st; end
     if (t:GetIsSubTargetActive() == 0) then return t:GetTargetIndex(0), 0, nil; end
     return t:GetTargetIndex(1), t:GetTargetIndex(0), nil;
@@ -2794,17 +2782,10 @@ function M.command(sub)
     end
     if (sub == 'tdebug') then -- target-marker diagnostics: what each check sees right now
         local t, pt = mm:GetTarget(), mm:GetParty();
-        local stA, stI = 'nil', 'nil';
-        local p = AshitaCore:GetPointerManager():Get('party');
-        if (p ~= nil and p ~= 0) then
-            p = ashita.memory.read_uint32(p);
-            if (p ~= 0) then p = ashita.memory.read_uint32(p); end
-            if (p ~= 0) then stA, stI = ashita.memory.read_uint32(p + 0x54), ashita.memory.read_uint8(p + 0x50); end
-        end
         local tm, ts, st = getTargets();
-        say(('isSub=%s idx0=%d idx1=%d act0=%d act1=%d | stpt act=%s idx=%s | tMain=%d tSub=%d stIdx=%s lowfi=%s'):fmt(
+        say(('isSub=%s idx0=%d idx1=%d act0=%d act1=%d | tMain=%d tSub=%d stIdx=%s lowfi=%s'):fmt(
             tostring(t:GetIsSubTargetActive()), t:GetTargetIndex(0), t:GetTargetIndex(1),
-            t:GetIsActive(0), t:GetIsActive(1), tostring(stA), tostring(stI), tm, ts, tostring(st), tostring(S.lowfi)));
+            t:GetIsActive(0), t:GetIsActive(1), tm, ts, tostring(st), tostring(S.lowfi)));
         for idx = 0, 5 do
             if (pt:GetMemberIsActive(idx) ~= 0) then
                 local ti = pt:GetMemberTargetIndex(idx);

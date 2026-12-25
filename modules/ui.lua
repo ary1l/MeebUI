@@ -869,4 +869,19 @@ function U.stat_grid(id, group, rows, pairs, minw)
     return pairs * (nw + vw + px * 4), nw + vw + px * 4;   -- the table's width, one pair's width
 end
 
+-- The party cursor's row (0-17) while the game's party pick is up, or nil. The pick's own memory is the game's and can
+-- be gone the moment it closes: checked readable before each frame's read, as a read of freed memory unloads MeebUI
+-- with no error line (one way crash report 35 could happen).
+function U.party_pick()
+    local rd = ashita.memory.read_uint32;
+    local WP = require('modules/winprobe');
+    local p = AshitaCore:GetPointerManager():Get('party');
+    if (p == nil or p == 0) then return nil; end
+    p = rd(p);
+    if (WP.readable(p, 4, true) < 4) then return nil; end
+    p = rd(p);
+    if (WP.readable(p, 0x58, true) < 0x58 or rd(p + 0x54) == 0) then return nil; end
+    return ashita.memory.read_uint8(p + 0x50);
+end
+
 return U;
