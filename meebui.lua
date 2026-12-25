@@ -167,6 +167,7 @@ local mobmarks = require('modules/mobmarks'); -- TH tag / level, skillchain burs
 local absorb   = require('modules/absorb');   -- Absorb-TP row on the target bar (Target bar page)
 local pool     = require('modules/pool');
 local boxwin   = require('modules/boxwin');    -- meeb lists: Delivery Box contents, auction sales
+local macrowin = require('modules/macrowin');  -- meeb Macros (/meebui macros)
 local jobsetwin = require('modules/jobsetwin'); -- meeb Blue Magic / Automaton sets (/meebui blu, /meebui pup)
 local scanwin  = require('modules/scanwin');   -- meeb Widescan (off by default, /meebui scan)
 local sortie   = require('modules/sortie'); -- Sortie NM / Bitzer radar (Outer Ra'Kaznar)
@@ -369,6 +370,7 @@ local function adopt_bar(s)
     bar.set_cfg(s);
     pool.set_cfg(s);       -- pool window keys live in bar.lua
     boxwin.set_cfg(s);
+    macrowin.set_cfg(s);
     jobsetwin.set_cfg(s);
     scanwin.set_cfg(s);    -- and meeb Widescan's
     vclock.set_cfg(s);     -- and the meeb clock's
@@ -962,6 +964,7 @@ ashita.events.register('d3d_present', 'thud_pool_draw', guard('Treasure pool win
     theme.font_pop(fp);
 end));
 ashita.events.register('d3d_present', 'meebui_boxwin_draw', guard('meeb Delivery Box', function () boxwin.render(); end));
+ashita.events.register('d3d_present', 'meebui_macro_draw', guard('meeb Macros', function () macrowin.render(); require('modules/winprobe').update(say); end));
 ashita.events.register('d3d_present', 'meebui_jobset_draw', guard('meeb Blue Magic / Automaton', function () jobsetwin.render(); end));
 ashita.events.register('d3d_present', 'meebui_scan_draw', guard('meeb Widescan', function () scanwin.render(); end));
 ashita.events.register('d3d_present', 'meeb_nofile_draw', guard('No MeebSwap file line', function () nofile.render(); end));
@@ -1108,6 +1111,7 @@ local HELP = {
     '/meebui bag reset               meeb Bags back to its first place',
     '/meebui status                  meeb Status: your character page (open / close)',
     '/meebui items                   meeb Items on/off (in place of the game\'s item and shop lists)',
+    '/meebui macros                  meeb Macros: the set you are on, by name, and what each macro does (again: closes; reset: its spot)',
     '/meebui blu | pup               meeb Blue Magic / Automaton: set spells or attachments with a click (again: closes; reset: its spot)',
     '/meebui scan                    meeb Widescan on/off (beside the game\'s list: find, nearest first, click tracks)',
     '/meebui items reset             meeb Items / shop list back where the game\'s windows open',
@@ -1248,12 +1252,16 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
     elseif (sub == 'status') then
         local m = statwin.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
+    elseif (sub == 'macros') then
+        local m = macrowin.command(args[3] and args[3]:lower() or nil);
+        if (m ~= nil) then say(m); end
     elseif (sub == 'blu' or sub == 'pup') then
         local m = jobsetwin.command(sub, args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
     elseif (sub == 'scan') then
         local m = scanwin.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
+    elseif (sub == 'listprobe' and args[3] ~= nil and args[3]:lower() == 'auto') then say(require('modules/winprobe').set_auto());
     elseif (sub == 'listprobe') then   -- read only: the game's item lists, for meeb's lists (itemwin.list_probe)
         local okp, m = pcall(itemwin.list_probe, args[3], args[4]);
         say(okp and m or ('listprobe failed: ' .. tostring(m)));

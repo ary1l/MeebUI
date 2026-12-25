@@ -246,4 +246,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Labels of every picture menu can now be read from the client's file without a probe: handoff/tools/menu-labels (menu.py <out.png> <ids>).
 - Done: modules/optmenus.lua, 37 option menus drawn by mainwin's SOLO, shown only while the open window has exactly those buttons in that order. map0, comgenre,
   prty2, prty7, scoption no longer test only (scoption had two rows in the wrong order). plnt1, rmlo1, blkmain moved out of mirrorwin (their labels are pictures).
-- Next: Monstrosity pages, gardening and furniture lists, macro editor.
+- Done: modules/homewin.lua + mondata.lua (gardening, furniture, Monstrosity as text lists, drawn by boxwin.lua, read only), modules/macrowin.lua
+  (/mui macros: reads the client's macro store; editing is behind /mui macros edit until the dev has tried it), wired in meebui.lua.
+- /mui listprobe auto: writes each menu still to build once when it opens, so the dev only opens them.
+- Left after the probe: names in the game's book, equipment set and room lists, Monstrosity's species grid, auction list / history, Synthesis grid.

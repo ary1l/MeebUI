@@ -27,6 +27,7 @@ local settings = require('settings');
 local theme = require('modules/theme');
 local snap  = require('modules/snap');
 local ML    = require('modules/menulook');
+local HOME  = require('modules/homewin');   -- gardening, furniture, Monstrosity
 local U     = require('modules/ui');
 
 local M = {};
@@ -72,6 +73,9 @@ function M.packet_in(e)
     local size = math.min(#d, tonumber(e.size) or #d);
     if (e.id == 0x0083 or e.id == 0x0085) then
         if (size >= 0xF6) then guild_in(d, (e.id == 0x0083) and 'buy' or 'sell'); end
+        return;
+    elseif (e.id == 0x0063) then
+        HOME.packet_in(e.id, d, size);
         return;
     elseif (e.id == 0x0022) then
         local k = (size >= 0x0C) and u32(d, 8) or nil;
@@ -245,6 +249,7 @@ local function find(want)
     return r;
 end
 
+local home = { at = -10 };
 function M.render()
     if (cfg == nil or cfg.lists_replace ~= true) then return; end
     local off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
@@ -253,6 +258,19 @@ function M.render()
         if (r ~= nil) then
             draw((which == 2) and 'Outgoing' or 'Delivery Box', rows_box(which), r, 'Nothing here.');
             return;
+        end
+    end
+    for _, p in ipairs(HOME.PANELS) do
+        if (not off[p.group]) then
+            local r = find(p.wins);
+            if (r ~= nil) then
+                local now = os.clock();
+                if (home.p ~= p or now - home.at > 0.5) then   -- (reads two bags: twice a second)
+                    local ok, a, b, c = pcall(p.fn);
+                    home.p, home.at, home.title, home.rows, home.empty = p, now, ok and a or nil, b, c;
+                end
+                if (home.title ~= nil) then draw(home.title, home.rows, r, home.empty); return; end
+            end
         end
     end
     if (not off.trade and find(TRADE1) ~= nil) then

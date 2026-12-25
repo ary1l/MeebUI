@@ -11,7 +11,10 @@ local U   = require('modules/ui');
 local M   = {};
 
 M.IDS = { 'auclist ', 'auchisto', 'auc1    ', 'auc2    ', 'auc3    ', 'auc4    ', 'aucitem ', 'tskill1 ', 'tskill2 ', 'trddummy',
-    'cmbhlst ', 'delivery', 'post1   ', 'post2   ', 'rmpost  ', 'friend  ', 'flistmai', 'emote   ' };
+    'cmbhlst ', 'delivery', 'post1   ', 'post2   ', 'rmpost  ', 'friend  ', 'flistmai', 'emote   ',
+    -- dev 12-25: macros and equipment sets, layout, Monstrosity
+    'mcrselec', 'mcr1edit', 'macro   ', 'mcres20 ', 'mcresed ', 'rmlo2   ', 'rmlo4   ', 'plnt2   ', 'mp_cstm ', 'mp_invnt', 'mp_kncst',
+    'roomlist', 'blklist ', 'msglist ' };
 M.MAX = 90;   -- blocks a window
 
 pcall(ffi.cdef, [[
@@ -20,12 +23,12 @@ size_t __stdcall VirtualQuery(uint32_t lpAddress, MEEB_MBI* lpBuffer, size_t dwL
 ]]);
 local mbi = nil;
 -- how many of the len bytes at p can be read (0: none, or the client's own image)
-function M.readable(p, len)
+function M.readable(p, len, image)   -- image: the client's own data counts too
     if (p == nil or p < 0x10000 or p >= 0xFFFF0000 or p % 4 ~= 0) then return 0; end
     local ok, n = pcall(function ()
         mbi = mbi or ffi.new('MEEB_MBI');
         if (ffi.C.VirtualQuery(p, mbi, ffi.sizeof('MEEB_MBI')) == 0) then return 0; end
-        if (mbi.State ~= 0x1000 or mbi.Protect == 0x01 or bit.band(mbi.Protect, 0x100) ~= 0 or mbi.Type == 0x1000000) then return 0; end
+        if (mbi.State ~= 0x1000 or mbi.Protect == 0x01 or bit.band(mbi.Protect, 0x100) ~= 0 or (mbi.Type == 0x1000000 and not image)) then return 0; end
         return math.min(len, mbi.BaseAddress + mbi.RegionSize - p);
     end);
     n = (ok and tonumber(n)) or 0;
@@ -79,9 +82,9 @@ function M.window(id, win, L)
     end
 end
 
-function M.run(label)
+function M.run(label, only)
     local L, n = {}, 0;
-    for _, id in ipairs(M.IDS) do
+    for _, id in ipairs(only or M.IDS) do
         local ok, win = pcall(U.game_window_addr, id);
         if (ok and win ~= nil) then
             n = n + 1;
@@ -103,6 +106,30 @@ function M.run(label)
     fh:write(('=== %s (deep)\n'):format(tostring(label)), table.concat(L, '\n'), '\n');
     fh:close();
     return n;
+end
+
+-- /mui listprobe auto: until switched off, each window above is written once, half a second after it opens, so the menus
+-- only have to be opened (dev 12-25: fewer steps)
+local auto, next_at = nil, 0;   -- auto[id] = the time it was first seen open, or true once written
+function M.set_auto()
+    auto = (auto == nil) and {} or nil;
+    if (auto ~= nil) then return 'listprobe auto: on. Open the menus; each is written once to listprobe.txt. The same command ends it.'; end
+    return 'listprobe auto: off.';
+end
+function M.update(say)
+    if (auto == nil or os.clock() < next_at) then return; end
+    next_at = os.clock() + 0.25;
+    for _, id in ipairs(M.IDS) do
+        if (auto[id] ~= true) then
+            local ok, win = pcall(U.game_window_addr, id);
+            if (not ok or win == nil) then auto[id] = nil;
+            elseif (auto[id] == nil) then auto[id] = os.clock();
+            elseif (os.clock() - auto[id] >= 0.5) then
+                auto[id] = true;
+                if (M.run('auto ' .. id, { id }) > 0) then say('listprobe: ' .. id:gsub(' ', '') .. ' written.'); end
+            end
+        end
+    end
 end
 
 return M;

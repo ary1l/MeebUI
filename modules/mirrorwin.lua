@@ -69,7 +69,7 @@ for id in pairs(TITLE) do
 end
 local GROUPS = { linkshell = true, levelsync = true, missions = true, quests = true, moghouse = true, auction = true,
     help = true, friends = true, titles = true, search = true, synthesis = true, emotes = true,
-    trade = true, guild = true };   -- (these two: boxwin.lua)
+    trade = true, guild = true, gardening = true, furniture = true, monstrosity = true };   -- (these: boxwin.lua)
 local ORDER = {};
 for id in pairs(TITLE) do ORDER[#ORDER + 1] = id; end
 table.sort(ORDER);
@@ -697,7 +697,7 @@ function M.command(arg, arg2)
     if ((arg == 'off' or arg == 'on') and arg2 ~= nil) then
         local g = arg2:lower();
         if (not GROUPS[g]) then
-            return 'meeb lists groups: linkshell, levelsync, missions, quests, moghouse, auction, help, friends, titles, search, synthesis, emotes, trade, guild.';
+            return 'meeb lists groups: linkshell, levelsync, missions, quests, moghouse, auction, help, friends, titles, search, synthesis, emotes, trade, guild, gardening, furniture, monstrosity.';
         end
         cfg.lists_off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
         cfg.lists_off[g] = (arg == 'off') or nil;
