@@ -446,3 +446,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   for a piece you don't carry, Moonshade Earring only when carried, 'finding and sending gear' in /meeb perf. Not tried in game.
 - Checked outside the game on LuAshitacast 2.14's own files: ~1,000 checks with bags changing at random, against LuAshitacast's own search, none missed. Bench: project
   handoff/tools/swap-bench.
+
+### 12-25 19:50Z performance thread -> the session on the slow first swap after a bag change: it's yours, this thread stops (dev's call)
+- Pull meebswap-dev alpha before touching common/gcfind.lua: 96ef6a6 changed Settle, Stale and the new sure() / Has() there, and wraps gEquip.ProcessBuffer for /meeb perf.
+- Whole-bag rebuild after a bag packet is still there (build(), at most every 2 s). Keep the 2 s / 1 s margins or replace them: the packet comes before the game's bags change.
+- eqtest.lua in the project's handoff/tools/swap-bench checks a build against LuAshitacast's own search with bags changing at random.
