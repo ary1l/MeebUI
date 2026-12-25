@@ -166,6 +166,7 @@ local mobdebuff = require('modules/mobdebuff');
 local mobmarks = require('modules/mobmarks'); -- TH tag / level, skillchain burst window (Target bar page)
 local absorb   = require('modules/absorb');   -- Absorb-TP row on the target bar (Target bar page)
 local pool     = require('modules/pool');
+local scanwin  = require('modules/scanwin');   -- meeb Widescan (off by default, /meebui scan)
 local sortie   = require('modules/sortie'); -- Sortie NM / Bitzer radar (Outer Ra'Kaznar)
 local minimap  = require('modules/minimap'); -- the client's zone map with dots (test)
 local report   = require('modules/report');   -- /meebui bug: the bug report window (to MeebSuite's report relay)
@@ -364,6 +365,7 @@ local function adopt_bar(s)
     cfg.bar = s;
     bar.set_cfg(s);
     pool.set_cfg(s);       -- pool window keys live in bar.lua
+    scanwin.set_cfg(s);    -- and meeb Widescan's
     vclock.set_cfg(s);     -- and the meeb clock's
     cmdmenu.set_cfg(s);    -- the meeb Commands menu's
     equipwin.set_cfg(s);   -- and the meeb equipment window's
@@ -951,6 +953,7 @@ ashita.events.register('d3d_present', 'thud_pool_draw', guard('Treasure pool win
     pool.render(gui.open[1] and gui.page == 'content');
     theme.font_pop(fp);
 end));
+ashita.events.register('d3d_present', 'meebui_scan_draw', guard('meeb Widescan', function () scanwin.render(); end));
 ashita.events.register('d3d_present', 'meeb_nofile_draw', guard('No MeebSwap file line', function () nofile.render(); end));
 ashita.events.register('d3d_present', 'thud_vclock_draw', guard('meeb clock', function () vclock.render(gui.open[1] and gui.page == 'party'); end));
 if (ALPHA_BUILD or MEEB_MENUS) then -- the meeb menus: alpha builds only
@@ -1091,6 +1094,7 @@ local HELP = {
     '/meebui bag reset               meeb Bags back to its first place',
     '/meebui status                  meeb Status: your character page (open / close)',
     '/meebui items                   meeb Items on/off (in place of the game\'s item and shop lists)',
+    '/meebui scan                    meeb Widescan on/off (beside the game\'s list: find, nearest first, click tracks)',
     '/meebui items reset             meeb Items / shop list back where the game\'s windows open',
     '/meebui yesno                   meeb Yes/No on/off (in place of the game\'s yes/no questions)',
     '/meebui yesno reset             meeb Yes/No back where the game\'s box opens',
@@ -1228,6 +1232,9 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
         if (m ~= nil) then say(m); end
     elseif (sub == 'status') then
         local m = statwin.command(args[3] and args[3]:lower() or nil);
+        if (m ~= nil) then say(m); end
+    elseif (sub == 'scan') then
+        local m = scanwin.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
     elseif (sub == 'listprobe') then   -- read only: the game's item lists, for meeb's lists (itemwin.list_probe)
         local okp, m = pcall(itemwin.list_probe, args[3]);

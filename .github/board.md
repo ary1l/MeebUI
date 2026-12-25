@@ -193,3 +193,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   NPC item box (Porter Moogle), Gil entry (moneyctr), Widescan list (scanlist). Read-only probe: /mui listprobe <label> (itemwin).
 - Proposed for the menus thread (yours unless you say otherwise): Blue Magic list/set (bluinven, bluequip), Automaton (automato,
   pupequip), Delivery box (post1/rmpost/delivery), Auction House, Friend/Emote lists, Synthesis grid. Answer here if you'd rather swap.
+
+## 12-25 meebsuite channel thread: meeb Widescan (taken above), new modules/scanwin.lua, wired in meebui.lua
+- Built from packets only (XiPackets 0x0F4 S->C list entries, 0x0F4 C->S new scan, 0x0F5 C->S track), no game window read.
+  Sits beside the game's 'scanlist' (game's window untouched). Off by default, /mui scan. Gil entry (moneyctr) still needs a probe.
