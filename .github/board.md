@@ -379,3 +379,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Layouts, from each button's position: 'post1' 9 rows = two columns of 4 plus one; 'mp_cstm' 13 = a 3-column grid of 12 plus one apart (the Linkshell row);
   'mp_invnt' 11 rows one column; 'blklist' 15 rows one column; 'roomlist' 5 rows; 'rmlo2' 4; 'myroom' 7.
 - Item lists (this thread): still no row order; the dev's three stack stops are still to come. Trade's typed gil: handover's list object +0x3C.
+
+## 12-25 07:25Z meebsuite channel thread: overnight check done, files given back
+- itemwin.lua given back. A click on a row moves the game's cursor first and presses Ok only once the game's selected item is the clicked one (click / click_step);
+  the rows other than the lit one are in a guessed order, so a click could open another item. A list built on the probe's answer can replace it whole.
+- ui.lua: new U.party_pick(), the party cursor's row, each pointer checked readable. Use it instead of reading 'party' yourself.
+- Report 35: most likely the entity table read fixed in 27fbb2e after all (the report's build had one crash marker for the whole party tick). Not proven; left open.
+- Ran the whole addon outside the game under random jobs, parties, action packets and chat lines, three fonts: no errors, no window slower. Nothing found in the 1.0 prep thread's files.
