@@ -668,8 +668,8 @@ function U.game_window_buttons(id, out)
                 n = n + 1;
                 local e = out[n] or {};
                 out[n] = e;
-                e[1], e[2], e[3], e[4], e[5], e[6], e[7] = rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E),
-                    rd16(ob + 0x30), rd32(ob + 0x10), rd32(ob + 0x18);
+                e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8] = rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E),
+                    rd16(ob + 0x30), rd32(ob + 0x10), rd32(ob + 0x18), rd32(ob + 0x44);
             elseif (kind == 2) then
                 cx, cy = rd16(ob + 0x20), rd16(ob + 0x22);
             end

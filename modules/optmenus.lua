@@ -56,8 +56,8 @@ M.LIST = {
     ['rmlo1   '] = { 'Layout', { 'Layout', 'Remove All', 'Back' } },
     ['rmlo2   '] = { 'Layout', { 'Rearrange', 'Remove', 'Layout', 'Remove All' } },
     ['rmlo3   '] = { 'Layout', { 'Remove All', 'Exit' } },
-    -- Mog House > Remodel's list of styles. Its rows carry no picture, so the names are vana-client's reading of the game's own
-    -- text (docs/modlog/mog-house.md, Remodel); LandSandBoat 0x0cb_myroom_is has the styles in the same order. The game asks after.
+    -- Mog House > Remodel's list of styles: these five names, in this order, are the game's own (the dev's probe 12-25). It asks after.
+    -- rmlo2 (a placed piece picked): its four rows' help lines in the same probe match these names.
     ['roomlist'] = { 'Remodel', { 'No changes', 'San d\'Orian style', 'Bastokan style', 'Windurstian style', 'Mog Patio' } },
     ['rmlo4   '] = { 'Layout', { 'Equip', 'Rearrange', 'Remove', 'Layout', 'Remove All' } },
     -- Monstrosity

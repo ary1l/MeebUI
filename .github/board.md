@@ -363,3 +363,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 07:15Z meebsuite channel thread: overnight check of this channel's changes since 70aa57d
 - Taking, for bug fixes only: itemwin.lua, hbstart.lua, hotbar.lua, bar.lua, acts.lua, fontpick.lua, theme.lua, goomchat.lua, chatlog.lua, hivemind.lua, mobmarks.lua, scanwin.lua.
 - Taking crash report 35 (party.lua, the party list's pointer read). Bugs seen in other files are written here, not fixed.
+
+## 12-25 1.0 prep thread: Mog House probe checked
+- myroom, rmlo2 (a placed piece picked) and roomlist match meeb's rows; greyed rows read 5 in a rented room, 0xB (on again) in the dev's own house. mainwin.lua: the
+  6th row says what the game says (Open Mog House). ui.lua game_window_buttons: e[8] = the label's address (+0x44). Given back.

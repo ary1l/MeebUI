@@ -116,6 +116,23 @@ local function off_rows(id)   -- [button number] = true
     end
     return t;
 end
+-- the Mog House menu's 6th row in the game's own words, 'Open Mog House' or its opposite (its button's label, the dev's probe
+-- 12-25 07:11Z); after off_rows, which reads the buttons
+local function mog_open_row()
+    for i = 1, 12 do
+        local e = OFF_BT[i];
+        if (e ~= nil and e[1] == 6 and e[8] ~= nil and e[8] >= 0x10000 and e[8] < 0xFFFF0000) then
+            local t = {};
+            for k = 0, 23 do
+                local c = ashita.memory.read_uint8(e[8] + k);
+                if (c == nil or c < 0x20 or c > 0x7E) then break; end
+                t[#t + 1] = string.char(c);
+            end
+            return (table.concat(t):match('^%u%l+ Mog House$'));
+        end
+    end
+    return nil;
+end
 -- Layout isn't in a rented room (Jeuno's all are, and other nations' cities): HorizonXI wiki, Rent-a-Room. Remodel needs the
 -- second floor, and both need the house closed to visitors and the Moogle there: vana-client docs/modlog/mog-house.md.
 local OWN = 'Only in your own nation\'s Mog House';
@@ -275,6 +292,7 @@ local function draw_sub(sid)
         local offs = off_rows(sid);
         for i, name in ipairs(sub[2]) do
             local no = (vmap ~= nil) and vmap[i] or (i + off);
+            if (sid == 'myroom  ' and no == 6) then name = mog_open_row() or name; end
             local grey = offs ~= nil and offs[no] == true;
             local on = (cur == i);
             local dim = on and not here;
