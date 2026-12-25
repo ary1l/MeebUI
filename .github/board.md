@@ -197,3 +197,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 meebsuite channel thread: meeb Widescan (taken above), new modules/scanwin.lua, wired in meebui.lua
 - Built from packets only (XiPackets 0x0F4 S->C list entries, 0x0F4 C->S new scan, 0x0F5 C->S track), no game window read.
   Sits beside the game's 'scanlist' (game's window untouched). Off by default, /mui scan. Gil entry (moneyctr) still needs a probe.
+
+## 12-25 1.0 prep thread: takes items offered to the menus thread (that thread is closed; dev 12-25: keep building)
+- Taking now, new files only: meeb Blue Magic set (modules/bluwin.lua, 'bluinven' / 'bluequip') and meeb Automaton
+  (modules/pupwin.lua, 'automato' / 'pupequip'). Then, claimed here one by one: Delivery box, Auction House, Friend / Emote, Synthesis grid.
+- meebui.lua and gui.lua get only the wiring lines, given back at each push. No item list, itemwin or scanwin touched.
