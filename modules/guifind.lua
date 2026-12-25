@@ -8,7 +8,7 @@
 
 local F = {};
 
--- file -> { function name -> { page, aaev sub-page } }
+-- file -> { function name -> { page, its tab, the section the function draws in (when it has no W.section itself) } }
 local SRC = {
     { 'gui.lua', {
         page_bar = { 'bar' }, page_content = { 'content' }, page_ring = { 'ring' }, page_cursor = { 'cursor' },
@@ -17,7 +17,8 @@ local SRC = {
         tab_tm_buffs = { 'timers', 1 }, tab_tm_debuffs = { 'timers', 2 }, tab_tm_recasts = { 'timers', 3 },
         rc_spells = { 'timers', 3 }, tab_tb_panels = { 'bar', 1 }, tab_tb_target = { 'bar', 2 },
         tab_tb_debuffs = { 'bar', 3 }, tab_tb_mobinfo = { 'bar', 2 }, tab_tb_position = { 'bar', 1 }, tab_tb_you = { 'bar', 4 }, you_detach = { 'bar', 4 }, you_where = { 'bar', 4 } } },
-    { 'party.lua', { draw_options = { 'party' }, filter_picker = { 'party' } } },
+    { 'goomchat.lua', { page_window = { 'goomchat', 1 }, look_section = { 'goomchat', 1 }, page_tabs = { 'goomchat', 2 }, page_colours = { 'goomchat', 5 } } },
+    { 'party.lua', { draw_options = { 'party' }, filter_picker = { 'party' }, fontPicker = { 'party', nil, 'Size' } } },
     { 'hbpage.lua', { page = { 'hotbar' }, page_bars = { 'hotbar' }, page_bar = { 'hotbar' }, page_look = { 'hotbar' }, page_all_chars = { 'hotbar' } } },
     { 'aaev.lua', { tab_display = { 'aaev', 1 }, tab_layout = { 'aaev', 2 }, tab_stats = { 'aaev', 3 },
         tab_weaponskills = { 'aaev', 3 }, tab_effects = { 'aaev', 3 }, tab_pet = { 'aaev', 4 } } },
@@ -28,6 +29,7 @@ local SRC = {
     { 'tourist.lua', { page = { 'tourist' } } },
     { 'hivemind.lua', { page = { 'hivemind' } } },
     { 'zonelines.lua', { page = { 'zonelines' } } },
+    { 'zl\\ui.lua', { body_lshow = { 'zonelines', 2, 'Show' }, body_ltext = { 'zonelines', 2, 'Text' }, body_lplace = { 'zonelines', 2, 'Placement' } } },
     { 'jobchange.lua', { page = { 'jobchange' } } },
     { 'shorthand.lua', { page = { 'shorthand' } } },
 };
@@ -36,7 +38,7 @@ local SRC = {
 local CALLS = { 'W%.section', 'W%.row_label', 'W%.choice_row', 'W%.choice', 'imgui%.Checkbox', 'imgui%.SliderFloat',
     'imgui%.SliderInt', 'imgui%.Button', 'imgui%.RadioButton', 'imgui%.BeginCombo', 'imgui%.Combo', 'imgui%.InputInt',
     'imgui%.ColorEdit4', 'imgui%.ColorEdit3', 'check', 'slider', 'int_slider', 'float_slider', 'cursor_colour', 'edit_int', 'cfg_check_pair', 'cfg_check',
-    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number' };
+    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number', 'num', 'rgba_pick', 'row', 'CF%.setting' };
 
 local idx = nil; -- { { label, low, page, sub, section } }
 
@@ -61,7 +63,8 @@ end
 
 local function clean(t)
     if (t == nil) then return nil; end
-    t = t:gsub('##.*$', ''):gsub('^%s+', ''):gsub('%s+$', '');
+    t = t:gsub('##.*$', ''):gsub('^%s+', ''):gsub('%s+$', ''):gsub('%s+%%$', '');   -- 'Text size %' -> 'Text size'
+    if (t:match('^%l+_[%w_]*$')) then return nil; end   -- a control's id, not words on screen
     if (select(2, t:gsub('%a', '')) < 3 or t:find('%', 1, true)) then return nil; end
     return t;
 end
@@ -72,7 +75,7 @@ local function scan(path, map)
     local at, section, tip = nil, nil, nil;   -- tip: the last entry, while its hover text runs on (.. lines)
     for line in f:lines() do
         local fn = line:match('^local function ([%w_]+)') or line:match('^function [%w_]+[%.:]([%w_]+)');
-        if (fn ~= nil) then at, section, tip = map[fn], nil, nil;
+        if (fn ~= nil) then at, section, tip = map[fn], map[fn] and map[fn][3], nil;
         elseif (at ~= nil and not line:match('^%s*%-%-')) then
             -- hover text (and its .. lines) is searched too, not shown: 'compass' finds N E S W letters
             local hv = line:find('W%.hover%(') or line:find('SetTooltip%(');
@@ -94,7 +97,8 @@ local function scan(path, map)
                 tip = idx[#idx];
             end
             for _, c in ipairs(CALLS) do
-                local s, e = line:find('%f[%w_.]' .. c .. '%(');
+                local s, e = nil, nil;
+                if (c ~= 'row' or at[1] == 'zonelines') then s, e = line:find('%f[%w_.]' .. c .. '%('); end   -- (row: zl/ui.lua's)
                 if (s ~= nil) then
                     local lit = literals(line, e + 1);
                     -- check(c, 'alias', 'Label' ...): the label is the second text
@@ -122,25 +126,31 @@ local function build()
     for _, s in ipairs(SRC) do scan(dir .. s[1], s[2]); end
 end
 
--- up to max matches for q (every word in the label, page name or section): { label, page, sub, section }
+-- up to max matches for q (every word in the label, page name, section or hover text): { label, page, sub, section };
+-- the ones with every word in the label first, then page and section, then hover text
 function F.find(q, max, page_name)
     if (idx == nil) then build(); end
     local words = {};
     for w in q:lower():gmatch('%S+') do words[#words + 1] = w; end
-    local out, seen = {}, {};
+    local out, seen, by = {}, {}, { {}, {}, {} };
     if (#words == 0) then return out; end
+    local function has(s)
+        for _, w in ipairs(words) do if (not s:find(w, 1, true)) then return false; end end
+        return true;
+    end
     for _, r in ipairs(idx) do
-        local hay = r[2] .. ' ' .. (page_name(r[3], r[4]) or ''):lower() .. ' ' .. (r[5] or ''):lower()
-            .. ' ' .. (r[6] or '');
-        local ok = true;
-        for _, w in ipairs(words) do
-            if (not hay:find(w, 1, true)) then ok = false; break; end
-        end
-        local key = r[3] .. (r[4] or '') .. r[1];
-        if (ok and not seen[key]) then
-            seen[key] = true;
-            out[#out + 1] = r;
-            if (#out >= max) then break; end
+        local place = r[2] .. ' ' .. (page_name(r[3], r[4]) or ''):lower() .. ' ' .. (r[5] or ''):lower();
+        local n = has(r[2]) and 1 or (has(place) and 2 or (has(place .. ' ' .. (r[6] or '')) and 3 or nil));
+        if (n ~= nil) then by[n][#by[n] + 1] = r; end
+    end
+    for n = 1, 3 do
+        for _, r in ipairs(by[n]) do
+            local key = r[3] .. (r[4] or '') .. r[1];
+            if (not seen[key]) then
+                seen[key] = true;
+                out[#out + 1] = r;
+                if (#out >= max) then return out; end
+            end
         end
     end
     return out;

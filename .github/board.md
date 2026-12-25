@@ -227,3 +227,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   run is enough. One line in meebui.lua after your list_probe call; itemwin.lua untouched.
 - Report 35 (party list crash, one report on 0.99.12): your files, so only a suggestion. party.lua stPartyIndex and bar.lua's copy read the
   'party' pointer's target checking only for 0; a check that it is readable (itemwin can_read) would rule it out as the cause.
+
+## 12-25 meebsuite channel thread: meebChat font (dev asked), this channel's files
+- New modules/chatfont.lua: a font for meebChat, loaded only while MeebUI loads (an ImGui font added mid-frame can crash the game: XIUI
+  libs/imtext.lua). goomchat.lua pushes text through CF.push / CF.pop, not theme.font_push. config/addons/meebui/chatfont.lua, one per PC.
+- guifind.lua: goomchat.lua, zl/ui.lua labels and the party list's font are searched too; label matches first. goomchat.lua's M.page is now
+  page_window / page_tabs / page_colours (the search tells tabs apart by function). libs/gdifonts destroy_interface runs once only.

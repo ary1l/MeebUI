@@ -40,6 +40,7 @@ local snap     = require('modules/snap');
 local chatpal  = require('modules/chatpal');
 local report   = require('modules/report');
 local hilite   = require('modules/hilite');
+local CF       = require('modules/chatfont');   -- the font: Ashita's own or one picked on the Window tab
 local DL = theme.DL;
 
 local M = { };
@@ -182,14 +183,21 @@ do
         if (h ~= nil) then
             h:close();
             local ok, r = pcall(imgui.AddFontFromFileTTF, dir .. f, 20);
-            if (ok and r ~= nil) then jp_font = r; break; end
+            if (ok and r ~= nil) then
+                jp_font = r;
+                local m = CF.face and CF.check(dir .. f);
+                M.jp_asc = m and m.asc or nil;
+                break;
+            end
         end
     end
 end
-local jp_cp = { };   -- code point -> true when the Japanese font draws it instead
+local jp_cp = { };   -- code point -> 'jp' when the Japanese font draws it instead, 'base' when Ashita's own does (a font
+                     -- picked in modules/chatfont.lua lacks it), false: the current font
+-- the font s draws in: false (the current one), 'jp' or 'base'
 local function jp(s)
-    if (jp_font == nil or not s:find('[\128-\255]')) then return false; end
-    local f = nil;
+    if ((jp_font == nil and CF.face == nil) or not s:find('[\128-\255]')) then return false; end
+    local f, out = nil, false;
     for chr in s:gmatch('[\194-\244][\128-\191]+') do
         local b1, cp = chr:byte(1), 0;
         if (b1 < 0xE0) then cp = (b1 % 0x20) * 64 + chr:byte(2) % 64;
@@ -199,17 +207,33 @@ local function jp(s)
         if (v == nil) then
             f = f or imgui.GetFont();
             local ok1, has = pcall(f.IsGlyphInFont, f, cp);
-            local ok2, jhas = pcall(jp_font.IsGlyphInFont, jp_font, cp);
-            v = (ok1 and not has) and (ok2 and jhas == true) or false;
+            v = false;
+            if (ok1 and not has) then
+                if (CF.face ~= nil and CF.base ~= nil) then
+                    local ok3, bhas = pcall(CF.base.IsGlyphInFont, CF.base, cp);
+                    if (ok3 and bhas == true) then v = 'base'; end
+                end
+                if (not v and jp_font ~= nil) then
+                    local ok2, jhas = pcall(jp_font.IsGlyphInFont, jp_font, cp);
+                    if (ok2 and jhas == true) then v = 'jp'; end
+                end
+            end
             jp_cp[cp] = v;
         end
-        if (v) then return true; end
+        if (v == 'jp') then return v; end
+        out = v or out;
     end
-    return false;
+    return out;
 end
--- width of s in the Japanese font at size fs (pushed at its own size, then scaled, as imtext's Measure)
-local function jw(s, fs)
-    if (not pcall(imgui.PushFont, jp_font)) then return imgui.CalcTextSize(s) or 0; end
+-- the font behind jp()'s answer, and how far down its words go to sit on the picked font's base line
+local function alt_font(v) if (v == 'base') then return CF.base; end return jp_font; end
+local function alt_drop(v, fs) return CF.drop(fs, (v == 'jp') and M.jp_asc or nil); end
+-- width of s in that font at size fs (pushed at its own size, then scaled, as imtext's Measure)
+local function jw(s, fs, v)
+    local ok;
+    if (CF.can) then ok = pcall(imgui.PushFont, alt_font(v), fs);   -- Ashita 4.3+: PushFont takes the size (as theme.font_push)
+    else ok = pcall(imgui.PushFont, alt_font(v)); end
+    if (not ok) then return imgui.CalcTextSize(s) or 0; end
     local lh, w = imgui.GetTextLineHeight(), imgui.CalcTextSize(s) or 0;
     imgui.PopFont();
     return (lh > 0) and w * fs / lh or w;
@@ -709,7 +733,7 @@ function M.stop()
 end
 -- after another module adds its own text_in handler (battle log), meebChat's goes after it again
 function M.restack() end   -- (order is fixed at load now; kept for callers)
-function M.unload() M.stop(); end
+function M.unload() M.stop(); CF.unload(); end
 
 function M.set_cfg(s)
     cfg = s;
@@ -750,12 +774,24 @@ local function tw(s) return imgui.CalcTextSize(s) or 0; end
 
 -- ops: { x, y, text, col } flat; returns ops, height
 local function gscale() return math.min(1.4, math.max(0.6, (tonumber(cfg.glyph_size) or 100) / 100)); end
+-- a line's time takes the same room whatever its digits (a picked font's may differ in width), so the lines start level
+local TS_W = { };
+local function ts_w(ts)
+    if (CF.face == nil) then return tw(ts); end
+    local key = #ts * 1000 + imgui.GetFontSize();
+    if (TS_W[key] == nil) then
+        local w = 0;
+        for d = 0, 9 do w = math.max(w, tw((ts:gsub('%d', tostring(d))))); end
+        TS_W[key] = w;
+    end
+    return TS_W[key];
+end
 local function layout(l, width, fs)
     local ops, n = { }, 0;
     local lh = fs + theme.px(2);
     local x0 = 0;
     local ts = time_text(l.t);
-    if (ts ~= nil) then x0 = x0 + tw(ts) + fs * 0.5; end
+    if (ts ~= nil) then x0 = x0 + ts_w(ts) + fs * 0.5; end
     -- a battle log line's glyph stands in for its target arrow; with no arrow it goes in front
     local ARROW = '\226\134\146';
     local inline = cfg.glyphs and l.g ~= nil and (l.plain or ''):find(ARROW, 1, true) ~= nil;
@@ -765,7 +801,7 @@ local function layout(l, width, fs)
     elseif (cfg.chips and not cfg.marks_off[l.ch]) then x0 = x0 + fs + fs * 0.4; end
     local x, y = x0, 0;
     local space = tw(' ');
-    local function wd(t) if (jp(t)) then return jw(t, fs); end return tw(t); end
+    local function wd(t) local v = jp(t); if (v) then return jw(t, fs, v); end return tw(t); end
     local p = l.bare or l.p;   -- a line's own time is always dropped: meebChat's Time setting decides
     if (l.via ~= nil) then
         n = n + 4; ops[n - 3], ops[n - 2], ops[n - 1], ops[n] = x, y, '[' .. l.via .. ']', theme.u32(125, 135, 144);
@@ -789,7 +825,7 @@ local function layout(l, width, fs)
                         local cw = wd(cut .. chr);
                         if (x + cw > width and cut ~= '') then
                             n = n + 4; ops[n - 3], ops[n - 2], ops[n - 1], ops[n] = x, y, cut, col;
-                            if (jp(cut)) then ops.jp = ops.jp or { }; ops.jp[n - 3] = true; end
+                            do local v = jp(cut); if (v) then ops.jp = ops.jp or { }; ops.jp[n - 3] = v; end end
                             x, y, cut = x0, y + lh, chr;
                         else
                             cut = cut .. chr;
@@ -805,7 +841,7 @@ local function layout(l, width, fs)
                     inline = false;   -- the first arrow only
                 else
                     n = n + 4; ops[n - 3], ops[n - 2], ops[n - 1], ops[n] = x, y, word, col;
-                    if (jp(word)) then ops.jp = ops.jp or { }; ops.jp[n - 3] = true; end
+                    do local v = jp(word); if (v) then ops.jp = ops.jp or { }; ops.jp[n - 3] = v; end end
                     x = x + w;
                 end
             end
@@ -1015,7 +1051,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                     V1[1], V1[2] = ox, top;
                     edge_text(dl, nil, fs, ox, top, A(DIM), l.ts);
                     DL.AddText(dl, V1, A(DIM), l.ts);
-                    ox = ox + tw(l.ts) + fs * 0.5;
+                    ox = ox + ts_w(l.ts) + fs * 0.5;
                 end
                 if (cfg.glyphs and l.g ~= nil and GLYPH[l.g] ~= nil and not l.inline) then
                     local gs = fs * gscale();
@@ -1033,9 +1069,11 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                         local gs = fs * gscale();
                         if (GLYPH[ops[k + 3]] ~= nil) then draw_glyph(dl, ops[k + 3], x + ops[k], top + ops[k + 1] + theme.px(1) + (fs - gs) / 2, gs); end
                     else
-                        V1[1], V1[2] = x + ops[k], top + ops[k + 1];
-                        edge_text(dl, (ops.jp ~= nil and ops.jp[k]) and jp_font or nil, fs, V1[1], V1[2], A(ops[k + 3]), ops[k + 2]);
-                        if (ops.jp ~= nil and ops.jp[k]) then DL.AddText(dl, jp_font, fs, V1, A(ops[k + 3]), ops[k + 2]);
+                        local v = ops.jp ~= nil and ops.jp[k];
+                        local af = v and alt_font(v) or nil;   -- another font than the current one draws this word
+                        V1[1], V1[2] = x + ops[k], top + ops[k + 1] + (v and alt_drop(v, fs) or 0);
+                        edge_text(dl, af, fs, V1[1], V1[2], A(ops[k + 3]), ops[k + 2]);
+                        if (af ~= nil) then DL.AddText(dl, af, fs, V1, A(ops[k + 3]), ops[k + 2]);
                         else DL.AddText(dl, V1, A(ops[k + 3]), ops[k + 2]); end
                     end
                 end
@@ -1472,7 +1510,7 @@ local function render_win(wn)
             return;
         end
     end
-    local pushed = theme.font_push((tonumber(cfg.fs) or 100) / 100);
+    local pushed = CF.push((tonumber(cfg.fs) or 100) / 100);
     -- heights from a line count: chrome (padding, tabs) + rows (see layout / draw_body)
     local fs = imgui.GetFontSize();
     local chrome = theme.px(8) * 2 + fs + theme.px(8) + theme.px(6);
@@ -1638,7 +1676,7 @@ end
 local function pieces_w(p)
     local w = 0;
     local fs = imgui.GetFontSize();
-    for k = 1, #p, 2 do w = w + (jp(p[k]) and jw(p[k], fs) or tw(p[k])); end
+    for k = 1, #p, 2 do local v = jp(p[k]); w = w + (v and jw(p[k], fs, v) or tw(p[k])); end
     return w;
 end
 local in_dbg, in_last = false, nil;
@@ -1719,9 +1757,10 @@ local function input_bar(cm, fs)
     if (clip) then DL.PushClipRect(dl, { tx, by }, { tx + inner, by + bh }, true); end
     local x = tx - shift;
     for k = 1, #p, 2 do
-        if (jp(p[k])) then
-            DL.AddText(dl, jp_font, fs, { x, by + pad }, p[k + 1], p[k]);
-            x = x + jw(p[k], fs);
+        local v = jp(p[k]);
+        if (v) then
+            DL.AddText(dl, alt_font(v), fs, { x, by + pad + alt_drop(v, fs) }, p[k + 1], p[k]);
+            x = x + jw(p[k], fs, v);
         else
             DL.AddText(dl, { x, by + pad }, p[k + 1], p[k]);
             x = x + tw(p[k]);
@@ -1919,7 +1958,7 @@ function M.render()
     pcall(fep_frame);
     for wn = 1, #WIN do WIN[wn].r = nil; render_win(wn); end
     if (cfg.input_bar ~= false) then
-        local pushed = theme.font_push((tonumber(cfg.fs) or 100) / 100);
+        local pushed = CF.push((tonumber(cfg.fs) or 100) / 100);
         local okb, err = pcall(input_bar, cm, imgui.GetFontSize());
         theme.font_pop(pushed);
         if (not okb) then error(err, 0); end
@@ -2087,10 +2126,8 @@ local function chip_row(id, has, flip)
 end
 M.TABS = { 'Window', 'Tabs', 'Battle log', 'Filters', 'Colours' };
 
--- pg: 1 Window, 2 Tabs (gui.lua draws the battle log tabs 3-5)
-function M.page(pg)
-    pg = pg or 1;
-    if (pg == 1) then
+-- (each tab its own function: the settings search, modules/guifind.lua, tells tabs apart by function)
+function M.page_window()
     W.section('meebChat', 'MeebUI\'s own chat window in place of the game\'s chat log. /mchat opens this page; /mchat on, off, show, '
         .. 'hide; /mchat help lists the rest.');
     W.warn('EXPERIMENTAL: off by default. Turning it on asks you to confirm once; /mchat off gives you the game\'s chat back.');
@@ -2162,7 +2199,8 @@ function M.page(pg)
     local ep = W.choice_row('Text edge', edges, cfg.text_edge or 'off', 'gc_edge', imgui.GetFontSize() * 7);
     W.hover('A dark shadow or outline round the lines\' text, easier to read over bright places.');
     if (ep ~= nil) then cfg.text_edge = ep; save(); end
-    num('Text size %##gc_fs', 'fs', 60, 200, 100, 'Of MeebUI\'s text size.');
+    CF.setting('Font', imgui.GetFontSize() * (tonumber(cfg.fs) or 100) / 100);
+    num('Text size %##gc_fs', 'fs', 60, 200, 100, 'meebChat\'s font size, of MeebUI\'s text size.');
     num('Max lines##gc_maxl', 'max_lines', 0, 60, 0, 'Window height in lines. 0: the height you drag it to.');
     num('Expanded lines##gc_expl', 'expand_lines', 5, 120, 40, 'Lines shown while expanded (the arrow at the tabs\' right, or /mchat expand). Its bottom edge stays put.');
     num('Keep logs (days)##gc_logk', 'log_keep', 0, 365, 30, 'Right-click > Save this tab\'s log writes config\\addons\\meebui\\<Name>_<id>\\logs\\<date> <tab>.txt. Older files there are removed when you save. 0: keep them all.');
@@ -2252,9 +2290,8 @@ function M.page(pg)
     W.section('Share', 'meebChat\'s settings (tabs, colours, look, places) as a text to paste on another character or '
         .. 'send to a friend. Home > Share settings does all of MeebUI.');
     require('modules/setshare').ui('gc_share', 'goomchat');
-
-    end
-    if (cfg ~= nil and pg == 3) then
+end
+function M.page_colours()
         local fs = imgui.GetFontSize();
         local flags = bit.bor(ImGuiColorEditFlags_NoAlpha, ImGuiColorEditFlags_NoInputs);
         W.section('Chat colours', 'Each channel\'s text colour in meebChat. Battle lines take theirs from the battle '
@@ -2336,9 +2373,8 @@ function M.page(pg)
             end
         end
         if (W.confirm('Default glyph colours', 'gc_gcol_reset')) then cfg.glyph_col = T{ }; save(); end
-        return;
-    end
-    if (cfg == nil or pg ~= 2) then return; end
+end
+function M.page_tabs()
     W.section('Tabs', 'One row per tab. Click a channel mark to put that channel in the tab or take it out; '
         .. '1-4 picks the window the tab shows in (windows 2-4 appear only while a tab is in them).');
     local fs = imgui.GetFontSize();
@@ -2404,6 +2440,12 @@ function M.page(pg)
         cfg.tabs, cfg.tab, cfg.tab2, cfg.tab3, cfg.tab4, tab_name, seen = M.defaults.tabs:copy(true), 1, 0, 0, 0, { }, { };
         save();
     end
+end
+-- pg: 1 Window, 2 Tabs, 3 the Colours tab's top (gui.lua draws the battle log tabs 3-5)
+function M.page(pg)
+    if ((pg or 1) == 1) then M.page_window();
+    elseif (cfg ~= nil and pg == 3) then M.page_colours();
+    elseif (cfg ~= nil and pg == 2) then M.page_tabs(); end
 end
 
 return M;

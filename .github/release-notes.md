@@ -17,6 +17,10 @@
 - Move windows: the name of the target and focus bars sits above the action strip, not on it.
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.
 
+**meebChat**
+- **Pick your own font**: Settings > meebChat > Window > Font, above Text size. Any font installed in Windows; point at one in the list to see it, then press Reload MeebUI now. It's for every character on this PC, and Back to default undoes it. Japanese text and symbols still show with any font.
+- Settings search finds meebChat's own options (font, text size, typing bar, colours), the party list's font and ZoneLines' labels, and lists the closest names first.
+
 **Battle log**
 - A round of several hits shows the total, then each hit, as area spells do: `188 hit → Mob (100, 88)` in place of `[x2]`. Added effects and spikes too. Misses and shadows, with no damage to list, still end in `[x2]`, and a round that did 0 in all shows just the 0. meebChat > Battle log > Show each hit turns it off.
 - With Crits on the same line, the `!` marks the hit that was the crit (it could mark the ones after it).

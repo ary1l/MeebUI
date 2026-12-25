@@ -2351,7 +2351,8 @@ local function page_name(id, sub)
     for _, p in ipairs(PAGES) do
         if (p[1] == id) then
             local names = (id == 'chat') and chatpage.TABS or (id == 'timers') and timers.TABS
-                or (id == 'bar') and BAR_TABS or (id == 'gameui') and gu_tabs() or G.aaev_names;
+                or (id == 'bar') and BAR_TABS or (id == 'gameui') and gu_tabs() or (id == 'goomchat') and GC_TABS
+                or (id == 'zonelines') and ((G.zonelines ~= nil and G.zonelines.tabs ~= nil) and G.zonelines.tabs() or { }) or G.aaev_names;
             return (sub ~= nil) and (p[2] .. ' > ' .. (names[sub] or '')) or p[2];
         end
     end
@@ -2373,6 +2374,8 @@ local function find_results(party)
                     elseif (r[3] == 'timers') then G.timers_page = r[4];
                     elseif (r[3] == 'bar') then G.bar_page = r[4];
                     elseif (r[3] == 'gameui') then G.gu_page = r[4];
+                    elseif (r[3] == 'goomchat') then G.gc_page = r[4];
+                    elseif (r[3] == 'zonelines') then G.zl_page = r[4];
                     else G.aaev_page = r[4]; end
                 end
                 if (r[5] ~= nil) then W.jump(r[5]); end

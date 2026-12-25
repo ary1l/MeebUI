@@ -130,7 +130,10 @@ function exports:destroy_interface()
         object:destroy();
     end
     objects = T{};
+    -- MeebUI patch: once only (the party list and meebChat's font preview share this copy; both end it on unload)
+    if (interface == nil) then return; end
     renderer.DestroyFontManager(interface);
+    interface = nil;
 end
 
 function exports:destroy_object(fontObject)
