@@ -872,6 +872,7 @@ local PACKET_IN = {
 local PACKET_OUT = {
     { 'meeb Commands', function (e) cmdmenu.packet_out(e); end },   -- first: it may block a cast the others would count
     { 'Target bar', function (e) bar.packet_out(e); end },
+    { 'Action bars', function (e) if (e.id == 0x01A) then acts.packet_out(e); end end },
     { 'Rings',      function (e) ring.packet_out(e); end },
     { 'meeb Network bar', function (e) netbar.packet_out(e); end },
     { 'Treasure pool', function (e) pool.packet_out(e); end },

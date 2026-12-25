@@ -34,6 +34,7 @@
 - meeb Automaton (`/mui pup`, or beside the game's equipment menu for it): head, frame and attachments the same way, with the room left per element.
 - meeb lists, beside the game's windows: the Delivery Box's contents by name with who sent them, what you have on sale at the Auction House and for how much, both sides of a trade by full name and count, and a guild shop's whole list with prices and how many are left.
 - Target bar: while the target arrow is up for an item (used from Items, or a hotbar item with <st>), it names the item.
+- Action bars: newer weapon skills no longer show as another one (Ruthless Stroke read as Avalanche Axe). Your own show by name as they start; a party member's read "Weapon skill" until it lands, then its name.
 
 ## MeebUI 0.99.21
 

@@ -52,6 +52,26 @@ local function skill_name(id, actor)
     return s;
 end
 
+-- A weapon skill start (cmd 7): XiPackets leaves its result value undocumented for cmd 7, and a player's newer weapon
+-- skills read wrong there (dev 12-25: Ruthless Stroke, id 232 in Windower's and LandSandBoat's tables, showed as
+-- Avalanche Axe, id 67). So a player's start is named only from what is certain: your own from the weapon skill your
+-- client just asked for (0x01A ActionID 7, ActionBuf[0] = the skill id, +8192 for ids from 256: XiPackets
+-- client/0x001A), anyone else's as 'Weapon skill' until its finish names it (cmd 3: cmd_arg = the weapon skill id).
+local own_ws = nil;   -- { id, t }
+function M.packet_out(e)
+    if (e.id ~= 0x01A or e.data == nil or #e.data < 0x10) then return; end
+    local d = e.data;
+    local act = d:byte(0x0B) + d:byte(0x0C) * 256;   -- ActionID (+0x0A)
+    if (act ~= 7) then return; end
+    local v = d:byte(0x0D) + d:byte(0x0E) * 256 + d:byte(0x0F) * 65536 + d:byte(0x10) * 16777216;   -- ActionBuf[0] (+0x0C)
+    if (v >= 8192 + 256) then v = v - 8192; end
+    own_ws = { id = v, t = os.clock() };
+end
+local function me()
+    local ok, id = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0); end);
+    return ok and id or 0;
+end
+
 local function first(a)
     local t = a.targets[1];
     return t, t and t.results[1] or nil;
@@ -69,6 +89,12 @@ local function start(a, now)
         local it = rm():GetItemById(r.value);
         e.kind, e.name = 'item', rname(it);
         e.len = (it ~= nil and it.CastTime ~= nil and it.CastTime > 0) and it.CastTime / 4 or nil;
+    elseif (a.actor > 0 and a.actor < 0x01000000) then   -- a player's weapon skill (see own_ws)
+        if (a.actor == me() and own_ws ~= nil and now - own_ws.t < 3) then
+            e.id, e.name = own_ws.id, rname(rm():GetAbilityById(own_ws.id));
+            own_ws = nil;
+        end
+        e.name = e.name or 'Weapon skill';
     else
         e.name = skill_name(r.value, a.actor);
     end
@@ -101,6 +127,15 @@ local function finish(a, now)
         if (name == nil) then return; end
         e = { kind = kind, id = a.param, name = name, tgt = t and t.id or nil, t0 = now };
         M.list[a.actor] = e;
+    end
+    -- the finish names it for certain (XiPackets: on a finish cmd_arg is the weapon skill / spell / item id): a start's
+    -- name (or 'Weapon skill') gives way to it
+    if (c == 3 or c == 11) then
+        local n = skill_name(a.param, (c == 3) and a.actor or nil);
+        if (n ~= nil) then e.name, e.id = n, a.param; end
+    elseif (c == 4 and e.kind == 'ma') then
+        local n = rname(rm():GetSpellById(a.param));
+        if (n ~= nil) then e.name, e.id = n, a.param; end
     end
     e.state, e.t_end = 'ok', now;
     if (c == 3) then   -- weapon skill damage: all targets' hits
