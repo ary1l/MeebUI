@@ -326,3 +326,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   'storage2' is one click too. tradewin.lua no longer frames 'storage '.
 - itemwin.lua: the bag is read from either list's lit row (listed_bag), noted while the list is open. A picked bag whose count isn't the game's stays the
   game's list; no other bag is guessed for it. mh_storage is gone. Given back. Checks: tools/editor-headless/bank.lua. Not tested in game.
+
+## 12-25 "menus" thread: nofile.lua, one line
+- Report 36 held an error from it: Make one clears `ask`, then its tooltip read ask.job (and End was skipped that frame). Guarded. Given back.

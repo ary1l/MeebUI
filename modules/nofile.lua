@@ -85,7 +85,7 @@ function M.render()
                 done = { text = make(), until_ = os.clock() + 8 };
                 ask = nil;
             end
-            if imgui.IsItemHovered() then
+            if (ask ~= nil) and imgui.IsItemHovered() then   -- (nil once Make one is clicked: report 36)
                 imgui.SetTooltip('Copies MeebSwap\'s ' .. ask.job .. ' example as your ' .. ask.job .. '.lua and loads it.');
             end
             if (ask ~= nil) then
