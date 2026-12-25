@@ -962,7 +962,12 @@ end
 -- m_listmax entries (1, 2 or 4 bytes) holding the selected slot at the lit row, all different, all 0..81. Every read
 -- is checked readable first (VirtualQuery). One file, a labelled section per run: listprobe.txt.
 local LP_IDS = { 'inventor', 'bank    ', 'shop    ', 'iteminfo', 'storage2', 'handover', 'trade   ', 'mogcont ' };
-local function list_probe(label)
+-- windows that aren't item lists, read for the menus still to build (dev 12-25: one probe run for all): Gil entry,
+-- delivery box, Auction House, friend / emote lists, synthesis, widescan (ids: docs/native-window-ids.md). Their
+-- first bytes go to the file as hex, and a number given after the label is searched for in them (the gil typed).
+local LP_MORE = { 'moneyctr', 'money   ', 'post1   ', 'post2   ', 'rmpost  ', 'delivery', 'auc1    ', 'auc2    ',
+    'auclist ', 'auchisto', 'auc3    ', 'flistmai', 'friend  ', 'emote   ', 'tskill1 ', 'tskill2 ', 'cmbhlst ', 'scanlist' };
+local function list_probe(label, find)
     label = (label ~= nil and label ~= '') and label or 'step';
     local inv = AshitaCore:GetMemoryManager():GetInventory();
     local L = {};
@@ -980,6 +985,9 @@ local function list_probe(label)
     end
     local ids, seen = {}, {};
     for _, id in ipairs(LP_IDS) do ids[#ids + 1] = id; seen[id] = true; end
+    local more = {};
+    for _, id in ipairs(LP_MORE) do ids[#ids + 1] = id; seen[id] = true; more[id] = true; end
+    local want = tonumber(find);
     local f = try(U.focus_id);
     if (f ~= nil and f ~= '' and not seen[f]) then ids[#ids + 1] = f; end
     local u8 = ffi.typeof('uint8_t*');
@@ -991,6 +999,37 @@ local function list_probe(label)
             local okf, ok2, l, t, r, b = pcall(U.game_window_frame, win);
             add('-- window %q at %08X: frame %s,%s to %s,%s  cursor %d  buttons %d  vis %d %d', id, win, tostring(l), tostring(t),
                 tostring(r), tostring(b), rd16(win + 0x4C), rd16(win + 0x58), ashita.memory.read_uint8(win + 0x69), ashita.memory.read_uint8(win + 0x6A));
+            local function hex(base, n)
+                local t = {};
+                for o = 0, n - 1, 4 do t[#t + 1] = ('%08X'):format(rd32(base + o)); end
+                return table.concat(t, ' ');
+            end
+            if ((more[id] or id == f) and can_read(win, 0x100)) then
+                add('   win  +0..0x100: %s', hex(win, 0x100));
+                if (can_read(mp, 0x100)) then add('   list +0..0x100: %s', hex(mp, 0x100)); end
+            end
+            if (want ~= nil and want > 0) then
+                -- the number typed (gil, a price): where it sits, in the window, its list object or one pointer away
+                local found = 0;
+                local function look(base, n, lbl)
+                    if (not can_read(base, n)) then return; end
+                    for o = 0, n - 4, 2 do
+                        if (rd32(base + o) == want or (want < 0x10000 and rd16(base + o) == want)) then
+                            found = found + 1;
+                            if (found <= 12) then add('   %d at %s+0x%X', want, lbl, o); end
+                        end
+                    end
+                end
+                look(win, 0x400, 'win');
+                if (can_read(mp, 0x400)) then look(mp, 0x400, 'list'); end
+                if (can_read(win, 0x200)) then
+                    for o = 0, 0x200 - 4, 4 do
+                        local q = rd32(win + o);
+                        if (q ~= win and q >= 0x10000) then look(q, 0x200, ('win+0x%X->'):format(o)); end
+                    end
+                end
+                add('   %d places hold %d', found, want);
+            end
             if (can_read(mp, 0x2C)) then
                 local function s16(o) local v = rd16(mp + o); return (v >= 0x8000) and (v - 0x10000) or v; end
                 local col, page, st, en, cur, max, scr, last = s16(0x16), s16(0x18), s16(0x1A), s16(0x1C), s16(0x1E), s16(0x20), s16(0x22), s16(0x24);

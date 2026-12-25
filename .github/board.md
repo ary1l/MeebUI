@@ -202,3 +202,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Taking now, new files only: meeb Blue Magic set (modules/bluwin.lua, 'bluinven' / 'bluequip') and meeb Automaton
   (modules/pupwin.lua, 'automato' / 'pupequip'). Then, claimed here one by one: Delivery box, Auction House, Friend / Emote, Synthesis grid.
 - meebui.lua and gui.lua get only the wiring lines, given back at each push. No item list, itemwin or scanwin touched.
+
+## 12-25 meebsuite channel thread: /mui listprobe now also reads the windows the 1.0 prep thread is building (read only)
+- itemwin.lua LP_MORE: moneyctr, money, post1/post2/rmpost/delivery, auc1/auc2/auclist/auchisto/auc3, flistmai/friend/emote,
+  tskill1/tskill2/cmbhlst, scanlist: hex of their first 0x100 bytes, plus `/mui listprobe <label> <number>` finds a typed number.
+  Delivery box, Auction House, Friend / Emote, Synthesis stay the 1.0 prep thread's; this thread builds none of them.
