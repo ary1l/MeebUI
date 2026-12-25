@@ -1,9 +1,11 @@
 --[[
-* MeebUI: Delivery Box contents and your auction sales as text lists, part of meeb lists (its switch and text size:
-* lists_replace, lists_fs; groups moghouse / auction). dev 12-25: 1.0 should run on meeb menus.
+* MeebUI: Delivery Box contents, your auction sales, a player trade and guild shops as text lists, part of meeb lists
+* (its switch and text size: lists_replace, lists_fs; groups moghouse, auction, trade, guild). dev 12-25: 1.0 should run on meeb menus.
 * Beside the game's window, which is left as it is and not read. Read only: nothing is sent, taken or returned here.
 *   Delivery Box: the 8 slots by name, how many, and who from / to (the game's grid shows pictures, one name at a time).
 *   Auction House: what you have on sale and its price, once the game has asked for it (Sales Status) this visit.
+*   Trade with a player: what you give and what they give, with full names and counts.
+*   Guild Shop: every item with its price and how many are left.
 *
 * Sources:
 *   0x004B S->C GP_SERV_PBX_RESULT (atom0s XiPackets): Command +4, BoxNo +5 (1 in, 2 out), PostWorkNo +6 (slot 0-7), Result
@@ -11,7 +13,11 @@
 *     +0x38. Commands 0x0D / 0x0E: a box opens. An emptied slot comes with Stat 0 (LandSandBoat 0x04b_pbx_result.cpp).
 *   0x004C S->C GP_SERV_AUC (atom0s XiPackets): Command +4, slot +5 (0-6), Result +6, parcel at +0x14: Stat, ItemNo +0x28,
 *     ItemQuantity +0x2A (LandSandBoat 0x04c_auc.cpp: 0 a stack, 1 a single), Price +0x2C. Command 2: the auction opens.
-*   windows: docs/native-window-ids.md ('delivery', 'post2', 'rmpost'; 'auc1', 'auc3'). Untested in game.
+*   0x0025 / 0x0023 S->C your / the other player's trade slot (atom0s XiPackets): ItemNum +4; 0x0025 ItemNo +8, TradeIndex
+*     +0xA; 0x0023 ItemNo +0xA, TradeIndex +0xD; ItemNum 0: the slot is empty. 0x0022 Kind +8: 0 starts, 1 cancelled, 9 done.
+*   0x0083 / 0x0085 S->C what the guild sells / buys (atom0s XiPackets): 30 x { ItemNo u16, Count, Max, Price i32 } at +4,
+*     Count +0xF4, Stat +0xF5 (0x40 first packet, 0x80 last). C->S 0x00AB / 0x00AD ask for them.
+*   windows: 'trade   ', 'gift    ', 'money   ' (tradewin.lua), 'guildsho'; docs/native-window-ids.md ('delivery', 'post2', 'rmpost'; 'auc1', 'auc3'). Untested in game.
 --]]
 
 require('common');
@@ -34,11 +40,51 @@ local sale = {};                      -- sale[slot 0-6] = { id, n, price, stat }
 local function u16(d, o) return d:byte(o + 1) + d:byte(o + 2) * 256; end
 local function u32(d, o) return u16(d, o) + u16(d, o + 2) * 65536; end
 
+local mine, theirs = {}, {};          -- trade slots: [i] = { id, n }
+local guild = { buy = {}, sell = {}, buy_open = false, sell_open = false };   -- what the guild sells / buys
+local gside = 'buy';
+local function guild_in(d, side)
+    local n, stat = d:byte(0xF5), d:byte(0xF6);
+    if (n == nil or stat == nil) then return; end
+    if (bit.band(stat, 0x40) ~= 0 or not guild[side .. '_open']) then guild[side] = {}; end
+    guild[side .. '_open'] = bit.band(stat, 0x80) == 0;
+    gside = side;
+    for i = 0, math.min(n, 30) - 1 do
+        local o = 4 + i * 8;
+        local id = u16(d, o);
+        if (id ~= 0) then
+            guild[side][#guild[side] + 1] = { id = id, n = d:byte(o + 3), max = d:byte(o + 4), price = u32(d, o + 4) };
+        end
+    end
+end
+
+function M.packet_out(e)
+    if (e.id == 0x00AB) then gside = 'buy'; elseif (e.id == 0x00AD) then gside = 'sell'; end
+end
 function M.packet_in(e)
     local d = e.data;
-    if (e.id == 0x000A) then box, sale = { [1] = {}, [2] = {} }, {}; return; end
-    if (d == nil or (e.id ~= 0x004B and e.id ~= 0x004C)) then return; end
+    if (e.id == 0x000A) then 
+        box, sale, mine, theirs = { [1] = {}, [2] = {} }, {}, {}, {};
+        guild = { buy = {}, sell = {}, buy_open = false, sell_open = false };
+        return;
+    end
+    if (d == nil) then return; end
     local size = math.min(#d, tonumber(e.size) or #d);
+    if (e.id == 0x0083 or e.id == 0x0085) then
+        if (size >= 0xF6) then guild_in(d, (e.id == 0x0083) and 'buy' or 'sell'); end
+        return;
+    elseif (e.id == 0x0022) then
+        local k = (size >= 0x0C) and u32(d, 8) or nil;
+        if (k == 0 or k == 1 or k == 9) then mine, theirs = {}, {}; end
+        return;
+    elseif (e.id == 0x0025 or e.id == 0x0023) then
+        if (size < ((e.id == 0x0025) and 0x0C or 0x0E)) then return; end
+        local n = u32(d, 4);
+        if (e.id == 0x0025) then mine[d:byte(0x0B)] = (n > 0) and { id = u16(d, 8), n = n } or nil;
+        else theirs[d:byte(0x0E)] = (n > 0) and { id = u16(d, 0x0A), n = n } or nil; end
+        return;
+    end
+    if (e.id ~= 0x004B and e.id ~= 0x004C) then return; end
     if (size < 0x10) then return; end
     local cmd = d:byte(5);
     if (e.id == 0x004B) then
@@ -116,11 +162,38 @@ local function rows_sale()
     return t;
 end
 
+local function rows_trade()
+    local t = {};
+    for k, list in ipairs({ mine, theirs }) do
+        t[#t + 1] = { (k == 1) and 'You give' or 'They give', '', head = true };
+        local ids, any = {}, false;
+        for i in pairs(list) do ids[#ids + 1] = i; end
+        table.sort(ids);
+        for _, i in ipairs(ids) do
+            local s = list[i];
+            any = true;
+            t[#t + 1] = { (s.id == 65535) and (num(s.n) .. ' gil') or (name(s.id) .. ((s.n > 1) and (' x' .. s.n) or '')), '' };
+        end
+        if (not any) then t[#t + 1] = { 'nothing yet', '', dim = true }; end
+    end
+    return t;
+end
+local function rows_guild()
+    local t = {};
+    for _, s in ipairs(guild[gside]) do
+        t[#t + 1] = { name(s.id), num(s.price) .. ' gil', (s.n .. '/' .. s.max), dim = (gside == 'buy' and s.n == 0) };
+    end
+    return t;
+end
+
 local P_OPEN = { true };
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing,
     ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoBackground);
+local BORDER = ((ashita.interface_version or 0) >= 4.3) and ImGuiChildFlags_Borders or true;
 local out, moved = {}, false;
 local BOXW = { ['delivery'] = true, ['post2   '] = true, ['rmpost  '] = true };
+local TRADEW = { ['trade   '] = true, ['gift    '] = true, ['money   '] = true };
+local TRADE1, GUILDW = { ['trade   '] = true }, { ['guildsho'] = true };
 local AUCW = { ['auc1    '] = true, ['auc3    '] = true };
 
 local function draw(title, rows, rect, empty)
@@ -146,12 +219,19 @@ local function draw(title, rows, rect, empty)
         for _, r in ipairs(rows) do
             w1, w2 = math.max(w1, (imgui.CalcTextSize(r[1]))), math.max(w2, (imgui.CalcTextSize(r[2])));
         end
+        local long = #rows > 20;   -- (a guild's list can be long)
+        if (long) then
+            ML.child_push();
+            imgui.BeginChild('##meebui_boxwin_rows', { w1 + w2 + theme.px(110), imgui.GetTextLineHeightWithSpacing() * 20 }, BORDER);
+            ML.child_pop();
+        end
         local x0 = imgui.GetCursorPosX();
         for _, r in ipairs(rows) do
-            imgui.TextColored(ML.text(), r[1]);
+            if (r.dim) then imgui.TextDisabled(r[1]); else imgui.TextColored(r.head and ML.accent() or ML.text(), r[1]); end
             if (r[2] ~= '') then imgui.SameLine(x0 + w1 + theme.px(16)); imgui.TextDisabled(r[2]); end
             if (r[3] ~= nil) then imgui.SameLine(x0 + w1 + w2 + theme.px(32)); imgui.TextColored(ML.accent(), r[3]); end
         end
+        if (long) then imgui.EndChild(); end
     end
     imgui.End();
     theme.font_pop(fp);
@@ -175,6 +255,17 @@ function M.render()
             return;
         end
     end
+    if (not off.trade and find(TRADE1) ~= nil) then
+        draw('Trade', rows_trade(), find(TRADEW), '');
+        return;
+    end
+    if (not off.guild and guild[gside][1] ~= nil) then
+        local r = find(GUILDW);
+        if (r ~= nil) then
+            draw((gside == 'buy') and 'Guild Shop: for sale' or 'Guild Shop: what they buy', rows_guild(), r, '');
+            return;
+        end
+    end
     if (not off.auction and next(sale) ~= nil) then
         local r = find(AUCW);
         if (r ~= nil) then
@@ -187,5 +278,6 @@ end
 function M.reset() if (cfg ~= nil) then cfg.boxwin_x, cfg.boxwin_y = nil, nil; pcall(snap.detach, 'boxwin'); end end
 
 ashita.events.register('packet_in', 'meebui_boxwin_in', require('modules/report').wrap('Delivery Box packets', M.packet_in));
+ashita.events.register('packet_out', 'meebui_boxwin_out', require('modules/report').wrap('Delivery Box packets', M.packet_out));
 
 return M;
