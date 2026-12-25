@@ -63,6 +63,7 @@
 - meeb Macros (`/mui macros`, or beside the game's Edit Macro): the set you're on by name, what each macro does, and buttons to change set or book. Editing stays in the game's own editor.
 - Synthesis with meeb lists on: beside the game's window, the crystal and ingredients you put in, how many of each you have and how many times that is enough. Synthesis > History is a meeb list too; one click puts a recipe's ingredients in.
 - meeb menus grey out what the game has switched off, like Layout in a rented Mog House, and say why when you point at it.
+- In Monstrosity: the main menu's second row reads Customization, meeb Status takes the place of the monster's status page (species and infamy on it), and the bars say MON instead of ???.
 - meeb Equipment Sets (`/mui equipsets`, or beside the game's Edit Equip.Set): your saved sets by name with every piece in them. One click wears a set.
 - meeb lists for Gardening (what's in each pot and when to harvest or feed it), Mog House furniture (what's placed) and Monstrosity (your species, levels and instincts).
 - Target bar: while the target arrow is up for an item (used from Items, or a hotbar item with <st>), it names the item.

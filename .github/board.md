@@ -350,3 +350,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   the set editor, Hotbars and the app itself, with the app's state then. Send crash report holds the newest file of each (app, MeebUI, MeebSwap).
 - gcedit.lua: an error that closes the editor or Settings goes to gcinclude.Crash (a crash file, with where) instead of Err, in game too.
 - Checks: tools/editor-headless/cr.lua (reports), crash_ed.lua (editor), t8.lua (every button; BST WAR COR GEO WHM BLU SMN BRD, no error). The app itself wasn't started.
+
+## 12-25 1.0 prep thread: Monstrosity, from the dev's screenshots in the Feretory
+- statwin.lua: 'mp_stat ' (the status page as a monster) counts as 'persona ', with species and infamy. boxwin.lua: the Monstrosity list goes beside it, its middle
+  column no longer dim (all its lists). bar.lua, party.lua: job 23 reads MON, no sub. gcstart.lua says nothing on job 23. All given back; not tested in game.

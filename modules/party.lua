@@ -157,7 +157,7 @@ local function fsz(px, s) return math.max(6, floor(px * s + 0.5)); end
 local jobCache, zoneCache = {}, {};
 local function jobName(id)
     local s = jobCache[id];
-    if (s == nil) then s = resMgr:GetString('jobs.names_abbr', id) or ''; jobCache[id] = s; end
+    if (s == nil) then s = (id == 23) and 'MON' or resMgr:GetString('jobs.names_abbr', id) or ''; jobCache[id] = s; end
     return s;
 end
 -- job text colour: the job's MeebSwap colour, or dflt (setting off / no job)
@@ -1612,7 +1612,7 @@ local function cacheTexts(R, d)
     local sk = d.sj * 1000 + d.sl;
     if (R.sjK ~= sk) then
         R.sjK = sk;
-        R.sjT = (d.sj > 0 and d.sl > 0) and (jobName(d.sj) .. tostring(d.sl)) or '';
+        R.sjT = (d.sj > 0 and d.sj ~= 23 and d.sl > 0) and (jobName(d.sj) .. tostring(d.sl)) or '';
     end
     if (R.jbMK ~= R.mjK or R.jbSK ~= R.sjK) then
         R.jbMK, R.jbSK = R.mjK, R.sjK;

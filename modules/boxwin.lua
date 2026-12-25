@@ -269,7 +269,7 @@ local function draw(title, rows, rect, empty)
         local x0 = imgui.GetCursorPosX();
         for _, r in ipairs(rows) do
             if (r.dim) then imgui.TextDisabled(r[1]); else imgui.TextColored(r.head and ML.accent() or ML.text(), r[1]); end
-            if (r[2] ~= '') then imgui.SameLine(x0 + w1 + theme.px(16)); imgui.TextDisabled(r[2]); end
+            if (r[2] ~= '') then imgui.SameLine(x0 + w1 + theme.px(16)); if (r.dim) then imgui.TextDisabled(r[2]); else imgui.TextColored(ML.text(), r[2]); end end
             if (r[3] ~= nil) then imgui.SameLine(x0 + w1 + w2 + theme.px(32)); imgui.TextColored(ML.accent(), r[3]); end
         end
         if (long) then imgui.EndChild(); end
@@ -305,6 +305,12 @@ function M.render()
                 if (home.p ~= p or now - home.at > 0.5) then   -- (reads two bags: twice a second)
                     local ok, a, b, c = pcall(p.fn);
                     home.p, home.at, home.title, home.rows, home.empty = p, now, ok and a or nil, b, c;
+                end
+                -- (Monstrosity's status page: beside meeb Status, drawn in its place)
+                local ST = package.loaded['modules/statwin'];
+                local sw = imgui.GetIO().DisplaySize.x;
+                if (ST ~= nil and ST.rect ~= nil and now - (ST.rect_at or -10) < 0.5 and sw > 0 and r[1] < ST.rect[3] / sw) then
+                    r[1] = ST.rect[3] / sw;
                 end
                 if (home.title ~= nil) then draw(home.title, home.rows, r, home.empty); return; end
             end

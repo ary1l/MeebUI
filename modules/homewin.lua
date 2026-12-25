@@ -87,6 +87,12 @@ function M.packet_in(id, d, size)
         for i = 0, 127 do mon2[128 + i] = d:byte(9 + i); end
     end
 end
+-- species, infamy (meeb Status as a monster)
+function M.monster()
+    if (mon == nil) then return nil; end
+    DATA = DATA or require('modules/mondata');
+    return DATA.species[mon.species], mon.infamy, mon.prestige;
+end
 local TIER = { [0] = 'Mon', [1] = 'NM', [2] = 'HNM' };
 function M.monstrosity()
     if (mon == nil) then return nil; end

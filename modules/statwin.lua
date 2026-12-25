@@ -53,7 +53,7 @@ local COVER    = theme.u32(14, 12, 6, 250);
 -- the cover patches aren't needed while the meebhide plugin hides the game's pages outright
 local function nh_on() local ok, on = pcall(U.native_hide_on); return ok and on == true; end
 local SWANT = { ['statcom '] = true, ['statcom2'] = true };   -- the game's Status menu (its list; 'statcom2' in the dev's probe 12-15)
-local PWANT = { ['persona '] = true };   -- its character status page
+local PWANT = { ['persona '] = true, ['mp_stat '] = true };   -- its character status page (mp_stat: as a monster, dev's screenshot 12-25)
 -- the small Master Level / Exemplar Points box the game shows at the top left with the Status list ('level', the dev's
 -- probe 12-15; seen drawing beside meeb Status 12-16): hidden with persona. 'levmerit' is the same box in its Limit/
 -- Merit form (dev's probe 12-18: 16,208 to 128,296 like 'level', shown 1 1; its number drew over meeb Status'
@@ -189,7 +189,7 @@ local V1, V2 = { 0, 0 }, { 0, 0 };
 local mm = AshitaCore:GetMemoryManager();
 local rm = AshitaCore:GetResourceManager();
 
-local function abbr(id) return rm:GetString('jobs.names_abbr', id) or ('#' .. tostring(id)); end
+local function abbr(id) return (id == 23) and 'MON' or rm:GetString('jobs.names_abbr', id) or ('#' .. tostring(id)); end
 
 local function call(o, f, ...)
     local ok, v = pcall(o[f], o, ...);
@@ -227,8 +227,13 @@ local function body(pl)
     local title = U.title_name(pl);
     if (title ~= nil) then imgui.SameLine(); imgui.TextDisabled(title); end
     local rows = {};
-    rows[#rows + 1] = { 'Job', ('%s%d'):format(abbr(mj), ml) .. ((sj ~= 0) and ('/%s%d'):format(abbr(sj), sl) or '') };
-    local master = call(pl, 'GetJobMasterLevel', mj) or 0;
+    rows[#rows + 1] = { 'Job', ('%s%d'):format(abbr(mj), ml) .. ((sj ~= 0 and sj ~= 23) and ('/%s%d'):format(abbr(sj), sl) or '') };
+    if (mj == 23) then
+        local okh, sp, inf = pcall(function () return require('modules/homewin').monster(); end);
+        if (okh and sp ~= nil) then rows[#rows + 1] = { 'Species', sp }; end
+        if (okh and inf ~= nil) then rows[#rows + 1] = { 'Infamy', inf }; end
+    end
+    local master = (mj ~= 23) and call(pl, 'GetJobMasterLevel', mj) or 0;
     if (master > 0) then rows[#rows + 1] = { 'Master level', master }; end
     -- 0x0061 ilvl: the client adds 99 when it is 1 or more (atom0s XiPackets); seen 12-16: 20 here, ILv 119 in game
     local il = call(pl, 'GetItemLevel') or 0;
@@ -426,6 +431,7 @@ local function draw_page(id, sx, sy)
         end
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
+        M.rect, M.rect_at = { wx, wy, wx + ww, wy + wh }, os.clock();
         ML.title((id == 'evitem  ' and cur ~= nil and cur.page == 2) and 'Currencies 2' or PAGES[id]);
         local pl = mm:GetPlayer();
         if (pl ~= nil) then page_body(pl, id); end
@@ -469,7 +475,7 @@ local function draw(native, page)
         local pl = mm:GetPlayer();
         if (pl == nil) then imgui.TextDisabled('Not loaded yet.'); else body(pl); end
         if (not native and ML.close('##gstat_close')) then M.open = false; end
-        M.rect = { wx, wy, wx + ww, wy + wh };
+        M.rect, M.rect_at = { wx, wy, wx + ww, wy + wh }, os.clock();
     end
     imgui.End();
     theme.font_pop(fp);

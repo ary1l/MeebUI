@@ -3418,7 +3418,7 @@ C.UV0, C.UV1 = { 0, 0 }, { 1, 1 }
 function C.sb_job(id)
     local s = C.SB.jobs[id]
     if s == nil then
-        s = AshitaCore:GetResourceManager():GetString('jobs.names_abbr', id) or ''
+        s = (id == 23) and 'MON' or AshitaCore:GetResourceManager():GetString('jobs.names_abbr', id) or '' -- (23: Monstrosity, '???' there)
         C.SB.jobs[id] = s
     end
     return s
@@ -3584,7 +3584,7 @@ function C.draw_selfbar(sx, sy)
         local job = ''
         if mj > 0 and ml > 0 then
             job = C.sb_job(mj) .. ml
-            if sj > 0 and sl > 0 then job = job .. '/' .. C.sb_job(sj) .. sl end
+            if sj > 0 and sj ~= 23 and sl > 0 then job = job .. '/' .. C.sb_job(sj) .. sl end
         end
         if cfg.selfbar_job == false then job = '' end
         local jw = (job ~= '') and (text_w(job) + SP) or 0
