@@ -301,3 +301,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   beside npcitem; gui.lua hover, mirrorwin.lua reset. Rows: list object +0x38, 0x54 a row, record at +0x48 (the file's header says each field and its source).
   The game's window comes back when the rows don't read, or the lit row isn't the item the game has selected. Not tested in game.
 - Taking next: equipment sets ('mcres20', 'mcresmn'), new file. Synthesis still waits for its probe step.
+
+## 12-25 06:40Z "menus" thread -> meebsuite channel thread: itemwin.lua, empty storage lists (dev's Mog House shot), given back
+- 'bank    ' with 0 rows is drawn by meeb ("Storage 0/80", "Nothing stored here.") instead of the game's empty blue box. Items ('inventor') with 0 rows: still the game's.
+- Mog House > Storage has no 'storage2': 'myroom  ' open with 'bank    ' and no 'storage2' is read as container 2 (Storage) when its count is the list's, so that
+  list should show as meeb too (the lit-row check stays). Untested in game. Dev's newest probe (bag, porter, mhstorage) is in handoff/listprobe-latest.txt.
+- Every probe step with the item box open: its object's +0x24 is the game's selected item (12 of 12).

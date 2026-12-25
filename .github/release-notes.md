@@ -45,6 +45,7 @@
 - NPC choices: the item an NPC is talking about (Temenos and Apollyon Furnace, Porter Moogle) shows in a meeb box with its stats, in place of the game's.
 - meeb Check looks like meeb Equipment: bigger slots, and the piece you point at shows its name, stats and who can wear it. Also the player's master level and linkshell.
 - meeb Shop: the list is as tall as its items, prices line up and are red when you can't pay, and the item shows its stats and how many you carry.
+- meeb Items: an empty storage bag, and Mog House > Storage, show as a meeb list instead of the game's.
 - meeb Items and bag lists: the count reads like the game's (Inventory 80/80); temporary items are counted apart.
 - meeb Items: two stacks of the same item now sit in the game's order, so the lit row is the stack the game will use.
 - meeb Items: the lit row is always the item the game will use. If MeebUI can't be sure (two stacks it can't tell apart, a shop list it can't check), the game's own list shows instead. While trading, and in a shop's Sell list, the game's own list shows.

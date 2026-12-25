@@ -137,6 +137,24 @@ local function bag_rows(inv, b, upto)
     return rows;
 end
 
+-- Mog House > Storage opens a bag list ('bank    ') from the Mog House menu ('myroom  '), with no list of bags ('storage2')
+-- to read the bag from: it is Storage, container 2 (Ashita v4 container ids).
+local function mh_storage()
+    local ok, r = pcall(function () return U.game_window_addr('myroom  ') ~= nil and U.game_window_addr('storage2') == nil; end);
+    return ok and r == true;
+end
+-- An open bag list with no rows (dev 12-25 shot: an empty Storage was the game's blue box): its name and container, the
+-- container nil when it isn't known which bag is open. The pick counts only while that bag is empty.
+local function empty_bag()
+    local inv = AshitaCore:GetMemoryManager():GetInventory();
+    if (inv == nil) then return 'Storage', nil; end
+    if (mh_storage()) then return 'Storage', (#bag_rows(inv, 2, true) == 0) and 2 or nil; end
+    local okb, b = pcall(U.game_window_row, 'storage2');
+    if (not okb or b == nil or BANK[b] == nil) then b = bank_pick; end
+    if (b ~= nil and BANK[b] ~= nil and #bag_rows(inv, BANK[b], true) == 0) then return BANK_NAME[b], BANK[b]; end
+    return 'Storage', nil;
+end
+
 -- The rows for an open window when they match the game's count: rows, title; else nil and the counts.
 -- Bazaar > Set Prices fills the shop window with your own items, no 0x03C (dev 12-17 on 1497; view asked 02:56Z, the
 -- other agent's R18b). Which of your items it lists isn't known yet (the shot had 30, then 78 rows), so three sets are
@@ -216,6 +234,11 @@ local function rows_for(id, count)
         local inv = AshitaCore:GetMemoryManager():GetInventory();
         if (inv == nil) then return nil, 0; end
         local c = b and BANK[b] or nil;
+        if (mh_storage()) then
+            local r = bag_rows(inv, 2);
+            if (#r ~= count) then r = bag_rows(inv, 2, true); end
+            if (#r == count) then return r, 'Storage'; end
+        end
         if (c ~= nil) then
             local r = bag_rows(inv, c);
             -- through slot size too, when that gives the game's count (dev 12-19, Mog Wardrobe size 80: the game listed
@@ -622,6 +645,9 @@ local function draw(id, rows, title, row, rect)
         drawn[key] = { wx, wy, ww, wh, os.clock() };
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
         if (SHOP[id] and title == 'Shop') then ML.title(('%s  (%d)   %s gil'):format(title, #rows, gil()));
+        elseif (rows.empty) then
+            local okm, mx = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetContainerCountMax(rows.bag); end);
+            ML.title((rows.bag ~= nil and okm and (mx or 0) > 0) and ('%s  0/%d'):format(title, mx) or title);
         elseif (SHOP[id] or title == 'Usable items') then ML.title(('%s  (%d)'):format(title, #rows));
         else
             -- a bag's own items over its size, as the game shows it (dev 12-24 in Apollyon: "Inventory (83)" counted the
@@ -641,8 +667,10 @@ local function draw(id, rows, title, row, rect)
         local lh = theme.px(260);
         local mine = SHOP[id] and gil_n() or 0;
         if (SHOP[id]) then lh = math.min(lh, math.max(#rows, 3) * imgui.GetTextLineHeightWithSpacing() + 2 * imgui.GetStyle().WindowPadding.y); end
+        if (rows.empty) then lh = 3 * imgui.GetTextLineHeightWithSpacing(); end
         imgui.BeginChild('##gitems_list_' .. key, { w, lh }, BORDER);
         ML.child_pop();
+        if (rows.empty) then imgui.TextDisabled('Nothing stored here.'); end
         local lit, lit_e = nil, nil;
         local ix, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();   -- the rows' room beside the scroll bar
         for n, e in ipairs(rows) do
@@ -728,7 +756,7 @@ local function draw(id, rows, title, row, rect)
         local used = imgui.GetCursorPosY() - dy0;
         if (used > dh.h) then dh.h = used; end
         local pad = dh.h - used - imgui.GetStyle().ItemSpacing.y;
-        if (pad > 0) then imgui.Dummy({ 1, pad }); end
+        if (pad > 0 and not rows.empty) then imgui.Dummy({ 1, pad }); end
     end
     imgui.End();
     theme.font_pop(fp);
@@ -803,7 +831,14 @@ render_lists = function ()
             -- an empty list is no bag of ours: Synthesis' crystal list with no crystals matched an empty Wardrobe 8
             -- and hid the game's list (dev 12-17 on 1477)
             if ((count or 0) > 0) then rows, title = rows_for(id, count); end
-            if (rows == nil and (count or 0) == 0) then
+            if (rows == nil and (count or 0) == 0 and id == 'bank    ') then   -- an empty bag: meeb's, saying so
+                local nm, bag = empty_bag();
+                pcall(U.game_windows_vis, { [id] = true }, 0);
+                pcall(U.game_windows_cursor, { [id] = true }, 0);
+                hidden[id] = true;
+                mism[id], good[id] = nil, nil;
+                draw(id, { empty = true, bag = bag }, nm, nil, { out[2], out[3] });
+            elseif (rows == nil and (count or 0) == 0) then
                 give_back(id);
             elseif (rows == nil and good[id] ~= nil and os.clock() - (mism[id] or os.clock()) < GRACE) then
                 mism[id] = mism[id] or os.clock();
