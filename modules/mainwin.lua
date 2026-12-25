@@ -63,8 +63,8 @@ local SUBS = {
     ['region  '] = { 'Region Info', { 'Conquest', 'Besieged', 'Campaign', 'Colonization' } },
     -- Map's list ('map0', dev's probe 12-17: 2432,48 to 2544,106, cursor 1 of 4): the client's layout (51.DAT 'map0')
     -- has 3 rows, element 1-3 top to bottom, and its title (element 4, so the count reads 4); the screenshot's 'Map'
-    -- over Markers / Wide Scan / Change Map is that title. Test only (/mui main nest) until the dev has checked it.
-    ['map0    '] = { 'Map', { 'Markers', 'Wide Scan', 'Change Map' }, test = true },
+    -- over Markers / Wide Scan / Change Map is that title. Labels read from the client's file 12-25: no longer test only.
+    ['map0    '] = { 'Map', { 'Markers', 'Wide Scan', 'Change Map' } },
     -- BG-Wiki Main Menu (Mog House): Remodel is last, so a menu without it shifts no row above it
     ['myroom  '] = { 'Mog House', { 'Storage', 'Delivery Box', 'Change Jobs', 'Gardening', 'Layout', 'Open/Close Mog',
         'Remodel' } },
@@ -279,10 +279,10 @@ local SOLO = {
         lv = true, now = true },
     -- Search > Edit Comment's categories ('comgenre', dev's probe 12-17 2432,48 to 2544,170). The client's layout
     -- (51.DAT 'comgenre') has 7 rows, element 1-7 top to bottom, plus its title (element 8, so the count reads 8):
-    -- the screenshot's first line 'Options' is that title. Test only (/mui main nest, off by default) until the dev
-    -- has checked it; the game's own list (the windows thread's frame) shows otherwise.
+    -- the screenshot's first line 'Options' is that title. Labels read from the client's own file 12-25
+    -- (modules/optmenus.lua), so no longer test only.
     ['comgenre'] = { 'Comment', { 'EXP Party', 'Battle Content', 'Missions & Quests', 'Item', 'Linkshell',
-        'Looking for Friends', 'Others' }, alt = 8, test = true },
+        'Looking for Friends', 'Others' }, alt = 8, chk = true },
     -- Main menu page 2's lists (ids and counts from the dev's probes 12-17 on 1477, labels from the dev's screenshots,
     -- row order from the client's layout 51.DAT: ord[row] = the button number the game's cursor holds; alt: the count
     -- read with the list's title). Their own nested lists stay the game's.
@@ -309,22 +309,23 @@ local SOLO = {
     -- Party's lists (rows from dev's screenshots 12-16/12-17, ord from the client's layout 51.DAT as the windows
     -- thread's notes give it; counts read with the title, so alt = rows + 1). Checked in game by dev 12-17 23:07 to
     -- 23:08: prty3 Member List lit on cursor 2, Distribution on 3; prty8 Quartermaster on 2 and picking it set the
-    -- quartermaster. prty1 matched 4 reads. prty2 and prty7 stay test only (/mui main nest) until checked. Greyed rows
+    -- quartermaster. prty1 matched 4 reads. prty2 and prty7: labels and order read from the client's file 12-25. Greyed rows
     -- (Alliance...) drawn as the rest.
     ['prty1   '] = { 'Party', { 'Seek Party', 'Find Member', 'Request', 'View Request', 'Autogroup', 'Languages',
         'Alarm Type' }, ord = { 1, 2, 5, 6, 3, 4, 7 }, alt = 8 },
     ['prty2   '] = { 'Party', { 'Member List', 'Request', 'View Request', 'Rearrange', 'Focus', 'Distribution',
-        'Disband' }, ord = { 1, 6, 7, 4, 5, 2, 3 }, alt = 8, test = true },
+        'Disband' }, ord = { 1, 6, 7, 4, 5, 2, 3 }, alt = 8, chk = true },
     ['prty3   '] = { 'Party', { 'Find Member', 'Member List', 'Request', 'View Request', 'Distribution',
         'Chg. Leader', 'Rearrange', 'Focus', 'Rmv. Member', 'Disband', 'Alliance', 'Level Sync' },
         ord = { 1, 2, 11, 12, 3, 4, 9, 10, 5, 6, 7, 8 }, alt = 13 },
     ['prty7   '] = { 'Party', { 'Find Member', 'Member List', 'Request', 'View Request', 'Distribution',
         'Change Leader', 'Rearrange', 'Focus', 'Remove Member', 'Disband', 'Dissolve', 'Level Sync' },
-        ord = { 1, 2, 11, 12, 3, 4, 9, 10, 5, 6, 7, 8 }, alt = 13, test = true },
+        ord = { 1, 2, 11, 12, 3, 4, 9, 10, 5, 6, 7, 8 }, alt = 13, chk = true },
     ['prty8   '] = { 'Distribution', { 'Lottery', 'Quartermaster' }, alt = 3, parent = 'prty3   ' },
     -- Search Results' Options ('scoption', Member List or Search > Enter on a name; dev's probe 12-17 23:07: 2432,48 to
-    -- 2544,138, count 6, cursor 1 on Tell). Rows 2 to 5 in the screenshot's order; test only until dev checks them.
-    ['scoption'] = { 'Options', { 'Tell', 'Request', 'Cancel Request', 'Send Message', 'Invite' }, alt = 6, test = true },
+    -- 2544,138, count 6, cursor 1 on Tell). Labels and button order from the client's file 12-25.
+    ['scoption'] = { 'Options', { 'Tell', 'Request', 'Cancel Request', 'Send Message', 'Invite' },
+        ord = { 1, 4, 5, 2, 3 }, alt = 6, chk = true },
     -- meeb Commands > Abilities' list of kinds ('abiselec': dev's /meebui lists dump 12-18 with it open from the
     -- game's command menu: count 6 with its title, buttons 1-5 top to bottom by y at 790, 806, 822, 854, 838, so Mount is
     -- button 5 and Pet Command button 4; labels from dev's screenshot 12-18). cmd: drawn while meeb Commands hands
@@ -337,6 +338,9 @@ local SOLO = {
     -- ['fe_main '] = { 'Trust Ascension', { 'Alter Ego Points', 'Tank', 'Melee Fighter', 'Ranged Fighter',
     --     'Offensive Caster', 'Healer', 'Support' }, alt = 8 },
 };
+-- the small option menus (sorting, friends, macros, gardening, furniture, Monstrosity ...), from the client's menu file
+local OPT = require('modules/optmenus');
+for k, v in pairs(OPT.LIST) do if (SOLO[k] == nil) then SOLO[k] = v; end end
 local SOLOW = {};
 for k in pairs(SOLO) do SOLOW[k] = true; end
 local solo_out, solo_open, solo_rect = {}, {}, {};
@@ -436,7 +440,10 @@ local function solo_draw(id, sub, x, y)
             if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end
             if (ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 })
                     and here and not snap.all) then
-                pcall(U.game_pick, id, i, false, on and 'ok' or 'move');   -- as Choices: move, or pick the lit row
+                -- as Choices: move, or pick the lit row; the option menus pick at once, but for rows that throw something away
+                local mode = on and 'ok' or 'move';
+                if (sub.one and not on and not OPT.CARE[sub[2][r]]) then mode = nil; end
+                pcall(U.game_pick, id, i, false, mode);
             end
             if (lv ~= nil and lv == 0) then imgui.PopStyleColor(1); end
             ML.cur_end(cur);
@@ -458,7 +465,8 @@ local function solo_render(only_cmd)   -- only_cmd: just the lists meeb Commands
         if (sub ~= nil and sub.test and cfg.main_nest ~= true) then sub = nil; end   -- test-only lists: /mui main nest
         if (sub ~= nil and only_cmd and not sub.cmd) then sub = nil; end
         if (sub ~= nil and okw and win ~= nil and (ashita.memory.read_uint16(win + 0x58) == #sub[2]
-                or ashita.memory.read_uint16(win + 0x58) == sub.alt)) then   -- alt: a count that reads one more
+                or ashita.memory.read_uint16(win + 0x58) == sub.alt)   -- alt: a count that reads one more
+                and (not sub.chk or OPT.matches(U, id, sub))) then     -- chk: and exactly these buttons
             found[id] = { solo_out[k * 5 + 2], solo_out[k * 5 + 3] };
             order[#order + 1] = id;
         end
@@ -535,7 +543,7 @@ end
 -- Menu at the top right (dev's probe 12-17: merit1 2432,48 to 2544,90). Job Points' lists (merit2ca, levmeri2) open
 -- at the left and are left alone.
 local EDGE = { ['fe_main '] = true, ['fp_cat  '] = true, ['fp_cat2 '] = true, ['comgenre'] = true, ['sccompar'] = true,
-    ['ut_menu '] = true, ['merit1  '] = true, ['map0    '] = true,   -- map0: while meeb's test Map list is off
+    ['ut_menu '] = true, ['merit1  '] = true,
     -- page 2's lists, all at the main menu's spot (dev's probes 12-17 on 1477): Missions, View House, Macros, Config,
     -- Communication, Bazaar. Rows not drawn meeb yet (the client's layout gives row counts, not labels).
     ['missionm'] = true, ['mogcont '] = true, ['mcrmenu '] = true, ['configwi'] = true, ['commenu '] = true, ['bazaar  '] = true,

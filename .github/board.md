@@ -239,3 +239,11 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   bar). F.push(slot, m) / F.pop round a part's draw; F.setting on its page; a file is loaded once however many slots use it.
 - theme.lua: font_push keeps the part's font (T.face) inside such a draw; T.time_push for the small times under icons (mobdebuff.lua, timers.lua's
   self rows). Nothing changes for windows without a slot. meeb menus have none: a new slot is a row in SLOTS and the push round the draw.
+
+## 12-25 1.0 prep thread: scope grew (dev 12-25), claimed here
+- Dev: only the Config pages stay the game's. Everything else gets a meeb version for 1.0: small option boxes, macro editors, gardening, furniture, Monstrosity.
+  All claimed here; files: mainwin.lua (SOLO), mirrorwin.lua, new modules below.
+- Labels of every picture menu can now be read from the client's file without a probe: handoff/tools/menu-labels (menu.py <out.png> <ids>).
+- Done: modules/optmenus.lua, 37 option menus drawn by mainwin's SOLO, shown only while the open window has exactly those buttons in that order. map0, comgenre,
+  prty2, prty7, scoption no longer test only (scoption had two rows in the wrong order). plnt1, rmlo1, blkmain moved out of mirrorwin (their labels are pictures).
+- Next: Monstrosity pages, gardening and furniture lists, macro editor.

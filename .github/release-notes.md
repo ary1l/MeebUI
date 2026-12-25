@@ -38,6 +38,7 @@
 - meeb Blue Magic (`/mui blu`, or beside the game's Set Blue Magic menu): every spell you can set, with its points and job trait. One click sets it or takes it off, and a Find box finds it.
 - meeb Automaton (`/mui pup`, or beside the game's equipment menu for it): head, frame and attachments the same way, with the room left per element.
 - meeb lists, beside the game's windows: the Delivery Box's contents by name with who sent them, what you have on sale at the Auction House and for how much, both sides of a trade by full name and count, and a guild shop's whole list with prices and how many are left.
+- With the meeb main menu on, the game's small option menus are meeb lists too: sorting, item moves, friends, party languages, macro and equipment set options, gardening, furniture layout and Monstrosity. One click picks; rows that throw something away need a second click.
 - Target bar: while the target arrow is up for an item (used from Items, or a hotbar item with <st>), it names the item.
 - Action bars: jumps and other job abilities that hit like a weapon skill (Shield Bash, Steal, Mug, Angon, Tomahawk and others) show their own name, not a weapon skill's (High Jump read as Avalanche Axe). A weapon skill's name now comes from your own request or from when it lands; a party member's reads "Weapon skill" until it lands.
 

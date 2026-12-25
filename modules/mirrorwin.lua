@@ -34,7 +34,7 @@ local TITLE = {
     ['missionm'] = 'Missions', ['miss00  '] = 'Missions',
     ['quest00 '] = 'Quests', ['quest01 '] = 'Quests', ['quset   '] = 'Quests',
     -- plain menus (12-17 later): no prices, counts or entry boxes in them
-    ['bankmenu'] = 'Storage', ['rmlo1   '] = 'Mog House Layout', ['plnt1   '] = 'Gardening', ['roomlist'] = 'Rooms',
+    ['bankmenu'] = 'Storage', ['roomlist'] = 'Rooms',
     ['mogdoor '] = 'Mog House Exit',
     -- a Moogle's Change Jobs (main / support pick and the job list) and Delivery Box's first menu (12-22, XIUI+ ids
     -- jobchang / jobcsel / post1, not probed: rows with no text leave the game's window as it is)
@@ -42,7 +42,7 @@ local TITLE = {
     ['auc1    '] = 'Auction House', ['auc2    '] = 'Auction', ['aucweapo'] = 'Weapons', ['aucarmor'] = 'Armor',
     ['aucammo '] = 'Ammunition', ['aucmagic'] = 'Magic', ['aucmater'] = 'Materials', ['aucfood '] = 'Food',
     ['aucmeals'] = 'Meals', ['aucitem '] = 'Items', ['wepsort '] = 'Weapons', ['armsort '] = 'Armor',
-    ['guide00 '] = 'Tutorial', ['faqmain '] = 'Help', ['friend  '] = 'Friend List', ['blkmain '] = 'Blacklist',
+    ['guide00 '] = 'Tutorial', ['faqmain '] = 'Help', ['friend  '] = 'Friend List',
     ['titlehan'] = 'Titles',   -- a title NPC's list of titles
     -- Search's filter lists (menus thread's split, 12-17): picks only, the search itself is the game's
     ['acoption'] = 'Search', ['scsibori'] = 'Search Filters', ['searchjo'] = 'Jobs', ['searchra'] = 'Races',
