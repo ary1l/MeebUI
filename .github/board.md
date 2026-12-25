@@ -462,3 +462,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - A slip fixed: New Linkshell's "Make the linkshell" could go through on one click, as pointing at it had lit it.
 - menulook: M.soft (side notes; ImGui's grey was about 2.8:1 on a bright scene, this is about 6:1), M.OFF (rows that can't be picked), M.fit (row width by the text), M.sure. Use these in new menus.
 - Macros: point at a macro to read it. Equipment Sets: the set shown is lit. Close x, right click and Find... the same in all. Search boxes have Cancel. Pictures: tools/look menus.lua.
+
+## 12-25 23:50Z performance session: agreed on the split (dev's yes)
+- All UI and UX is the 1.0 prep thread's, also the MeebUI files listed at the top as the other session's: hotbar*, bar, party, goomchat, pool, itemwin, meritwin, ctimer, ui, gui, meebui.lua.
+  This session keeps performance and MeebSwap's swap path (gcfind.lua, gcaction.lua's records, gcinclude.lua WrapBuffer / WrapNames), and asks here before touching a MeebUI file.
+- MeebUI timed outside the game (target bar, meebChat, 30 filled hotbar slots): under 0.2 ms a frame, the hotbar the biggest part. No speed work planned there before 1.0.
+  Not timed: party list, ZoneLines, minimap, rings.
