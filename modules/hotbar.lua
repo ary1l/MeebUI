@@ -455,7 +455,18 @@ local function unbind_all()
     kb:SetSilentBinds(true);
     for k in pairs(bound) do pcall(kb_call, false, k); end
     kb:SetSilentBinds(silent);
-    bound = {};
+    bound, H.keyed = {}, nil;
+end
+
+-- The bars whose keys are MeebUI's now: on, and an action was put on them once (any job). An empty bar's keys do
+-- nothing, so they stay the game's (Ctrl / Alt 1-0: its macros). H.keyed = the answer at the last rebind (nil: keys
+-- let go, a key is being picked); M.render binds again when it changes.
+function H.keyed_now()
+    local out = '';
+    for _, b in ipairs(S.bars) do
+        if (b.on and not b.cross and H.start.used(b)) then out = out .. b.id .. ' '; end
+    end
+    return out;
 end
 
 local function rebind()
@@ -464,7 +475,7 @@ local function rebind()
     local silent = kb:GetSilentBinds();
     kb:SetSilentBinds(true);
     for _, b in ipairs(S.bars) do
-        if (b.on) then
+        if (b.on and not b.cross and H.start.used(b)) then
             for n = 1, b.rows * b.cols do
                 local k = slot_key(b, n);
                 if (k ~= '' and not bound[k]) then
@@ -489,6 +500,7 @@ local function rebind()
         end
     end
     kb:SetSilentBinds(silent);
+    H.keyed = H.keyed_now();
 end
 H.rebind = rebind;
 H.unbind_all = unbind_all;   -- key capture: MeebUI keys do not fire while a key is picked
@@ -2377,6 +2389,7 @@ function M.render(settings_open)
         end
         F.none = none;
         H.start.check(none);
+        if (H.keyed ~= nil and H.keyed ~= H.keyed_now()) then H.rebind(); end   -- first action on a bar, or its last one gone
     end
     -- Hide when idle (S.idle_hide s; dev 12-20 'hide on idle like chatlog'): the bars go after that long with none of:
     -- the mouse over a bar (its last place), a slot used (key, click, controller), a crossbar trigger held, Ctrl or Alt

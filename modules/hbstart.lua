@@ -8,6 +8,7 @@
 *                  Done. From the box, a slot's right-click menu and the Hotbars page.
 *   turned off ... in the bar's old place for OFF_S: how to turn it back on, and Put it back. Chat says it too.
 * /meebui hb on | off [bar], /meebui hb setup [bar]: modules/hotbar.lua M.command -> P.command.
+* P.used(bar): false while the bar never held an action; its keys are the game's until then.
 * The bar's slots, keys and palettes are never changed here; a bar turned off is kept (b.on = false).
 --]]
 
@@ -44,6 +45,14 @@ local function any_slot(t, d)
             if (k == 'slots') then if (next(v) ~= nil) then return true; end
             elseif (d < 6 and any_slot(v, d + 1)) then return true; end
         end
+    end
+    return false;
+end
+-- anything was ever put on this bar, on any job. Until then hotbar.lua leaves its keys to the game (dev 12-25).
+function P.used(b)
+    local id = tostring(b.id);
+    for _, t in pairs(H.store().binds) do
+        if (type(t) == 'table' and type(t[id]) == 'table' and any_slot(t[id], 0)) then return true; end
     end
     return false;
 end

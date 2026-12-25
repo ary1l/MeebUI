@@ -11,6 +11,8 @@ Keyboard bars and controller crossbars, set up on Settings > Hotbars. A new char
 - **Any time:** right-click a slot > *Move and resize this bar*, *This bar's settings...* or *Turn this bar off*.
 - **On and off:** the ticks under *Bars* at the top of Settings > Hotbars, or `/meebui hb off` and `/meebui hb on`. A bar
   that is off keeps its slots, and its keys go back to the game.
+- **Keys:** a bar with nothing on it, on any job, leaves its keys to the game, so your Ctrl and Alt macros still work.
+  The first action you put on it gives the bar its keys.
 - Empty slots show while nothing is on your bars, while Settings or the Bind window is open, and while a bar is being
   moved. *Show empty slots* keeps them on always.
 

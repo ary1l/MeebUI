@@ -1140,7 +1140,8 @@ local function draw_keybinds()
             imgui.SameLine(); W.warn('= used by another MeebUI slot (only the first gets it).', true);
             imgui.TextColored(AMBER, 'amber');
             imgui.SameLine(); W.warn('= also bound in Ashita by something else (a script or addon).', true);
-            if (not b.on) then imgui.TextDisabled('This bar is off: its keys are not bound.'); end
+            if (not b.on) then imgui.TextDisabled('This bar is off: its keys are not bound.');
+            elseif (not H.start.used(b)) then imgui.TextDisabled('This bar is empty: the game keeps these keys until you put an action on it.'); end
             imgui.BeginChild('##hbk_list', { 0, 0 }, BORDER);
             if (imgui.BeginTable('##hbk_t', 4, ImGuiTableFlags_SizingFixedFit)) then
                 for n = 1, b.rows * b.cols do

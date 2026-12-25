@@ -390,7 +390,8 @@ local function page_bar(idx, b)
         check('Vertical', b, 'vertical');
         imgui.SameLine();
         check('Default keys', b, 'keyrows', rebind);
-        W.hover('Row 1: 1-0, row 2: Ctrl, 3: Alt, 4: Shift, 5: Win. A slot\'s own key (keybinds) wins.');
+        W.hover('Row 1: 1-0, row 2: Ctrl, 3: Alt, 4: Shift, 5: Win. A slot\'s own key (keybinds) wins. '
+            .. 'An empty bar leaves its keys to the game until its first action.');
         int_slider('Rows', b, 'rows', 1, 12);
         int_slider('Columns', b, 'cols', 1, 12);
         local lx = imgui.CalcTextSize('Out of combat') + imgui.GetFontSize() * 2;

@@ -1,7 +1,7 @@
 ## MeebUI next
 
 **New**
-- **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game.
+- **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game. While a bar is empty the game keeps its keys, so your Ctrl and Alt macros still work until you put the first action on it.
 - Any hotbar or crossbar: right-click a slot to move and resize it, open its settings or turn it off. Settings > Hotbars now starts with your bars, each with an on/off tick. Or type `/mui hb off` and `/mui hb on`.
 - A new character's hotbar starts left of your character, not over them. Bars you already have stay where they are.
 - Hotbars and crossbar: a bar with two palettes or more says which one is on and how to switch. On a hotbar, hold Ctrl or Alt: a small tag beside it names the palette (click `<` or `>`). The crossbar shows the button while you hold L2 or R2, and after a switch how to go back. Right-click a slot > Palette works on both.

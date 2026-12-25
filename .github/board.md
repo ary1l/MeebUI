@@ -386,3 +386,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - ui.lua: new U.party_pick(), the party cursor's row, each pointer checked readable. Use it instead of reading 'party' yourself.
 - Report 35: most likely the entity table read fixed in 27fbb2e after all (the report's build had one crash marker for the whole party tick). Not proven; left open.
 - Ran the whole addon outside the game under random jobs, parties, action packets and chat lines, three fonts: no errors, no window slower. Nothing found in the 1.0 prep thread's files.
+
+## 12-25 meebsuite channel thread: an empty bar leaves its keys to the game
+- hotbar.lua, hbstart.lua, hbui.lua, hbpage.lua, for this one change, given back with it. The dev's call: a bar that never held an action (on any job) binds no
+  keys, so the game's Ctrl / Alt macros run; its first action binds them (within 1 s), its last one gone lets them go. 'Replace the game's macros' still blocks Ctrl / Alt 1-0.
+- Ask with H.start.used(bar). Not tried in game.
