@@ -14,7 +14,8 @@ local M = {};
 
 -- the meeb menus' switches (Game UI page > meeb menus, gui.lua GU_MENUS)
 M.MENU_KEYS = { 'cmd_replace', 'main_replace', 'list_replace', 'equip_replace', 'stat_replace', 'items_replace',
-    'ki_replace', 'yesno_replace', 'invite_replace', 'choice_replace', 'lists_replace', 'mapw_on' };
+    'ki_replace', 'yesno_replace', 'invite_replace', 'choice_replace', 'lists_replace', 'mapw_on',
+    'jobset_replace' };
 
 local cfg = nil;
 local on_chat = nil;   -- meebui.lua: re-applies meebChat's switch after a yes / no

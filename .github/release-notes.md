@@ -30,6 +30,8 @@
 - Moogle > Change Jobs: Main Job and Support Job show the job you have on now, and the job list tags your main and support jobs in gold.
 - meeb menus: darker panel by default for new setups (80%, was 60%; yours stays as you set it). The row you're on has a stronger frame, and where a menu has an option set now (Change Jobs, Job Points) it shows in gold with a gold dot at the row's end.
 - meeb Widescan (off by default, `/mui scan`): beside the game's Widescan list, find a name, nearest first; click tracks, right click targets.
+- meeb Blue Magic (`/mui blu`, or beside the game's Set Blue Magic menu): every spell you can set, with its points and job trait. One click sets it or takes it off, and a Find box finds it.
+- meeb Automaton (`/mui pup`, or beside the game's equipment menu for it): head, frame and attachments the same way, with the room left per element.
 
 ## MeebUI 0.99.21
 

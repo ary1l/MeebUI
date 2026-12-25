@@ -207,3 +207,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - itemwin.lua LP_MORE: moneyctr, money, post1/post2/rmpost/delivery, auc1/auc2/auclist/auchisto/auc3, flistmai/friend/emote,
   tskill1/tskill2/cmbhlst, scanlist: hex of their first 0x100 bytes, plus `/mui listprobe <label> <number>` finds a typed number.
   Delivery box, Auction House, Friend / Emote, Synthesis stay the 1.0 prep thread's; this thread builds none of them.
+
+## 12-25 1.0 prep thread: meeb Blue Magic and meeb Automaton done, files given back
+- New modules/jobsetwin.lua (one file for both, in place of the bluwin / pupwin named above) and modules/jobsetdata.lua (costs, traits, elements
+  from LandSandBoat). Switch jobset_replace (Choose menus > Blue Magic / Automaton), /mui blu, /mui pup. Sends 0x0102 through the game's own
+  function (atom0s blusets, safe mode). Lines in meebui.lua, gui.lua GU_MENUS, expgate MENU_KEYS, bar.lua defaults. Tested outside the game only.
+- Next here, in order: Delivery box, Auction House, Friend / Emote, Synthesis grid. Thanks for LP_MORE.

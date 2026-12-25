@@ -1133,6 +1133,9 @@ local GU_MENUS = {
         .. 'Emotes as meeb lists with the game\'s own rows. /mui lists off <group> leaves one group to the game.' },
     { 'mapw_on', 'Map', nil, '/mui map window', 'The whole map of your zone and floor in place of the game\'s map '
         .. '(Menu > Map). The mouse wheel over it changes its size.' },
+    { 'jobset_replace', 'Blue Magic / Automaton', 'jobset_fs', '/mui blu or /mui pup', 'Beside the game\'s Set Blue Magic and '
+        .. 'automaton equipment menus: everything you can set, with a Find box. One click sets it or takes it off. The '
+        .. 'commands open it anywhere.' },
 };
 local function gu_menus(c)
     W.section('meeb menus', 'Drawn in place of the game\'s own menus while they are open. The game keeps its keys; '
