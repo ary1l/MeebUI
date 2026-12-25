@@ -546,6 +546,7 @@ local function push(ch, p, plain, via, g, mode, raw, to)
         local okw, side = pcall(WEAR.of, plain, to);
         if (okw and side ~= nil) then kd = 'wear_' .. side; end
     end
+    if (kd == 'defeat' and g == nil) then lines[last].g = 'defeat'; end   -- the skull, as on the battle log's own kills
     if (kd) then
         -- read again with 0 as the plain words' colour, so a name in the very same colour isn't taken for them
         local l = lines[last];
@@ -947,9 +948,12 @@ local function layout(l, width, fs)
     -- a battle log line's glyph stands in for its target arrow; with no arrow it goes in front
     local ARROW = '\226\134\146';
     local inline = cfg.glyphs and l.g ~= nil and (l.plain or ''):find(ARROW, 1, true) ~= nil;
-    l.inline = inline;
+    -- a kill has no arrow: the skull stands before who fell ("defeats the ..."), or after them ("... falls to the ground")
+    local kill = cfg.glyphs and l.g == 'defeat' and not inline and (l.plain or ''):match('%f[%a]defeats? ') ~= nil and 1 or nil;
+    if (cfg.glyphs and l.g == 'defeat' and not inline and kill == nil and (l.plain or ''):find('%f[%a]falls? to the ground')) then kill = 0; end
+    l.inline = inline or kill ~= nil;
     local gs = fs * gscale();
-    if (cfg.glyphs and l.g ~= nil and not inline) then x0 = x0 + math.max(fs, gs) + fs * 0.4;
+    if (cfg.glyphs and l.g ~= nil and not l.inline) then x0 = x0 + math.max(fs, gs) + fs * 0.4;
     elseif (cfg.chips and not cfg.marks_off[l.ch]) then x0 = x0 + fs + fs * 0.4; end
     local x, y = x0, 0;
     local space = tw(' ');
@@ -964,6 +968,13 @@ local function layout(l, width, fs)
         -- split into words, keeping the spaces with the word before them
         for word in s:gmatch('%S*%s*') do
             if (word ~= '') then
+                if ((kill == 0 and word:find('^falls?%s')) or (kill == 2 and not word:find('^the%s') and word:find('%S')) or kill == 3) then
+                    kill = nil;
+                    if (x + gs > width and x > x0) then x, y = x0, y + lh; end
+                    n = n + 4; ops[n - 3], ops[n - 2], ops[n - 1], ops[n] = x + fs * 0.1, y, false, l.g;
+                    x = x + gs + fs * 0.2 + space;
+                elseif (kill == 2 and word:find('^the%s')) then kill = 3;
+                elseif (kill == 1 and word:find('^defeats?%s')) then kill = 2; end
                 local w = wd(word);
                 if (x + w > width and x > x0) then
                     x, y = x0, y + lh;
@@ -1095,22 +1106,22 @@ end
 --   tri   { x1, y1, x2, y2, x3, y3 } filled     box { x1, y1, x2, y2 } filled     dark: dots over the shape, in black
 --   curve { cubic: 4 points }     sweep { cubic, width } a curve thin at both ends
 local GLYPH = {
-    melee  = { 230, 230, 230, line = { { 13.5, 2.5, 2.5, 13.5 }, { 3.2, 8.2, 7.8, 12.8 } } },
-    crit   = { 240, 200, 80, sweep = { 2.6, 14, 0.8, 6.2, 6.2, 0.8, 14, 2.6, 4.2 } },
-    miss   = { 140, 140, 140, line = { { 2, 9.6, 9.6, 2 }, { 6.4, 14, 14, 6.4 } } },
-    ranged = { 230, 230, 230, line = { { 5.5, 2, 2.5, 8, 5.5, 14 }, { 2.5, 8, 14, 8 }, { 11.6, 5.6, 14, 8, 11.6, 10.4 } },
-        curve = { { 5.5, 2, 10.5, 4.5, 10.5, 11.5, 5.5, 14 } } },
-    ws     = { 80, 210, 200, line = { { 2.5, 2.5, 13.5, 13.5 }, { 13.5, 2.5, 2.5, 13.5 }, { 2.4, 9.2, 6.8, 13.6 }, { 13.6, 9.2, 9.2, 13.6 } } },
-    nuke   = { 255, 130, 80, dot = { { 10.6, 5.4, 3.6 } }, line = { { 7, 9, 2.4, 13.6 }, { 5.2, 6.4, 2.4, 9.2 }, { 9.6, 10.8, 6.8, 13.6 } } },
+    melee  = { 230, 230, 230, line = { { 13.8, 2.2, 2.2, 13.8 }, { 2.4, 7.4, 8.6, 13.6 } } },
+    crit   = { 240, 200, 80, sweep = { 4, 14, 1.4, 7, 7, 1.4, 14, 4, 4.4 } },
+    miss   = { 140, 140, 140, w = 1.15, line = { { 2, 9.4, 9.4, 2 }, { 6.6, 14, 14, 6.6 } } },
+    ranged = { 230, 230, 230, line = { { 1.6, 8, 14.2, 8 }, { 11.8, 5.6, 14.2, 8, 11.8, 10.4 } },
+        thin = { { 3.8, 1.4, 3.8, 14.6 } }, curve = { { 3.8, 1.4, 12.2, 4.4, 12.2, 11.6, 3.8, 14.6 } } },
+    ws     = { 80, 210, 200, line = { { 2.2, 2.2, 12.2, 12.2 }, { 13.8, 2.2, 3.8, 12.2 }, { 1.6, 10, 6, 14.4 }, { 14.4, 10, 10, 14.4 } } },
+    nuke   = { 255, 130, 80, dot = { { 10.2, 5.8, 4.2 } }, tri = { { 7.2, 2.8, 13.2, 8.8, 1.6, 14.4 }, { 6, 5, 9, 8, 2, 9 }, { 11, 10, 8, 7, 7, 14 } } },
     spell  = { 140, 190, 255, tri = { { 8, 1, 10.2, 8, 5.8, 8 }, { 8, 15, 10.2, 8, 5.8, 8 }, { 1, 8, 8, 5.8, 8, 10.2 }, { 15, 8, 8, 5.8, 8, 10.2 } } },
     heal   = { 110, 220, 110, box = { { 6, 2, 10, 14 }, { 2, 6, 14, 10 } } },
-    ja     = { 240, 170, 60, line = { { 3, 3.5, 7.5, 8, 3, 12.5 }, { 8.5, 3.5, 13, 8, 8.5, 12.5 } } },
-    buff   = { 110, 220, 110, tri = { { 8, 1.5, 14, 8.5, 2, 8.5 } }, box = { { 5.8, 8, 10.2, 14 } } },
-    debuff = { 230, 90, 90, tri = { { 8, 14.5, 14, 7.5, 2, 7.5 } }, box = { { 5.8, 2, 10.2, 8 } } },
+    ja     = { 240, 170, 60, w = 1.3, line = { { 2.6, 3.2, 7.2, 8, 2.6, 12.8 }, { 8.6, 3.2, 13.2, 8, 8.6, 12.8 } } },
+    buff   = { 110, 220, 110, tri = { { 8, 1.5, 14, 8.5, 2, 8.5 } }, box = { { 6.4, 8, 9.6, 14 } } },
+    debuff = { 230, 90, 90, tri = { { 8, 14.5, 14, 7.5, 2, 7.5 } }, box = { { 6.4, 2, 9.6, 8 } } },
     resist = { 140, 140, 140, line = { { 3, 3, 13, 3, 13, 8, 11.5, 11, 8, 13.8, 4.5, 11, 3, 8, 3, 3 } } },
-    sc     = { 120, 220, 255, ring = { { 5.4, 8, 3.7 }, { 10.6, 8, 3.7 } } },
-    mb     = { 255, 230, 90, dot = { { 8, 8, 4 } }, tri = { { 8.0, 1.0, 6.5, 4.4, 9.5, 4.4 }, { 12.9, 3.1, 9.5, 4.4, 11.6, 6.5 }, { 15.0, 8.0, 11.6, 6.5, 11.6, 9.5 }, { 12.9, 12.9, 11.6, 9.5, 9.5, 11.6 },
-        { 8.0, 15.0, 9.5, 11.6, 6.5, 11.6 }, { 3.1, 12.9, 6.5, 11.6, 4.4, 9.5 }, { 1.0, 8.0, 4.4, 9.5, 4.4, 6.5 }, { 3.1, 3.1, 4.4, 6.5, 6.5, 4.4 } } },
+    sc     = { 120, 220, 255, ring = { { 5, 8, 3.6 }, { 11, 8, 3.6 } } },
+    mb     = { 255, 230, 90, dot = { { 8, 8, 4.6 } }, tri = { { 8.0, 0.6, 6.2, 3.8, 9.8, 3.8 }, { 13.2, 2.8, 9.8, 3.8, 12.2, 6.2 }, { 15.4, 8.0, 12.2, 6.2, 12.2, 9.8 }, { 13.2, 13.2, 12.2, 9.8, 9.8, 12.2 },
+        { 8.0, 15.4, 9.8, 12.2, 6.2, 12.2 }, { 2.8, 13.2, 6.2, 12.2, 3.8, 9.8 }, { 0.6, 8.0, 3.8, 9.8, 3.8, 6.2 }, { 2.8, 2.8, 3.8, 6.2, 6.2, 3.8 } } },
     defeat = { 230, 90, 90, dot = { { 8, 7, 5.6 } }, box = { { 5, 10, 11, 14.5 } }, dark = { { 5.8, 7.4, 1.6 }, { 10.2, 7.4, 1.6 } } },
     cast   = { 140, 190, 255, line = { { 3.5, 2.2, 12.5, 2.2 }, { 3.5, 13.8, 12.5, 13.8 } }, tri = { { 4, 3, 12, 3, 8, 8.6 }, { 4, 13, 12, 13, 8, 7.4 } } },
     ready  = { 240, 170, 60, tri = { { 5, 1.6, 11, 1.6, 8, 12 } }, dot = { { 8, 13, 1.7 } } },
@@ -1123,35 +1134,33 @@ for _, g in pairs(GLYPH) do   -- clockwise on screen: ImGui smooths a shape's ed
     end
 end
 local GV1, GV2, GV3 = { 0, 0 }, { 0, 0 }, { 0, 0 };
+local NONE = { };
+local G = { };   -- the glyph being drawn: list, place, pixels per unit, line weight, colour, s: size, e: grown by e px (the edge)
 local function bez(c, u)
     local a, b, d, e = (1 - u) ^ 3, 3 * (1 - u) ^ 2 * u, 3 * (1 - u) * u * u, u ^ 3;
     return a * c[1] + b * c[3] + d * c[5] + e * c[7], a * c[2] + b * c[4] + d * c[6] + e * c[8];
 end
-local NONE = { };
-local function draw_glyph(dl, kind, x, y, s)
-    local g = GLYPH[kind];
-    local o = cfg and cfg.glyph_col and cfg.glyph_col[kind];
-    local col = (type(o) == 'table') and A(theme.u32(o[1], o[2], o[3])) or A(theme.u32(g[1], g[2], g[3]));
-    local k = s / 16;
-    local t = math.max(1.5, s * 0.125);
-    x, y = math.floor(x + 0.5), math.floor(y + 0.5);   -- whole pixels: the same edges on every line
-    local function dot(px, py, r, c)
-        GV1[1], GV1[2] = x + px * k, y + py * k;
-        DL.AddCircleFilled(dl, GV1, r, c, 12);
-    end
-    local function seg(ax, ay, bx, by)
-        GV1[1], GV1[2], GV2[1], GV2[2] = x + ax * k - 0.5, y + ay * k - 0.5, x + bx * k - 0.5, y + by * k - 0.5;
-        DL.AddLine(dl, GV1, GV2, col, t);
-        if (s >= 22) then dot(ax, ay, t / 2, col); dot(bx, by, t / 2, col); end   -- round ends: not seen at chat size
-    end
+function G.dot(px, py, r)
+    GV1[1], GV1[2] = G.x + px * G.k, G.y + py * G.k;
+    DL.AddCircleFilled(G.dl, GV1, r + G.e, G.col, 12);
+end
+function G.seg(ax, ay, bx, by, w)
+    local x, y, k = G.x - 0.5, G.y - 0.5, G.k;
+    GV1[1], GV1[2], GV2[1], GV2[2] = x + ax * k, y + ay * k, x + bx * k, y + by * k;
+    DL.AddLine(G.dl, GV1, GV2, G.col, w + G.e * 2);
+    if (G.s >= 22 or G.e > 0) then G.dot(ax, ay, w / 2); G.dot(bx, by, w / 2); end   -- round ends: not seen at chat size
+end
+function G.shape(g)
+    local x, y, k, s, t, e, dl, col = G.x, G.y, G.k, G.s, G.t, G.e, G.dl, G.col;
     for _, p in ipairs(g.line or NONE) do
-        for i = 1, #p - 3, 2 do seg(p[i], p[i + 1], p[i + 2], p[i + 3]); end
+        for i = 1, #p - 3, 2 do G.seg(p[i], p[i + 1], p[i + 2], p[i + 3], t); end
     end
+    for _, p in ipairs(g.thin or NONE) do G.seg(p[1], p[2], p[3], p[4], math.max(1, s * 0.06)); end
     for _, c in ipairs(g.curve or NONE) do
         local px, py = c[1], c[2];
         for i = 1, 8 do
             local qx, qy = bez(c, i / 8);
-            seg(px, py, qx, qy);
+            G.seg(px, py, qx, qy, t);
             px, py = qx, qy;
         end
     end
@@ -1160,27 +1169,62 @@ local function draw_glyph(dl, kind, x, y, s)
         local px, py = c[1], c[2];
         for i = 1, n do
             local qx, qy = bez(c, i / n);
-            local w = math.max(1, c[9] * k * math.sin(math.pi * (i - 0.5) / n));
+            local w = math.max(t * 0.8, c[9] * k * math.sin(math.pi * (i - 0.5) / n));
             GV1[1], GV1[2], GV2[1], GV2[2] = x + px * k - 0.5, y + py * k - 0.5, x + qx * k - 0.5, y + qy * k - 0.5;
-            DL.AddLine(dl, GV1, GV2, col, w);
-            if (i < n) then dot(qx, qy, w / 2, col); end
+            DL.AddLine(dl, GV1, GV2, col, w + e * 2);
+            if (i < n) then G.dot(qx, qy, w / 2); end
             px, py = qx, qy;
         end
     end
     for _, r in ipairs(g.tri or NONE) do
-        GV1[1], GV1[2], GV2[1], GV2[2], GV3[1], GV3[2] = x + r[1] * k, y + r[2] * k, x + r[3] * k, y + r[4] * k, x + r[5] * k, y + r[6] * k;
+        local ax, ay, bx, by, cx, cy = r[1] * k, r[2] * k, r[3] * k, r[4] * k, r[5] * k, r[6] * k;
+        if (e > 0) then   -- each corner out from the middle
+            local mx, my, o = (ax + bx + cx) / 3, (ay + by + cy) / 3, e * 1.6;
+            local da, db, dc = math.sqrt((ax - mx) ^ 2 + (ay - my) ^ 2), math.sqrt((bx - mx) ^ 2 + (by - my) ^ 2), math.sqrt((cx - mx) ^ 2 + (cy - my) ^ 2);
+            ax, ay = ax + (ax - mx) / da * o, ay + (ay - my) / da * o;
+            bx, by = bx + (bx - mx) / db * o, by + (by - my) / db * o;
+            cx, cy = cx + (cx - mx) / dc * o, cy + (cy - my) / dc * o;
+        end
+        GV1[1], GV1[2], GV2[1], GV2[2], GV3[1], GV3[2] = x + ax, y + ay, x + bx, y + by, x + cx, y + cy;
         DL.AddTriangleFilled(dl, GV1, GV2, GV3, col);
     end
     for _, r in ipairs(g.box or NONE) do
-        GV1[1], GV1[2], GV2[1], GV2[2] = x + math.floor(r[1] * k + 0.5), y + math.floor(r[2] * k + 0.5), x + math.floor(r[3] * k + 0.5), y + math.floor(r[4] * k + 0.5);
+        GV1[1], GV1[2] = x + math.floor(r[1] * k + 0.5) - e, y + math.floor(r[2] * k + 0.5) - e;
+        GV2[1], GV2[2] = x + math.floor(r[3] * k + 0.5) + e, y + math.floor(r[4] * k + 0.5) + e;
         DL.AddRectFilled(dl, GV1, GV2, col);
     end
     for _, r in ipairs(g.ring or NONE) do
         GV1[1], GV1[2] = x + r[1] * k, y + r[2] * k;
-        DL.AddCircle(dl, GV1, r[3] * k, col, 20, t);
+        DL.AddCircle(dl, GV1, r[3] * k, col, 20, t + e * 2);
     end
-    for _, r in ipairs(g.dot or NONE) do dot(r[1], r[2], r[3] * k, col); end
-    for _, r in ipairs(g.dark or NONE) do dot(r[1], r[2], r[3] * k, A(theme.u32(12, 12, 14))); end
+    for _, r in ipairs(g.dot or NONE) do G.dot(r[1], r[2], r[3] * k); end
+end
+-- a kind's own colour; the skull's: its own, else the Defeats line colour, else red
+local function glyph_rgb(kind)
+    local g = GLYPH[kind];
+    local o = cfg and cfg.glyph_col and cfg.glyph_col[kind];
+    if (type(o) ~= 'table' and kind == 'defeat') then o = cfg and cfg.line_col and cfg.line_col.defeat; end
+    return (type(o) == 'table') and o or g;
+end
+-- edge: with the Text edge setting (a line in the chat): one dark copy first, moved 1 px (shadow) or 1 px bigger (outline)
+local function draw_glyph(dl, kind, x, y, s, edge)
+    local g, c = GLYPH[kind], glyph_rgb(kind);
+    G.dl, G.x, G.y, G.k, G.s = dl, math.floor(x + 0.5), math.floor(y + 0.5), s / 16, s;   -- whole pixels: the same edges on every line
+    G.t, G.e = math.max(1.5, s * 0.125) * (g.w or 1), 0;
+    local m = edge and cfg.text_edge or nil;
+    if (m == 'shadow' or m == 'outline') then
+        local px = math.max(1, math.floor(theme.ui_scale + 0.5));
+        G.col = A(theme.u32(0, 0, 0, 217));
+        if (m == 'outline') then G.e = px; else G.x, G.y = G.x + px, G.y + px; end
+        G.shape(g);
+        if (m == 'outline') then G.e = 0; else G.x, G.y = G.x - px, G.y - px; end
+    end
+    G.col = A(theme.u32(c[1], c[2], c[3]));
+    G.shape(g);
+    if (g.dark ~= nil) then
+        G.col = A(theme.u32(12, 12, 14));
+        for _, r in ipairs(g.dark) do G.dot(r[1], r[2], r[3] * G.k); end
+    end
 end
 
 -- Text edge (Window tab > Text edge, off by default; dev 12-19: easier to read over the game): a dark copy under each
@@ -1247,7 +1291,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 end
                 if (cfg.glyphs and l.g ~= nil and GLYPH[l.g] ~= nil and not l.inline) then
                     local gs = fs * gscale();
-                    draw_glyph(dl, l.g, ox, top + (fs - gs) / 2, gs);
+                    draw_glyph(dl, l.g, ox, top + (fs - gs) / 2, gs, true);
                 elseif (cfg.chips and not cfg.marks_off[l.ch]) then
                     local c = CH[l.ch];
                     local cs = fs;
@@ -1259,7 +1303,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 for k = 1, #ops, 4 do
                     if (ops[k + 2] == false) then
                         local gs = fs * gscale();
-                        if (GLYPH[ops[k + 3]] ~= nil) then draw_glyph(dl, ops[k + 3], x + ops[k], top + ops[k + 1] + (fs - gs) / 2, gs); end
+                        if (GLYPH[ops[k + 3]] ~= nil) then draw_glyph(dl, ops[k + 3], x + ops[k], top + ops[k + 1] + (fs - gs) / 2, gs, true); end
                     else
                         local v = ops.jp ~= nil and ops.jp[k];
                         local af = v and alt_font(v) or nil;   -- another font than the current one draws this word
@@ -2584,8 +2628,7 @@ function M.page_colours()
             if (g ~= nil) then
                 if (n % gcols ~= 0) then imgui.SameLine(n % gcols * gw); end
                 n = n + 1;
-                local o = cfg.glyph_col[kd[1]];
-                local rgb = (type(o) == 'table') and o or { g[1], g[2], g[3] };
+                local rgb = glyph_rgb(kd[1]);
                 local v = { rgb[1] / 255, rgb[2] / 255, rgb[3] / 255, 1 };
                 local changed = imgui.ColorEdit4('##gc_gcol_' .. kd[1], v, flags);
                 if (changed) then
