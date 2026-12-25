@@ -1243,7 +1243,58 @@ local function list_probe(label, find)
     if (fh ~= nil) then fh:write(table.concat(L, '\n'), '\n'); fh:close(); end
     return ('listprobe %s: %d lines added to %s'):format(label, #L, (fh ~= nil) and path or 'nowhere (could not write)');
 end
-M.list_probe = list_probe;
+-- After the lines above, one more read (dev 12-25, for a pick that walks the game's cursor until the game's selected bag
+-- slot is the one wanted): does the selected slot follow a cursor move made the game's own way (SetCursol, as
+-- U.game_pick 'move'), with no key press, and after how many frames? The probe moves the cursor of the list that has
+-- the keys one row and back, waits up to 30 frames each time and writes what it saw. No Ok, no key, no packet.
+local mv = nil;
+local function mv_sel()
+    local inv = AshitaCore:GetMemoryManager():GetInventory();
+    local ok1, sid = pcall(function () return inv:GetSelectedItemId(); end);
+    local ok2, sx = pcall(function () return inv:GetSelectedItemIndex(); end);
+    return ok1 and sid or nil, ok2 and sx or nil;
+end
+local function mv_write(line)
+    local fh = io.open(addon.path .. '\\listprobe.txt', 'a');
+    if (fh ~= nil) then fh:write(line, '\n'); fh:close(); end
+end
+local function list_probe_move(label)
+    for id in pairs(DEEP_LISTS) do
+        local okr, r0, page, top = pcall(U.game_window_row, id);
+        if (okr and r0 ~= nil and page ~= nil) then
+            local cur = r0 - (top or 0);
+            local r1 = (cur < page) and (r0 + 1) or (r0 - 1);
+            local sid, sx = mv_sel();
+            if (r1 >= 1 and U.game_pick(id, r1, false, 'move')) then
+                mv = { id = id, label = label, r0 = r0, r1 = r1, sid = sid, sx = sx, n = 0, back = false };
+                mv_write(('=== %s (cursor move)  %s  %q row %d -> %d, selected before: id %s slot %s'):format(label, os.date('%H:%M:%S'),
+                    id, r0, r1, tostring(sid), tostring(sx)));
+                return;
+            end
+        end
+    end
+    mv_write(('=== %s (cursor move)  no item list had the keys, nothing moved'):format(label));
+end
+ashita.events.register('d3d_present', 'meebui_listprobe_move', function ()
+    if (mv == nil) then return; end
+    mv.n = mv.n + 1;
+    local sid, sx = mv_sel();
+    local okr, row = pcall(U.game_window_row, mv.id);
+    row = okr and row or nil;
+    local moved = (sx ~= mv.sx or sid ~= mv.sid);
+    if (moved or mv.n >= 30) then
+        mv_write(('   %s: after %d frames the game\'s row reads %s, selected id %s slot %s (%s)'):format(mv.back and 'back' or 'moved',
+            mv.n, tostring(row), tostring(sid), tostring(sx), moved and 'changed' or 'NOT changed'));
+        if (mv.back) then mv = nil; return; end
+        mv.back, mv.n, mv.sid, mv.sx = true, 0, sid, sx;
+        if (not U.game_pick(mv.id, mv.r0, false, 'move')) then mv_write('   back: the cursor could not be moved back'); mv = nil; end
+    end
+end);
+M.list_probe = function (label, find)
+    local m = list_probe(label, find);
+    pcall(list_probe_move, (label ~= nil and label ~= '') and label or 'step');
+    return m;
+end;
 
 function M.command(arg, rest)
     if (cfg == nil) then return nil; end
