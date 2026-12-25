@@ -307,3 +307,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Mog House > Storage has no 'storage2': 'myroom  ' open with 'bank    ' and no 'storage2' is read as container 2 (Storage) when its count is the list's, so that
   list should show as meeb too (the lit-row check stays). Untested in game. Dev's newest probe (bag, porter, mhstorage) is in handoff/listprobe-latest.txt.
 - Every probe step with the item box open: its object's +0x24 is the game's selected item (12 of 12).
+
+## 12-25 1.0 prep thread: equipment sets
+- Done: modules/equipsetwin.lua (/mui equipsets, or beside 'mcres20'): the game's saved sets read from its es0.dat .. es9.dat, a click sends
+  /equipset N. Never writes there. Not tested in game. The friend messages list ('msglist') was empty in the probe, so it stays the game's for now.
