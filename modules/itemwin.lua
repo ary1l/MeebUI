@@ -47,11 +47,14 @@ local IDS = { 'bank    ', 'inventor', 'shop    ' };
 -- 'bank    ': a Moogle bag's list ('storage2' picks the bag; ids from the dev's probe 12-15). Bag row -> container
 -- (Ashita v4 container ids: 1 Mog Safe, 9 Mog Safe 2, 4 Mog Locker, 5-7 Satchel / Sack / Case, 8 and 10-16 Wardrobes).
 local BANK = { [1] = 1, [2] = 9, [3] = 4, [4] = 5, [5] = 6, [6] = 7, [7] = 8, [8] = 10, [9] = 11, [10] = 12, [11] = 13,
-    [12] = 14, [13] = 15, [14] = 16 };
+    [12] = 14, [13] = 15, [14] = 16, [15] = 2 };   -- 15: Storage, only in the Mog House's list ('storage ', below)
 local BANK_NAME = { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog Sack', 'Mog Case', 'Mog Wardrobe',
     'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6', 'Mog Wardrobe 7',
-    'Mog Wardrobe 8' };
+    'Mog Wardrobe 8', 'Storage' };
+-- The Mog House's own list ('storage ', 15 rows, dev's shot 12-25) has Storage 3rd: its row -> BANK's key
+local MH_ROW = { 1, 2, 15, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 };
 local bank_pick = nil;
+local pick_at = nil;   -- when a bag list last showed the pick (nil: a typed /wardrobeN)
 local desc_h = {};   -- [list key] = { h = the description room's height, at = last drawn }
 -- typed /wardrobe, /wardrobe2 .. /wardrobe8 open a wardrobe's list with no storage list to read the pick from (dev
 -- 12-19: /wardrobe2 showed the Mog Case picked earlier). The bag row (BANK) is taken from the command; a pick is
@@ -64,7 +67,7 @@ ashita.events.register('command', 'meebui_items_wardrobe', function (e)
     local n = c and c:match('^/wardrobe(%d?)$');
     if (n ~= nil) then
         n = (n == '') and 1 or tonumber(n);
-        if (n ~= nil and n >= 1 and n <= 8) then bank_pick = 6 + n; end   -- BANK rows 7 .. 14: Wardrobe .. Wardrobe 8
+        if (n ~= nil and n >= 1 and n <= 8) then bank_pick, pick_at = 6 + n, nil; end   -- BANK rows 7 .. 14: Wardrobe .. Wardrobe 8
     end
 end);
 local TRADE_WINS, trade_out = { ['trade   '] = true, ['handover'] = true }, {};   -- trading: the selected item is stale
@@ -137,22 +140,22 @@ local function bag_rows(inv, b, upto)
     return rows;
 end
 
--- Mog House > Storage opens a bag list ('bank    ') from the Mog House menu ('myroom  '), with no list of bags ('storage2')
--- to read the bag from: it is Storage, container 2 (Ashita v4 container ids).
-local function mh_storage()
-    local ok, r = pcall(function () return U.game_window_addr('myroom  ') ~= nil and U.game_window_addr('storage2') == nil; end);
-    return ok and r == true;
+-- The bag lit in an open list of bags (BANK's key): a moogle's ('storage2') or the Mog House's ('storage '); nil when
+-- neither is open.
+local function listed_bag()
+    local ok, b = pcall(U.game_window_row, 'storage2');
+    if (ok and b ~= nil) then return (b <= 14 and BANK[b] ~= nil) and b or nil; end
+    ok, b = pcall(U.game_window_row, 'storage ');
+    return (ok and b ~= nil) and MH_ROW[b] or nil;
 end
 -- An open bag list with no rows (dev 12-25 shot: an empty Storage was the game's blue box): its name and container, the
 -- container nil when it isn't known which bag is open. The pick counts only while that bag is empty.
 local function empty_bag()
     local inv = AshitaCore:GetMemoryManager():GetInventory();
     if (inv == nil) then return 'Storage', nil; end
-    if (mh_storage()) then return 'Storage', (#bag_rows(inv, 2, true) == 0) and 2 or nil; end
-    local okb, b = pcall(U.game_window_row, 'storage2');
-    if (not okb or b == nil or BANK[b] == nil) then b = bank_pick; end
+    local b = listed_bag() or bank_pick;
     if (b ~= nil and BANK[b] ~= nil and #bag_rows(inv, BANK[b], true) == 0) then return BANK_NAME[b], BANK[b]; end
-    return 'Storage', nil;
+    return (b ~= nil and BANK_NAME[b]) or 'Storage', nil;
 end
 
 -- The rows for an open window when they match the game's count: rows, title; else nil and the counts.
@@ -227,18 +230,12 @@ local function rows_for(id, count)
         return nil, #shop;
     end
     if (id == 'bank    ') then
-        -- the bag picked in the storage list ('storage2'); that list can close once a bag is picked (dev's shot 12-18
-        -- at a moogle: bank open, storage2 gone, the game's look stayed), so the last pick is kept
-        local okb, b = pcall(U.game_window_row, 'storage2');
-        if (okb and b ~= nil and BANK[b] ~= nil) then bank_pick = b; else b = bank_pick; end
+        -- the bag picked in the storage list; that list can close once a bag is picked (dev's shot 12-18 at a moogle:
+        -- bank open, storage2 gone, the game's look stayed), so the last pick is kept (render_lists)
+        local b = listed_bag() or bank_pick;
         local inv = AshitaCore:GetMemoryManager():GetInventory();
         if (inv == nil) then return nil, 0; end
         local c = b and BANK[b] or nil;
-        if (mh_storage()) then
-            local r = bag_rows(inv, 2);
-            if (#r ~= count) then r = bag_rows(inv, 2, true); end
-            if (#r == count) then return r, 'Storage'; end
-        end
         if (c ~= nil) then
             local r = bag_rows(inv, c);
             -- through slot size too, when that gives the game's count (dev 12-19, Mog Wardrobe size 80: the game listed
@@ -246,6 +243,9 @@ local function rows_for(id, count)
             if (#r ~= count) then local r2 = bag_rows(inv, c, true); if (#r2 == count) then r = r2; end end
             if (#r == count) then return r, BANK_NAME[b]; end
         end
+        -- a bag picked in a list of bags is that bag: another with the game's count isn't it (dev 12-25: Storage lists 39
+        -- of its 69 items, which another bag could match)
+        if (c ~= nil and pick_at ~= nil) then return nil, #bag_rows(inv, c); end
         -- else the one storage bag whose item count is the game's row count. Several (full wardrobes, 80 each: dev's
         -- /wardrobe 12-18 opened one with no storage list): the ones holding the game's selected item, while this list
         -- has the keys; still several or none: the game's look stays
@@ -256,7 +256,8 @@ local function rows_for(id, count)
             if (oks and v ~= nil and v ~= 0 and v ~= 65535) then sel = v; end
         end
         local hit, hb, hr = 0, nil, nil;
-        for k, bag in pairs(BANK) do
+        for k = 1, 14 do   -- (not Storage: only the Mog House's list opens it)
+            local bag = BANK[k];
             local r = bag_rows(inv, bag);
             if (#r ~= count) then local r2 = bag_rows(inv, bag, true); if (#r2 == count) then r = r2; end end
             local ok = (#r == count);
@@ -803,6 +804,11 @@ render_lists = function ()
     -- the bag list just closed: its pick goes (a /wardrobeN typed while it was closed is kept until its list opens)
     if (okbo and nbo == 0 and bank_seen) then bank_pick = nil; end
     if (okbo) then bank_seen = (nbo > 0); end
+    -- the lit bag is noted while the list of bags is open, as it can close before the bag's list opens; backed out of
+    -- it, the note goes after a few seconds
+    local lb = listed_bag();
+    if (lb ~= nil) then bank_pick, pick_at = lb, os.clock();
+    elseif (okbo and nbo == 0 and pick_at ~= nil and os.clock() - pick_at > 3) then bank_pick, pick_at = nil, nil; end
     -- the Equipment menu opens the item list too (modules/equipwin.lua hides it): not ours then
     local oke, ne = pcall(U.game_windows, EQUIP, out, false, true);
     local equip = oke and ne > 0;
@@ -1027,7 +1033,7 @@ end
 -- ffxi/inventory.h), and searches the list's own memory for the table that maps each row to a bag slot: an array of
 -- m_listmax entries (1, 2 or 4 bytes) holding the selected slot at the lit row, all different, all 0..81. Every read
 -- is checked readable first (VirtualQuery). One file, a labelled section per run: listprobe.txt.
-local LP_IDS = { 'inventor', 'bank    ', 'shop    ', 'iteminfo', 'storage2', 'handover', 'trade   ', 'mogcont ' };
+local LP_IDS = { 'inventor', 'bank    ', 'shop    ', 'iteminfo', 'storage ', 'storage2', 'handover', 'trade   ', 'mogcont ' };
 -- windows that aren't item lists, read for the menus still to build (dev 12-25: one probe run for all): Gil entry,
 -- delivery box, Auction House, friend / emote lists, synthesis, widescan (ids: docs/native-window-ids.md). Their
 -- first bytes go to the file as hex, and a number given after the label is searched for in them (the gil typed).

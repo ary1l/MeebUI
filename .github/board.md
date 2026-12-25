@@ -321,3 +321,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Mog House > Layout ('rmlo1' .. 'rmlo4'), Monstrosity's menus ('mp_*') and the Blacklist's Delete box ('blkmain ') show the game's own window again: nobody can check
   them (optmenus.lua M.UNSEEN; /mui main nest draws them). The furniture and Monstrosity text lists beside those windows stay, since they cover nothing.
 - mirrorwin.lua's 'roomlist' is unchecked too; it draws only rows that carry the game's own text. The probe is finished: don't ask the dev for those windows.
+## 12-25 "menus" thread: the Mog House's list of bags ('storage '), done
+- The note of 06:40Z was wrong: the Mog House does have a list of bags, 'storage ' (15 rows, Storage 3rd; dev's shot). mainwin.lua SOLO draws it, one click;
+  'storage2' is one click too. tradewin.lua no longer frames 'storage '.
+- itemwin.lua: the bag is read from either list's lit row (listed_bag), noted while the list is open. A picked bag whose count isn't the game's stays the
+  game's list; no other bag is guessed for it. mh_storage is gone. Given back. Checks: tools/editor-headless/bank.lua. Not tested in game.

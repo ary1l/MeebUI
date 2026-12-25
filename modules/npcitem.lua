@@ -41,7 +41,7 @@ local rd8, rd16, rd32 = ashita.memory.read_uint8, ashita.memory.read_uint16, ash
 
 -- windows that show an item list or a question of their own: the box is theirs there
 local OTHERS = {};
-for _, id in ipairs({ 'query', 'inventor', 'bank', 'shop', 'loot', 'inspect', 'equip', 'mnstorag', 'storage2', 'mogcont', 'handover',
+for _, id in ipairs({ 'query', 'inventor', 'bank', 'shop', 'loot', 'inspect', 'equip', 'mnstorag', 'storage', 'storage2', 'mogcont', 'handover',
     'trade', 'guildsho', 'auc1', 'auclist', 'auchisto', 'tskill1', 'tskill2', 'delivery', 'post1', 'post2', 'rmpost' }) do
     OTHERS[(id .. '        '):sub(1, 8)] = true;
 end

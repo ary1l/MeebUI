@@ -62,7 +62,7 @@ local NATIVE_SUB = { ['link5   '] = true, ['link12  '] = true, ['sccompar'] = tr
     ['mes2frnd'] = true, ['blklist '] = true, ['guide01 '] = true, ['evitem01'] = true,
     ['mcr1pall'] = true, ['mcr2pall'] = true, ['mcr1edit'] = true, ['mcr2edit'] = true, ['mcrbedit'] = true,
     ['mcrledit'] = true, ['mcres20 '] = true, ['mcresmn '] = true, ['mcresed '] = true, ['mcrmogc '] = true,
-    ['storage '] = true, ['delivery'] = true, ['post2   '] = true, ['rmpost  '] = true, ['mogdoor '] = true,
+    ['delivery'] = true, ['post2   '] = true, ['rmpost  '] = true, ['mogdoor '] = true,
     ['rmlo2   '] = true, ['rmlo4   '] = true, ['plnt2   '] = true, ['plnt3   '] = true, ['plnt4   '] = true,
     ['plnt5   '] = true, ['plnt6   '] = true, ['auc2    '] = true, ['aucweapo'] = true, ['aucammo '] = true,
     ['aucarmor'] = true, ['aucmagic'] = true, ['aucmater'] = true, ['aucfood '] = true, ['aucmeals'] = true,

@@ -272,7 +272,12 @@ local SOLO = {
     -- columns as the game's), both from the dev's probe and screenshots 12-15.
     ['storage2'] = { 'Storage', { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog Sack', 'Mog Case',
         'Mog Wardrobe', 'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6',
-        'Mog Wardrobe 7', 'Mog Wardrobe 8' }, parent = 'mogext  ' },
+        'Mog Wardrobe 7', 'Mog Wardrobe 8' }, parent = 'mogext  ', one = true },
+    -- Mog House > Storage's own bag list ('storage ', 15 rows with Storage 3rd: dev's shot 12-25, cursor 3 of 15 on
+    -- Storage; the client's layout has buttons 1-15 top to bottom). itemwin.lua reads the bag picked here.
+    ['storage '] = { 'Storage', { 'Mog Safe', 'Mog Safe 2', 'Storage', 'Mog Locker', 'Mog Satchel', 'Mog Sack',
+        'Mog Case', 'Mog Wardrobe', 'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5',
+        'Mog Wardrobe 6', 'Mog Wardrobe 7', 'Mog Wardrobe 8' }, one = true },
     ['jobcselu'] = { 'Job', { 'Warrior', 'Monk', 'White Mage', 'Black Mage', 'Red Mage', 'Thief', 'Paladin',
         'Dark Knight', 'Beastmaster', 'Bard', 'Ranger', 'Samurai', 'Ninja', 'Dragoon', 'Summoner', 'Blue Mage',
         'Corsair', 'Puppetmaster', 'Dancer', 'Scholar', 'Geomancer', 'Rune Fencer' }, parent = 'jobchang', cols = 2,
