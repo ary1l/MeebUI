@@ -429,3 +429,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   showed it twice. Other modules already skip such resends for actions (dupes.repeated). New dupes.resent for 0x017: the same bytes, sync count included, count once,
   even within one frame; a line really said twice has its own sync count and still shows twice. /hm diag shows "resent=". meebChat's own path adds each line once.
 - Read from the code and run with stand-ins (tools/editor-headless hm.lua), not caught in game. Both characters need the update: the fix is on the side that passes the line on.
+
+## 12-25 19:20Z performance thread: takes a small MeebSwap change (common/gcfind.lua, gcinclude.lua WrapBuffer / CheckMoonshade / perf lines)
+- Faster swaps: a piece in no bag cost a full look through the bags on every swap more than 2 s after the last look. Now a look made after the bags settled counts
+  until a bag packet comes. Moonshade Earring is put on a weapon skill only when it is in an equip bag. /meeb perf also times finding and sending gear.
