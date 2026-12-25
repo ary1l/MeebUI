@@ -954,6 +954,105 @@ local function info_probe(want)
     return ('items infoprobe: %d places hold %d. Written to %s'):format(#hits, id, (f ~= nil) and path or 'nowhere');
 end
 
+-- /mui listprobe <label> (dev 12-25, for 1.0: meeb menus must work on every item list, not fall back). Read only:
+-- for each open game item list (Items, a storage bag, a shop, plus whatever list has the keys) it writes the list's
+-- state (YkWndList fields: sruon/Ashita4-MenuManager raw/yk_wnd_list.h, MIT), the game's selected item (Ashita
+-- IInventory GetSelectedItemName / Id / Index) and display item (GetDisplayItemSlot / Pointer, Ashita sdk
+-- ffxi/inventory.h), and searches the list's own memory for the table that maps each row to a bag slot: an array of
+-- m_listmax entries (1, 2 or 4 bytes) holding the selected slot at the lit row, all different, all 0..81. Every read
+-- is checked readable first (VirtualQuery). One file, a labelled section per run: listprobe.txt.
+local LP_IDS = { 'inventor', 'bank    ', 'shop    ', 'iteminfo', 'storage2', 'handover', 'trade   ', 'mogcont ' };
+local function list_probe(label)
+    label = (label ~= nil and label ~= '') and label or 'step';
+    local inv = AshitaCore:GetMemoryManager():GetInventory();
+    local L = {};
+    local function add(f, ...) L[#L + 1] = (select('#', ...) > 0) and f:format(...) or f; end
+    local function try(fn) local ok, v = pcall(fn); return ok and v or nil; end
+    local sid, sx, sname = try(function () return inv:GetSelectedItemId(); end), try(function () return inv:GetSelectedItemIndex(); end),
+        try(function () return inv:GetSelectedItemName(); end);
+    local dslot, dptr = try(function () return inv:GetDisplayItemSlot(); end), try(function () return inv:GetDisplayItemPointer(); end);
+    add('=== %s  %s', label, os.date('%H:%M:%S'));
+    add('selected: id %s index %s name %s | display slot %s pointer %s | focus %s', tostring(sid), tostring(sx), tostring(sname),
+        tostring(dslot), dptr and ('%08X'):format(dptr) or 'nil', tostring(try(U.focus_id)));
+    if (dptr ~= nil and can_read(dptr, 16)) then
+        add('display item: %08X %08X %08X %08X', ashita.memory.read_uint32(dptr), ashita.memory.read_uint32(dptr + 4),
+            ashita.memory.read_uint32(dptr + 8), ashita.memory.read_uint32(dptr + 12));
+    end
+    local ids, seen = {}, {};
+    for _, id in ipairs(LP_IDS) do ids[#ids + 1] = id; seen[id] = true; end
+    local f = try(U.focus_id);
+    if (f ~= nil and f ~= '' and not seen[f]) then ids[#ids + 1] = f; end
+    local u8 = ffi.typeof('uint8_t*');
+    for _, id in ipairs(ids) do
+        local win = try(function () return U.game_window_addr(id); end);
+        if (win ~= nil and can_read(win, 0x80)) then
+            local rd16, rd32 = ashita.memory.read_uint16, ashita.memory.read_uint32;
+            local mp = rd32(win + 0x0C);
+            local okf, ok2, l, t, r, b = pcall(U.game_window_frame, win);
+            add('-- window %q at %08X: frame %s,%s to %s,%s  cursor %d  buttons %d  vis %d %d', id, win, tostring(l), tostring(t),
+                tostring(r), tostring(b), rd16(win + 0x4C), rd16(win + 0x58), ashita.memory.read_uint8(win + 0x69), ashita.memory.read_uint8(win + 0x6A));
+            if (can_read(mp, 0x2C)) then
+                local function s16(o) local v = rd16(mp + o); return (v >= 0x8000) and (v - 0x10000) or v; end
+                local col, page, st, en, cur, max, scr, last = s16(0x16), s16(0x18), s16(0x1A), s16(0x1C), s16(0x1E), s16(0x20), s16(0x22), s16(0x24);
+                add('   list %08X: column %d pagemax %d start %d end %d listcur %d listmax %d listscr %d lastcur %d', mp, col, page, st, en, cur, max, scr, last);
+                local row = cur + rd16(win + 0x4C);   -- the lit row from 1 (top + cursor, as U.game_window_row)
+                add('   lit row %d', row);
+                -- the row -> slot table: in the list object, or one pointer away from it or from the window
+                if (max >= 1 and max <= 400 and sx ~= nil and row >= 1 and row <= max) then
+                    local regions = { { mp, 0x800, 'list' }, { win, 0x200, 'win' } };
+                    for _, base in ipairs({ { mp, 'list' }, { win, 'win' } }) do
+                        for o = 0, 0x400 - 4, 4 do
+                            if (can_read(base[1] + o, 4)) then
+                                local q = rd32(base[1] + o);
+                                if (q ~= base[1] and q >= 0x10000 and can_read(q, math.min(max * 4 + 16, 0x800))) then
+                                    regions[#regions + 1] = { q, math.min(max * 4 + 16, 0x800), ('%s+0x%X->'):format(base[2], o) };
+                                end
+                            end
+                        end
+                    end
+                    local hits = 0;
+                    for _, rg in ipairs(regions) do
+                        local len = rg[2];
+                        while (len > 0 and not can_read(rg[1], len)) do len = len - 0x100; end
+                        if (len > 0) then
+                            local m = ffi.cast(u8, rg[1]);
+                            for _, sz in ipairs({ 1, 2, 4 }) do
+                                for o = 0, len - max * sz, sz do
+                                    local function at(i) local a = o + i * sz; local v = m[a]; if (sz >= 2) then v = v + m[a + 1] * 256; end if (sz == 4) then v = v + m[a + 2] * 65536 + m[a + 3] * 16777216; end return v; end
+                                    if (at(row - 1) % 256 == sx) then
+                                        local ok, dup = true, {};
+                                        for i = 0, max - 1 do
+                                            local v = at(i);
+                                            local lo = v % 256;
+                                            if (lo > 81 or dup[v] or (sz >= 2 and math.floor(v / 256) % 256 > 20)) then ok = false; break; end
+                                            dup[v] = true;
+                                        end
+                                        if (ok and max > 1) then
+                                            hits = hits + 1;
+                                            local vals = {};
+                                            for i = 0, math.min(max, 24) - 1 do vals[#vals + 1] = ('%X'):format(at(i)); end
+                                            add('   rows->slots? %s+0x%X (%d-byte): %s%s', rg[3], o, sz, table.concat(vals, ' '), (max > 24) and ' ...' or '');
+                                            if (hits >= 12) then break; end
+                                        end
+                                    end
+                                end
+                                if (hits >= 12) then break; end
+                            end
+                        end
+                        if (hits >= 12) then break; end
+                    end
+                    add('   %d candidate tables', hits);
+                end
+            end
+        end
+    end
+    local path = addon.path .. '\\listprobe.txt';
+    local fh = io.open(path, 'a');
+    if (fh ~= nil) then fh:write(table.concat(L, '\n'), '\n'); fh:close(); end
+    return ('listprobe %s: %d lines added to %s'):format(label, #L, (fh ~= nil) and path or 'nowhere (could not write)');
+end
+M.list_probe = list_probe;
+
 function M.command(arg, rest)
     if (cfg == nil) then return nil; end
     if (arg == 'infoprobe') then return info_probe(rest); end

@@ -1229,6 +1229,9 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
     elseif (sub == 'status') then
         local m = statwin.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
+    elseif (sub == 'listprobe') then   -- read only: the game's item lists, for meeb's lists (itemwin.list_probe)
+        local okp, m = pcall(itemwin.list_probe, args[3]);
+        say(okp and m or ('listprobe failed: ' .. tostring(m)));
     elseif (sub == 'items') then
         local m = itemwin.command(args[3] and args[3]:lower() or nil, args[4]);
         if (m ~= nil) then say(m); end
