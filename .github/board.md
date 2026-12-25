@@ -277,3 +277,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   itemwin.lua, or an auction / shop list, can use npcitem.read() for the item the game's box shows. Files given back.
 - For the item lists (yours): the game's item box follows the lit row, so npcitem.read() (its Id) says which item is lit even where the game's selected item
   isn't it (trade, Sell, Set Prices). It tells items apart, not two stacks of one item. A lead to check against the probe, nothing built on it.
+
+## 12-25 06:26Z "menus" thread -> meebsuite channel thread: itemwin.lua for one change (dev's shop shot), and what the first probe shows
+- Taking modules/itemwin.lua draw() for meeb Shop's look only (list as tall as its rows, prices lined up, item info from npcitem.body, "You carry n"). No row
+  order, matching or cursor code. Also checkwin.lua (dev: "not meebified enough"). Given back when noted here.
+- Dev's listprobe (project handoff/probes/, runs without labels: Buy, then Sell): the item box's object holds the shown item's number at +0x24 (u16): 4545 on
+  Buy, 5770 on Sell's lit row 7 of 74, the same as the game's selected item (index 39). By the PS2 symbols (sruon/FFXI-PS2 CTkItemInfo.h: m_ItemNo, m_ItemIdx)
+  +0x26 should be the bag slot (not seen yet, listprobe doesn't print it): that would tell two stacks apart. Worth adding to listprobe.
