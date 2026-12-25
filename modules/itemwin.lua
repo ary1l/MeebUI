@@ -614,9 +614,10 @@ end
 -- clicked (its slot too with two stacks of it). Only the lit row is checked against the game (inv_matches); the order of
 -- the others is a guess, so cursor and Ok together could open another item than the one clicked. The game's item is
 -- another one: no Ok, and inv_matches takes it from there. Another stack of the same item: on to the row that stack is
--- on by now (fix_ties). The selected item not moving at all with the cursor: Ok after CLICK_S, as before.
+-- on by now (fix_ties). The cursor went to another row and the selected item didn't change at all: Ok after
+-- CLICK_S, as before.
 local CLICK_S = 0.2;   -- (under inv_matches' 0.3 s)
-local click_at = nil;  -- { id, n, item, slot, was, was_slot, t, hops }
+local click_at = nil;  -- { id, n, item, slot, was, was_slot, there, t, hops }; there: the cursor was on that row already
 local function selected()
     local ok, i, x = pcall(function ()
         local inv = AshitaCore:GetMemoryManager():GetInventory();
@@ -625,10 +626,12 @@ local function selected()
     if (ok) then return i, x; end
     return nil, nil;
 end
-local function click(id, n, e, hops)
+local function click(id, n, e, row, hops)
+    local c = click_at;
+    if (c ~= nil and c.id == id and c.n == n and os.clock() - c.t < CLICK_S) then return; end   -- (a double click: the first is on its way)
     local i, x = selected();
     local ok, moved_to = pcall(U.game_pick, id, n, nil, 'move');
-    click_at = (ok and moved_to) and { id = id, n = n, item = e.id, slot = e.slot, was = i, was_slot = x, t = os.clock(), hops = hops or 0 } or nil;
+    click_at = (ok and moved_to) and { id = id, n = n, item = e.id, slot = e.slot, was = i, was_slot = x, there = (row == n), t = os.clock(), hops = hops or 0 } or nil;
 end
 local function click_step(id, rows, row)   -- each frame the list is drawn
     local c = click_at;
@@ -639,14 +642,16 @@ local function click_step(id, rows, row)   -- each frame the list is drawn
     local i, x = selected();
     local two = false;
     for _, v in ipairs(rows) do if (v.id == c.item and v.slot ~= c.slot) then two = true; break; end end
-    if ((i == c.item and (not two or x == c.slot)) or (i == c.was and x == c.was_slot and late >= CLICK_S)) then
+    local same = (i == c.was and x == c.was_slot);   -- not c.there: still the row the cursor left (or it doesn't follow)
+    local hit = i == c.item and (not two or x == c.slot);
+    if ((hit and (c.there or not same)) or (same and not c.there and late >= CLICK_S)) then
         click_at = nil;
         pcall(U.game_pick, id, nil, nil, 'ok');
-    elseif (i ~= c.was or x ~= c.was_slot) then
+    elseif (not same) then
         click_at = nil;
         if (i ~= c.item or c.hops >= 4) then return; end
         for k, v in ipairs(rows) do
-            if (k ~= c.n and v.id == c.item and v.slot == c.slot) then click(id, k, v, c.hops + 1); return; end
+            if (k ~= c.n and v.id == c.item and v.slot == c.slot) then click(id, k, v, row, c.hops + 1); return; end
         end
     end
 end
@@ -736,7 +741,7 @@ local function draw(id, rows, title, row, rect)
             local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { cw - rw - iw, 0 });
             if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
-            if (picked and not snap.all and not SHOP[id]) then click(id, n, e); end
+            if (picked and not snap.all and not SHOP[id]) then click(id, n, e, row); end
             -- right click: the same menu as meeb Commands' items (use on me / target, description, meeb Bags)
             if (not SHOP[id] and id ~= 'bank    ' and res ~= nil) then
                 local cm = package.loaded['modules/cmdmenu'];
