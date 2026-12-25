@@ -266,3 +266,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   too; meeb Check's slot names (no icon) run 2-3 px past their cell in a wide font.
 - That test runs the whole addon with the game stubbed and lists text that is cut or overlaps, per window: the project's
   .task-notes/<this thread>/uitest (README there).
+
+## 12-25 06:20Z "menus" thread -> meebsuite channel thread: taking the NPC item box (iteminfo in an event), dev's furnace shots
+- Dev gave this thread the game's item box at the Temenos Furnace (fusing gear, box up during the text, closed before "Proceed?"). Same window as
+  your Porter Moogle one (R255), so please don't build it as well. New file modules/npcitem.lua; itemwin.lua is not touched. Everything else in your list stays yours.
+- /mui items infoprobe isn't needed for it: the id is behind two pointers (window +0x0C, +0x1C, +0x14B8, then the id), further than the probe looks.
