@@ -38,7 +38,7 @@ local TITLE = {
     -- a Moogle's Change Jobs (main / support pick and the job list) and Delivery Box's first menu (12-22, XIUI+ ids
     -- jobchang / jobcsel / post1, not probed: rows with no text leave the game's window as it is)
     ['jobcsel '] = 'Jobs', ['post1   '] = 'Delivery Box',
-    ['guide00 '] = 'Tutorial', ['faqmain '] = 'Help', ['faqsub  '] = 'Help', ['friend  '] = 'Friend List',
+    ['guide00 '] = 'Tutorial', ['guide01 '] = 'Tutorial', ['msglist '] = 'Messages', ['faqmain '] = 'Help', ['faqsub  '] = 'Help', ['friend  '] = 'Friend List',
     ['titlehan'] = 'Titles',   -- a title NPC's list of titles
     -- Search Results (dev's probe 12-19: 'scresult' 16,48 to 382,296, 15 rows a page of 36): M.search_rows
     ['scresult'] = 'Search Results',
@@ -53,15 +53,16 @@ local GROUP = {};
 for id in pairs(TITLE) do
     local g = id:match('^link') and 'linkshell' or (id == 'levelsyn') and 'levelsync' or id:match('^miss') and 'missions'
         or (id:match('^quest') or id == 'quset   ') and 'quests'
-        or (id == 'guide00 ' or id:match('^faq')) and 'help'
-        or (id == 'friend  ' or id == 'blkmain ') and 'friends' or (id == 'titlehan') and 'titles'
+        or (id:match('^guide') or id:match('^faq')) and 'help'
+        or (id == 'friend  ' or id == 'blkmain ' or id == 'msglist ') and 'friends' or (id == 'titlehan') and 'titles'
         or (id == 'arealist' or id == 'scresult') and 'search'
         or (id == 'emote   ') and 'emotes' or 'moghouse';
     GROUP[id] = g;
 end
 local GROUPS = { linkshell = true, levelsync = true, missions = true, quests = true, moghouse = true, auction = true,
     help = true, friends = true, titles = true, search = true, synthesis = true, emotes = true,
-    trade = true, guild = true, gardening = true, furniture = true, monstrosity = true };   -- (these: boxwin.lua)
+    trade = true, guild = true, gardening = true, furniture = true, monstrosity = true,   -- (these: boxwin.lua)
+    unity = true, race = true, automaton = true };                                        -- (and these: pagewin.lua)
 local ORDER = {};
 for id in pairs(TITLE) do ORDER[#ORDER + 1] = id; end
 table.sort(ORDER);
@@ -434,6 +435,12 @@ function M.render()
     for _, id in ipairs(ORDER) do
         local want = { [id] = true };
         if (off[GROUP[id]]) then give_back(id); goto continue; end
+        -- Unity's pages use the quest windows (modules/pagewin.lua draws those)
+        if ((id == 'quest00 ' or id == 'quest01 ') and U.game_window_addr('ut_menu ') ~= nil) then
+            local pw = package.loaded['modules/pagewin'];
+            if (pw == nil or pw.at.unity == nil or os.clock() - pw.at.unity[5] > 0.5) then give_back(id); else hidden[id] = nil; end
+            goto continue;
+        end
         local ok, n = pcall(U.game_windows, want, out, false, true);   -- true: still open while hidden
         local okr, rows, cur = false, nil, nil;
         if (ok and n > 0) then okr, rows, cur = pcall(read, id); end

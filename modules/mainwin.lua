@@ -649,13 +649,15 @@ local edge_out, edge_set = {}, {};   -- edge_set[win]: the x we moved it to
 -- open: Unity's (ut_point under ut_menu; dev's probes 12-17 22:40: 2432,888 to 2544,928), Campaign's Allied Notes
 -- (allied under campresu) and Colonization's points (colopoin under colorank) (probes 12-17 22:59, both 2432,888).
 -- Besieged's Imperial Standing ('imperial', same spot) waits for its top box's id. Frames in the game's units.
+M.menus_left = menus_left;
 local FOLLOW = { { 'ut_point', 'ut_menu ' }, { 'allied  ', 'campresu' }, { 'colopoin', 'colorank' } };
 local follow_set = {};   -- follow_set[win]: 'x,y' we moved it to
 local function follow_boxes(rw, dx)
     for _, pr in ipairs(FOLLOW) do
         local okm, mw = pcall(U.game_window_addr, pr[2]);
         local okp, pw = pcall(U.game_window_addr, pr[1]);
-        if (okm and okp and mw ~= nil and pw ~= nil) then
+        -- (not when its list is meeb's, off screen: pagewin.lua places the box)
+        if (okm and okp and mw ~= nil and pw ~= nil and not solo_open[pr[2]]) then
             local ok1, a1, ml, _, _, mb = pcall(U.game_window_frame, mw);
             local ok2, a2, pl, pt = pcall(U.game_window_frame, pw);
             if (ok1 and a1 and ok2 and a2 and ml ~= nil and pl ~= nil) then

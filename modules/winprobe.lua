@@ -15,7 +15,10 @@ M.IDS = { 'auclist ', 'auchisto', 'auc1    ', 'auc2    ', 'auc3    ', 'auc4    '
     -- dev 12-25: macros and equipment sets, layout, Monstrosity
     'mcrselec', 'mcr1edit', 'macro   ', 'mcres20 ', 'mcresed ', 'rmlo2   ', 'rmlo4   ', 'plnt2   ', 'mp_cstm ', 'mp_invnt', 'mp_kncst',
     'inventor', 'bank    ', 'shop    ',   -- (whose rows itemwin.lua read_order reads: unseen so far)
-    'roomlist', 'blklist ', 'msglist ', 'blkmain ', 'rmlo1   ', 'myroom  ' };
+    'roomlist', 'blklist ', 'msglist ', 'blkmain ', 'rmlo1   ', 'myroom  ',
+    -- dev 12-25: the last ones the game still draws
+    'mogdoor ', 'guide00 ', 'guide01 ', 'fe_main ', 'fp_cat  ', 'fp_cat2 ', 'link5   ', 'link11  ', 'scresult', 'scname  ', 'scchar  ',
+    'msgline ', 'faqsub  ', 'chocobor', 'racecard' };
 M.MAX = 90;   -- blocks a window
 
 pcall(ffi.cdef, [[

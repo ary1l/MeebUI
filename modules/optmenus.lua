@@ -117,6 +117,8 @@ M.LIST = {
     ['auc4    '] = { 'Auction', { 'Price History', 'Stop Sale' }, alt = 3 },
     ['wepsort '] = { 'Sort', { 'Reset List', 'By Damage', 'By Delay', 'By Level', 'Job', 'Race' }, alt = 7 },
     ['armsort '] = { 'Sort', { 'Reset List', 'By Defense', 'By Resistance', 'By Level', 'Job', 'Race' }, alt = 7 },
+    -- Status > Unity (its pages: modules/pagewin.lua)
+    ['ut_menu '] = { 'Unity', { 'Unity Info', 'Ranking Info', 'Unity Lists' }, alt = 4 },
     -- a friend's menu and a message that came in
     ['flmes   '] = { 'Friend', { 'Tell', 'Send Message', 'View Messages' } },
     ['mes1rcv '] = { 'Message', { 'Reply', 'Ignore Sender', 'Leave Unread', 'Exit' }, alt = 5 },

@@ -433,3 +433,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 19:20Z performance thread: takes a small MeebSwap change (common/gcfind.lua, gcinclude.lua WrapBuffer / CheckMoonshade / perf lines)
 - Faster swaps: a piece in no bag cost a full look through the bags on every swap more than 2 s after the last look. Now a look made after the bags settled counts
   until a bag packet comes. Moonshade Earring is put on a weapon skill only when it is in an equip bag. /meeb perf also times finding and sending gear.
+## 12-25 19:40Z 1.0 prep thread: the last typing boxes and pages (new modules/pagewin.lua; mirrorwin, mainwin, askwin, optmenus, winprobe, meebui.lua touched, given back)
+- dev 12-25: meeb versions before 1.0. pagewin.lua: Search by name / level / master level (typed in meeb, run as /sea), naming a linkshell (link11, the game keeps
+  the typing), Unity's menu, info, both weeks' rankings and accolades (0x063 type 7, 0x061), the automaton's status (0x044), the race board and entrants (0x073, 0x074).
+  askwin.lua also shows a message being typed to a friend. mirrorwin.lua tries the tutorial lists and the Message List by their own texts. lists off groups: unity, race, automaton.
+- Still the game's: Search's boxes under Narrow this search (/sea can't add to a search), Trust Ascension and Alter Ego Points, fishing rankings; the tutorial's pages are pictures.
+- 'mogdoor ': its rows' texts aren't found by the code, needs the dev's file. /mui listprobe auto now also writes mogdoor, guide00, guide01, fe_main, fp_cat, fp_cat2 and the new ones.
+- Checks: tools/editor-headless pg.lua (40 checks), om, mirror. Not tried in game.

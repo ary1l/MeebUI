@@ -12,6 +12,8 @@
 *   asking ........ genoxd/ffxi_hide_ui (ISC licence) engine/game.h, passinpu's controller: +0x18 the most characters it
 *                   takes, +0x1C its callback, set while it asks. The controller is the window's +0x0C, used only when
 *                   its +0x08 is the window (as modules/choicewin.lua).
+*   friend ........ 'msgline ' (Message Entry, same table): the line a message to a friend is typed on; vana-client
+*                   docs/modlog/menus.md: up to 15, then 300 characters, typed on the game's own input line.
 *   typed text .... Ashita IChatManager:IsInputOpen / GetInputTextRaw (Ashita v4 SDK). Whether it holds this box's text
 *                   isn't seen in game yet, so the text shows only once it has changed since the box opened.
 --]]
@@ -26,8 +28,8 @@ local snap  = require('modules/snap');
 
 local M = { top = nil, at = -10, reads = false };   -- top: this box's top edge (px) while drawn above the game's (meebChat stops above it)
 
-local ID = 'passinpu';
-local WANT = { [ID] = true };
+local ID, MSG = 'passinpu', 'msgline ';
+local WANT = { [ID] = true, [MSG] = true };
 local rd32 = ashita.memory.read_uint32;
 local cfg = nil;
 local out = {};
@@ -62,14 +64,17 @@ function M.render()
     if (cfg == nil or cfg.choice_replace ~= true) then closed(); return; end
     local ok, n = pcall(U.game_windows, WANT, out, nil, true);
     if (not ok or type(n) ~= 'number' or n < 1) then closed(); return; end
-    local okm, max = pcall(asking);
-    if (not okm or max == nil) then closed(); return; end
+    local msg = out[1] == MSG;   -- (typing a message to a friend)
+    if (not msg) then
+        local okm, max = pcall(asking);
+        if (not okm or max == nil) then closed(); return; end
+    end
     local okt, s = pcall(typed);
     s = okt and s or nil;
     if (raw0 == nil and s ~= nil) then raw0 = s; end
     if (s ~= nil and s ~= raw0) then M.reads = true; end
     local d = imgui.GetIO().DisplaySize;
-    local w = theme.px(260);
+    local w = theme.px(msg and 360 or 260);
     local x, y = tonumber(cfg.choice_x), tonumber(cfg.choice_y);
     local above = (x == nil or y == nil);
     if (above) then
@@ -83,10 +88,13 @@ function M.render()
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
-        ML.prompt(ML.npc() or 'Answer', 'Type your answer, then press Enter.', w);
+        if (msg) then ML.prompt('Message to a friend', 'Type it, then press Enter.', w);
+        else ML.prompt(ML.npc() or 'Answer', 'Type your answer, then press Enter.', w); end
         if (M.reads and s ~= nil) then
             local caret = (math.floor(os.clock() * 2) % 2 == 0) and '_' or ' ';
+            if (msg) then imgui.PushTextWrapPos(imgui.GetCursorPosX() + w); end
             imgui.TextColored(ML.accent(), (s:gsub('[^\32-\126]', '?')) .. caret);
+            if (msg) then imgui.PopTextWrapPos(); end
         end
         imgui.TextDisabled('Escape cancels');
         h0 = wh;
