@@ -333,19 +333,15 @@ local function draw(k, st, rect)
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         local w = theme.px(340);
         ML.title((k == 'blu') and 'Blue Magic' or 'Automaton');
-        if (by_cmd ~= nil) then
-            imgui.SameLine(w - theme.px(44));
-            if (imgui.SmallButton('Close##meebui_jobset_x')) then by_cmd = nil; end
-        end
         local a, b = K.head(st);
         imgui.Text(a);
         if (b ~= nil) then
             imgui.PushTextWrapPos(imgui.GetCursorPosX() + w);
-            imgui.TextDisabled(b);
+            ML.soft(b);
             imgui.PopTextWrapPos();
         end
         imgui.SetNextItemWidth(w);
-        imgui.InputTextWithHint('##meebui_jobset_find', 'Find', FILTER, 32);
+        imgui.InputTextWithHint('##meebui_jobset_find', 'Find...', FILTER, 32);
         local f = (FILTER[1] or ''):lower();
         local rows = rows_of(k, st);
         ML.child_push();
@@ -361,7 +357,7 @@ local function draw(k, st, rect)
                 local p = pending(k, r.id);
                 local no = (not r.on and p == nil) and K.room(st, r.id) or nil;
                 ML.cur(r.on, cw);
-                if (no ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.6, 1 }); end
+                if (no ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF); end
                 local label = (r.cost ~= nil) and ('%2d  %s'):format(r.cost, r.name) or r.name;
                 if (p ~= nil) then label = label .. (p and '   (setting)' or '   (taking off)'); end
                 if (ML.selectable(label .. '##js' .. r.id, false) and not snap.all) then
@@ -389,16 +385,19 @@ local function draw(k, st, rect)
                 ML.cur_end(r.on);
                 if (r.note ~= nil and r.note ~= '') then
                     imgui.SameLine(cw - imgui.CalcTextSize(r.note) - theme.px(16));
-                    imgui.TextDisabled(r.note);
+                    ML.soft(r.note);
                 end
             end
         end
         ML.sel_pop();
-        if (shown == 0) then imgui.TextDisabled('Nothing by that name.'); end
+        if (shown == 0) then ML.soft('No name matches.'); end
         imgui.EndChild();
         imgui.PushTextWrapPos(imgui.GetCursorPosX() + w);
-        imgui.TextDisabled(K.foot);
+        ML.soft(K.foot);
         imgui.PopTextWrapPos();
+        if (by_cmd ~= nil and ML.close('##meebui_jobset_x')) then by_cmd = nil; end
+        local okf, f = pcall(U.focus_id);
+        if (okf and K.wins[f]) then ML.back(f); end   -- right click: back, as Escape
     end
     imgui.End();
     theme.font_pop(fp);

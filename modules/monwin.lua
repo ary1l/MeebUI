@@ -86,12 +86,15 @@ local function draw(t, x, y, cur, here)
             local on = here and cur == b;
             ML.sel_push();
             ML.lit(on, false, cw);
-            if (not e) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.6, 1 }); end
+            if (not e) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF); end
             local hit = ML.selectable((e and e.name or '(empty)') .. '##monfac' .. b, on, 0, { cw, 0 });
             if (not e) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (e and imgui.IsItemHovered()) then imgui.SetTooltip('Cost ' .. e.cost); end
-            if (hit and here and not snap.all) then pcall(U.game_pick, ID, b); end
+            local hov = ML.hover_new('monfac', b);   -- the slot under the mouse lights the game's cursor too, as the other lists
+            if (here and not snap.all) then
+                if (hit) then pcall(U.game_pick, ID, b); elseif (hov and not on) then pcall(U.game_pick, ID, b, false, 'move'); end
+            end
         end
         imgui.TextColored(ML.text(), 'Cost in use: ' .. t.used);
         if (here) then ML.back(ID); end

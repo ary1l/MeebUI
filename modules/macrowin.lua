@@ -1,6 +1,6 @@
 --[[
 * MeebUI: meeb Macros (dev 12-25: a meeb version of the macro editor for 1.0). The set you're on: its 20 macros by name,
-* Ctrl over Alt; click one to read its six lines. Beside the game's Edit Macro windows, or any time with /meebui macros.
+* Ctrl over Alt; point at one to read its six lines. Beside the game's Edit Macro windows, or any time with /meebui macros.
 * < > change the set and the book with the game's own /macro set / book commands.
 * Editing the text here writes into the game's memory, so it stays off until it is proven: /meebui macros edit (test).
 * The game's own editor always works and is left as it is.
@@ -158,7 +158,7 @@ local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAuto
     ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoBackground);
 local WANT = { ['mcrselec'] = true, ['mcr1edit'] = true, ['mcr2edit'] = true, ['macro   '] = true };
 local out, moved, by_cmd = {}, false, false;
-local pick, cache = nil, { at = -10 };
+local pick, seen, cache = nil, nil, { at = -10 };   -- pick: the one clicked (editing); seen: the last one pointed at
 local BUFS = nil;                  -- the fields being edited: { key, title = { '' }, [1-6] = { '' } }
 local function cmd(s) AshitaCore:GetChatManager():QueueCommand(1, s); end
 
@@ -186,35 +186,43 @@ local function draw(t)
         end
         cw = math.ceil(cw) + theme.px(12);
         local x0 = math.ceil(imgui.CalcTextSize('Ctrl') or 0) + theme.px(16);
-        if (by_cmd) then imgui.SameLine(x0 + cw * 10 - theme.px(48)); if (imgui.SmallButton('Close##meebui_macros')) then by_cmd = false; end end
         if (imgui.SmallButton('<##mmb')) then cmd('/macro book ' .. ((t.book - 2) % 40 + 1)); end
         imgui.SameLine(); if (imgui.SmallButton('>##mmb')) then cmd('/macro book ' .. (t.book % 40 + 1)); end
         imgui.SameLine(); imgui.TextColored(ML.accent(), ('%s (book %d)'):format(plain(t.bname), t.book));
         imgui.SameLine(x0 + cw * 5); if (imgui.SmallButton('<##mms')) then cmd('/macro set ' .. ((t.set - 2) % 10 + 1)); end
         imgui.SameLine(); if (imgui.SmallButton('>##mms')) then cmd('/macro set ' .. (t.set % 10 + 1)); end
         imgui.SameLine(); imgui.TextColored(ML.accent(), 'Set ' .. t.set);
+        -- the one read below: the last pointed at, else the first that holds anything
+        local at = seen;
+        if (edit_on) then at = pick; end
+        if (at == nil and not edit_on) then
+            for i = 0, 19 do if (t[i].title ~= '' or t[i][1] ~= '') then at = i; break; end end
+        end
         ML.sel_push();
         for row = 0, 1 do
-            imgui.TextDisabled((row == 0) and 'Ctrl' or 'Alt');
+            ML.soft((row == 0) and 'Ctrl' or 'Alt');
             for c = 0, 9 do
                 local i = row * 10 + c;
                 imgui.SameLine(x0 + c * cw);
-                ML.lit(pick == i, false, cw - theme.px(6));
-                if (ML.selectable(('%s##mm%d'):format(names[i], i), pick == i, 0, { cw - theme.px(6), 0 }) and not snap.all) then
+                ML.lit(at == i, false, cw - theme.px(6));
+                if (ML.selectable(('%s##mm%d'):format(names[i], i), at == i, 0, { cw - theme.px(6), 0 }) and not snap.all) then
                     pick, BUFS = i, nil;
                 end
+                if (imgui.IsItemHovered()) then seen = i; end
             end
         end
         ML.sel_pop();
-        if (pick ~= nil) then
-            local m = t[pick];
+        if (at ~= nil) then
+            local m = t[at];
             imgui.Separator();
-            imgui.TextColored(ML.accent(), ('%s %d'):format((pick < 10) and 'Ctrl' or 'Alt', (pick % 10 + 1) % 10));
+            imgui.TextColored(ML.accent(), ('%s %d'):format((at < 10) and 'Ctrl' or 'Alt', (at % 10 + 1) % 10));
             if (not edit_on) then
                 imgui.SameLine(); imgui.Text(plain(m.title));
-                local any = false;
-                for k = 1, 6 do if (m[k] ~= '') then any = true; imgui.Text(plain(m[k])); end end
-                if (not any) then imgui.TextDisabled('Empty.'); end
+                -- (always six lines, so the window keeps its size while the mouse moves over the macros)
+                local n = 0;
+                for k = 1, 6 do if (m[k] ~= '') then n = n + 1; imgui.TextColored(ML.text(), plain(m[k])); end end
+                if (n == 0) then n = 1; ML.soft('Empty.'); end
+                for _ = n + 1, 6 do imgui.Text(' '); end
             else
                 local key = t.book .. '/' .. t.set .. '/' .. pick;
                 if (BUFS == nil or BUFS.key ~= key) then
@@ -222,11 +230,11 @@ local function draw(t)
                     for k = 1, 6 do BUFS[k] = { m[k] }; end
                 end
                 imgui.SetNextItemWidth(theme.px(120));
-                if (ascii(m.title)) then imgui.InputText('Name##mmt', BUFS.title, 9); else imgui.TextDisabled(plain(m.title)); end
+                if (ascii(m.title)) then imgui.InputText('Name##mmt', BUFS.title, 9); else ML.soft(plain(m.title)); end
                 for k = 1, 6 do
                     -- a line with auto-translate in it can't be typed here: the game's editor keeps it whole
                     if (ascii(m[k])) then imgui.SetNextItemWidth(theme.px(560)); imgui.InputText('##mml' .. k, BUFS[k], 61);
-                    else imgui.TextDisabled(plain(m[k]) .. '   (edit in the game\'s own editor)'); end
+                    else ML.soft(plain(m[k]) .. '   (edit in the game\'s own editor)'); end
                 end
                 if (imgui.Button('Save##mm')) then
                     local new = { title = ascii(m.title) and BUFS.title[1] or m.title };
@@ -246,6 +254,9 @@ local function draw(t)
                 end
             end
         end
+        if (by_cmd and ML.close('##meebui_macros_x')) then by_cmd = false; end
+        local okf, f = pcall(U.focus_id);
+        if (okf and WANT[f]) then ML.back(f); end   -- right click: back, as Escape
     end
     imgui.End();
     theme.font_pop(fp);
@@ -258,7 +269,7 @@ function M.render()
         local ok, n = pcall(U.game_windows, WANT, out, false, true);
         show = ok and (n or 0) > 0;
     end
-    if (not show) then pick, BUFS = nil, nil; return; end
+    if (not show) then pick, seen, BUFS = nil, nil, nil; return; end
     local now = os.clock();
     if (now - cache.at > 0.25) then cache.at, cache.t = now, M.read(); end
     if (cache.t ~= nil) then draw(cache.t); end

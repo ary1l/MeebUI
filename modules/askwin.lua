@@ -96,7 +96,7 @@ function M.render()
             imgui.TextColored(ML.accent(), (s:gsub('[^\32-\126]', '?')) .. caret);
             if (msg) then imgui.PopTextWrapPos(); end
         end
-        imgui.TextDisabled('Escape cancels');
+        ML.soft('Escape cancels');
         h0 = wh;
         M.top, M.at = above and wy or nil, os.clock();
     end

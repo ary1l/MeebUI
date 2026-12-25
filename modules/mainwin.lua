@@ -107,7 +107,7 @@ end
 SUBS['statcom2'] = { SUBS['statcom '][1], SUBS['statcom '][2], off = 1 };
 -- Rows the game has switched off (dev 12-25: "idk hy i cant get to em": meeb drew Mog House > Layout as any other row in a
 -- rented room, where the game greys it): drawn grey, with why under the mouse. A click still goes to the game, which says no.
-local OFF_BT, OFF_COL = {}, { 0.5, 0.5, 0.5, 1 };
+local OFF_BT, OFF_COL = {}, ML.OFF;
 local function off_rows(id)   -- [button number] = true
     local ok, n = pcall(U.game_window_buttons, id, OFF_BT);
     local t = nil;
@@ -183,9 +183,10 @@ local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAuto
 local PANEL_BG = theme.u32(14, 12, 6, 200);
 -- the row whose submenu or window has the keys: lit at half strength (ML.lit dim; dev 12-17 "menu mismatched too")
 
+local main_w = 0;   -- the menu's row width last frame (wider than usual with a big text size)
 local function draw()
     local d = imgui.GetIO().DisplaySize;
-    local w = theme.px(150);
+    local w = math.max(theme.px(150), main_w);
     local ex, ey = tonumber(cfg.main_x), tonumber(cfg.main_y);
     if (ex == nil or ey == nil) then
         -- left of the game's menu: its submenus open in its own place and stay in view
@@ -228,6 +229,8 @@ local function draw()
         local mon = (id == 'menuwind') and monster();
         local mog = (id == 'menuwind') and not mon and in_mog();
         local offs = off_rows(id);
+        w = ML.fit(theme.px(150), rows, ML.icons_on() and (imgui.GetFontSize() + theme.px(4)) or 0);
+        main_w = w;
         for i, name in ipairs(rows) do
             if (mog and name == 'Map') then name = 'Mog House'; elseif (mon and name == 'Equipment') then name = 'Customization'; end
             local no = (vmap ~= nil) and vmap[i] or i;
@@ -290,6 +293,7 @@ local function draw_sub(sid)
         local okf, f = pcall(U.focus_id);
         local here = okf and f == sid;   -- a window opened from it has the keys: its row shows dim
         local offs = off_rows(sid);
+        w = ML.fit(w, sub[2]);
         for i, name in ipairs(sub[2]) do
             local no = (vmap ~= nil) and vmap[i] or (i + off);
             if (sid == 'myroom  ' and no == 6) then name = mog_open_row() or name; end
@@ -328,12 +332,12 @@ local SOLO = {
     -- columns as the game's), both from the dev's probe and screenshots 12-15.
     ['storage2'] = { 'Storage', { 'Mog Safe', 'Mog Safe 2', 'Mog Locker', 'Mog Satchel', 'Mog Sack', 'Mog Case',
         'Mog Wardrobe', 'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6',
-        'Mog Wardrobe 7', 'Mog Wardrobe 8' }, parent = 'mogext  ', one = true },
+        'Mog Wardrobe 7', 'Mog Wardrobe 8' }, parent = 'mogext  ' },
     -- Mog House > Storage's own bag list ('storage ', 15 rows with Storage 3rd: dev's shot 12-25, cursor 3 of 15 on
     -- Storage; the client's layout has buttons 1-15 top to bottom). itemwin.lua reads the bag picked here.
     ['storage '] = { 'Storage', { 'Mog Safe', 'Mog Safe 2', 'Storage', 'Mog Locker', 'Mog Satchel', 'Mog Sack',
         'Mog Case', 'Mog Wardrobe', 'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5',
-        'Mog Wardrobe 6', 'Mog Wardrobe 7', 'Mog Wardrobe 8' }, one = true },
+        'Mog Wardrobe 6', 'Mog Wardrobe 7', 'Mog Wardrobe 8' } },
     ['jobcselu'] = { 'Job', { 'Warrior', 'Monk', 'White Mage', 'Black Mage', 'Red Mage', 'Thief', 'Paladin',
         'Dark Knight', 'Beastmaster', 'Bard', 'Ranger', 'Samurai', 'Ninja', 'Dragoon', 'Summoner', 'Blue Mage',
         'Corsair', 'Puppetmaster', 'Dancer', 'Scholar', 'Geomancer', 'Rune Fencer' }, parent = 'jobchang', cols = 2,
@@ -360,8 +364,8 @@ local SOLO = {
         ord = { 1, 2, 3, 4, 10, 5, 6, 11, 12, 7, 8, 9, 13 }, alt = 14 },
     -- Items > Enter on an item ('iuse', dev's probes 12-17 22:44 and 22:52: Use is row 1, Drop row 2, the count reads 3
     -- with its title 'Item'; the same two rows for Ash Wood and Panacea) and its Drop's yes / no ('sortyn': Yes 1,
-    -- No 2, the game lights No first; title 'Commands'). Keys stay the game's; a click moves, a second click picks.
-    ['iuse    '] = { 'Item', { 'Use', 'Drop' }, alt = 3 },
+    -- No 2, the game lights No first; title 'Commands'). Keys stay the game's; one click picks (asks: Drop has that box after it).
+    ['iuse    '] = { 'Item', { 'Use', 'Drop' }, alt = 3, asks = true },
     -- Items' sort Options (numpad +; dev's probes 12-17 22:44 and 22:57: itmsort2, count 3, cursor 1 on Auto; the
     -- client's layout has the same 3 rows for itmsortw, Item Sorting). Rows 2 and 3 in layout order.
     ['itmsort2'] = { 'Options', { 'Auto', 'Manual', 'Recycle Bin' } },
@@ -484,6 +488,9 @@ local function solo_draw(id, sub, x, y)
             if (sub.lv) then local oks, r = pcall(U.game_window_row, 'jobchang'); side = oks and r or nil; end
         end
         local offs = off_rows(id);
+        if (sub.lv) then w = ML.fit(w, { ('%s main'):format(theme.pad('Rune Fencer   L99', 17)) }, imgui.GetFontSize());
+        elseif (sub.now) then w = ML.fit(w, { ('%s DNC99'):format(theme.pad('Support Job', 12)) });
+        else w = ML.fit(w, sub[2]); end
         for r, name in ipairs(sub[2]) do
             local i = sub.ord and sub.ord[r] or r;   -- the row's button number (the game's cursor value)
             local grey = offs ~= nil and offs[i] == true;
@@ -505,21 +512,25 @@ local function solo_draw(id, sub, x, y)
                 cur, cdim = true, not (is_side or side == nil);
             end
             ML.cur(cur, w, cdim);
-            if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end
+            if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF); end
             if (grey) then imgui.PushStyleColor(ImGuiCol_Text, OFF_COL); end
             local hit = ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 });
             if (grey) then imgui.PopStyleColor(1); off_tip(id, i); end
-            if (hit and here and not snap.all) then
-                -- as Choices: move, or pick the lit row; the option menus pick at once, but for rows that throw something away
-                local mode = on and 'ok' or 'move';
-                if (sub.one and not on and not OPT.CARE[sub[2][r]]) then mode = nil; end
-                pcall(U.game_pick, id, i, false, mode);
+            -- as the main menu: the row under the mouse lights, one click picks (dev 12-22), but for rows that throw something
+            -- away: those take a second click, unless the game asks after them itself (sub.asks)
+            local ck = OPT.CARE[sub[2][r]] and not sub.asks and ('solo' .. id .. i) or nil;
+            if (ck ~= nil) then ML.sure_tip(ck); end
+            local hov = ML.hover_new('solo' .. id, i);
+            if (here and not snap.all) then
+                if (hit and (ck == nil or ML.sure(ck))) then pcall(U.game_pick, id, i, false, on and 'ok' or nil);
+                elseif ((hit or hov) and not on) then pcall(U.game_pick, id, i, false, 'move'); end
             end
             if (lv ~= nil and lv == 0) then imgui.PopStyleColor(1); end
             ML.cur_end(cur);
             ML.sel_pop();
             if (sub.cols and r % sub.cols ~= 0) then imgui.SameLine(); end
         end
+        if (here) then ML.back(id); end   -- right click: back, as Escape
     end
     imgui.End();
     theme.font_pop(fp);

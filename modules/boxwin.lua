@@ -255,7 +255,7 @@ local function draw(title, rows, rect, empty)
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title(title);
-        if (rows[1] == nil) then imgui.TextDisabled(empty); end
+        if (rows[1] == nil) then ML.soft(empty); end
         local w1, w2 = 0, 0;
         for _, r in ipairs(rows) do
             w1, w2 = math.max(w1, (imgui.CalcTextSize(r[1]))), math.max(w2, (imgui.CalcTextSize(r[2])));
@@ -268,8 +268,8 @@ local function draw(title, rows, rect, empty)
         end
         local x0 = imgui.GetCursorPosX();
         for _, r in ipairs(rows) do
-            if (r.dim) then imgui.TextDisabled(r[1]); else imgui.TextColored(r.head and ML.accent() or ML.text(), r[1]); end
-            if (r[2] ~= '') then imgui.SameLine(x0 + w1 + theme.px(16)); if (r.dim) then imgui.TextDisabled(r[2]); else imgui.TextColored(r.big and ML.accent() or ML.text(), r[2]); end end
+            if (r.dim) then imgui.TextColored(ML.OFF, r[1]); else imgui.TextColored(r.head and ML.accent() or ML.text(), r[1]); end
+            if (r[2] ~= '') then imgui.SameLine(x0 + w1 + theme.px(16)); if (r.dim) then imgui.TextColored(ML.OFF, r[2]); else imgui.TextColored(r.big and ML.accent() or ML.text(), r[2]); end end
             if (r[3] ~= nil) then imgui.SameLine(x0 + w1 + w2 + theme.px(32)); imgui.TextColored(r.big and ML.text() or ML.accent(), r[3]); end
         end
         if (long) then imgui.EndChild(); end

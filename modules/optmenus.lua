@@ -8,7 +8,7 @@
 * guessed. ord: button numbers top to bottom where that isn't 1, 2, 3; alt: the count with the menu's title.
 * chk: drawn only while the open window's own buttons have these numbers in this order, else the game's own shows.
 * by: opened from one of the meeb lists in mirrorwin.lua: drawn beside it, at its lit row.
-* one: a click picks at once, except the rows in M.CARE (they throw something away: a first click only lights them).
+* A click picks at once, except the rows in M.CARE (they throw something away: those take a second click).
 * Not here: pages with lists of your own names (books, sets, friends), handled elsewhere.
 --]]
 local M = {};
@@ -16,7 +16,7 @@ local M = {};
 M.CARE = { ['Delete'] = true, ['Delete Line'] = true, ['Remove All'] = true, ['Empty Pot'] = true, ['Dry Flowers'] = true,
     ['Paste'] = true, ['Paste Line'] = true, ['Dissolve'] = true, ['Disband'] = true, ['Remove'] = true,
     ['Drop'] = true, ['Kick'] = true, ['Stop Sale'] = true, ['Warn Player'] = true, ['Mute Player'] = true,
-    ['Ignore Sender'] = true, ['Decline'] = true };
+    ['Ignore Sender'] = true, ['Decline'] = true, ['Rmv. Member'] = true, ['Remove Member'] = true };
 
 local FAMILY = { 'Aquans', 'Amorphs', 'Arcana', 'Undead', 'Vermin', 'Demons', 'Dragons', 'Birds', 'Beasts', 'Plantoids',
     'Lizards', 'Luminians', 'Luminions', 'Beastmen', 'Empty', 'Vorageans', 'Archaics', 'Elementals' };
@@ -134,7 +134,7 @@ M.LIST = {
         'Mog Case', 'Mog Wardrobe', 'Mog Wardrobe 2', 'Mog Wardrobe 3', 'Mog Wardrobe 4', 'Mog Wardrobe 5', 'Mog Wardrobe 6',
         'Mog Wardrobe 7', 'Mog Wardrobe 8' }, ord = { 1, 2, 9, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 } },
 };
-for _, v in pairs(M.LIST) do v.chk, v.one = true, true; end
+for _, v in pairs(M.LIST) do v.chk = true; end
 
 -- does the open window have these buttons in this order (top to bottom, then left to right)?
 local BT, NO = {}, {};

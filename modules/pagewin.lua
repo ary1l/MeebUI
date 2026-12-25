@@ -33,7 +33,8 @@ local cfg = nil;
 function M.set_cfg(t) cfg = t; end
 local rd8, rd16, rd32 = ashita.memory.read_uint8, ashita.memory.read_uint16, ashita.memory.read_uint32;
 local band, rshift = bit.band, bit.rshift;
-local SOFT = { 0.75, 0.75, 0.8, 1 };
+local SOFT = ML.SOFT;
+local function num(n) return require('modules/boxwin').num(n); end   -- 12,345
 
 local function u16(s, o) local a, b = s:byte(o + 1, o + 2); return a + b * 256; end
 local function u32(s, o) local a, b, c, d = s:byte(o + 1, o + 4); return a + b * 256 + c * 65536 + d * 16777216; end
@@ -82,8 +83,14 @@ local function page(key, title, id, x, y, body)
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         M.at[key] = { wx, wy, ww, wh, os.clock() };
         ML.title(title);
+        imgui.SameLine(0, 0); imgui.Dummy({ theme.px(30), 1 });   -- (room for the x)
         body();
-        if (id ~= nil) then ML.back(id); end
+        -- right click or the small x: back, as Escape, while the game's page has the keys
+        local okf, f = pcall(U.focus_id);
+        if (okf and f == id) then
+            ML.back(id);
+            if (ML.close('##page_x_' .. key) and not snap.all) then pcall(U.game_key, id, 6); end
+        end
     end
     imgui.End();
     theme.font_pop(fp);
@@ -105,17 +112,23 @@ local function columns(rows, gap)
     end
 end
 -- a row that lights and picks in the game's window, as the other meeb lists do
-local function pick_row(id, no, label, here, w, twice)
+-- (twice: a row that can't be undone takes a second click; now: the option that is set, in gold)
+local function pick_row(id, no, label, here, w, twice, now)
     local ok, win = pcall(U.game_window_addr, id);
     local cur = ok and win ~= nil and rd16(win + 0x4C) or 0;
     local on = here and cur == no;
     ML.sel_push();
     ML.lit(on, false, w);
+    ML.cur(now, w);
     local hit = ML.selectable(label .. '##page_' .. id .. no, on, 0, { w, 0 });
+    ML.cur_end(now);
     ML.sel_pop();
+    local ck = 'page_' .. id .. no;
+    if (twice) then ML.sure_tip(ck); end
+    local hov = ML.hover_new('page_' .. id, no);
     if (here and not snap.all) then
-        if (hit and (not twice or on)) then pcall(U.game_pick, id, no, true);
-        elseif (hit or (ML.hover_new('page_' .. id, no) and not on)) then pcall(U.game_pick, id, no, true, 'move'); end
+        if (hit and (not twice or ML.sure(ck))) then pcall(U.game_pick, id, no, true);
+        elseif ((hit or hov) and not on) then pcall(U.game_pick, id, no, true, 'move'); end
     end
 end
 
@@ -184,21 +197,21 @@ local function unity_info(here)
     local a, any0 = ranking(0);
     local b, any1 = ranking(1);
     local function of(t, any)
-        for _, r in ipairs(t) do if (r.u == mine.id) then return any and ('#' .. r.rank) or '--', r.avg .. ' pt'; end end
+        for _, r in ipairs(t) do if (r.u == mine.id) then return any and ('#' .. r.rank) or '--', num(r.avg); end end
         return '--', '--';
     end
     imgui.TextColored(ML.accent(), LEADER[mine.id] or 'No Unity joined yet');
     if (LEADER[mine.id] ~= nil) then
         local r1, p1 = of(b, any1);
         local r0, p0 = of(a, any0);
-        columns({ { '', 'Rank', 'Average', 'Yours', head = true }, { 'This week', r1, p1, tostring(mine.now) },
-            { 'Last week', r0, p0, tostring(mine.last) } });
+        columns({ { '', 'Rank', 'Points', 'Yours', head = true }, { 'This week', r1, p1, num(mine.now) },
+            { 'Last week', r0, p0, num(mine.last) } });
     end
-    imgui.TextColored(SOFT, ('Accolades  %d / 99999'):format(mine.points));
+    imgui.TextColored(SOFT, 'Accolades  ' .. num(mine.points) .. ' / 99,999');
     imgui.Separator();
     local w = theme.px(200);
-    pick_row('quest00 ', 1, 'Unity chat on' .. (chat_on == true and '   (now)' or ''), here, w);
-    pick_row('quest00 ', 2, 'Unity chat off' .. (chat_on == false and '   (now)' or ''), here, w);
+    pick_row('quest00 ', 1, 'Unity chat on', here, w, false, chat_on == true);
+    pick_row('quest00 ', 2, 'Unity chat off', here, w, false, chat_on == false);
 end
 local function unity_ranks()
     local rows = { { '', 'This week', 'Points', '', 'Last week', 'Points', head = true } };
@@ -207,8 +220,8 @@ local function unity_ranks()
     for i = 1, 11 do
         local r, q = b[i], a[i];
         local mb, ma = mine ~= nil and r.u == mine.id, mine ~= nil and q.u == mine.id;
-        rows[#rows + 1] = { any1 and ('#' .. r.rank) or '--', LEADER[r.u], tostring(r.avg), any0 and ('#' .. q.rank) or '--', LEADER[q.u],
-            tostring(q.avg), col = { SOFT, mb and ML.accent() or nil, mb and ML.accent() or nil, SOFT, ma and ML.accent() or nil, ma and ML.accent() or nil } };
+        rows[#rows + 1] = { any1 and ('#' .. r.rank) or '--', LEADER[r.u], num(r.avg), any0 and ('#' .. q.rank) or '--', LEADER[q.u],
+            num(q.avg), col = { SOFT, mb and ML.accent() or nil, mb and ML.accent() or nil, SOFT, ma and ML.accent() or nil, ma and ML.accent() or nil } };
     end
     columns(rows);
     imgui.TextColored(SOFT, 'Points are the average for each member.');
@@ -316,10 +329,12 @@ local function search(id, what, all)
     pcall(U.game_key, id, 6);
     later = { '/sea ' .. (all and 'all ' or '') .. what, os.clock() + 0.3, id };
 end
-local function both(id, what)   -- Everywhere / In this area
+local function both(id, what)   -- Everywhere / In this area / Cancel
     if (imgui.Button('Search everywhere##page_all')) then search(id, what, true); end
     imgui.SameLine();
     if (imgui.Button('In this area##page_here')) then search(id, what, false); end
+    imgui.SameLine();
+    if (imgui.Button('Cancel##page_no')) then pcall(U.game_key, id, 6); end
 end
 local function my_level()
     local ok, v = pcall(function () return AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel(); end);
@@ -330,9 +345,11 @@ local function name_page()
     if (ask.focus) then pcall(imgui.SetWindowFocus); imgui.SetKeyboardFocusHere(); ask.focus = false; end
     local enter = imgui.InputText('##page_name', NAME, 16, ImGuiInputTextFlags_EnterReturnsTrue);
     local n = (NAME[1] or ''):gsub('[^%a]', '');
-    if (n == '') then imgui.TextColored(SOFT, 'Type a name, or how it starts.'); return; end
-    if (enter == true) then search('scname  ', 'name ' .. n, true); return; end
-    both('scname  ', 'name ' .. n);
+    if (enter == true and n ~= '') then search('scname  ', 'name ' .. n, true); return; end
+    if (n == '') then   -- (the line stays, so the box keeps its size)
+        imgui.TextColored(SOFT, 'Type a name, or how it starts.');
+        imgui.SameLine(); if (imgui.Button('Cancel##page_no')) then pcall(U.game_key, 'scname  ', 6); end
+    else both('scname  ', 'name ' .. n); end
 end
 local function level_page(id, max, word)
     imgui.SetNextItemWidth(theme.px(220));
@@ -422,15 +439,15 @@ local PAGES = {
     { 'statpup ', 'automaton', function (_, x, y)
         local t = pup();
         if (t == nil) then return false; end
-        page('pup', 'Automaton', nil, x, y, function () pup_page(t); end);
+        page('pup', 'Automaton', 'statpup ', x, y, function () pup_page(t); end);
     end },
     { 'chocobor', 'race', function (win, x, y)
         if (board == nil) then return false; end
-        page('board', GRADE[board.grade] or 'Chocobo Race', nil, x, y, function () board_page(win); end);
+        page('board', GRADE[board.grade] or 'Chocobo Race', 'chocobor', x, y, function () board_page(win); end);
     end },
     { 'racecard', 'race', function (_, x, y)
         if (not card_ok()) then return false; end
-        page('card', 'Race entrants', nil, x, y, card_page);
+        page('card', 'Race entrants', 'racecard', x, y, card_page);
     end },
     { 'ut_point', 'unity', function (_, x, y)
         if (mine == nil) then return false; end
@@ -438,7 +455,7 @@ local PAGES = {
         local rx, ry, rw, rh;
         if (MN ~= nil and MN.solo_at ~= nil) then rx, ry, rw, rh = MN.solo_at('ut_menu '); end
         if (rx ~= nil) then x, y = rx, ry + rh + theme.px(6); end
-        page('points', 'Accolades', nil, x, y, function () imgui.TextColored(ML.accent(), ('%d / 99999'):format(mine.points)); end);
+        page('points', 'Accolades', nil, x, y, function () imgui.TextColored(ML.accent(), num(mine.points) .. ' / 99,999'); end);
     end },
     { 'quest01 ', 'unity', function () return unity[0].ready and unity[1].ready; end, unity = true },   -- (its ranking shows on quest00's page)
     { 'quest00 ', 'unity', function (_, x, y, here)
@@ -452,7 +469,7 @@ local PAGES = {
     { 'link11  ', 'linkshell', function (win, x, y, here)
         local ok, t = pcall(shell, win);
         if (not ok or t == nil) then return false; end
-        page('shell', 'New Linkshell', nil, x, y, function () shell_page(t, here); end);
+        page('shell', 'New Linkshell', (t.state == 0) and 'link11  ' or nil, x, y, function () shell_page(t, here); end);
     end },
     { 'scname  ', 'search', function (_, x, y) page('search', 'Search by Name', 'scname  ', x, y, name_page); end, ask = true },
     { 'scchar  ', 'search', function (_, x, y)

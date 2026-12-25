@@ -122,23 +122,28 @@ local function draw(sets)
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title('Equipment Sets');
         local w = theme.px(360);
-        if (sets[1] == nil) then imgui.TextDisabled('No set has anything in it yet.'); end
+        if (sets[1] == nil) then ML.soft('No set has anything in it yet.'); end
         if (sets[1] ~= nil) then
             ML.child_push();
             imgui.BeginChild('##meebui_eqs_rows', { w, imgui.GetTextLineHeightWithSpacing() * (math.min(#sets, 12) + 1) }, BORDER);
             ML.child_pop();
             local x0, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();
             local nw = (imgui.CalcTextSize('200') or 0) + theme.px(10);
+            local lit = last;   -- the set whose pieces show below
+            local has = false;
+            for _, s in ipairs(sets) do if (s.n == lit) then has = true; end end
+            if (not has) then lit = sets[1].n; end
             for i, s in ipairs(sets) do
                 local side = (s.count == 0) and ('takes off ' .. s.off) or (s.count .. ((s.count == 1) and ' piece' or ' pieces'));
                 local sw = (imgui.CalcTextSize(side) or 0) + theme.px(6);
-                imgui.TextDisabled(tostring(s.n)); imgui.SameLine(x0 + nw);
+                ML.soft(tostring(s.n)); imgui.SameLine(x0 + nw);
                 ML.sel_push();
-                local hit = ML.selectable(((s.name ~= '') and s.name or ('Set ' .. s.n)) .. '##eqs' .. s.n, last == s.n, 0, { cw - nw - sw, 0 });
+                ML.lit(lit == s.n, false, cw - nw);
+                local hit = ML.selectable(((s.name ~= '') and s.name or ('Set ' .. s.n)) .. '##eqs' .. s.n, lit == s.n, 0, { cw - nw - sw, 0 });
                 ML.sel_pop();
                 if (imgui.IsItemHovered()) then last = s.n; end
                 if (hit and not snap.all) then AshitaCore:GetChatManager():QueueCommand(1, '/equipset ' .. s.n); end
-                imgui.SameLine(x0 + cw - sw + theme.px(6)); imgui.TextDisabled(side);
+                imgui.SameLine(x0 + cw - sw + theme.px(6)); ML.soft(side);
             end
             imgui.EndChild();
             local cur = nil;
@@ -159,13 +164,15 @@ local function draw(sets)
                 for c = 0, 1 do
                     local k = i + c * 8;
                     if (c == 1) then imgui.SameLine(bx + col); end
-                    imgui.TextDisabled(SLOTS[k]); imgui.SameLine(bx + c * col + lw);
+                    ML.soft(SLOTS[k]); imgui.SameLine(bx + c * col + lw);
                     if (cur.slots[k] == nil) then imgui.TextDisabled(names[k]); else imgui.TextColored(ML.text(), names[k]); end
                 end
             end
-            imgui.TextDisabled('Click a set to wear it.');
+            ML.soft('Click a set to wear it.');
         end
         if (by_cmd and ML.close('##meebui_eqs_x')) then by_cmd = false; end
+        local okf, f = pcall(U.focus_id);
+        if (okf and WANT[f]) then ML.back(f); end   -- right click: back, as Escape
     end
     imgui.End();
     theme.font_pop(fp);

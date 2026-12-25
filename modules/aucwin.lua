@@ -254,7 +254,7 @@ local function draw_list(id, rows, row, w)
             ML.sel_push();
             ML.lit(on, false, cw);
             local iw = PLAIN[id] and 0 or ML.icon(nil, e and item(e.id) or nil);
-            if (none or not e) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.6, 1 });
+            if (none or not e) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF);
             elseif (e.now) then imgui.PushStyleColor(ImGuiCol_Text, ML.accent()); end   -- none for sale
             local picked = ML.selectable(nm .. '##auc' .. n, on, 0, { math.max(theme.px(40), cw - sw - iw), 0 });
             if (none or not e or e.now) then imgui.PopStyleColor(1); end
@@ -262,11 +262,11 @@ local function draw_list(id, rows, row, w)
             if (imgui.IsItemHovered()) then over = n; end
             if (picked and e and not snap.all) then seek = { id = id, n = n, left = math.ceil(#rows / 5) + 2 }; end
             if (on and row ~= last_row) then imgui.SetScrollHereY(0.5); end
-            if (side ~= '') then imgui.SameLine(x0 + cw - sw + theme.px(8)); if (PLAIN[id]) then imgui.TextColored(ML.accent(), side); else imgui.TextDisabled(side); end end
+            if (side ~= '') then imgui.SameLine(x0 + cw - sw + theme.px(8)); if (PLAIN[id]) then imgui.TextColored(ML.accent(), side); else ML.soft(side); end end
         end
     end
     last_row = row;
-    if (shown == 0) then imgui.TextDisabled('No name matches.'); end
+    if (shown == 0) then ML.soft('No name matches.'); end
     imgui.EndChild();
     if (PLAIN[id] and kind ~= 'Instincts') then return; end
     -- the item under the mouse, else the lit one; the room under the list only grows, so the window doesn't jump
@@ -296,7 +296,7 @@ local function draw_hist(rows, w)
     for _, r in ipairs(t) do
         imgui.SetCursorPosX(x0 + w1 - (imgui.CalcTextSize(r[1]) or 0));
         imgui.TextColored(ML.text(), r[1]);
-        imgui.SameLine(x0 + w1 + theme.px(16)); imgui.TextDisabled(r[2]);
+        imgui.SameLine(x0 + w1 + theme.px(16)); ML.soft(r[2]);
         imgui.SameLine(x0 + w1 + w2 + theme.px(32)); imgui.Text(r[3]);
     end
     imgui.Dummy({ w, 1 });

@@ -149,7 +149,7 @@ function M.body(res, w)
     end
     imgui.PushTextWrapPos(x0 + w);
     local g = gear_line(res);
-    if (g ~= nil) then imgui.TextDisabled(g); end
+    if (g ~= nil) then ML.soft(g); end
     local okd, ew = pcall(require, 'modules/equipwin');
     local okt, t = false, nil;
     if (okd and type(ew.desc) == 'function') then okt, t = pcall(ew.desc, res); end

@@ -311,6 +311,31 @@ function M.hover_new(key, i)
     hov_last[key] = i;
     return true;
 end
+-- Small print and side notes a player has to read (dev 12-25: easy to read): lighter than ImGui's own grey, which is
+-- hard to read over a bright scene through the see-through panel. M.OFF: a row that can't be picked now.
+M.SOFT = { 0.80, 0.79, 0.74, 1 };
+M.OFF = { 0.62, 0.62, 0.65, 1 };
+function M.soft(t) imgui.TextColored(M.SOFT, t); end
+-- sure(key): for a row that throws something away or can't be undone: false on the first click, true on the second within
+-- 4 s. Its own memory, not the lit row: pointing at a row lights it. sure_tip(key): after the row, says so while it waits.
+local arm = { at = -10 };
+function M.sure(key)
+    local now = os.clock();
+    if (arm.key == key and now - arm.at < 4) then arm.key = nil; return true; end
+    arm.key, arm.at = key, now;
+    return false;
+end
+function M.sure_tip(key)
+    if (arm.key == key and os.clock() - arm.at < 4 and imgui.IsItemHovered()) then imgui.SetTooltip('Click again'); end
+end
+-- fit(w, names, more): w, or wider where a name (plus more, its icon) needs it in the text size in use
+function M.fit(w, names, more)
+    for _, n in ipairs(names) do
+        local tw = imgui.CalcTextSize(n) or 0;
+        w = math.max(w, tw + (more or 0) + theme.px(8));
+    end
+    return math.ceil(w);
+end
 -- back(id): a right click anywhere on the meeb window goes back as Escape does: the game's Cancel key (6) to the game
 -- window id, only while that window has the keys (ui.lua game_key checks it). Call inside the window, after its rows.
 function M.back(id)
