@@ -1284,6 +1284,12 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
         local m = scanwin.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
     elseif (sub == 'listprobe' and args[3] ~= nil and args[3]:lower() == 'auto') then say(require('modules/winprobe').set_auto());
+    elseif (sub == 'listprobe' and args[3] ~= nil and (args[3]:lower() == 'off' or args[3]:lower() == 'stop')) then
+        -- dev 12-25: '/mui listprobe off' and '... stop' were taken as labels and auto stayed on: both end auto (set_auto toggles)
+        local WP = require('modules/winprobe');
+        local m = WP.set_auto();
+        if (m:find(': on', 1, true)) then m = WP.set_auto(); end
+        say(m);
     elseif (sub == 'listprobe') then   -- read only: the game's item lists, for meeb's lists (itemwin.list_probe)
         local okp, m = pcall(itemwin.list_probe, args[3], args[4]);
         say(okp and m or ('listprobe failed: ' .. tostring(m)));
