@@ -176,24 +176,31 @@ local function draw(t)
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title('Macros');
-        if (by_cmd) then imgui.SameLine(theme.px(600)); if (imgui.SmallButton('Close##meebui_macros')) then by_cmd = false; end end
+        -- as wide as the longest name in this set, in the font in use (8-letter names were cut)
+        local names, cw = {}, imgui.CalcTextSize('0 (no name)') or 0;
+        for i = 0, 19 do
+            local nm = plain(t[i].title);
+            if (nm == '') then nm = (t[i][1] ~= '') and '(no name)' or '-'; end
+            names[i] = ('%d %s'):format((i % 10 + 1) % 10, nm);
+            cw = math.max(cw, imgui.CalcTextSize(names[i]) or 0);
+        end
+        cw = math.ceil(cw) + theme.px(12);
+        local x0 = math.ceil(imgui.CalcTextSize('Ctrl') or 0) + theme.px(16);
+        if (by_cmd) then imgui.SameLine(x0 + cw * 10 - theme.px(48)); if (imgui.SmallButton('Close##meebui_macros')) then by_cmd = false; end end
         if (imgui.SmallButton('<##mmb')) then cmd('/macro book ' .. ((t.book - 2) % 40 + 1)); end
         imgui.SameLine(); if (imgui.SmallButton('>##mmb')) then cmd('/macro book ' .. (t.book % 40 + 1)); end
         imgui.SameLine(); imgui.TextColored(ML.accent(), ('%s (book %d)'):format(plain(t.bname), t.book));
-        imgui.SameLine(theme.px(320)); if (imgui.SmallButton('<##mms')) then cmd('/macro set ' .. ((t.set - 2) % 10 + 1)); end
+        imgui.SameLine(x0 + cw * 5); if (imgui.SmallButton('<##mms')) then cmd('/macro set ' .. ((t.set - 2) % 10 + 1)); end
         imgui.SameLine(); if (imgui.SmallButton('>##mms')) then cmd('/macro set ' .. (t.set % 10 + 1)); end
         imgui.SameLine(); imgui.TextColored(ML.accent(), 'Set ' .. t.set);
-        local cw = theme.px(64);
         ML.sel_push();
         for row = 0, 1 do
             imgui.TextDisabled((row == 0) and 'Ctrl' or 'Alt');
             for c = 0, 9 do
                 local i = row * 10 + c;
-                imgui.SameLine(theme.px(44) + c * cw);
+                imgui.SameLine(x0 + c * cw);
                 ML.lit(pick == i, false, cw - theme.px(6));
-                local nm = plain(t[i].title);
-                if (nm == '') then nm = (t[i][1] ~= '') and '(no name)' or '-'; end
-                if (ML.selectable(('%d %s##mm%d'):format((c + 1) % 10, nm, i), pick == i, 0, { cw - theme.px(6), 0 }) and not snap.all) then
+                if (ML.selectable(('%s##mm%d'):format(names[i], i), pick == i, 0, { cw - theme.px(6), 0 }) and not snap.all) then
                     pick, BUFS = i, nil;
                 end
             end

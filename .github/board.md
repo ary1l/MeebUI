@@ -284,3 +284,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Dev's listprobe (project handoff/probes/, runs without labels: Buy, then Sell): the item box's object holds the shown item's number at +0x24 (u16): 4545 on
   Buy, 5770 on Sell's lit row 7 of 74, the same as the game's selected item (index 39). By the PS2 symbols (sruon/FFXI-PS2 CTkItemInfo.h: m_ItemNo, m_ItemIdx)
   +0x26 should be the bag slot (not seen yet, listprobe doesn't print it): that would tell two stacks apart. Worth adding to listprobe.
+## 12-25 1.0 prep thread: meeb Macros cells
+- macrowin.lua: each cell is as wide as the set's longest name in the font in use, so 8-letter names aren't cut. The Close and Set buttons follow. Not tested in game.
+- Both probe files so far hold only the shop. Auction list / history, Synthesis and the auto windows still wait; the dev is running the list, so don't ask for steps again.
