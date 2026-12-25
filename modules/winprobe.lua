@@ -14,7 +14,7 @@ M.IDS = { 'auclist ', 'auchisto', 'auc1    ', 'auc2    ', 'auc3    ', 'auc4    '
     'cmbhlst ', 'delivery', 'post1   ', 'post2   ', 'rmpost  ', 'friend  ', 'flistmai', 'emote   ',
     -- dev 12-25: macros and equipment sets, layout, Monstrosity
     'mcrselec', 'mcr1edit', 'macro   ', 'mcres20 ', 'mcresed ', 'rmlo2   ', 'rmlo4   ', 'plnt2   ', 'mp_cstm ', 'mp_invnt', 'mp_kncst',
-    'roomlist', 'blklist ', 'msglist ' };
+    'roomlist', 'blklist ', 'msglist ', 'blkmain ', 'rmlo1   ', 'myroom  ' };
 M.MAX = 90;   -- blocks a window
 
 pcall(ffi.cdef, [[

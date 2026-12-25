@@ -105,6 +105,33 @@ end
 -- The Status list can open as 'statcom2' too: same 13 rows, but its count +0x58 reads 14 and its cursor is one
 -- ahead (the dev's trace 12-16: cursor 6 opened Currencies, the 7th row), so off = 1 maps meeb's rows to the game's.
 SUBS['statcom2'] = { SUBS['statcom '][1], SUBS['statcom '][2], off = 1 };
+-- Rows the game has switched off (dev 12-25: "idk hy i cant get to em": meeb drew Mog House > Layout as any other row in a
+-- rented room, where the game greys it): drawn grey, with why under the mouse. A click still goes to the game, which says no.
+local OFF_BT, OFF_COL = {}, { 0.5, 0.5, 0.5, 1 };
+local function off_rows(id)   -- [button number] = true
+    local ok, n = pcall(U.game_window_buttons, id, OFF_BT);
+    local t = nil;
+    if (ok and n ~= nil) then
+        for i = 1, n do if (OFF_BT[i][7] == 5) then t = t or {}; t[OFF_BT[i][1]] = true; end end
+    end
+    return t;
+end
+-- Layout isn't in a rented room (Jeuno's all are, and other nations' cities): HorizonXI wiki, Rent-a-Room. Remodel needs the
+-- second floor, and both need the house closed to visitors and the Moogle there: vana-client docs/modlog/mog-house.md.
+local OWN = 'Only in your own nation\'s Mog House';
+local WHY = {
+    ['myroom  '] = { [4] = 'Not while your Moogle is away.', [5] = OWN .. ', not a rented room (all of Jeuno), and while it is closed to visitors.',
+        [6] = OWN .. ', not a rented room.', [7] = OWN .. ', once it has a second floor, and while it is closed to visitors.' },
+};
+local function off_tip(id, no)
+    if (imgui.IsItemHovered()) then imgui.SetTooltip((WHY[id] or {})[no] or 'The game has this switched off right now.'); end
+end
+-- in Monstrosity (job 23, Monstrosity's MON) the main menu's second row is Customization and the last stays Map (vana-client
+-- docs/modlog/activities.md)
+local function monster()
+    local ok, j = pcall(function () return AshitaCore:GetMemoryManager():GetPlayer():GetMainJob(); end);
+    return ok and j == 23;
+end
 local WANT = { menuwind = true, socialme = true };
 local SUBW = {};
 for k in pairs(SUBS) do SUBW[k] = true; end
@@ -181,15 +208,21 @@ local function draw()
         end
         local okf, f = pcall(U.focus_id);
         local here = okf and f == id;   -- a submenu or window opened from it has the keys: its row shows dim
-        local mog = (id == 'menuwind') and in_mog();
+        local mon = (id == 'menuwind') and monster();
+        local mog = (id == 'menuwind') and not mon and in_mog();
+        local offs = off_rows(id);
         for i, name in ipairs(rows) do
-            if (mog and name == 'Map') then name = 'Mog House'; end
+            if (mog and name == 'Map') then name = 'Mog House'; elseif (mon and name == 'Equipment') then name = 'Customization'; end
+            local no = (vmap ~= nil) and vmap[i] or i;
+            local grey = offs ~= nil and offs[no] == true;
             local on = (cur == i);
             local dim = on and not here;
             ML.sel_push();
             ML.lit(on, dim, w);
             local iw = ML.icon(name);
+            if (grey) then imgui.PushStyleColor(ImGuiCol_Text, OFF_COL); end
             local hit = ML.selectable(name .. '##gmain_' .. i, on, 0, { w - iw, 0 });
+            if (grey) then imgui.PopStyleColor(1); off_tip(id, no); end
             -- the row under the mouse lights the game's cursor too; one click picks it (dev 12-22: fewer clicks)
             if (ML.hover_new('main', i) and here and not on and not snap.all) then
                 if (vmap ~= nil) then pcall(U.game_pick, id, vmap[i], true, 'move'); else pcall(U.game_pick, id, i, false, 'move'); end
@@ -239,12 +272,17 @@ local function draw_sub(sid)
         end
         local okf, f = pcall(U.focus_id);
         local here = okf and f == sid;   -- a window opened from it has the keys: its row shows dim
+        local offs = off_rows(sid);
         for i, name in ipairs(sub[2]) do
+            local no = (vmap ~= nil) and vmap[i] or (i + off);
+            local grey = offs ~= nil and offs[no] == true;
             local on = (cur == i);
             local dim = on and not here;
             ML.sel_push();
             ML.lit(on, dim, w);
+            if (grey) then imgui.PushStyleColor(ImGuiCol_Text, OFF_COL); end
             local hit = ML.selectable(name .. '##gmsub_' .. i, on, 0, { w, 0 });
+            if (grey) then imgui.PopStyleColor(1); off_tip(sid, no); end
             if (ML.hover_new('msub', i) and here and not on and not snap.all) then
                 if (vmap ~= nil) then pcall(U.game_pick, sid, vmap[i], true, 'move'); else pcall(U.game_pick, sid, i + off, false, 'move'); end
             end
@@ -422,8 +460,10 @@ local function solo_draw(id, sub, x, y)
             mj, ml, sj, sl = jobs_now();
             if (sub.lv) then local oks, r = pcall(U.game_window_row, 'jobchang'); side = oks and r or nil; end
         end
+        local offs = off_rows(id);
         for r, name in ipairs(sub[2]) do
             local i = sub.ord and sub.ord[r] or r;   -- the row's button number (the game's cursor value)
+            local grey = offs ~= nil and offs[i] == true;
             local on = (cur == i);
             local dim = on and not here;
             ML.sel_push();
@@ -443,8 +483,10 @@ local function solo_draw(id, sub, x, y)
             end
             ML.cur(cur, w, cdim);
             if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end
-            if (ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 })
-                    and here and not snap.all) then
+            if (grey) then imgui.PushStyleColor(ImGuiCol_Text, OFF_COL); end
+            local hit = ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 });
+            if (grey) then imgui.PopStyleColor(1); off_tip(id, i); end
+            if (hit and here and not snap.all) then
                 -- as Choices: move, or pick the lit row; the option menus pick at once, but for rows that throw something away
                 local mode = on and 'ok' or 'move';
                 if (sub.one and not on and not OPT.CARE[sub[2][r]]) then mode = nil; end

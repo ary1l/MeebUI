@@ -34,7 +34,7 @@ local TITLE = {
     ['missionm'] = 'Missions', ['miss00  '] = 'Missions',
     ['quest00 '] = 'Quests', ['quest01 '] = 'Quests', ['quset   '] = 'Quests',
     -- plain menus (12-17 later): no prices, counts or entry boxes in them
-    ['bankmenu'] = 'Storage', ['roomlist'] = 'Rooms',
+    ['bankmenu'] = 'Storage',   -- (roomlist, Remodel's styles: optmenus.lua)
     ['mogdoor '] = 'Mog House Exit',
     -- a Moogle's Change Jobs (main / support pick and the job list) and Delivery Box's first menu (12-22, XIUI+ ids
     -- jobchang / jobcsel / post1, not probed: rows with no text leave the game's window as it is)

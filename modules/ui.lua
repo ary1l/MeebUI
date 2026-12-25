@@ -649,7 +649,9 @@ end
 -- Button (CTkDrawCtrlButton): +0x10 status, +0x2A x, +0x2C y, +0x2E width, +0x30 height (menu pixels), +0x3A its
 -- number on the page (what the cursor +0x4C holds). Cursor (CTkDrawCtrlCursol): +0x20 x, +0x22 y.
 -- sruon/Ashita4-MenuManager include/menumanager/raw/tk_draw_ctrl_*.h and src/window_objects.cpp (MIT).
--- out[i] = { no, x, y, w, h, status } (tables reused). Returns the count, the cursor's x and y (nil if none) and the
+-- out[i] = { no, x, y, w, h, status, own state } (tables reused; the own state, +0x18, is 5 on a row the game has switched
+-- off, 16 on a caption, 0 else, also while the cursor is on it: the dev's listprobe 12-25, tskill1's Synthesize, and
+-- lenonk/vana-client docs/modlog/menus.md). Returns the count, the cursor's x and y (nil if none) and the
 -- cursor number (+0x4C); nil when the window isn't open.
 local BTN = {};
 function U.game_window_buttons(id, out)
@@ -666,8 +668,8 @@ function U.game_window_buttons(id, out)
                 n = n + 1;
                 local e = out[n] or {};
                 out[n] = e;
-                e[1], e[2], e[3], e[4], e[5], e[6] = rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E),
-                    rd16(ob + 0x30), rd32(ob + 0x10);
+                e[1], e[2], e[3], e[4], e[5], e[6], e[7] = rd16(ob + 0x3A), rd16(ob + 0x2A), rd16(ob + 0x2C), rd16(ob + 0x2E),
+                    rd16(ob + 0x30), rd32(ob + 0x10), rd32(ob + 0x18);
             elseif (kind == 2) then
                 cx, cy = rd16(ob + 0x20), rd16(ob + 0x22);
             end

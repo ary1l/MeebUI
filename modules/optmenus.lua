@@ -56,6 +56,9 @@ M.LIST = {
     ['rmlo1   '] = { 'Layout', { 'Layout', 'Remove All', 'Back' } },
     ['rmlo2   '] = { 'Layout', { 'Rearrange', 'Remove', 'Layout', 'Remove All' } },
     ['rmlo3   '] = { 'Layout', { 'Remove All', 'Exit' } },
+    -- Mog House > Remodel's list of styles. Its rows carry no picture, so the names are vana-client's reading of the game's own
+    -- text (docs/modlog/mog-house.md, Remodel); LandSandBoat 0x0cb_myroom_is has the styles in the same order. The game asks after.
+    ['roomlist'] = { 'Remodel', { 'No changes', 'San d\'Orian style', 'Bastokan style', 'Windurstian style', 'Mog Patio' } },
     ['rmlo4   '] = { 'Layout', { 'Equip', 'Rearrange', 'Remove', 'Layout', 'Remove All' } },
     -- Monstrosity
     ['mp_pmode'] = { 'Commands', { 'Chat', 'Attack', 'Switch Target', 'Magic', 'Abilities', 'Disengage', 'Treasure', 'Check' },
@@ -70,11 +73,6 @@ M.LIST = {
     ['mp_dead '] = { 'Monstrosity', { 'Retry', 'Cancel' } },
 };
 for _, v in pairs(M.LIST) do v.chk, v.one = true, true; end
--- Nobody here can open these to look (dev 12-25: Mog House > Layout, Monstrosity, the Blacklist), so the game's own window
--- shows for them; /mui main nest draws them, for whoever can check one.
-M.UNSEEN = { 'rmlo1   ', 'rmlo2   ', 'rmlo3   ', 'rmlo4   ', 'blkmain ', 'mp_pmode', 'mp_mnabi', 'mp_mncst', 'mp_abisc', 'mp_mnnm ',
-    'mp_mntp2', 'mp_dead ' };
-for _, id in ipairs(M.UNSEEN) do M.LIST[id].test = true; end
 
 -- does the open window have these buttons in this order (top to bottom, then left to right)?
 local BT, NO = {}, {};

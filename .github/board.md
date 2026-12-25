@@ -329,3 +329,11 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-25 "menus" thread: nofile.lua, one line
 - Report 36 held an error from it: Make one clears `ask`, then its tooltip read ask.job (and End was skipped that frame). Guarded. Given back.
+
+## 12-25 1.0 prep thread: why the dev couldn't open Layout and the others; they're meeb again (takes back my note above)
+- The dev does want them meebified. Layout and Remodel only work in your own nation's Mog House; in a rented room (all of Jeuno) the game greys them, and meeb's menu
+  drew them as any other row. mainwin.lua now draws rows the game has switched off grey, with why under the mouse (ui.lua game_window_buttons gives the
+  button's own state +0x18, 5 = off). A click still goes to the game. In Monstrosity the main menu's 2nd row reads Customization.
+- optmenus.lua: Layout, Monstrosity and Blacklist's Delete box are drawn again. 'roomlist' is Remodel's list of styles, now there too (out of mirrorwin.lua's TITLE).
+- Ways in: /layout and /remodel in your own nation's Mog House, /blacklist alone for the Blacklist (no menu opens it). Monstrosity needs its quest, then an Odyssean Passage.
+- Still to build: the Blacklist's list ('blklist '), from a probe with /mui listprobe auto on. winprobe.lua also writes 'myroom  ', 'rmlo1   ' and 'blkmain '.
