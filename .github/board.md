@@ -275,3 +275,5 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   the number and the name read from the game's box agree; else the game's box stays and one chat line says why.
 - choicewin.lua: the item under an NPC's list now comes from that read too (M.read / M.body), so a storage slip whose row name isn't the item's name shows.
   itemwin.lua, or an auction / shop list, can use npcitem.read() for the item the game's box shows. Files given back.
+- For the item lists (yours): the game's item box follows the lit row, so npcitem.read() (its Id) says which item is lit even where the game's selected item
+  isn't it (trade, Sell, Set Prices). It tells items apart, not two stacks of one item. A lead to check against the probe, nothing built on it.
