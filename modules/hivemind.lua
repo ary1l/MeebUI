@@ -56,6 +56,7 @@ local ffi      = require('ffi');
 local imgui    = require('imgui');
 local settings = require('settings');
 local W        = require('modules/widgets');
+local dupes    = require('modules/dupes');
 
 local H = { };
 
@@ -175,7 +176,7 @@ end
 local st = { me = nil, me_l = nil, roster = { }, lines = { }, last_poll = 0, last_beat = 0 };
 -- packet trace and counters (Advanced; not saved)
 local diag = { on = false, p017 = 0, p0b5 = 0, imodes = { }, omodes = { }, cap = 0, own = 0, tx = 0, rx = 0,
-    shown = 0, dedup = 0 };
+    shown = 0, dedup = 0, again = 0 };
 
 local function cstr(s)
     return (s:gsub('%z.*$', ''):gsub('^%s+', ''):gsub('%s+$', ''));
@@ -345,6 +346,9 @@ local function packet_in(e)
     if (e.id ~= 0x0017) then return; end
     diag.p017 = diag.p017 + 1;
     if (e.injected or st.me == nil or e.size < 0x18 or standalone()) then return; end
+    -- the server sends a packet again when the client was slow to answer: the same line, passed on once (dev 12-25: a relayed
+    -- linkshell line twice in the same second)
+    if (dupes.resent(e)) then diag.again = diag.again + 1; return; end
     local mode = e.data:byte(0x04 + 1);
     diag.imodes[mode] = (diag.imodes[mode] or 0) + 1;
     local im = cfg.in_mode;
@@ -483,8 +487,8 @@ local function command(e)
     elseif (sub == 'diag') then
         if (a[3] ~= nil) then diag.on = onoff(a[3], diag.on); say('Packet trace ' .. (diag.on and 'on.' or 'off.'));
         else
-            say(('0x017=%d 0x0B5=%d  captured=%d own=%d sent=%d received=%d shown=%d duplicates=%d'):fmt(diag.p017,
-                diag.p0b5, diag.cap, diag.own, diag.tx, diag.rx, diag.shown, diag.dedup));
+            say(('0x017=%d 0x0B5=%d  captured=%d own=%d sent=%d received=%d shown=%d duplicates=%d resent=%d'):fmt(diag.p017,
+                diag.p0b5, diag.cap, diag.own, diag.tx, diag.rx, diag.shown, diag.dedup, diag.again));
             say('Incoming kinds: ' .. seen_modes(diag.imodes));
             say('Outgoing kinds: ' .. seen_modes(diag.omodes));
         end

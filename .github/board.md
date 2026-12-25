@@ -423,3 +423,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - The one read that settles it, at the open door: `/mui lists dump` (listrows.txt). Its 5th button and the follow-up lists (Change floors, Select an area)
   aren't known yet; their ids show in the same dump if opened then. Asked the dev through the main chat. Not built here.
 - The game's Target frame ('targetwi') at the right edge in the shot is Settings > Look & game UI > Hide game frames > Target frame left off: expected.
+
+## 12-25 19:10Z 1.0 prep thread: Hivemind showed a relayed linkshell line twice (hivemind.lua, dupes.lua), done and given back
+- The passing side: the server sends a chat packet again when the client was slow to answer; Hivemind took the second copy for the line said twice, so the other character
+  showed it twice. Other modules already skip such resends for actions (dupes.repeated). New dupes.resent for 0x017: the same bytes, sync count included, count once,
+  even within one frame; a line really said twice has its own sync count and still shows twice. /hm diag shows "resent=". meebChat's own path adds each line once.
+- Read from the code and run with stand-ins (tools/editor-headless hm.lua), not caught in game. Both characters need the update: the fix is on the side that passes the line on.
