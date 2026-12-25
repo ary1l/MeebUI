@@ -11,7 +11,8 @@
 *              to 12, 14 with THF job point gifts.
 * Skillchain
 *   a result whose proc message is a skillchain (modules/aaev_data.lua: 288-301, 385-398, 767-770) opens a 10 s burst
-*   window on that mob; another weapon skill on it without one ends it (BG-Wiki Magic Burst; MeebSwap's MBWindow).
+*   window on that mob; another weapon skill with a skillchain property on it ends it (BG-Wiki Magic Burst). Ones with
+*   none (Sanguine Blade, Spirits Within...) don't, nor do jumps, bashes and Steal, which share category 3.
 *   A chain inside an open window counts as the next step (2, 3, ...). Burst elements: MeebSwap's MBELEM.
 * Resonance (hotbar skillchain hints): the properties a mob is open to and its chain window, as tHotBar
 *   state/skillchain.lua: a weapon skill that lands (messages 103 185 187 238) opens its own properties (depth 0), a
@@ -34,6 +35,11 @@ local TAGCAT = { [1] = 'any', [2] = 'any', [3] = 'any', [6] = 'any', [4] = 'land
 local NOLAND = {};
 for _, m in ipairs({ 4, 75, 78, 85, 114, 154, 156, 158, 198, 217, 219, 283, 284, 313, 323, 324, 328, 423, 653, 654,
                      655, 656, 658, 659 }) do NOLAND[m] = true; end
+
+-- 'uses <weapon skill>' (Windower Resources action_messages): hits, misses, resists. Job abilities in category 3 have others.
+local WS_MSG = {};
+for _, m in ipairs({ 101, 103, 135, 142, 159, 185, 186, 187, 188, 189, 194, 197, 224, 225, 226, 231, 238, 242, 243, 362,
+                     369, 370, 405, 406 }) do WS_MSG[m] = true; end
 
 M.ELEMENTS = {
     Liquefaction = { 'Fire' }, Induration = { 'Ice' }, Detonation = { 'Wind' }, Scission = { 'Earth' },
@@ -189,7 +195,7 @@ function M.packet_in(e, want_th, want_sc)
                 local old = win[tg.id];
                 local step = (old ~= nil and now - old.t <= MB_WINDOW) and (old.step + 1) or 2;
                 win[tg.id] = { prop = sc.name, step = step, t = now };
-            elseif (a.category == 3) then
+            elseif (a.category == 3 and r1 ~= nil and WS_MSG[r1.message] and SCD.ws[a.param] ~= nil) then
                 win[tg.id] = nil;
             end
         end

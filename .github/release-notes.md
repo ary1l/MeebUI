@@ -63,6 +63,7 @@
 - meeb lists for Gardening (what's in each pot and when to harvest or feed it), Mog House furniture (what's placed) and Monstrosity (your species, levels and instincts).
 - Target bar: while the target arrow is up for an item (used from Items, or a hotbar item with <st>), it names the item.
 - Action bars: jumps and other job abilities that hit like a weapon skill (Shield Bash, Steal, Mug, Angon, Tomahawk and others) show their own name, not a weapon skill's (High Jump read as Avalanche Axe). A weapon skill's name now comes from your own request or from when it lands; a party member's reads "Weapon skill" until it lands.
+- Target bar: the burst window timer no longer stops early after a weapon skill with no skillchain property (Sanguine Blade, Mystic Boon, Spirit Taker, Spirits Within, Myrkr...), a Jump, a Bash or Steal on the mob.
 
 ## MeebUI 0.99.21
 

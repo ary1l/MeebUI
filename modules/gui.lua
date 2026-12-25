@@ -444,7 +444,8 @@ local function tab_tb_mobinfo(c)
         .. 'MeebSwap\'s /th is on or you are THF.');
     check(c, 'bar', 'Skillchain and burst window', 'show_sc');
     W.hover('Own panel right above the target panel: the last skillchain on that mob, its level, step, burst elements '
-        .. 'and the 10 s burst window left. Another weapon skill on it ends the window.');
+        .. 'and the 10 s burst window left. Another weapon skill on it ends the window, except ones with no '
+        .. 'skillchain property (Sanguine Blade, Spirits Within).');
     check(c, 'bar', 'Absorb-TP row', 'show_absorb');
     W.hover('While your target has one: the last Absorb-TP your party or alliance landed on it, TP drained, weapon skills on it since, '
         .. 'time since. Above its debuff row. Forgotten when the mob dies or you zone.');
