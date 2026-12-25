@@ -26,6 +26,7 @@
 **meebChat**
 - **Pick your own font**: Settings > meebChat > Window > Font, above Text size. Any font installed in Windows; point at one in the list to see it, then press Reload MeebUI now. It's for every character on this PC, and Back to default undoes it. Japanese text and symbols still show with any font.
 - **Battle lines in your own colours**: Settings > meebChat > Colours > Battle lines has a colour each for Defeats, Effect wears off you, party (with alliance, other players, pets and trusts) and enemies, and Out of range / unable to. Names and effects keep theirs, lines already in the chat change too, and Default puts one back. Nothing changes until you pick one.
+- Action glyphs match the line better: a kill, a dodge or lost shadow, a status move and a dispel no longer show the buff, slash or heal glyph.
 - Settings search finds meebChat's own options (font, text size, typing bar, colours), the party list's font and ZoneLines' labels, and lists the closest names first.
 
 **Battle log**

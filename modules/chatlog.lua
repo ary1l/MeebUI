@@ -76,6 +76,18 @@ local function boot(env)
     env.gTextHandlers = req('lib\\texthandlers');
     env.gPacketHandlers = req('lib\\packethandlers');
     env.gActionHandlers = req('lib\\actionhandlers');
+    -- lines whose colour in action_messages.lua doesn't say what they are (56 = "good" is also on kills, dispels, enemy
+    -- status moves and plain "uses X"). The second line of an area move takes its first line's kind (constants.lua message_map).
+    local GKIND = { };
+    for kind, ids in pairs({
+        defeat = { 20, 113, 406, 605, 646 },                       -- falls to the ground
+        miss   = { 14, 31, 32, 70, 282, 535 },                     -- shadows, dodge, parry, evade
+        debuff = { 142, 242, 270, 277, 279, 652, 776,              -- "is <status>" and stats down, TP loss, chainbound
+            231, 342, 344, 362, 363, 405, 431, 757, 792 },         -- effects removed (Dispelga ...), TP reduced
+        melee  = { 33, 536 },                                      -- counter, retaliation
+        heal   = { 370 },                                          -- as the other drains
+        [0]    = { 42, 101, 109, 135, 221, 309, 316, 418, 734 },   -- plain "casts / uses X": by the kind of action
+    }) do for _, id in ipairs(ids) do GKIND[id] = kind; end end
     -- meebChat: action lines go to it straight, tagged with a glyph kind, while it takes the game's lines
     env.gGlyph = function (cat, id, unknown)
         local r = env.res_actmsg[id];
@@ -84,6 +96,9 @@ local function boot(env)
         if (en:find('^Skillchain')) then return 'sc'; end
         if (en:find('Magic Burst', 1, true) or (type(unknown) == 'number' and bit.band(unknown, 4) == 4)) then return 'mb'; end
         if (en:find('defeat', 1, true)) then return 'defeat'; end
+        local own = GKIND[id];
+        if (own ~= nil and own ~= 0) then return own; end
+        if (own == 0) then col = nil; end
         if (col == 'M') then return 'miss'; end
         if (col == 'R') then return 'resist'; end
         if (col == 'H') then return 'heal'; end
