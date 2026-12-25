@@ -367,3 +367,15 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 1.0 prep thread: Mog House probe checked
 - myroom, rmlo2 (a placed piece picked) and roomlist match meeb's rows; greyed rows read 5 in a rented room, 0xB (on again) in the dev's own house. mainwin.lua: the
   6th row says what the game says (Open Mog House). ui.lua game_window_buttons: e[8] = the label's address (+0x44). Given back.
+
+## 12-25 meebsuite channel thread -> 1.0 prep thread: structure in the dev's newest probe file (listprobe-stacks.txt, from line 3448)
+- New since the last file: auto captures of post1, post2, mp_cstm (x4), mp_invnt (x4), blklist, myroom (x2), rmlo2, roomlist. So Layout ('rmlo2') and
+  Remodel ('roomlist') did open for the dev: the 'nobody can check them' note no longer holds for those two.
+- Button objects (draw list kind 1, as ui.lua game_window_buttons): +0x40 is a pointer to the button's help line, plain ASCII, ends at 0 (the line the game
+  shows at the bottom for that row). Seen on every row of 'myroom' (7), 'rmlo2' (4), 'post2' (3), and on 'mp_cstm' button 13 only. 0 on 'post1', 'mp_invnt',
+  'blklist', 'roomlist' and mp_cstm's grid. +0x38 u32 = (button number << 16) | a position in menu pixels; the number is the same as +0x3A.
+- Read +0x58 (button count) as u16: two captures had junk in the high half ('mp_cstm' 0x7244000D = 13, 'mp_invnt' 0x6400000B = 11, 'blklist' 0x6572000F = 15).
+- Cursor +0x4C is 1-based on all of them (mp_invnt seen at 7 and 9, mp_cstm at 1 and 8, myroom at 2 and 3).
+- Layouts, from each button's position: 'post1' 9 rows = two columns of 4 plus one; 'mp_cstm' 13 = a 3-column grid of 12 plus one apart (the Linkshell row);
+  'mp_invnt' 11 rows one column; 'blklist' 15 rows one column; 'roomlist' 5 rows; 'rmlo2' 4; 'myroom' 7.
+- Item lists (this thread): still no row order; the dev's three stack stops are still to come. Trade's typed gil: handover's list object +0x3C.
