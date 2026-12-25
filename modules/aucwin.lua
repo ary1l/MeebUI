@@ -17,6 +17,14 @@
 *   what the fields are: LandSandBoat src/search/packets/auction_list.cpp and auction_history.cpp (notes by atom0s): item,
 *   single amount, stack amount; price, date, seller, buyer, sent oldest first (data_loader.cpp).
 *   the selected item: IInventory GetSelectedItemId (Ashita sdk), the lit row's in both probe runs.
+*   Blacklist ..... 'blklist ' (the dev's probe 12-25): row +0x28 the name's text, +0x48 its record: id +0, name +4 (so the
+*   order is always the game's own). A click opens the game's box with Delete.
+*   Species ....... 'mp_invnt' in Monstrosity (same probe): row +0x28 and +0x48 0xF000 + species code; the first row, -1, is
+*   Refine by Type. Faculties' instincts and Naming's names come in the same window (the dev's probe 12-25, 07:04Z):
+*     instincts ... two rows of -1 (Type, Refine by Cost) and one of -2 (Remove All), then item ids 0x7400 up at +0x48 (the
+*       item's name, description and InstinctCost: Ashita sdk IItem).
+*     names ....... 249 rows, +0x28 1 and +0x48 the name's number from 0. Their words are only in the client: one table of
+*       16-byte names, 0 empty (vana-client docs/modlog/activities.md), found by one name in it and checked end to end.
 * Untested in game.
 --]]
 
@@ -36,9 +44,41 @@ local cfg = nil;
 function M.set_cfg(t) cfg = t; end
 
 local LIST, HIST, INFO, SYN = 'auclist ', 'auchisto', 'iteminfo', 'cmbhlst ';
-local KEY = { [LIST] = 'aucwin', [HIST] = 'aucwin', [SYN] = 'synhwin' };   -- (its saved place)
+local BLK, MON = 'blklist ', 'mp_invnt';   -- the Blacklist, Monstrosity's species
+local PLAIN = { [BLK] = true, [MON] = true };   -- no items in them
+local KEY = { [LIST] = 'aucwin', [HIST] = 'aucwin', [SYN] = 'synhwin', [BLK] = 'blckwin', [MON] = 'monwin' };   -- (its saved place)
 local STRIDE = 0x54;
 local rd8, rd32 = ashita.memory.read_uint8, ashita.memory.read_uint32;
+
+-- the client's table of Monstrosity names: { [0] = '', 'Name', ... } (249), or false when it isn't found
+local WORDS = 249;
+local words = nil;
+local function mon_words()
+    if (words ~= nil) then return words; end
+    words = false;
+    local okf, at = pcall(ashita.memory.find, 'FFXiMain.dll', 0, '44657374696E79000000000000000000', 0, 0);   -- 'Destiny'
+    if (not okf or at == nil or at == 0) then return words; end
+    local base = at;
+    for _ = 1, WORDS do
+        base = base - 16;
+        if (rd8(base) == 0) then break; end
+    end
+    local t = { [0] = '' };
+    for i = 0, WORDS - 1 do
+        local s, ended = {}, false;
+        for k = 0, 15 do
+            local c = rd8(base + i * 16 + k);
+            if (c == 0) then ended = true;
+            elseif (ended or c < 0x20 or c > 0x7E) then return words; end
+            if (not ended) then s[#s + 1] = string.char(c); end
+        end
+        if (not ended or (#s == 0) ~= (i == 0)) then return words; end
+        t[i] = table.concat(s);
+    end
+    words = t;
+    return words;
+end
+M.mon_words = mon_words;
 
 local function num(n)
     local s, k = tostring(math.floor(n)), 0;
@@ -69,7 +109,28 @@ local function rows_of(id, count)
         local r = at + (i - 1) * STRIDE;
         local rec = rd32(r + 0x48);
         local e = nil;
-        if (id == SYN) then
+        if (id == BLK) then
+            if (rec ~= 0 and rd32(r + 0x28) == rec + 4 and WP.readable(rec, 0x14) == 0x14) then
+                local s = text16(rec + 4);
+                if (s ~= nil and #s > 2) then e = { text = s }; end
+            end
+        elseif (id == MON) then
+            if (rec == 0xFFFFFFFF and i <= 2) then e = { text = (i == 1) and 'Refine by type' or 'Refine by cost' };
+            elseif (rec == 0xFFFFFFFE and i == 3) then e = { text = 'Remove all' };
+            elseif (rec >= 0x7400 and rec < 0x7800 and rd32(r + 0x28) == rec) then
+                local it = AshitaCore:GetResourceManager():GetItemById(rec);
+                if (it ~= nil and it.Name ~= nil and (it.Name[1] or '') ~= '') then
+                    e = { id = rec, side = ((it.InstinctCost or 0) > 0) and ('Cost ' .. it.InstinctCost) or '' };
+                end
+            elseif (count == WORDS and rec == i - 1 and rd32(r + 0x28) == 1) then
+                local w = mon_words();
+                if (w) then e = { text = (rec == 0) and '(none)' or w[rec], word = true }; end
+            elseif (rec >= 0xF000 and rec < 0xF200 and rd32(r + 0x28) == rec) then
+                local nm, lv, now = require('modules/homewin').species(rec - 0xF000);
+                if (nm ~= nil) then e = { text = nm, side = lv and ('Lv ' .. lv) or '', now = now }; end
+            end
+            if (e == nil or count < 2) then return nil; end
+        elseif (id == SYN) then
             local it = rd32(r + 0x28);
             if (it > 0 and it < 65535 and it == rd32(r + 0x2C)) then e = { id = it }; end
         elseif (WP.readable(rec, 0x2C) == 0x2C) then
@@ -131,7 +192,8 @@ local function seek_step(id, page, top, count)
 end
 
 local hidden = {};   -- id -> true while its game window is hidden by us
-local ONE = { [LIST] = { [LIST] = true }, [HIST] = { [HIST] = true }, [INFO] = { [INFO] = true }, [SYN] = { [SYN] = true } };
+local ONE = { [LIST] = { [LIST] = true }, [HIST] = { [HIST] = true }, [INFO] = { [INFO] = true }, [SYN] = { [SYN] = true },
+    [BLK] = { [BLK] = true }, [MON] = { [MON] = true } };
 local function hide(id)
     pcall(U.game_windows_vis, ONE[id], 0);
     pcall(U.game_windows_cursor, ONE[id], 0);
@@ -143,7 +205,7 @@ local function give_back(id)
     pcall(U.game_windows_cursor, ONE[id], 1);
     hidden[id] = nil;
 end
-function M.restore() for _, id in ipairs({ LIST, HIST, INFO, SYN }) do give_back(id); end end
+function M.restore() for _, id in ipairs({ LIST, HIST, INFO, SYN, BLK, MON }) do give_back(id); end end
 
 local P_OPEN = { true };
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing,
@@ -154,24 +216,34 @@ local moved, last_row, hover, room = false, nil, nil, 0;
 
 local function draw_list(id, rows, row, w)
     local auc, f = id == LIST, '';
+    local kind = 'Species';
+    if (id == MON) then
+        if (rows[1] and rows[1].word) then kind = 'Naming'; elseif (rows[3] and rows[3].text == 'Remove all') then kind = 'Instincts'; end
+    end
     if (auc) then
         local g = gil();
         ML.title(('Auction House  (%d)%s'):format(#rows, (g ~= nil) and ('   ' .. num(g) .. ' gil') or ''));
         imgui.SetNextItemWidth(w);
         imgui.InputTextWithHint('##meebui_auc_find', 'Find...', FILTER, 32);
         f = (FILTER[1] or ''):lower();
-    else ML.title('Synthesis History'); end
+    elseif (id == BLK) then ML.title(('Blacklist  (%d)'):format(#rows));
+    else ML.title((id == MON) and kind or 'Synthesis History'); end
+    if (kind == 'Naming') then
+        imgui.SetNextItemWidth(w);
+        imgui.InputTextWithHint('##meebui_auc_find', 'Find...', FILTER, 32);
+        f = (FILTER[1] or ''):lower();
+    end
     ML.child_push();
-    imgui.BeginChild('##meebui_auc_rows', { w, imgui.GetTextLineHeightWithSpacing() * (auc and 15 or (math.min(#rows, 14) + 1)) }, BORDER);
+    imgui.BeginChild('##meebui_auc_rows', { w, imgui.GetTextLineHeightWithSpacing() * ((auc or kind == 'Naming') and 15 or (math.min(#rows, 14) + 1)) }, BORDER);
     ML.child_pop();
     local x0, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();
     local shown, over = 0, nil;
     for n, e in ipairs(rows) do
-        local nm = e and iname(e.id) or '...';
+        local nm = e and (e.text or iname(e.id)) or '...';
         if (f == '' or (e and nm:lower():find(f, 1, true))) then
             shown = shown + 1;
             local on = (row == n);
-            local side, none = '', false;
+            local side, none = e and e.side or '', false;
             if (e and auc) then
                 local t = {};
                 if (e.one > 0) then t[1] = tostring(e.one); end
@@ -181,23 +253,26 @@ local function draw_list(id, rows, row, w)
             local sw = (side ~= '') and ((imgui.CalcTextSize(side) or 0) + theme.px(8)) or 0;
             ML.sel_push();
             ML.lit(on, false, cw);
-            local iw = ML.icon(nil, e and item(e.id) or nil);
-            if (none or not e) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.6, 1 }); end   -- none for sale
+            local iw = PLAIN[id] and 0 or ML.icon(nil, e and item(e.id) or nil);
+            if (none or not e) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.6, 1 });
+            elseif (e.now) then imgui.PushStyleColor(ImGuiCol_Text, ML.accent()); end   -- none for sale
             local picked = ML.selectable(nm .. '##auc' .. n, on, 0, { math.max(theme.px(40), cw - sw - iw), 0 });
-            if (none or not e) then imgui.PopStyleColor(1); end
+            if (none or not e or e.now) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (imgui.IsItemHovered()) then over = n; end
             if (picked and e and not snap.all) then seek = { id = id, n = n, left = math.ceil(#rows / 5) + 2 }; end
             if (on and row ~= last_row) then imgui.SetScrollHereY(0.5); end
-            if (side ~= '') then imgui.SameLine(x0 + cw - sw + theme.px(8)); imgui.TextDisabled(side); end
+            if (side ~= '') then imgui.SameLine(x0 + cw - sw + theme.px(8)); if (PLAIN[id]) then imgui.TextColored(ML.accent(), side); else imgui.TextDisabled(side); end end
         end
     end
     last_row = row;
     if (shown == 0) then imgui.TextDisabled('No name matches.'); end
     imgui.EndChild();
+    if (PLAIN[id] and kind ~= 'Instincts') then return; end
     -- the item under the mouse, else the lit one; the room under the list only grows, so the window doesn't jump
     hover = over;
     local e = rows[hover or row or 0];
+    if (e and e.id == nil) then e = nil; end
     local y0 = imgui.GetCursorPosY();
     if (e and item(e.id) ~= nil) then NI.body(item(e.id), w); end
     local used = imgui.GetCursorPosY() - y0;
@@ -236,7 +311,13 @@ local function draw(id, rows, row, rect)
     local kx, ky = key .. '_x', key .. '_y';
     local ex, ey = tonumber(cfg[kx]), tonumber(cfg[ky]);
     if (ex == nil or ey == nil) then
-        if (anchor[key] == nil) then anchor[key] = { math.floor(rect[1] * d.x), math.floor(rect[2] * d.y) }; end
+        if (anchor[key] == nil) then
+            anchor[key] = { math.floor(rect[1] * d.x), math.floor(rect[2] * d.y) };
+            local MW = package.loaded['modules/monwin'];   -- (beside meeb's Faculties)
+            if (id == MON and MW ~= nil and MW.right ~= nil and os.clock() - MW.at < 0.5) then
+                anchor[key][1] = math.max(anchor[key][1], MW.right + theme.px(6));
+            end
+        end
         ex, ey = anchor[key][1], anchor[key][2];
     end
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
@@ -253,7 +334,7 @@ local function draw(id, rows, row, rect)
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         M.drawn[id] = { wx + ww, wy, os.clock() };
-        local w = theme.px((id == SYN) and 280 or 340);
+        local w = theme.px((id == SYN or PLAIN[id]) and 280 or 340);
         if (id == HIST) then draw_hist(rows, w); else draw_list(id, rows, row, w); end
         ML.back(id);   -- right click: back, as Escape
     end
@@ -287,7 +368,7 @@ local function one(id)
     local okc, cur = pcall(U.game_window_cursor, id);
     local row = (okc and cur ~= nil) and top + cur or nil;
     local fits = cache.rows ~= nil;
-    if (fits and id ~= HIST) then
+    if (fits and id ~= HIST and not PLAIN[id]) then
         local e, sel = cache.rows[row or 0], selected();
         if (e and sel ~= nil and sel ~= 0 and sel ~= e.id) then fits = false; end
     end
@@ -308,6 +389,9 @@ function M.render()
     local a, b, c = false, false, false;
     if (not off.auction) then a, b = one(LIST), one(HIST); else give_back(LIST); give_back(HIST); end
     if (not off.synthesis) then c = one(SYN); else give_back(SYN); end
+    for id, g in pairs({ [BLK] = 'friends', [MON] = 'monstrosity' }) do
+        if (off[g]) then give_back(id); elseif (not one(id)) then anchor[KEY[id]] = nil; end
+    end
     if (a or b or c) then hide(INFO); else give_back(INFO); end   -- (its item is under meeb's rows)
     if (not a and not b) then anchor.aucwin = nil; end
     if (not c) then anchor.synhwin = nil; end
@@ -315,7 +399,7 @@ end
 
 function M.reset()
     if (cfg == nil) then return; end
-    for _, k in ipairs({ 'aucwin', 'synhwin' }) do cfg[k .. '_x'], cfg[k .. '_y'] = nil, nil; pcall(snap.detach, k); end
+    for _, k in ipairs({ 'aucwin', 'synhwin', 'blckwin', 'monwin' }) do cfg[k .. '_x'], cfg[k .. '_y'] = nil, nil; pcall(snap.detach, k); end
 end
 
 return M;

@@ -52,6 +52,7 @@ local function ptrs()
 end
 
 -- { sub = is it the support job, level } for job 16 / 18; nil when it is neither
+-- (job 23, Monstrosity: modules/monwin.lua)
 local function job_on(job)
     local p = AshitaCore:GetMemoryManager():GetPlayer();
     if (p == nil) then return nil; end
@@ -71,6 +72,7 @@ local function buffer(job, on)
     if (rd8(b) ~= job) then return nil; end
     return b;
 end
+function M.job_data(job) local on = job_on(job); return on and buffer(job, on) or nil; end
 
 ------------------------------------------------------------
 -- Changes: one at a time, a second apart, each checked against the game's data

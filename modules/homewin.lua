@@ -93,6 +93,24 @@ function M.monster()
     DATA = DATA or require('modules/mondata');
     return DATA.species[mon.species], mon.infamy, mon.prestige;
 end
+-- a species code's name and level, and whether it's the one you are now
+function M.species(code)
+    DATA = DATA or require('modules/mondata');
+    local f = (code >= 256) and DATA.base[code] or code;
+    return DATA.species[code], (mon ~= nil) and (mon.lv[f] or mon2[f]) or nil, mon ~= nil and mon.species == code;
+end
+-- the species you have and their levels, best first: { name, level }
+function M.levels()
+    if (mon == nil) then return nil; end
+    DATA = DATA or require('modules/mondata');
+    local t = {};
+    for f, name in pairs(DATA.family) do
+        local lv = mon.lv[f] or mon2[f] or 0;
+        if (lv > 0) then t[#t + 1] = { name, lv }; end
+    end
+    table.sort(t, function (a, b) if (a[2] ~= b[2]) then return a[2] > b[2]; end return a[1] < b[1]; end);
+    return t;
+end
 local TIER = { [0] = 'Mon', [1] = 'NM', [2] = 'HNM' };
 function M.monstrosity()
     if (mon == nil) then return nil; end
@@ -102,7 +120,7 @@ function M.monstrosity()
         local lv = mon.lv[f] or mon2[f] or 0;
         if (lv > 0) then
             local k = bit.band(bit.rshift(mon.inst[math.floor(f / 4)] or 0, (f % 4) * 2), 3);
-            t[#t + 1] = { name, 'level ' .. lv, ('%d of 3 instincts'):format(k), lv = lv };
+            t[#t + 1] = { name, 'Lv ' .. lv, ('%d of 3 instincts'):format(k), lv = lv, big = true };
         end
     end
     if (#t == 0) then return nil; end

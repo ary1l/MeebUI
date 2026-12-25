@@ -354,3 +354,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 1.0 prep thread: Monstrosity, from the dev's screenshots in the Feretory
 - statwin.lua: 'mp_stat ' (the status page as a monster) counts as 'persona ', with species and infamy. boxwin.lua: the Monstrosity list goes beside it, its middle
   column no longer dim (all its lists). bar.lua, party.lua: job 23 reads MON, no sub. gcstart.lua says nothing on job 23. All given back; not tested in game.
+
+## 12-25 1.0 prep thread: the Blacklist and Monstrosity's lists (from the dev's probe), done
+- aucwin.lua also draws 'blklist ' (names from the game's own rows) and 'mp_invnt' (species with levels, instincts with their cost, Naming's names with a Find box;
+  the names come from the client's own table). New modules/monwin.lua: Faculties ('mp_cstm '). statwin.lua: Job Levels as a monster has the species first.
+- Not checked in game: which slot each Faculties button is, and the names table. If either doesn't read, the game's window stays. All files given back.

@@ -269,8 +269,8 @@ local function draw(title, rows, rect, empty)
         local x0 = imgui.GetCursorPosX();
         for _, r in ipairs(rows) do
             if (r.dim) then imgui.TextDisabled(r[1]); else imgui.TextColored(r.head and ML.accent() or ML.text(), r[1]); end
-            if (r[2] ~= '') then imgui.SameLine(x0 + w1 + theme.px(16)); if (r.dim) then imgui.TextDisabled(r[2]); else imgui.TextColored(ML.text(), r[2]); end end
-            if (r[3] ~= nil) then imgui.SameLine(x0 + w1 + w2 + theme.px(32)); imgui.TextColored(ML.accent(), r[3]); end
+            if (r[2] ~= '') then imgui.SameLine(x0 + w1 + theme.px(16)); if (r.dim) then imgui.TextDisabled(r[2]); else imgui.TextColored(r.big and ML.accent() or ML.text(), r[2]); end end
+            if (r[3] ~= nil) then imgui.SameLine(x0 + w1 + w2 + theme.px(32)); imgui.TextColored(r.big and ML.text() or ML.accent(), r[3]); end
         end
         if (long) then imgui.EndChild(); end
     end
@@ -297,8 +297,13 @@ function M.render()
             return;
         end
     end
+    -- (meeb's own species list has the levels: aucwin.lua)
+    local AW = package.loaded['modules/aucwin'];
+    local sp = AW ~= nil and AW.drawn ~= nil and AW.drawn['mp_invnt'] or nil;
+    local MW = package.loaded['modules/monwin'];
+    local listed = (sp ~= nil and os.clock() - sp[3] < 0.5) or (MW ~= nil and MW.right ~= nil and os.clock() - MW.at < 0.5);
     for _, p in ipairs(HOME.PANELS) do
-        if (not off[p.group]) then
+        if (not off[p.group] and not (listed and p.group == 'monstrosity')) then
             local r = find(p.wins);
             if (r ~= nil) then
                 local now = os.clock();

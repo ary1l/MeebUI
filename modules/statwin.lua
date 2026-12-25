@@ -381,6 +381,17 @@ local function page_body(pl, id)
                 rows[#rows + 1] = { name, call(pl, 'GetJobMasterLevel', j) or 0, c };
             end
         end
+        -- as a monster: its species' levels first (dev 12-25: "how can i see my monstrosity job levels tho")
+        if (id == 'joblevel' and mj == 23) then
+            local okl, lv = pcall(function () return require('modules/homewin').levels(); end);
+            if (okl and lv ~= nil and lv[1] ~= nil) then
+                local t = {};
+                for _, r in ipairs(lv) do t[#t + 1] = { r[1], r[2], GOLD }; end
+                U.stat_grid('##mst_monlv', 'Monstrosity', t, 2);
+                U.stat_grid('##mst_page_' .. id, 'Jobs', rows, 2);
+                return;
+            end
+        end
         if (#rows == 0) then imgui.TextDisabled('No job mastered yet.'); return; end
     elseif (id == 'trdskill') then   -- one column: craft, rank, (skill); capped in gold
         local fs = imgui.GetFontSize();
