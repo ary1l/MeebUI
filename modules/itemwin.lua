@@ -536,6 +536,7 @@ end
 -- the lowest meeb list drawn this moment, at their left edge, with the game's own move (once per placement).
 local drawn = {};          -- key -> { x, y, w, h, clock } of meeb's lists as drawn
 local count_set = {};      -- win -> 'x,y' we moved it to
+local count_home = {};     -- win -> { x, y }: its own place before the first move (put back when no meeb list shows)
 local function place_count()
     local okw, win = pcall(U.game_window_addr, 'itemctrl');
     if (not okw or win == nil) then return; end
@@ -546,7 +547,14 @@ local function place_count()
             bottom = (bottom == nil) and (r[2] + r[4]) or math.max(bottom, r[2] + r[4]);
         end
     end
-    if (left == nil) then return; end
+    if (left == nil) then
+        -- no meeb list now (closed, or the game's list came back mid-open: dev 12-25, an empty box stayed beside the
+        -- game's list): the count window goes back to its own place
+        local h = count_home[win];
+        if (h ~= nil) then pcall(U.game_window_move, win, h[1], h[2]); end
+        count_home[win], count_set[win] = nil, nil;
+        return;
+    end
     local okr, rw, rh = pcall(U.game_ref);
     local d = imgui.GetIO().DisplaySize;
     if (not okr or rw == nil or rw <= 0 or rh == nil or rh <= 0 or d.x <= 0 or d.y <= 0) then return; end
@@ -560,6 +568,7 @@ local function place_count()
     local nx, ny = x + (tl - l), y + (tt - t);
     local k = nx .. ',' .. ny;
     if (count_set[win] ~= k) then
+        if (count_home[win] == nil) then count_home[win] = { x, y }; end
         pcall(U.game_window_move, win, nx, ny);
         count_set[win] = k;
     end
@@ -780,7 +789,9 @@ render_lists = function ()
                 -- the shop window with no matching merchant list is Bazaar > Set Prices (the game fills it with your
                 -- own items, no 0x03C; dev 12-17 on 1497 "... 30 rows, MeebUI found 0"): left to the game, no chat line
                 if (SHOP[id]) then told[k] = true; end
-                if (not told[k]) then
+                -- the counts go to chat only after /mui items why (dev 12-25: Mog House > Storage's list, 39 of 69
+                -- items, is one MeebUI leaves to the game; those lines were noise there)
+                if (not told[k] and M.why) then
                     told[k] = true;
                     local LIST_NAME = { ['inventor'] = 'Items', ['bank    '] = 'storage', ['shop    '] = 'shop' };
                     print(('[MeebUI] meeb Items: the game\'s %s list has %d rows, MeebUI found %d; the game\'s window stays.')
@@ -946,6 +957,10 @@ end
 function M.command(arg, rest)
     if (cfg == nil) then return nil; end
     if (arg == 'infoprobe') then return info_probe(rest); end
+    if (arg == 'why') then   -- this session only
+        M.why = not M.why;
+        return 'meeb Items: ' .. (M.why and 'says in chat why a game list stays the game\'s (counts, bags).' or 'quiet about game lists it leaves.');
+    end
     if (arg == 'reset') then
         cfg.items_x, cfg.items_y, cfg.shopl_x, cfg.shopl_y, cfg.bankl_x, cfg.bankl_y = nil, nil, nil, nil, nil, nil;
         pcall(snap.detach, 'items'); pcall(snap.detach, 'shopl');
