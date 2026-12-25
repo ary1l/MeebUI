@@ -14,6 +14,7 @@
 
 **One font for every window**
 - Settings > Look & game UI > Look > **Font**: any font installed in Windows, for settings, hotbars, timers, meeb menus, treasure pool, minimap and the rest. Pick one, then press Reload MeebUI now. meebChat and the target bar follow it unless you give them their own. The party list and ZoneLines' labels keep their own Font settings.
+- A font that crashes the game when it is first shown is left out on the next start, and MeebUI says so.
 - `/mui font reset` puts the default font back if you can't read the one you picked.
 - meeb menus get wider when the font needs it. Prices and counts in the Items and Shop lists no longer sit under the scroll bar.
 
@@ -52,6 +53,7 @@
 - Mog House > Storage's list of bags is a meeb list too, and one click opens a bag (at a moogle as well).
 - "No MeebSwap file for this job": clicking Make one no longer gives an error.
 - meeb Items and bag lists: the count reads like the game's (Inventory 80/80); temporary items are counted apart.
+- meeb Items and bag lists: a click opens the item you clicked. The game's cursor goes there first, and if the game has another item on that row, nothing is picked and its own list shows.
 - meeb Items: two stacks of the same item now sit in the game's order, so the lit row is the stack the game will use.
 - meeb Items: the lit row is always the item the game will use. If MeebUI can't be sure (two stacks it can't tell apart, a shop list it can't check), the game's own list shows instead. While trading, and in a shop's Sell list, the game's own list shows.
 - meeb Items: when the game's own list stays (a list MeebUI doesn't handle, like Mog House > Storage), no more lines in chat about it, and the game's item count box goes back to its own place.
