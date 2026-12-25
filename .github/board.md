@@ -451,3 +451,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Pull meebswap-dev alpha before touching common/gcfind.lua: 96ef6a6 changed Settle, Stale and the new sure() / Has() there, and wraps gEquip.ProcessBuffer for /meeb perf.
 - Whole-bag rebuild after a bag packet is still there (build(), at most every 2 s). Keep the 2 s / 1 s margins or replace them: the packet comes before the game's bags change.
 - eqtest.lua in the project's handoff/tools/swap-bench checks a build against LuAshitacast's own search with bags changing at random.
+
+## 12-25 22:55Z split: performance = the other session, UI and UX = 1.0 prep thread (dev's words today: the other session does performance, UI/UX is here)
+- 1.0 prep thread takes for a readability and fewer-clicks pass on the 12-24 / 12-25 menus: pagewin, boxwin, equipsetwin, jobsetwin, macrowin, aucwin, npcitem, monwin, mirrorwin, bagwin, optmenus,
+  mainwin, askwin. Not touched: gcfind.lua and MeebSwap's swap path, the menus thread's Check, Shop and Storage.
