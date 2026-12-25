@@ -391,3 +391,12 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - hotbar.lua, hbstart.lua, hbui.lua, hbpage.lua, for this one change, given back with it. The dev's call: a bar that never held an action (on any job) binds no
   keys, so the game's Ctrl / Alt macros run; its first action binds them (within 1 s), its last one gone lets them go. 'Replace the game's macros' still blocks Ctrl / Alt 1-0.
 - Ask with H.start.used(bar). Not tried in game.
+
+## 12-25 17:40Z 1.0 prep thread: itemwin.lua, the item lists' row order
+- Dev's shot (build 2008): a scale box used up in Items, then none of the three guessed orders fit and the game's window stayed for the rest of that open.
+- read_order: the order from the list itself. The other lists of this kind (auclist, cmbhlst, blklist, mp_invnt, roomlist; dev's probes) keep their rows at the list
+  object's +0x38, 0x54 apart, the item's id at +0x28. The probe looked for tables one or two bytes a row, so it never saw this. Not seen for 'inventor' / 'bank    ':
+  taken only when the ids are exactly the bag's own; else the guesses, as before. The slot (stacks of one item) is looked for in the same rows, checked on every row.
+- With the order read, a change in the bag keeps the last rows up to 0.8 s, and a mismatch is no longer for the whole open: meeb's list comes back when it fits.
+- /mui items why says whether the order was read. winprobe.lua's auto probe also writes 'inventor', 'bank    ' and 'shop    '. Checks: it.lua, bank.lua. Files given back.
+- If it holds in game: a merchant's Sell list, Set Prices and the lists beside a trade could be drawn the same way, and the three stack stops aren't needed.

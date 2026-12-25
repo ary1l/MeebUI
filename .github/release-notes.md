@@ -70,6 +70,7 @@
 - meeb menus grey out what the game has switched off, like Layout in a rented Mog House, and say why when you point at it.
 - In Monstrosity: the main menu's second row reads Customization, meeb Status takes the place of the monster's status page (species and infamy on it), and the bars say MON instead of ???.
 - meeb lists: the Blacklist (`/blacklist`, one click on a name for Delete) and Monstrosity's species with their levels, Faculties with each instinct's cost, and a Find box for the names in Naming. As a monster, Status > Job Levels shows your species' levels first.
+- meeb Items and bag lists take the game's own order from its list, so using up or gaining an item no longer brings the game's window back.
 - meeb Equipment Sets (`/mui equipsets`, or beside the game's Edit Equip.Set): your saved sets by name with every piece in them. One click wears a set.
 - meeb lists for Gardening (what's in each pot and when to harvest or feed it), Mog House furniture (what's placed) and Monstrosity (your species, levels and instincts).
 - Target bar: while the target arrow is up for an item (used from Items, or a hotbar item with <st>), it names the item.

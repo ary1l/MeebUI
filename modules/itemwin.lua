@@ -104,6 +104,7 @@ local told = {};          -- 'id:game:ours' named in chat this session
 -- last matching rows stay drawn and nothing is said; only a lasting mismatch gives the game's window back
 local GRACE = 0.8;
 local mism, good = {}, {};
+local lag = {};   -- since when a list whose order was read doesn't read as the bag
 local out = {};
 local moved = false;
 local last_row, P_OPEN = {}, { true };
@@ -426,8 +427,103 @@ local function fix_ties(r, row, id, sel)
     end
     return r;
 end
+-- The game's own order, read from the list itself (dev 12-25: a box used up moved the rows, none of the three sorts above fit,
+-- and the game's window came back). The auction, synthesis, blacklist, Monstrosity and Remodel lists are the same kind of
+-- window (ui.lua game_window_list) and keep their rows at the list object's +0x38, 0x54 bytes each (aucwin.lua, from the
+-- dev's probes 12-25), with the item's id in +0x28. NOT SEEN YET for Items or a storage bag, so nothing is taken on trust:
+-- the ids read must be the bag's own items, every one, no more and no less. The slot, for two stacks of one item, is looked
+-- for in the same rows and counts only when it fits every row. Else the sorts above are used, as before.
+local ROW = 0x54;
+local ID_AT = { 0x28, 0x2C, 0x48 };
+local where = {};    -- where[list id] = { id = offset, slot = function or false, at = offset }: what fitted last
+local function slot_u16(a) return ashita.memory.read_uint16(a); end
+local function slot_low(a) return bit.band(ashita.memory.read_uint16(a), 0xFF); end
+-- a pointer to the game's item record (Ashita sdk ffxi/inventory.h item_t: Id u16, Index u16)
+local function slot_rec(a, id)
+    local p = ashita.memory.read_uint32(a);
+    if (p % 4 ~= 0 or require('modules/winprobe').readable(p, 4) < 4 or ashita.memory.read_uint16(p) ~= id) then return nil; end
+    return ashita.memory.read_uint16(p + 2);
+end
+local function read_order(rows, id)
+    local n = #rows;
+    local win = U.game_window_addr(id);
+    if (win == nil or n == 0 or n > 400) then return nil; end
+    local WP = require('modules/winprobe');
+    local rd32 = ashita.memory.read_uint32;
+    if (WP.readable(win, 0x10) < 0x10) then return nil; end
+    local mp = rd32(win + 0x0C);
+    if (WP.readable(mp, 0x3C) < 0x3C) then return nil; end
+    local at = rd32(mp + 0x38);
+    if (at == 0 or WP.readable(at, n * ROW) < n * ROW) then return nil; end
+    local function ids_at(o)
+        local left, t = {}, {};
+        for _, v in ipairs(rows) do left[v.id] = (left[v.id] or 0) + 1; end
+        for i = 1, n do
+            local v = rd32(at + (i - 1) * ROW + o);
+            if ((left[v] or 0) == 0) then return nil; end
+            left[v] = left[v] - 1;
+            t[i] = v;
+        end
+        return t;
+    end
+    local w = where[id] or {};
+    local ids, ido = w.id and ids_at(w.id) or nil, w.id;
+    for _, o in ipairs(ids and {} or ID_AT) do ids = ids_at(o); if (ids ~= nil) then ido = o; break; end end
+    if (ids == nil) then return nil; end
+    local function place(o, get)
+        local free, r = {}, {};
+        for _, v in ipairs(rows) do
+            local k = v.id * 256 + (v.slot or 0);
+            free[k] = free[k] or {};
+            table.insert(free[k], v);
+        end
+        for i = 1, n do
+            local s = get(at + (i - 1) * ROW + o, ids[i]);
+            local f = (s ~= nil and s < 256) and free[ids[i] * 256 + s] or nil;
+            if (f == nil or f[1] == nil) then return nil; end
+            r[i] = table.remove(f, 1);
+        end
+        return r;
+    end
+    if (w.slot and w.id == ido) then
+        local r = place(w.at, w.slot);
+        if (r ~= nil) then return r, true; end
+    end
+    where[id] = { id = ido, slot = false };
+    if (w.slot ~= false or w.id ~= ido) then   -- (looked for once an opening)
+        for _, get in ipairs({ slot_u16, slot_low, slot_rec }) do
+            for o = 0, ROW - 4, (get == slot_rec) and 4 or 2 do
+                if (o < 0x08 or o >= 0x28) then   -- (0x08 on: eight colours)
+                    local r = place(o, get);
+                    if (r ~= nil) then where[id] = { id = ido, slot = get, at = o }; return r, true; end
+                end
+            end
+        end
+    end
+    -- the ids alone: right for every item but two stacks of one, which go in slot order (fix_ties puts them right as seen)
+    local by, r = {}, {};
+    for _, v in ipairs(rows) do by[v.id] = by[v.id] or {}; table.insert(by[v.id], v); end
+    for _, l in pairs(by) do table.sort(l, function (a, b) return (a.slot or 0) < (b.slot or 0); end); end
+    for i = 1, n do r[i] = table.remove(by[ids[i]], 1); end
+    return r, false;
+end
+M.read_order = read_order;
+local read_last = {};
+-- rows in the game's order, and whether that was read from the game (else one of the sorts above)
 local function ordered_rows(rows, row, id)
     id = id or 'inventor';
+    local was = read_last[id];   -- (ten reads a second while the bag's rows are the same table)
+    local okg, g, whole = true, nil, nil;
+    if (was ~= nil and was.rows == rows and os.clock() - was.t < 0.1) then g, whole = was.g, was.whole;
+    else
+        okg, g, whole = pcall(read_order, rows, id);
+        read_last[id] = (okg and g ~= nil) and { rows = rows, t = os.clock(), g = g, whole = whole } or nil;
+    end
+    if (okg and g ~= nil) then
+        if (whole) then return g, true; end
+        local oks, s = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId(); end);
+        return fix_ties(g, row, id, oks and s or nil), true;
+    end
     local use_order = use_order_of[id] or 1;
     -- Temporary Items stay on top in their own order; only Inventory's part is sorted
     local tmp, rest = {}, {};
@@ -478,15 +574,17 @@ end
 -- (GetSelectedItemId) must be the lit row's item, and where the list holds two stacks of it, the game's selected slot
 -- (GetSelectedItemIndex) must be the lit row's slot. A shop list must have a readable selected item. On a mismatch held
 -- 0.3 s the game's window comes back for the rest of that open; both are named once in chat.
-local bad, bad_t = {}, {};
+-- 'read': the rows came from the game's own list. Then a mismatch isn't kept for the rest of that open: the game's item and the
+-- lit row agreeing again for 0.3 s brings meeb's list back.
+local bad, bad_t, fit_t = {}, {}, {};
 local inv_told = {};
-local function inv_matches(rows, row, lid)
+local function inv_matches(rows, row, lid, read)
     lid = lid or 'inventor';
-    if (bad[lid]) then return false; end
+    if (bad[lid] and not read) then return false; end
     -- the game's selected item is the focused list's: with a Moogle bag's list in focus beside Inventory it is that
     -- bag's item (dev 12-18 in Mog Safe), so a list is checked while it has the keys
     local okf, f = pcall(U.focus_id);
-    if (okf and f ~= '' and f ~= lid) then bad_t[lid] = nil; return true; end
+    if (okf and f ~= '' and f ~= lid) then bad_t[lid] = nil; return not bad[lid]; end
     local inv = AshitaCore:GetMemoryManager():GetInventory();
     local oks, sel = pcall(function () return inv:GetSelectedItemId(); end);
     local okx, sx = pcall(function () return inv:GetSelectedItemIndex(); end);
@@ -504,8 +602,14 @@ local function inv_matches(rows, row, lid)
             if (i ~= row and v.id == sel) then ok = (sx ~= nil and r.slot ~= nil and r.slot == sx); break; end
         end
     end
-    if (ok) then bad_t[lid] = nil; return true; end
     local now = os.clock();
+    if (bad[lid]) then
+        if (not ok) then fit_t[lid] = nil; return false; end
+        fit_t[lid] = fit_t[lid] or now;
+        if (now - fit_t[lid] < 0.3) then return false; end
+        bad[lid], fit_t[lid] = nil, nil;
+    end
+    if (ok) then bad_t[lid] = nil; return true; end
     if (bad_t[lid] == nil) then bad_t[lid] = now; end
     if (now - bad_t[lid] < 0.3) then return true; end
     bad[lid] = true;
@@ -965,10 +1069,23 @@ render_lists = function ()
             else
                 local okr, row = pcall(U.game_window_row, id);
                 row = okr and row or nil;
-                local okm, same = true, true;
-                if (id == 'inventor' and rows == cache.rows) then rows = ordered_rows(rows, row); end
-                if (id == 'bank    ') then rows = ordered_rows(rows, row, id); end
-                okm, same = pcall(inv_matches, rows, row, id);   -- every list: the lit row is the game's item
+                local okm, same, read = true, true, false;
+                if (id == 'inventor' and rows == cache.rows) then rows, read = ordered_rows(rows, row);
+                elseif (id == 'bank    ') then rows, read = ordered_rows(rows, row, id); end
+                -- an item used or gained reaches the bag a moment before the game's list (or after): the last rows stay
+                if (read) then lag[id] = nil;
+                elseif (where[id] ~= nil and good[id] ~= nil) then
+                    lag[id] = lag[id] or os.clock();
+                    if (os.clock() - lag[id] < GRACE) then cache.count = -1; end   -- (the bag is read again each frame)
+                end
+                if (lag[id] ~= nil and os.clock() - lag[id] < GRACE and not bad[id]) then
+                    pcall(U.game_windows_vis, { [id] = true }, 0);
+                    pcall(U.game_windows_cursor, { [id] = true }, 0);
+                    hidden[id] = true;
+                    draw(id, good[id].rows, good[id].title, row, { out[2], out[3] });
+                    goto next_id;
+                end
+                okm, same = pcall(inv_matches, rows, row, id, read);   -- every list: the lit row is the game's item
                 if (not okm or not same) then
                     give_back(id);
                 else
@@ -983,7 +1100,8 @@ render_lists = function ()
         else
             give_back(id);
             mism[id], good[id] = nil, nil;
-            bad[id], bad_t[id] = nil, nil;   -- closed: the next open checks again
+            bad[id], bad_t[id], fit_t[id] = nil, nil, nil;   -- closed: the next open checks again
+            where[id], lag[id] = nil, nil;
             tiepos[id] = nil;   -- (stacks may have moved before it opens again)
         end
         ::next_id::
@@ -1351,6 +1469,16 @@ function M.command(arg, rest)
     if (arg == 'infoprobe') then return info_probe(rest); end
     if (arg == 'why') then   -- this session only
         M.why = not M.why;
+        local t = {};
+        for _, id in ipairs({ 'inventor', 'bank    ' }) do
+            local okw, win = pcall(U.game_window_addr, id);
+            if (okw and win ~= nil) then
+                local w = where[id];
+                t[#t + 1] = ((id == 'inventor') and 'Items' or 'storage') .. ((w == nil) and ': order guessed'
+                    or (': order read from the game (item +0x%X, slot %s)'):format(w.id, w.slot and ('+0x%X'):format(w.at) or 'not found'));
+            end
+        end
+        if (t[1] ~= nil) then print('[MeebUI] meeb Items: ' .. table.concat(t, '; ') .. '.'); end
         return 'meeb Items: ' .. (M.why and 'says in chat why a game list stays the game\'s (counts, bags).' or 'quiet about game lists it leaves.');
     end
     if (arg == 'reset') then
