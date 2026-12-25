@@ -302,10 +302,13 @@ local function give_back(id)
     end
 end
 
-local function gil()
+local function gil_n()
     local g = 0;
     pcall(function () g = AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(0, 0).Count or 0; end);   -- slot 0 holds gil
-    local t = tostring(g);
+    return g;
+end
+local function gil(n)   -- n (your gil when left out) as 1,234,567
+    local t = tostring(n or gil_n());
     while true do local n; t, n = t:gsub('^(%d+)(%d%d%d)', '%1,%2'); if (n == 0) then break; end end
     return t;
 end
@@ -574,6 +577,15 @@ local function place_count()
     end
 end
 
+local NO_GIL, PRICE = { 0.95, 0.45, 0.40, 1 }, { 0.86, 0.84, 0.78, 1 };
+-- how many of an item are in Inventory
+local function carried(id)
+    local n = 0;
+    pcall(function ()
+        for _, v in ipairs(bag_rows(AshitaCore:GetMemoryManager():GetInventory(), 0, true)) do if (v.id == id) then n = n + v.n; end end
+    end);
+    return n;
+end
 local anchor = {};   -- key -> { x, y, t }: a list's place, latched when it opened (no saved place)
 local wardrobe_target = nil;   -- { full } while a wardrobe's list is open beside Inventory (this frame)
 local function draw(id, rows, title, row, rect)
@@ -625,7 +637,11 @@ local function draw(id, rows, title, row, rect)
             ML.title(txt);
         end
         ML.child_push();
-        imgui.BeginChild('##gitems_list_' .. key, { w, theme.px(260) }, BORDER);
+        -- a shop's list is as tall as its rows (dev 12-25 shot: three items in a box for eleven); a long one scrolls
+        local lh = theme.px(260);
+        local mine = SHOP[id] and gil_n() or 0;
+        if (SHOP[id]) then lh = math.min(lh, math.max(#rows, 3) * imgui.GetTextLineHeightWithSpacing() + 2 * imgui.GetStyle().WindowPadding.y); end
+        imgui.BeginChild('##gitems_list_' .. key, { w, lh }, BORDER);
         ML.child_pop();
         local lit, lit_e = nil, nil;
         local ix, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();   -- the rows' room beside the scroll bar
@@ -635,7 +651,7 @@ local function draw(id, rows, title, row, rect)
             -- reason, as the game greys them (dev 12-18)
             local block = (id == 'inventor') and to_wardrobe_block(e, res, wardrobe_target) or nil;
             local right = (e.stuck ~= nil and not SHOP[id]) and e.stuck or block or (e.bz and ((e.price or 0) > 0 and (tostring(e.price) .. 'g') or ''))
-                or SHOP[id] and (tostring(e.price) .. 'g') or ((e.n or 1) > 1 and ('x' .. e.n) or '');
+                or SHOP[id] and (gil(e.price or 0) .. 'g') or ((e.n or 1) > 1 and ('x' .. e.n) or '');
             local on = (row == n);
             if (on) then lit, lit_e = res, e; end
             -- a click picks the row in the game's Items window, as Enter on it (ui.lua game_pick: rows on the page
@@ -665,7 +681,15 @@ local function draw(id, rows, title, row, rect)
                 end
             end
             if (on and row ~= last_row[key]) then imgui.SetScrollHereY(0.5); end
-            if (right ~= '') then imgui.SameLine(ix + cw - rw + theme.px(6)); imgui.TextDisabled(right); end
+            if (right ~= '') then
+                if (SHOP[id]) then   -- prices line up at the right; one you can't pay is red
+                    imgui.SameLine(ix + cw - (imgui.CalcTextSize(right) or 0));
+                    imgui.TextColored(((e.price or 0) > mine) and NO_GIL or PRICE, right);
+                else
+                    imgui.SameLine(ix + cw - rw + theme.px(6));
+                    imgui.TextDisabled(right);
+                end
+            end
         end
         last_row[key] = row;
         imgui.EndChild();
@@ -674,7 +698,13 @@ local function draw(id, rows, title, row, rect)
         -- the description's room: at least the name and 5 lines, and never shorter than the tallest one shown since
         -- the list opened, so the window doesn't jump up and down from item to item (dev 12-19)
         local dy0 = imgui.GetCursorPosY();
-        if (lit ~= nil) then
+        local okn, NI = false, nil;
+        if (SHOP[id]) then okn, NI = pcall(require, 'modules/npcitem'); end
+        if (lit ~= nil and okn) then   -- a shop's item: icon, name, Rare / Ex, who can wear it, its text, how many you carry
+            NI.body(lit, w);
+            local have = carried(lit.Id);
+            if (have > 0) then imgui.TextDisabled(('You carry %d'):format(have)); end
+        elseif (lit ~= nil) then
             local okd, ew = pcall(require, 'modules/equipwin');
             local t = (okd and type(ew.desc) == 'function') and ew.desc(lit) or '';
             -- the game breaks its text for its own box's width; a break before a small letter is mid-sentence, so it
@@ -693,7 +723,7 @@ local function draw(id, rows, title, row, rect)
         end
         local now = os.clock();
         local dh = desc_h[key];
-        if (dh == nil or now - dh.at > 1) then dh = { h = imgui.GetTextLineHeightWithSpacing() * 6 }; desc_h[key] = dh; end
+        if (dh == nil or now - dh.at > 1) then dh = { h = imgui.GetTextLineHeightWithSpacing() * (SHOP[id] and 4 or 6) }; desc_h[key] = dh; end
         dh.at = now;
         local used = imgui.GetCursorPosY() - dy0;
         if (used > dh.h) then dh.h = used; end

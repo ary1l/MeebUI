@@ -5,9 +5,14 @@
 *   window ....... the dev's /mui cmd probe 12-15: 'inspect ' (17 rows: 16 slots, then View Wares), 'comment '
 *                  (the bazaar comment, left as the game's). Hidden with the visibility bytes, as meeb Equipment's.
 *   data ......... XiPackets server 0x00C9 GP_SERV_COMMAND_EQUIP_INSPECT (packed): 0x04 UniqNo, 0x08 ActIndex,
-*                  0x0A OptionFlag. 1: 0x22 job[2], 0x24 lvl[2]. 2: 0x0B ItemNo[8] (u16), 0x1B EquipKind[8].
+*                  0x0A OptionFlag. 1: 0x10 linkshell name[16] (6 bits a letter), 0x20 its colour, 0x22 job[2], 0x24 lvl[2]
+*                  (0 when they are /anon), 0x27 master level, 0x28 flags (0x01: master levels unlocked on this job).
+*                  2: 0x0B ItemNo[8] (u16), 0x1B EquipKind[8].
 *                  3: 0x0B EquipCount, 0x0C checkitem_t[] (28 bytes: ItemNo u16, EquipKind u8, pad, Data[24]).
 *                  EquipKind is SAVE_EQUIP_KIND (0 main ... 15 back). Read only; nothing is sent.
+*   look ......... meeb Equipment's (dev 12-25: "not meebified enough"): its slot size and labels, the piece's name, stats and
+*                  text beside the grid (modules/npcitem.lua body), the menus' own lit row. A piece's augments aren't shown yet
+*                  (0x0C9's Data[24] holds them; MeebUI has no decoder of its own, MeebSwap reads only your own bags).
 --]]
 
 require('common');
@@ -20,6 +25,7 @@ local U     = require('modules/ui');
 local snap  = require('modules/snap');
 local EW    = require('modules/equipwin');
 local MW    = require('modules/mainwin');
+local NI    = require('modules/npcitem');   -- an item's name, stats and text (body)
 local DL = theme.DL;
 
 local M = {};
@@ -34,16 +40,18 @@ local out = {};
 local was_open = false;
 local P_OPEN = { true };
 local moved = false;
-local chk = { uid = nil, idx = nil, job = { 0, 0 }, lvl = { 0, 0 }, eq = {} };
+local chk = { uid = nil, idx = nil, job = { 0, 0 }, lvl = { 0, 0 }, ml = nil, ls = nil, eq = {} };
+local seen = { slot = nil, h = 0, uid = nil };   -- the slot whose piece shows; the panel's tallest text for this player
 local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG',
     'SMN', 'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' };
 
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBackground,
     ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoSavedSettings);
-local PANEL_BG = theme.u32(14, 12, 6, 200);
 local SLOT_BG  = theme.u32(40, 40, 46, 200);
 local SLOT_SEL = theme.u32(255, 210, 90, 255);
+local SLOT_HOV = theme.u32(150, 200, 255, 255);
+local GOLD = { 0.85, 0.75, 0.45, 1 };
 local DIM      = theme.u32(150, 150, 160);
 local V1, V2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
 
@@ -52,10 +60,18 @@ function M.packet_in(e)
     local d = e.data;
     if (d == nil or #d < 0x0C) then return; end
     local uid, idx, mode = struct.unpack('I', d, 0x04 + 1), struct.unpack('H', d, 0x08 + 1), struct.unpack('B', d, 0x0A + 1);
-    if (uid ~= chk.uid) then chk.uid, chk.idx, chk.job, chk.lvl, chk.eq = uid, idx, { 0, 0 }, { 0, 0 }, {}; end
+    if (uid ~= chk.uid) then chk.uid, chk.idx, chk.job, chk.lvl, chk.eq = uid, idx, { 0, 0 }, { 0, 0 }, {}; chk.ml, chk.ls = nil, nil; end
     if (mode == 1 and #d >= 0x26) then
         chk.job = { d:byte(0x22 + 1), d:byte(0x23 + 1) };
         chk.lvl = { d:byte(0x24 + 1), d:byte(0x25 + 1) };
+        chk.ml = (#d >= 0x29 and bit.band(d:byte(0x28 + 1), 0x01) ~= 0) and d:byte(0x27 + 1) or nil;
+        -- the shell's name and colour, read as meeb Linkshell reads a shell's own data (colour at 7, status 9, name from 10)
+        chk.ls = nil;
+        local mw = package.loaded['modules/mirrorwin'];
+        if (struct.unpack('H', d, 0x0E + 1) ~= 0 and mw ~= nil and mw.ls_decode ~= nil) then
+            local okl, nm, col = pcall(mw.ls_decode, ('\0'):rep(6) .. d:sub(0x20 + 1, 0x21 + 1) .. '\1' .. d:sub(0x10 + 1, 0x1F + 1));
+            if (okl and nm ~= nil) then chk.ls = { nm, col }; end
+        end
     elseif (mode == 2 and #d >= 0x23) then
         for i = 0, 7 do
             local item, kind = struct.unpack('H', d, 0x0B + i * 2 + 1), d:byte(0x1B + i + 1);
@@ -72,13 +88,10 @@ function M.packet_in(e)
     end
 end
 
-local function name_of(id)
-    local res = id and AshitaCore:GetResourceManager():GetItemById(id) or nil;
-    return res and res.Name and res.Name[1] or nil;
-end
+local function res_of(id) return id and AshitaCore:GetResourceManager():GetItemById(id) or nil; end
 
 local function draw(x, y)
-    local sz, gap = theme.px(34), theme.px(3);
+    local sz, gap, pw = theme.px(40), theme.px(4), theme.px(290);   -- (slots as meeb Equipment's; pw: the item text's width)
     -- movable in Move windows (dev 12-19), saved as main_check_x / _y; else where the game's Check opens
     local sx, sy = tonumber(cfg.main_check_x), tonumber(cfg.main_check_y);
     if (sx ~= nil and sy ~= nil) then x, y = sx, sy; end
@@ -101,19 +114,32 @@ local function draw(x, y)
         local ok, nm = pcall(function () return AshitaCore:GetMemoryManager():GetEntity():GetName(chk.idx or 0); end);
         ML.title('Check' .. ((ok and nm and nm ~= '') and (': ' .. nm) or ''));
         if ((chk.job[1] or 0) > 0) then
-            imgui.TextDisabled(('%s%d / %s%d'):format(JOBS[chk.job[1]] or '?', chk.lvl[1] or 0,
-                JOBS[chk.job[2]] or '-', chk.lvl[2] or 0));
+            local t = ('%s%d'):format(JOBS[chk.job[1]] or '?', chk.lvl[1] or 0);
+            if ((chk.job[2] or 0) > 0) then t = ('%s/%s%d'):format(t, JOBS[chk.job[2]] or '?', chk.lvl[2] or 0); end
+            if (chk.ml ~= nil) then t = ('%s   Master level %d'):format(t, chk.ml); end
+            imgui.TextColored(GOLD, t);
+        elseif (next(chk.eq) ~= nil) then imgui.TextDisabled('Job hidden'); end
+        if (chk.ls ~= nil) then
+            if ((chk.job[1] or 0) > 0 or next(chk.eq) ~= nil) then imgui.SameLine(0, theme.px(14)); end
+            imgui.TextColored(chk.ls[2], chk.ls[1]);
         end
+        imgui.Dummy({ 0, theme.px(1) });
         local okr, cur = pcall(U.game_window_row, 'inspect ');
         cur = okr and cur or nil;
         local dl = imgui.GetWindowDrawList();
         local x0, y0 = imgui.GetCursorScreenPos();
-        local hov_name, hov_res = nil, nil;
+        local okf, f = pcall(U.focus_id);
+        local here = okf and f == 'inspect ';
+        if (seen.uid ~= chk.uid) then seen.uid, seen.slot, seen.h = chk.uid, nil, 0; end
+        imgui.BeginGroup();   -- the grid | the piece's name, stats and text
+        imgui.BeginGroup();
+        local hov, last = nil, seen.slot;
         for k = 1, 16 do
             local slot = EW.GRID[k];
             local cx, cy = x0 + ((k - 1) % 4) * (sz + gap), y0 + math.floor((k - 1) / 4) * (sz + gap);
             imgui.SetCursorScreenPos({ cx, cy });
             imgui.Dummy({ sz, sz });
+            local over = imgui.IsItemHovered();
             local id = chk.eq[slot];
             V1[1], V1[2], V2[1], V2[2] = cx, cy, cx + sz, cy + sz;
             DL.AddRectFilled(dl, V1, V2, SLOT_BG, 3);
@@ -122,37 +148,46 @@ local function draw(x, y)
                 V1[1], V1[2], V2[1], V2[2] = cx + 2, cy + 2, cx + sz - 2, cy + sz - 2;
                 DL.AddImage(dl, ic.ptr, V1, V2, UV0, UV1, 0xFFFFFFFF);
             else
-                theme.text_outlined(dl, cx + 3, cy + 2, DIM, EW.NAMES[slot + 1]:sub(1, 4));
+                local t = EW.TAGS[slot + 1];
+                local tw = imgui.CalcTextSize(t) or 0;
+                theme.text_outlined(dl, cx + math.floor((sz - tw) / 2), cy + math.floor((sz - imgui.GetFontSize()) / 2), DIM, t);
             end
+            if (over) then hov = slot; end
             local lit = (cur == k);   -- the game's cursor, taken as the same row-by-row order (dev to confirm)
-            if (lit or imgui.IsItemHovered()) then
+            if (lit and cur ~= seen.cur) then seen.slot = slot; end   -- (moved here by the keys)
+            if (lit or over or last == slot) then
                 V1[1], V1[2], V2[1], V2[2] = cx, cy, cx + sz, cy + sz;
-                DL.AddRect(dl, V1, V2, SLOT_SEL, 3, 0, 2);
-                if (imgui.IsItemHovered() or hov_name == nil) then
-                    hov_name = name_of(id) or EW.NAMES[slot + 1];
-                    hov_res = id and AshitaCore:GetResourceManager():GetItemById(id) or nil;
-                end
+                DL.AddRect(dl, V1, V2, lit and SLOT_SEL or SLOT_HOV, 3, 0, 2);
             end
+        end
+        seen.cur = cur;
+        if (hov ~= nil) then seen.slot = hov; end
+        if (seen.slot == nil) then   -- nothing looked at yet: the first piece worn
+            for k = 1, 16 do if (chk.eq[EW.GRID[k]] ~= nil) then seen.slot = EW.GRID[k]; break; end end
         end
         imgui.SetCursorScreenPos({ x0, y0 + 4 * (sz + gap) - gap });
-        imgui.Dummy({ 4 * (sz + gap) - gap, 0 });
-        imgui.Text(hov_name or ' ');
-        if (hov_res ~= nil) then
-            local okd, dsc = pcall(EW.desc, hov_res);
-            if (okd and type(dsc) == 'table') then
-                imgui.PushTextWrapPos(imgui.GetCursorPosX() + 4 * (sz + gap) + theme.px(60));
-                for _, ln in ipairs(dsc) do imgui.TextDisabled(tostring(ln)); end
-                imgui.PopTextWrapPos();
-            elseif (okd and type(dsc) == 'string') then
-                imgui.PushTextWrapPos(imgui.GetCursorPosX() + 4 * (sz + gap) + theme.px(60));
-                imgui.TextDisabled(dsc);
-                imgui.PopTextWrapPos();
-            end
-        end
-        local okf, f = pcall(U.focus_id);
-        local here = okf and f == 'inspect ';
-        if (ML.selectable(((cur == 17 and here) and '> ' or '') .. 'View Wares##gcheck_wares', cur == 17)
-                and here and not snap.all) then
+        imgui.Dummy({ 4 * (sz + gap) - gap, 0 });   -- an item, so the group takes the grid's size
+        imgui.EndGroup();
+        imgui.SameLine(0, theme.px(12));
+        imgui.BeginGroup();
+        local py = imgui.GetCursorPosY();
+        local res = (seen.slot ~= nil) and res_of(chk.eq[seen.slot]) or nil;
+        if (res ~= nil) then NI.body(res, pw);
+        elseif (seen.slot ~= nil) then imgui.TextDisabled(EW.NAMES[seen.slot + 1] .. ': nothing worn');
+        else imgui.TextDisabled('No gear to show.'); end
+        -- as wide and as tall as the tallest piece looked at, so the window doesn't jump from piece to piece
+        seen.h = math.max(seen.h, imgui.GetCursorPosY() - py);
+        imgui.SetCursorPosY(py + seen.h);
+        imgui.Dummy({ pw, 0 });
+        imgui.EndGroup();
+        imgui.EndGroup();
+        imgui.Dummy({ 0, theme.px(2) });
+        ML.sel_push();
+        ML.lit(cur == 17, not here, 4 * (sz + gap) - gap + theme.px(12) + pw);
+        ML.icon('Bazaar');
+        local wares = ML.selectable('View Wares##gcheck_wares', cur == 17);
+        ML.sel_pop();
+        if (wares and here and not snap.all) then
             pcall(U.game_pick, 'inspect ', 17, false);   -- one click (dev 12-22)
         end
         if (here) then ML.back('inspect '); end

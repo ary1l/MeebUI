@@ -5,15 +5,16 @@
 * your ...", a Porter Moogle's storage slip). This shows the same item in meeb's look, where the game's box was, and the
 * game's is put away until it closes. meeb Choices uses the same read for the item under an NPC's list (M.read, M.body).
 * Read only but for the game's window being hidden / moved, as the other meeb menus do. Nothing is sent.
-* When the item can't be read, or its name doesn't match its number, the game's box stays as it is.
+* When the item can't be read, the game's box stays as it is.
 *
 * Sources:
 *   when it opens .. atom0s XiEvents OpCode 0x0093 and 0x00CC: an event opens CTkItemInfo with an item number, 0 closes it.
-*   the item ....... the window's object (+0x0C) holds the shown item's data at +0x1C; in there +0x14B8 points at the item's
-*                    number and +0x14C8 at its name. Layout facts from CatsAndBoats/VanaCore src/core/itemrarity.cpp (it lists
-*                    another build's 0xCB8 / 0xCC8 and retail's as 0x800 further on), the name's place also in
-*                    lenonk/vana-client docs/modlog/items.md (+0x14c8 name). No code of either is used.
-*   the check ...... both must agree: the name read there is that number's name in Ashita's item list.
+*   the item ....... the window's object (+0x0C) holds the item's data at +0x1C and its number at +0x24 (u16): seen in game by the dev's
+*                    /mui listprobe 12-25 (a shop's Gysahl Greens: 4545 at +0x24), the same order as the PS2 client's own symbols
+*                    (sruon/FFXI-PS2 include/CTkItemInfo.h: m_pIDM, m_Price, m_ItemNo).
+*   the check ...... in the data, +0x14B8 points at the item's number and +0x14C8 at its name (layout facts from CatsAndBoats/VanaCore
+*                    src/core/itemrarity.cpp, which gives another build's 0xCB8 / 0xCC8 and retail's as 0x800 further on; the name's
+*                    also in lenonk/vana-client docs/modlog/items.md). When they read as another item, the game's box stays.
 *   item flags ..... 0x8000 Rare, 0x4000 Ex; Slots bit n = slot n, Jobs bit n = job n (Ashita v4 SDK IItem; LandSandBoat).
 * Untested in game.
 --]]
@@ -35,8 +36,8 @@ function M.set_cfg(t) cfg = t; end
 
 local ID = 'iteminfo';
 local WANT = { [ID] = true };
-local OBJ, DATA, P_ID, P_NAME = 0x0C, 0x1C, 0x14B8, 0x14C8;
-local rd8, rd32 = ashita.memory.read_uint8, ashita.memory.read_uint32;
+local OBJ, DATA, NUM, P_ID, P_NAME = 0x0C, 0x1C, 0x24, 0x14B8, 0x14C8;
+local rd8, rd16, rd32 = ashita.memory.read_uint8, ashita.memory.read_uint16, ashita.memory.read_uint32;
 
 -- windows that show an item list or a question of their own: the box is theirs there
 local OTHERS = {};
@@ -78,19 +79,24 @@ local function read()
     local win = U.game_window_addr(ID);
     if (win == nil) then return nil; end
     local obj = rd32(win + OBJ);
-    if (M.room(obj) < DATA + 4 or rd32(obj + 0x08) ~= win) then return nil, 'its object is not where expected'; end
-    local data = rd32(obj + DATA);
-    if (data == 0) then return nil; end
-    if (M.room(data) < P_NAME + 4) then return nil, 'its item data is not where expected'; end
-    local pid, pname = rd32(data + P_ID), rd32(data + P_NAME);
-    if (M.room(pid) < 4) then return nil, 'its item number is not where expected'; end
-    local id = rd32(pid);
-    if (id == 0 or id >= 65535) then return nil, ('it reads as item %d'):format(id); end
+    if (M.room(obj) < NUM + 2 or rd32(obj + 0x08) ~= win) then return nil, 'its object is not where expected'; end
+    local data, id = rd32(obj + DATA), rd16(obj + NUM);
+    if (data == 0 or id == 0 or id == 65535) then return nil; end   -- no item in it
     local res = AshitaCore:GetResourceManager():GetItemById(id);
     if (res == nil) then return nil, ('it reads as item %d, which Ashita does not know'):format(id); end
-    local name = text_at(pname);
-    if (same(name, res.Name and res.Name[1]) or same(name, res.LogNameSingular and res.LogNameSingular[1])) then return res; end
-    return nil, ('it reads as item %d, but its name there is not that item\'s'):format(id);
+    -- the game's data for it must not say another item
+    if (M.room(data) >= P_NAME + 4) then
+        local pid = rd32(data + P_ID);
+        local other = (M.room(pid) >= 4) and rd32(pid) or id;
+        if (other ~= id) then
+            local name = text_at(rd32(data + P_NAME));
+            local o = (other < 65535) and AshitaCore:GetResourceManager():GetItemById(other) or nil;
+            if (o ~= nil and (same(name, o.Name and o.Name[1]) or same(name, o.LogNameSingular and o.LogNameSingular[1]))) then
+                return nil, ('it reads as item %d and as item %d'):format(id, other);
+            end
+        end
+    end
+    return res;
 end
 function M.read()
     local ok, res, why = pcall(read);

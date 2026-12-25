@@ -253,6 +253,7 @@ local function ls_decode(x)
     local c7, c8 = x:byte(7), x:byte(8);
     return nm, { (c7 % 16) * 17 / 255, math.floor(c7 / 16) * 17 / 255, (c8 % 16) * 17 / 255, 1 };
 end
+M.ls_decode = ls_decode;   -- (meeb Check: the checked player's shell)
 local function ls_worn()
     local one = nil;
     for n = 0, 1 do

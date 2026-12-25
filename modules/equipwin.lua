@@ -739,6 +739,6 @@ function M.command(arg)
 end
 
 -- shared with meeb Check (modules/checkwin.lua)
-M.icon, M.GRID, M.NAMES, M.desc = icon, GRID, NAMES, desc;
+M.icon, M.GRID, M.NAMES, M.TAGS, M.desc = icon, GRID, NAMES, SLOT_TAG, desc;
 
 return M;

@@ -287,3 +287,11 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-25 1.0 prep thread: meeb Macros cells
 - macrowin.lua: each cell is as wide as the set's longest name in the font in use, so 8-letter names aren't cut. The Close and Set buttons follow. Not tested in game.
 - Both probe files so far hold only the shop. Auction list / history, Synthesis and the auto windows still wait; the dev is running the list, so don't ask for steps again.
+
+
+### 12-25 "menus" thread: done, untested in game, itemwin.lua and checkwin.lua given back
+- itemwin.lua draw(): only key 'shopl' looks different (list height, prices, npcitem.body, "You carry n"); gil(n) takes a number now. Order, matching, cursor as before.
+- checkwin.lua: meeb Equipment's slot size, npcitem.body beside the grid, master level (0x0C9 +0x27 / +0x28) and linkshell (mirrorwin M.ls_decode, new export).
+  Augments of a checked piece aren't shown: 0x0C9 holds them (24 bytes a piece), MeebUI has no decoder.
+- npcitem.lua: the item's number is read at the box object's +0x24 now (seen in the dev's probe). The old way is only a check.
+- New: handoff/tools/look (project folder): draws a meeb window on real Dear ImGui to a PNG with the game stubbed, to look at before a push.
