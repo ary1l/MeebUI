@@ -11,22 +11,24 @@
 - Hotbar and crossbar names that don't fit their slot show the whole word in smaller text (Savage, Fighter, Atonement, Stoneskin), or a short form like Tact, HSamba and HLullaby, instead of being cut off. Two actions on a bar never share one, and the hover still has the full name. A label you typed yourself keeps its words.
 - Hotbar Undo still works after a reload or relog (the last 30 steps).
 - Deleting a palette names it and asks first, and it can be put back later, even after a relog.
-- Moogle > Change Jobs: Main Job and Support Job show the job you have on now, and the job list tags your main and support jobs in gold.
 
 **Target and focus**
 - Focus target: its cast and ability strip, skillchain window, debuff row and Absorb-TP row stack in the target bar's order and follow its settings (Mob's row, Extra panels stack, Strip below the bar). They no longer cover each other. The mob's debuffs now sit above the focus panel unless you set Mob's row to Below.
 - Move windows: the name of the target and focus bars sits above the action strip, not on it.
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.
-- meeb menus: darker panel by default for new setups (80%, was 60%; yours stays as you set it). The row you're on has a stronger frame, and where a menu has an option set now (Change Jobs, Job Points) it shows in gold with a gold dot at the row's end.
 
 **Battle log**
 - A round of several hits shows the total, then each hit, as area spells do: `188 hit → Mob (100, 88)` in place of `[x2]`. Added effects and spikes too. Misses and shadows, with no damage to list, still end in `[x2]`, and a round that did 0 in all shows just the 0. meebChat > Battle log > Show each hit turns it off.
 - With Crits on the same line, the `!` marks the hit that was the crit (it could mark the ones after it).
 - A monster's area attack that hit one of you and also missed or crit in the same round no longer stops with an error.
+
+**meeb menus (experimental, off by default)**
 - meeb Items and bag lists: the count reads like the game's (Inventory 80/80); temporary items are counted apart.
 - meeb Items: two stacks of the same item now sit in the game's order, so the lit row is the stack the game will use.
 - meeb Items: the lit row is always the item the game will use. If MeebUI can't be sure (two stacks it can't tell apart, a shop list it can't check), the game's own list shows instead. While trading, and in a shop's Sell list, the game's own list shows.
 - meeb Items: when the game's own list stays (a list MeebUI doesn't handle, like Mog House > Storage), no more lines in chat about it, and the game's item count box goes back to its own place.
+- Moogle > Change Jobs: Main Job and Support Job show the job you have on now, and the job list tags your main and support jobs in gold.
+- meeb menus: darker panel by default for new setups (80%, was 60%; yours stays as you set it). The row you're on has a stronger frame, and where a menu has an option set now (Change Jobs, Job Points) it shows in gold with a gold dot at the row's end.
 - meeb Widescan (off by default, `/mui scan`): beside the game's Widescan list, find a name, nearest first; click tracks, right click targets.
 
 ## MeebUI 0.99.21
