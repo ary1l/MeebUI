@@ -3441,10 +3441,10 @@ end
 -- mainwin.lua) is open on the item just before Use brings the arrow up; its item is the game's selected one (Ashita
 -- IInventory GetSelectedItemName). Named only for an arrow that opened within 1.5 s of that box, kept while that arrow
 -- stays up, gone when it closes; anything else shows no item.
-C.IUSE, C.IUSE_OUT = { ['iuse    '] = true }, {}
 function C.item_pick_step(targ, sub_raw, now)
-    local okw, nw = pcall(ui.game_windows, C.IUSE, C.IUSE_OUT, false, true)
-    if okw and (nw or 0) > 0 then
+    -- (the window with the keys: the box has them for Use to be pressed, and it's one read a frame, not a walk of them all)
+    local okw, w = pcall(ui.focus_id)
+    if okw and w == 'iuse    ' then
         local okn, nm = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemName() end)
         C.iuse_at, C.iuse_name = now, (okn and nm ~= nil and nm ~= '') and nm or nil
     end

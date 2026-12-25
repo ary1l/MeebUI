@@ -256,7 +256,11 @@ function F.face(id) local e = eff(id); return e and e.face or nil; end
 -- a pick at 'trying' has been drawn: 'ok' after a few frames
 local function drawn(z)
     if (z.saved == nil or z.saved.state ~= 'trying' or z.saved.file ~= z.loaded) then return false; end
-    z.drawn = z.drawn + 1;
+    -- (counted in frames: every window draws with 'all', so ten draws were over within the first frame, before ImGui had
+    -- put the font's picture to use, and a font that crashes there was kept as good)
+    local f = imgui.GetFrameCount and imgui.GetFrameCount() or os.clock();
+    if (f == z.frame) then return true; end
+    z.frame, z.drawn = f, z.drawn + 1;
     if (z.drawn > 10) then set_state(z, 'ok'); end
     return true;
 end
