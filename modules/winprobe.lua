@@ -114,9 +114,9 @@ end
 
 -- /mui listprobe auto: until switched off, each window above is written once, half a second after it opens, so the menus
 -- only have to be opened (dev 12-25: fewer steps)
-local auto, next_at = nil, 0;   -- auto[id] = the time it was first seen open, or true once written
+local auto, next_at, again = nil, 0, 0;   -- auto[id] = the time it was first seen open, or true once written
 function M.set_auto()
-    auto = (auto == nil) and {} or nil;
+    auto, again = (auto == nil) and {} or nil, 0;
     if (auto ~= nil) then return 'listprobe auto: on. Open the menus; each is written once to listprobe.txt. The same command ends it.'; end
     return 'listprobe auto: off.';
 end
@@ -130,6 +130,8 @@ function M.update(say)
             elseif (auto[id] == nil) then auto[id] = os.clock();
             elseif (os.clock() - auto[id] >= 0.5) then
                 auto[id] = true;
+                -- (the Mog House door's menu shows its next lists in the same window: written again every 3 s, 8 times at most)
+                if (id == 'mogdoor ') then again = again + 1; auto[id] = (again < 8) and os.clock() + 2.5 or true; end
                 if (M.run('auto ' .. id, { id }) > 0) then say('listprobe: ' .. id:gsub(' ', '') .. ' written.'); end
             end
         end
