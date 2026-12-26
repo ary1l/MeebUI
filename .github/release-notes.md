@@ -84,6 +84,7 @@
 - `/mui listprobe off` (or `stop`) turns the automatic probe off.
 - meeb Items (Inventory, bags, storage): a piece of gear shows its slot, level and the jobs that can wear it, as meeb Shop does. A long list of jobs wraps between jobs in both.
 - meeb lists (Search Results, Linkshell and the others): the picked row stays marked, dimmer, while a box it opened (Options) is up.
+- meeb item box: an NPC's item box that stays up after the talk ends (gear reforging) shows in meeb's look too.
 
 ## MeebUI 0.99.21
 

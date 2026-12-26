@@ -181,6 +181,24 @@ local function in_event()
     return ok and st == 4;
 end
 
+-- The box with nothing but the HUD and chat windows open (dev 12-26: an NPC who reforges gear left its box up after the
+-- event ended, player status 0, so in_event() kept the game's look; infoprobe: item read right, both switches on). Every
+-- other window that shows this box (Items, trade, shop, pool, check, equipment, a question) is open beside it then, so
+-- it still needs the event, and OTHERS above still gives it back to them.
+local HUD = {};
+for _, id in ipairs({ 'inline', 'logwindo', 'logwin2', 'fulllog', 'buff', 'partywin', 'netstat', 'helpwind', 'titlewin', 'cnttime',
+    'gaugewin', 'targetwi', 'fep', 'rem4line', 'rem4li2', 'iteminfo' }) do
+    HUD[(id .. '        '):sub(1, 8)] = true;
+end
+local function alone(ids)
+    local n = 0;
+    for id in pairs(ids) do
+        if (not HUD[id]) then return false; end
+        n = n + 1;
+    end
+    return n > 0 and ids[ID] == true;
+end
+
 -- keep: another meeb window has the box put away now, so it isn't brought back
 local function give_back(keep)
     if (mine and not keep) then
@@ -268,7 +286,7 @@ function M.render()
         end
     end
     local res, why = nil, nil;
-    if (not stuck and in_event()) then res, why = M.read(); end
+    if (not stuck and (in_event() or alone(ids))) then res, why = M.read(); end
     if (res == nil) then
         give_back();
         why_t = (why ~= nil) and (why_t or os.clock()) or nil;

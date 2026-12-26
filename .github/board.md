@@ -549,3 +549,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-26 04:20Z meebsuite channel thread: MeebSwap app's top row (companion/src/main.lua draw_strip, meebswap dc7762e, Dev 1341), done and given back
 - Names on the strip are never cut: a short Home and tighter buttons first, then lines under the first one. strip_h() grows with them, strip_h(true) is one line's.
 - The open file's name shows only where it fits (a cut "D..." read as one more character).
+
+## 12-26 04:45Z meebsuite channel thread: took npcitem.lua for one check (coordinator asked, nobody editing), given back
+- Dev's infoprobe (Dev 2032+): "box object +0x24: 26644 (Arcadian Beret); player status 0; meeb Choices true; menus opt-in true". The reforge NPC's box
+  stays up after the event ends, so in_event() kept the game's look.
+- render() now reads the box when in_event() OR the box is open with only HUD/chat windows beside it (new HUD set: inline, logwindo, logwin2, fulllog, buff,
+  partywin, netstat, helpwind, titlewin, cnttime, gaugewin, targetwi, fep, rem4line, rem4li2). Any other window open (Items, trade, shop, pool, check,
+  equipment, a question, or one not known) needs the event as before, and OTHERS still gives the box back to them. Gone the frame the game's box closes.
