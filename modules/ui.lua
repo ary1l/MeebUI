@@ -757,10 +757,22 @@ end
 
 -- The game's help bar at the top ('helpwind', its title box 'titlewin': read in game with /meebui cmd probe, dev
 -- 12-14): it shows the hidden game menu's help ('Commands: Open input window...') under a meeb menu. Hidden while any
--- meeb menu that takes a game menu's place asks (owner: 'cmd', 'equip', ...), its own visibility given back when the
--- last one lets go.
+-- meeb menu that takes a game menu's place asks (owner: 'cmd', 'equip', ...).
+-- When the last one lets go the bar stays hidden for as long as it has nothing to say (dev 12-26: the bar across the top
+-- after Escape out of a meeb menu; 12-18 too). The game keeps it open with its visibility bytes on all the time: with no
+-- help text it only fades its art, 180 ticks after the last text and over 20 more (lenonk/vana-client
+-- docs/modlog/hud.md, Top-bar fade), so giving the bytes back as the menu closed put an empty bar up. Given back
+-- (help_tick) while a game window has the keys (its own menus, lists and prompts show their help as ever), while the
+-- game picks a sub-target, for a content's objective text (its slot 3, same source; read in memory, not confirmed in
+-- game), on unload, and at once for a command with <st...>: 8a280f3 left it hidden there, and casts from meeb Commands
+-- were refused (dev 12-18).
 local HELP = { ['helpwind'] = true, ['titlewin'] = true };
-local help = { owners = {}, saved = nil };
+local help = { owners = {}, saved = nil, idle = false, shown = false, t = 0, since = 0, st = 0, f = nil };
+local function help_give(ids)   -- each window's own visibility back
+    for id, v in pairs(help.saved or {}) do
+        if (ids == nil or ids[id]) then U.game_windows_vis({ [id] = true }, v); end
+    end
+end
 function U.help_bar(owner, hide)
     local o = help.owners;
     if (hide) then
@@ -784,15 +796,75 @@ function U.help_bar(owner, hide)
             help.saved = s;
         end
         o[owner] = true;
+        help.idle = false;
         U.game_windows_vis(HELP, 0);
         return;
     end
     if (not o[owner]) then return; end
     o[owner] = nil;
     if (next(o) ~= nil or help.saved == nil) then return; end
-    for id, v in pairs(help.saved) do U.game_windows_vis({ [id] = true }, v); end
-    help.saved = nil;
+    if (help.unload) then help_give(); help.saved = nil; return; end
+    help.idle, help.shown, help.since, help.f, help.title = true, false, os.clock(), nil, false;
+    if (os.clock() - help.st < 1) then help.shown = true; help_give(); end   -- an <st> just sent closed the menu
 end
+
+-- The text slot a top bar shows (0 the command menu's, 1 the focused window's, 2 a window's own, 3 a content's
+-- objective; more than 3: none), or nil. Its text object sits at the bar's owner (window +0xC) +0x20 for helpwind,
+-- +0xA4 for titlewin, the slot at +0x70 of that (lenonk/vana-client docs/modlog/hud.md and items.md). Read only.
+function U.help_slot(id)
+    local okw, win = pcall(U.game_window_addr, id);
+    if (not okw or win == nil) then return nil; end
+    local own = rd32(win + 0xC);
+    if (own < 0x10000 or own >= 0xFFFF0000 or rd32(own + 8) ~= win) then return nil; end
+    return rd8(own + ((id == 'titlewin') and 0xA4 or 0x20) + 0x70);
+end
+function U.help_state()   -- for /mui cmd probe
+    return ('help bar %s | text slot %s, title %s'):format((next(help.owners) ~= nil) and 'hidden by a meeb menu'
+        or (help.idle and (help.shown and 'given back' or 'kept hidden')) or 'the game\'s',
+        tostring(U.help_slot('helpwind')), tostring(U.help_slot('titlewin')));
+end
+
+local TITLE = { ['titlewin'] = true };
+local function help_tick()
+    if (not help.idle) then return; end
+    local now = os.clock();
+    if (now - help.t < 0.1) then return; end
+    help.t = now;
+    -- the game's window with the keys, seen twice running: a menu that is closing still has them for a moment, and one
+    -- a meeb menu takes has its owner by then
+    local f = U.focus_id();
+    if (f == 'inline  ' or f == 'inline') then f = ''; end
+    local game = f ~= '' and f == help.f;
+    if (game) then
+        local win = U.game_window_addr(f);
+        game = win ~= nil and rd32(win + 0x10) ~= 0xE;
+    end
+    help.f = f;
+    local oks, sub = pcall(function () return AshitaCore:GetMemoryManager():GetTarget():GetIsSubTargetActive(); end);
+    local want = game or (oks and (tonumber(sub) or 0) ~= 0) or now - help.st < 1 or U.help_slot('helpwind') == 3;
+    if (want) then
+        if (not help.shown) then help.shown = true; help_give(); end
+        return;
+    end
+    if (help.shown) then help.shown, help.since, help.title = false, now, false; end
+    -- the title box has contents' own lines too (Limbus): only until the game has faded it (200 ticks)
+    if (now - help.since > 4) then
+        if (not help.title) then help.title = true; help_give(TITLE); end   -- once: ctimer hides it too
+        U.game_windows_vis({ ['helpwind'] = true }, 0);
+    else
+        U.game_windows_vis(HELP, 0);
+    end
+end
+ashita.events.register('d3d_present', 'meebui_ui_helpbar', function () if (help.idle) then pcall(help_tick); end end);
+ashita.events.register('command', 'meebui_ui_helpbar_cmd', function (e)
+    if (help.saved == nil or type(e.command) ~= 'string' or not e.command:lower():find('<st', 1, true)) then return; end
+    help.st = os.clock();
+    if (help.idle and not help.shown) then help.shown = true; pcall(help_give); end
+end);
+ashita.events.register('unload', 'meebui_ui_helpbar_unload', function ()
+    help.unload = true;
+    if (help.saved ~= nil) then pcall(help_give); end
+end);
 
 ashita.events.register('mouse', 'goomui_ui_mouse', require('modules/report').wrap('Mouse', function (e)
     if (e.message == 512) then U.mouse_x, U.mouse_y = e.x, e.y; end

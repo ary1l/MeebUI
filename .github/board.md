@@ -577,3 +577,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   moves when those come last. Bag full or out of reach: Case, Satchel, Sack. Under 3 free Inventory slots they go back on the way. A stopped run, a zone or a job change: put back once quiet.
 - gcmove.Move pieces take loose = true (found by id alone): a slip's Extra changes with each trade. Also fixed: a slip fetched into the last free slot left no room for its pieces.
 - Checks: tools/editor-headless slipsim.lua runs the real files against a stand-in server (swap, back again, full bags, 1-8 free slots, walking off, zoning, job change, dropped moves). Not tried in game.
+
+### 12-27 00:40Z 1.0 prep thread: the game's help bar after a meeb menu closes (ui.lua help_bar; one line in cmdmenu.lua's probe), done and given back
+- The dev's report today, and 12-18's: helpwind visible 1 1, no menu, an empty bar on top. The game keeps helpwind open and visible all the time and only fades its art with no text (about 3 s;
+  lenonk/vana-client docs/modlog/hud.md, Top-bar fade), so giving its bytes back as the menu closed put it up. It now stays hidden until a game window has the keys, a sub-target pick is on,
+  a command has <st...>, or a content's objective text is in it. Leave 8a280f3 / b9958cc's lesson in: never hidden while an <st> goes out.
+- Not known: why 12-18's bar stayed longer than the fade. /mui cmd probe now ends with a help bar line (kept hidden / given back, and the text slots; more than 3 is none).
+- Check: tools/editor-headless helpbar.lua (the real ui.lua against a stand-in window list). Not tried in game.

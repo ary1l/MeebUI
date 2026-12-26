@@ -1241,6 +1241,8 @@ function M.command(arg, arg2)
         pcall(U.game_windows, all, tmp, true, true);
         local okf, f = pcall(U.focus_id);
         print('  focus: ' .. ((okf and f ~= '') and f or 'none'));
+        local okh, h = pcall(U.help_state);
+        if (okh) then print('  ' .. h); end
         return nil;
     end
     if (arg == 'reset') then
