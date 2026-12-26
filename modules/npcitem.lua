@@ -131,7 +131,10 @@ local function gear_line(res)
     end
     local t = { table.concat(s, '/') };
     t[#t + 1] = ('Lv.%d %s'):format(res.Level or 0, table.concat(j, ' '));   -- spaces: a long list wraps between jobs
-    if ((res.ItemLevel or 0) > 0) then t[#t + 1] = ('Item level %d'):format(res.ItemLevel); end
+    -- two bytes (Ashita SDK: uint16): the level is the low one, some newer gear has more in the high one (dev 12-26: a
+    -- 119 body read 375, 256 + 119)
+    local il = bit.band(res.ItemLevel or 0, 0xFF);
+    if (il > 0) then t[#t + 1] = ('Item level %d'):format(il); end
     lines[id] = table.concat(t, '   ');
     return lines[id];
 end

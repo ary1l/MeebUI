@@ -564,3 +564,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-26 04:45Z meebsuite channel thread: meeb Equipment's new layout pushed (the dev, shown a picture: "push it"), equipwin.lua given back
 - info(): full width at the window's bottom, icon + name + jobs line, then the text and the augments side by side. As tall as the tallest piece shown since it opened (16 lines at most).
 - gear_totals(w, room): beside Resistances under the attributes. The slot's list reaches down to there. Grid, stats, keys, the pin over the game's window: unchanged.
+
+### 12-26 04:51Z meebsuite channel thread: meeb Equipment, two fixes after the dev's shot of the new layout ("better"), given back
+- npcitem.lua gear_line: item level is ItemLevel's low byte (a 119 body read 375 = 256 + 119). Use that wherever an item's level is shown.
+- equipwin.lua gear_totals: its own columns (gear_cols): short names first, three or so to a line, long ones after them; five lines at least. U.stat_grid not changed.

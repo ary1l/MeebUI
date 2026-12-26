@@ -500,6 +500,20 @@ end
 local SKIP = { ['Fire resistance'] = true, ['Ice resistance'] = true, ['Wind resistance'] = true,
     ['Earth resistance'] = true, ['Lightning resistance'] = true, ['Water resistance'] = true,
     ['Light resistance'] = true, ['Dark resistance'] = true };
+-- rows laid out in the most columns (4 at most) that fit in have: { rows, n, nw = names' widths, vw = values' }
+local function gear_cols(rows, have, fs)
+    for n = 4, 1, -1 do
+        local nw, vw, sum = {}, {}, 0;
+        for k = 1, n do nw[k], vw[k] = 0, 0; end
+        for q, r in ipairs(rows) do
+            local k = (q - 1) % n + 1;
+            nw[k] = math.max(nw[k], (imgui.CalcTextSize(r[1])));
+            vw[k] = math.max(vw[k], (imgui.CalcTextSize(tostring(r[2]))));
+        end
+        for k = 1, n do sum = sum + nw[k] + vw[k] + fs * 0.6 + ((k < n) and fs * 1.1 or 0); end
+        if (sum <= have or n == 1) then return { rows = rows, n = n, nw = nw, vw = vw }; end
+    end
+end
 local function gear_totals(w, room)
     pcall(gear_poll);
     imgui.TextColored(GOLD, 'Gear totals');
@@ -537,16 +551,31 @@ local function gear_totals(w, room)
         rows = kept;
         gear.flat = rows;
     end
-    -- compact (tester 12-18: the window was too big): as many pairs as fit the width above, in a box of about six
-    -- lines that scrolls
-    local per = (gear.pair_w ~= nil and gear.pair_w > 0) and gear.pair_w or nil;
-    local fit = (per ~= nil and w ~= nil) and math.max(1, math.min(4, math.floor((w - theme.px(16)) / per))) or 3;
-    local lh = imgui.GetTextLineHeightWithSpacing();
-    local h = math.max(room - lh, lh * 3);   -- the room beside Resistances; scrolls
+    -- as many pairs to a line as fit, each column as wide as its own names and values; the long names after the short
+    -- ones, on lines of their own (dev 12-26 shot: one long name made it one pair to a line)
+    local fs, lh = imgui.GetFontSize(), imgui.GetTextLineHeightWithSpacing();
+    local have = (w or theme.px(380)) - theme.px(36);   -- the box's padding and scroll bar
+    if (gear.cols == nil or gear.cols.rows ~= rows or gear.cols.w ~= have or gear.cols.fs ~= fs) then
+        local short, long = {}, {};
+        for _, r in ipairs(rows) do local t = (#r[1] <= 7) and short or long; t[#t + 1] = r; end
+        gear.cols = { rows = rows, w = have, fs = fs, gear_cols(short, have, fs), gear_cols(long, have, fs) };
+    end
+    local h = math.max(room - lh, lh * 5 + theme.px(10));
     ML.child_push();
     if (imgui.BeginChild('##geq_gear', { w or 0, h }, BORDER)) then
-        local _, pw = U.stat_grid('##meq_gear', nil, rows, fit);
-        if (pw ~= nil and pw > 0) then gear.pair_w = pw; end
+        local x0 = imgui.GetCursorPosX();
+        for _, c in ipairs(gear.cols) do
+            for q, r in ipairs(c.rows) do
+                local k = (q - 1) % c.n + 1;
+                local x = x0;
+                for m = 1, k - 1 do x = x + c.nw[m] + c.vw[m] + fs * 1.7; end
+                if (k > 1) then imgui.SameLine(x); end
+                imgui.Text(r[1]);
+                local v = tostring(r[2]);
+                imgui.SameLine(x + c.nw[k] + fs * 0.6 + c.vw[k] - (imgui.CalcTextSize(v)));
+                imgui.Text(v);
+            end
+        end
     end
     imgui.EndChild();
     ML.child_pop();
@@ -725,12 +754,13 @@ draw = function (native)
             local _, cy = imgui.GetCursorScreenPos();
             gear_totals(stw, math.max(imgui.GetTextLineHeightWithSpacing() * 4, (left_y or cy) - cy - theme.px(4)));
         end
+        local _, right_y = imgui.GetCursorScreenPos();
         imgui.EndGroup();
         top_w = math.max(sw, rw) + theme.px(12) + stw;
         if (sel ~= nil) then
             imgui.SameLine();
             imgui.BeginGroup();
-            draw_list(inv, job, lvl, theme.px(260), math.max((left_y or gy) - gy, 4 * (sz + gap)) - imgui.GetFrameHeightWithSpacing() * 2);
+            draw_list(inv, job, lvl, theme.px(260), math.max((left_y or gy) - gy, (right_y or gy) - gy, 4 * (sz + gap)) - imgui.GetFrameHeightWithSpacing() * 2);
             imgui.EndGroup();
         end
         imgui.EndGroup();
