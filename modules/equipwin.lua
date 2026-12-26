@@ -408,7 +408,7 @@ end
 local function resists(pl)
     local rows = {};
     for i, r in ipairs(RESIST) do rows[#rows + 1] = { r, call(pl, 'GetResist', i - 1) or 0 }; end
-    U.stat_grid('##meq_res', 'Resistances', rows, 2);
+    return (U.stat_grid('##meq_res', 'Resistances', rows, 2));
 end
 
 -- The worn gear's totals, as the set editor's Stats tab (MeebSwap common/gcwornstats.lua, by its stats.Build): asked
@@ -500,7 +500,7 @@ end
 local SKIP = { ['Fire resistance'] = true, ['Ice resistance'] = true, ['Wind resistance'] = true,
     ['Earth resistance'] = true, ['Lightning resistance'] = true, ['Water resistance'] = true,
     ['Light resistance'] = true, ['Dark resistance'] = true };
-local function gear_totals(w)
+local function gear_totals(w, room)
     pcall(gear_poll);
     imgui.TextColored(GOLD, 'Gear totals');
     if (gear.none) then imgui.SameLine(); imgui.TextDisabled('(needs MeebSwap)'); return; end
@@ -542,7 +542,7 @@ local function gear_totals(w)
     local per = (gear.pair_w ~= nil and gear.pair_w > 0) and gear.pair_w or nil;
     local fit = (per ~= nil and w ~= nil) and math.max(1, math.min(4, math.floor((w - theme.px(16)) / per))) or 3;
     local lh = imgui.GetTextLineHeightWithSpacing();
-    local h = math.min(math.ceil(#rows / fit), 6) * lh + theme.px(10);
+    local h = math.max(room - lh, lh * 3);   -- the room beside Resistances; scrolls
     ML.child_push();
     if (imgui.BeginChild('##geq_gear', { w or 0, h }, BORDER)) then
         local _, pw = U.stat_grid('##meq_gear', nil, rows, fit);
@@ -551,33 +551,55 @@ local function gear_totals(w)
     imgui.EndChild();
     ML.child_pop();
 end
--- The hovered / picked piece, in a framed box under Attributes beside Resistances (tester 12-18): its icon, name,
--- description and (worn pieces) augments; scrolls when longer than the room there.
-local function info(f, ci, w, h)
-    if (f == nil) then return; end
+-- The hovered / picked piece, in a framed box along the window's bottom: its icon, name, slot / level / jobs, and side by
+-- side its text and its augments, so nothing is cut (dev 12-26: "still a bit awkward"; it was a 7 line box that
+-- scrolled). As tall as the tallest piece shown since the window opened, so it doesn't jump from piece to piece.
+local box = { h = 0, at = -10 };
+local function info(f, ci, w)
+    local lh, now = imgui.GetTextLineHeightWithSpacing(), os.clock();
+    if (now - box.at > 1) then box.h = lh * 6; end
+    box.at = now;
     ML.child_push();
-    if (imgui.BeginChild('##geq_info', { w, h }, BORDER)) then
-        local s = math.floor(imgui.GetFontSize() * 2);
-        local ic = (f.Id ~= nil) and icon(f.Id) or nil;
-        local x, y = imgui.GetCursorScreenPos();
-        if (ic ~= nil) then
-            V1[1], V1[2], V2[1], V2[2] = x, y, x + s, y + s;
-            DL.AddRectFilled(imgui.GetWindowDrawList(), V1, V2, SLOT_BG, 3);
-            DL.AddImage(imgui.GetWindowDrawList(), ic.ptr, V1, V2, UV0, UV1, 0xFFFFFFFF);
+    if (imgui.BeginChild('##geq_info', { w, math.min(box.h, lh * 16) }, BORDER)) then
+        local y0 = imgui.GetCursorPosY();
+        if (f == nil) then imgui.TextDisabled('Point at a piece to read it.');
+        else
+            local s = math.floor(imgui.GetFontSize() * 2.2);
+            local ic = (f.Id ~= nil) and icon(f.Id) or nil;
+            local x, y = imgui.GetCursorScreenPos();
+            if (ic ~= nil) then
+                V1[1], V1[2], V2[1], V2[2] = x, y, x + s, y + s;
+                DL.AddRectFilled(imgui.GetWindowDrawList(), V1, V2, SLOT_BG, 3);
+                DL.AddImage(imgui.GetWindowDrawList(), ic.ptr, V1, V2, UV0, UV1, 0xFFFFFFFF);
+            end
+            imgui.Dummy({ s, s });
+            imgui.SameLine(0, theme.px(8));
+            imgui.BeginGroup();
+            imgui.PushTextWrapPos(0);
+            imgui.TextColored(GOLD, name_of(f));
+            local okn, ni = pcall(require, 'modules/npcitem');   -- slot, level and jobs (dev 12-26)
+            if (okn) then ni.jobs_line(f); end
+            imgui.PopTextWrapPos();
+            imgui.EndGroup();
+            local d = desc(f);
+            local a = (ci ~= nil) and gear.augat[ci] or gear.augs[f.Id or 0];   -- augments, Path / Rank first (MeebSwap)
+            local cx = imgui.GetCursorPosX();
+            local half = (a ~= nil) and math.floor(w * 0.55) or 0;   -- no augments: the text has the whole width
+            imgui.BeginGroup();
+            imgui.PushTextWrapPos((half > 0) and (cx + half - theme.px(10)) or 0);
+            if (d ~= '') then imgui.Text(d); else imgui.Dummy({ 1, 1 }); end
+            imgui.PopTextWrapPos();
+            imgui.EndGroup();
+            if (a ~= nil) then
+                imgui.SameLine(cx + half);
+                imgui.BeginGroup();
+                imgui.PushTextWrapPos(0);
+                imgui.TextColored({ 0.55, 0.75, 1, 1 }, a);
+                imgui.PopTextWrapPos();
+                imgui.EndGroup();
+            end
         end
-        imgui.Dummy({ s, s });
-        imgui.SameLine(0, theme.px(6));
-        imgui.BeginGroup();
-        imgui.PushTextWrapPos(0);
-        imgui.TextColored(GOLD, name_of(f));
-        local okn, ni = pcall(require, 'modules/npcitem');   -- slot, level and jobs (dev 12-26)
-        if (okn) then ni.jobs_line(f); end
-        local d = desc(f);
-        if (d ~= '') then imgui.Text(d); end
-        local a = (ci ~= nil) and gear.augat[ci] or gear.augs[f.Id or 0];   -- augments, Path / Rank first (MeebSwap)
-        if (a ~= nil) then imgui.TextColored({ 0.55, 0.75, 1, 1 }, a); end
-        imgui.PopTextWrapPos();
-        imgui.EndGroup();
+        box.h = math.max(box.h, imgui.GetCursorPosY() - y0 + theme.px(14));
     end
     imgui.EndChild();
     ML.child_pop();
@@ -689,7 +711,7 @@ draw = function (native)
         local gx, gy = draw_grid(inv, sz, gap);
         goff = { gx - wx, gy - wy };
         imgui.Dummy({ 0, theme.px(2) });
-        resists(pl);
+        local rw = resists(pl) or 0;
         local _, left_y = imgui.GetCursorScreenPos();
         imgui.EndGroup();
         imgui.SameLine(0, theme.px(12));
@@ -699,21 +721,20 @@ draw = function (native)
         local fci = (focus ~= nil) and focus_ci or last_fci;
         if (list_last ~= nil and sel ~= nil and (list_last.hov or not focus_hov)) then f, fci = list_last.res, list_last.ci; end
         ask_ci = fci;
-        if (f ~= nil) then
+        do
             local _, cy = imgui.GetCursorScreenPos();
-            local lh = imgui.GetTextLineHeightWithSpacing();
-            info(f, fci, stw, math.max(lh * 4, (left_y or cy) - cy - theme.px(4)));
+            gear_totals(stw, math.max(imgui.GetTextLineHeightWithSpacing() * 4, (left_y or cy) - cy - theme.px(4)));
         end
         imgui.EndGroup();
-        top_w = sw + theme.px(12) + stw;
+        top_w = math.max(sw, rw) + theme.px(12) + stw;
         if (sel ~= nil) then
             imgui.SameLine();
             imgui.BeginGroup();
-            draw_list(inv, job, lvl, theme.px(260), 4 * (sz + gap) - imgui.GetFrameHeightWithSpacing() * 2);
+            draw_list(inv, job, lvl, theme.px(260), math.max((left_y or gy) - gy, 4 * (sz + gap)) - imgui.GetFrameHeightWithSpacing() * 2);
             imgui.EndGroup();
         end
         imgui.EndGroup();
-        gear_totals(top_w);
+        info(f, fci, (sel ~= nil) and (top_w + theme.px(268)) or top_w);
         last_focus, last_fci = focus, focus_ci;
         list_last, list_cur = list_cur, nil;
     end

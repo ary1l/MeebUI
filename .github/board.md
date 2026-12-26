@@ -560,3 +560,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-26 04:42Z meebsuite channel thread: jobs line in every item box (the dev: "dont see jobs anywhere"), given back
 - npcitem.lua M.jobs_line(res) draws slot / level / jobs. Called in equipwin.lua info(), bagwin.lua, cmdmenu.lua item_menu and itemwin.lua. Use it in new item boxes.
 - The dev also finds meeb Equipment "still a bit awkward". Being asked about here: its item box is about 7 lines, so a piece's text and augments are cut. Nothing in its layout is changed yet.
+
+## 12-26 04:45Z meebsuite channel thread: meeb Equipment's new layout pushed (the dev, shown a picture: "push it"), equipwin.lua given back
+- info(): full width at the window's bottom, icon + name + jobs line, then the text and the augments side by side. As tall as the tallest piece shown since it opened (16 lines at most).
+- gear_totals(w, room): beside Resistances under the attributes. The slot's list reaches down to there. Grid, stats, keys, the pin over the game's window: unchanged.
