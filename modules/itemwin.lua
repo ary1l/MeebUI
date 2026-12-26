@@ -1158,14 +1158,26 @@ local function can_read(p, len)
 end
 local function info_probe(want)
     local id = tonumber(want);
+    local okw, win = pcall(U.game_window_addr, 'iteminfo');
+    if (not okw or win == nil or not can_read(win, 0x400)) then return 'items infoprobe: the game\'s item box (iteminfo) isn\'t open now.'; end
+    local rd16, rd32 = ashita.memory.read_uint16, ashita.memory.read_uint32;
+    -- dev 12-26: the box showed another item than the one typed. With no id, the box's own item (its object +0x24, as
+    -- npcitem.lua reads it) is searched for. Also written: what meeb's item box (npcitem.lua) goes by, the player's
+    -- status (4 = in an NPC's event) and the switches.
+    local own = nil;
+    pcall(function () local o = rd32(win + 0x0C); if (can_read(o, 0x28)) then own = rd16(o + 0x24); end end);
+    if (id == nil) then id = own; end
     if (id == nil) then
         local ok, v = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemId(); end);
         id = ok and v or nil;
     end
     if (id == nil or id == 0 or id == 65535) then return 'items infoprobe: give the item id (/mui items infoprobe 29327), or light an item in Items first.'; end
-    local okw, win = pcall(U.game_window_addr, 'iteminfo');
-    if (not okw or win == nil or not can_read(win, 0x400)) then return 'items infoprobe: the game\'s item box (iteminfo) isn\'t open now.'; end
-    local rd16, rd32 = ashita.memory.read_uint16, ashita.memory.read_uint32;
+    local okst, st = pcall(function ()
+        local mm = AshitaCore:GetMemoryManager();
+        return mm:GetEntity():GetStatus(mm:GetParty():GetMemberTargetIndex(0));
+    end);
+    local state = ('box object +0x24: %s (%s); player status %s; meeb Choices %s; menus opt-in %s'):format(tostring(own), iname(own or 0),
+        okst and tostring(st) or '?', tostring(cfg ~= nil and cfg.choice_replace), tostring(cfg ~= nil and cfg.exp_ok_menus));
     local hits, lines = {}, {};
     local function scan(base, len, label)
         if (not can_read(base, len)) then return; end
@@ -1184,12 +1196,14 @@ local function info_probe(want)
         end
     end
     lines[1] = ('item %d (%s); iteminfo %08X, control %08X'):format(id, iname(id), win, ctl or 0);
+    table.insert(lines, 2, state);
     for i, h in ipairs(hits) do lines[#lines + 1] = h; if (i >= 60) then break; end end
     local path = addon.path .. '\\infoprobe.txt';
     local f = io.open(path, 'w');
     if (f ~= nil) then f:write(table.concat(lines, '\n'), '\n'); f:close(); end
     print('[MeebUI] ' .. lines[1]);
-    for i = 2, math.min(#lines, 13) do print('[MeebUI]   at ' .. lines[i]); end
+    print('[MeebUI] ' .. lines[2]);
+    for i = 3, math.min(#lines, 13) do print('[MeebUI]   at ' .. lines[i]); end
     return ('items infoprobe: %d places hold %d. Written to %s'):format(#hits, id, (f ~= nil) and path or 'nowhere');
 end
 

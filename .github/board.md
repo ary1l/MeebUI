@@ -520,3 +520,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   box stays up after the event ends, in_event() is false, M.read() never runs and no "can't read it" line prints: that fits the shot, not proven.
   A read of the player's status while such a box is up would settle it (infoprobe doesn't write it). Other ways it stays the game's: meeb Choices
   (choice_replace) off for that character, or the menus opt-in not said yes.
+
+## 12-26 03:05Z meebsuite channel thread: took itemwin.lua info_probe() only (diagnostics, read only), given back
+- Dev ran `/mui items infoprobe 21266`, but the box then showed another item (a neck piece), so 0 hits. With no id, infoprobe now searches the box's
+  own item (its object +0x24, as npcitem.lua reads it), and writes a second line: that id, the player's entity status (4 = event), choice_replace and
+  exp_ok_menus. That line says why npcitem left the game's box (status, switch or read). Nothing else in itemwin.lua changed.
