@@ -312,7 +312,7 @@ packethandlers.HandleIncomingPacket = function(e)
             v[11] = skill or ''
             v[12] = '\7'
             outstr = (gFuncs.CleanMsg(gFuncs.Subst(outstr, LITS_29, v), am.message_id))
-            AshitaCore:GetChatManager():AddChatMessage(res_actmsg[am.message_id]['color'], false, outstr)
+            AshitaCore:GetChatManager():AddChatMessage(gActionHandlers.ColorFilt(res_actmsg[am.message_id]['color'], am.target_id == gStatus.PlayerId), false, outstr)
             am.message_id = false
         end
         if not am.message_id then

@@ -478,7 +478,7 @@ actionhandlers.parse_action_packet = function(act)
                 v[15] = m.param..' gil'
                 local message = prefix..( gFuncs.CleanMsg(gFuncs.Subst((msg or tostring(m.message)), LITS_MAIN, v), m.message))..tag
                 if m.message == 377 and act.actor_id == gStatus.PlayerId then
-                    gFuncs.SendDelayedMessage:bind1(color):bind1(message):once(0.5)
+                    gFuncs.SendDelayedMessage:bind1(color):bind1(message):bind1(gGlyph(act.category, m.message, m.unknown)):once(0.5)
                 else
                     gEmit(color, message, gGlyph(act.category, m.message, m.unknown), to)
                 end

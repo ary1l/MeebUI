@@ -601,9 +601,10 @@ local AddItemArticle = function(item_id)
     return article
 end
 
-local SendDelayedMessage = function (color, msg)
+-- (MeebUI: through gEmit like every other action line, so it lands in the same meebChat channel)
+local SendDelayedMessage = function (color, msg, glyph)
 	local message = msg:gsub('${count}', item_quantity.count)
-    AshitaCore:GetChatManager():AddChatMessage(color, false, message)
+    gEmit(color, message, glyph)
     item_quantity.id = 0
     item_quantity.count = ''
     parse_quantity = false
