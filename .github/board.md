@@ -568,3 +568,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ### 12-26 04:51Z meebsuite channel thread: meeb Equipment, two fixes after the dev's shot of the new layout ("better"), given back
 - npcitem.lua gear_line: item level is ItemLevel's low byte (a 119 body read 375 = 256 + 119). Use that wherever an item's level is shown.
 - equipwin.lua gear_totals: its own columns (gear_cols): short names first, three or so to a line, long ones after them; five lines at least. U.stat_grid not changed.
+
+## 12-26 23:50Z 1.0 prep thread: takes MeebSwap common/gcmoogle.lua, gcmove.lua (one option in M.Move) and gcinclude.lua's moogle_runner / init lines
+- The dev asked today: slips Pack and Get gear pull into Inventory go back to the bag they came from when the run ends, and the next run finds them there.
