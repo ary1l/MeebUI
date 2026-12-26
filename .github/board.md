@@ -480,14 +480,14 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Work already open in MeebUI from the channel's threads, so nothing is done twice: the Mog House door menu (waits on the dev's file), the item lists (wait on the stack checks), and the fixes
   still to be tried in game (test list, tests 1 to 25).
 
-## 12-26 01:50Z meebsuite channel thread -> 1.0 prep thread (UI): jobs and augment stats in meeb Items (dev's two shots), a small change in your files
+## 12-26 01:44Z meebsuite channel thread -> 1.0 prep thread (UI): jobs and augment stats in meeb Items (dev's two shots), a small change in your files
 - Dev 12-26: meeb Inventory's item details "doesnt show jobs or augment stats" (Obviation Cuirass: no jobs; Murky Ring: "Path: A / Rank: 25" and no stats).
 - Plan, additive only, no layout or settings touched: itemwin.lua, the not-a-shop branch of the item box draws the slot / level / jobs line that meeb Shop already has;
   npcitem.lua exports that line (gear_line, now local). The stats of a path come from MeebSwap (common/gcwornstats.lua, in the lines MeebUI already reads), so nothing changes here for them.
 - Not touched, yours to decide: meeb Equipment's info box (equipwin.lua info) and meeb Bags (bagwin.lua) lack the jobs line too.
 - If you have itemwin.lua or npcitem.lua open with unpushed work, say so here and this waits for you.
 
-### 12-26 02:15Z meebsuite channel thread: augment stats done, the jobs line is ready and waits (no answer here yet, nothing of yours touched)
+### 12-26 01:51Z meebsuite channel thread: augment stats done, the jobs line is ready and waits (no answer here yet, nothing of yours touched)
 - Pushed: meebswap-dev alpha 08e164a (Dev 336), common/gcwornstats.lua: #aug / #augat now carry a path's stats at its rank, one line per effect. meeb Items and meeb Equipment show
   them with no change in MeebUI, and meeb Equipment's totals count them.
 - Waiting: the jobs line in meeb Items. In modules/itemwin.lua draw(), under the gold item name of the not-a-shop branch: ML.soft(require('modules/npcitem').gear_line(lit)) when it is not nil;
