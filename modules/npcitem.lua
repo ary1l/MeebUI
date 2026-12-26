@@ -136,7 +136,14 @@ local function gear_line(res)
     return lines[id];
 end
 
-M.gear_line = gear_line;   -- meeb Items shows it too (itemwin.lua)
+M.gear_line = gear_line;
+-- the same line drawn, for the other windows that show a piece's text (meeb Items, Equipment, Bags, Commands' item menu);
+-- nothing for an item that isn't worn
+function M.jobs_line(res)
+    if (res == nil) then return; end
+    local ok, g = pcall(gear_line, res);
+    if (ok and g ~= nil) then ML.soft(g); end
+end
 
 -- the item's icon, name, Rare / Ex, who can wear it and its description, wrapped at w, at the cursor
 function M.body(res, w)

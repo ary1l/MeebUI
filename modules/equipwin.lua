@@ -570,6 +570,8 @@ local function info(f, ci, w, h)
         imgui.BeginGroup();
         imgui.PushTextWrapPos(0);
         imgui.TextColored(GOLD, name_of(f));
+        local okn, ni = pcall(require, 'modules/npcitem');   -- slot, level and jobs (dev 12-26)
+        if (okn) then ni.jobs_line(f); end
         local d = desc(f);
         if (d ~= '') then imgui.Text(d); end
         local a = (ci ~= nil) and gear.augat[ci] or gear.augs[f.Id or 0];   -- augments, Path / Rank first (MeebSwap)

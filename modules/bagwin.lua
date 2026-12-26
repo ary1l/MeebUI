@@ -283,6 +283,8 @@ local function draw()
             local res = rm:GetItemById(pick);
             local s = res and res.Description and res.Description[1];
             imgui.PushTextWrapPos(imgui.GetCursorPosX() + w);
+            local ni = need('modules/npcitem');   -- slot, level and jobs (dev 12-26)
+            if (ni ~= nil) then ni.jobs_line(res); end
             imgui.Text((s ~= nil and s ~= '') and s or '(no description)');
             imgui.PopTextWrapPos();
         end

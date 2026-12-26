@@ -556,3 +556,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - render() now reads the box when in_event() OR the box is open with only HUD/chat windows beside it (new HUD set: inline, logwindo, logwin2, fulllog, buff,
   partywin, netstat, helpwind, titlewin, cnttime, gaugewin, targetwi, fep, rem4line, rem4li2). Any other window open (Items, trade, shop, pool, check,
   equipment, a question, or one not known) needs the event as before, and OTHERS still gives the box back to them. Gone the frame the game's box closes.
+
+## 12-26 04:42Z meebsuite channel thread: jobs line in every item box (the dev: "dont see jobs anywhere"), given back
+- npcitem.lua M.jobs_line(res) draws slot / level / jobs. Called in equipwin.lua info(), bagwin.lua, cmdmenu.lua item_menu and itemwin.lua. Use it in new item boxes.
+- The dev also finds meeb Equipment "still a bit awkward". Being asked about here: its item box is about 7 lines, so a piece's text and augments are cut. Nothing in its layout is changed yet.

@@ -890,9 +890,7 @@ local function draw(id, rows, title, row, rect)
             imgui.TextColored(GOLD, (lit.Name and lit.Name[1]) or '');
             -- slot, level and jobs, as meeb Shop's box (dev 12-26: "doesnt show jobs or augment stats")
             local okg, ni = pcall(require, 'modules/npcitem');
-            local g = nil;
-            if (okg and type(ni.gear_line) == 'function') then okg, g = pcall(ni.gear_line, lit); end
-            if (okg and g ~= nil) then ML.soft(g); end
+            if (okg) then ni.jobs_line(lit); end
             if (t ~= '') then imgui.Text(t); end
             -- augments, Path / Rank (MeebSwap reads them, as meeb Equipment; dev 12-21: Mpaca's Hose rank)
             local bg = (lit_e ~= nil and not SHOP[id]) and (lit_e.bag or cache.bag) or nil;

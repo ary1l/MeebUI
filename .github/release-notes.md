@@ -82,7 +82,7 @@
 - Action bars: jumps and other job abilities that hit like a weapon skill (Shield Bash, Steal, Mug, Angon, Tomahawk and others) show their own name, not a weapon skill's (High Jump read as Avalanche Axe). A weapon skill's name now comes from your own request or from when it lands; a party member's reads "Weapon skill" until it lands.
 - Target bar: the burst window timer no longer stops early after a weapon skill with no skillchain property (Sanguine Blade, Mystic Boon, Spirit Taker, Spirits Within, Myrkr...), a Jump, a Bash or Steal on the mob.
 - `/mui listprobe off` (or `stop`) turns the automatic probe off.
-- meeb Items (Inventory, bags, storage): a piece of gear shows its slot, level and the jobs that can wear it, as meeb Shop does. A long list of jobs wraps between jobs in both.
+- meeb Items (Inventory, bags, storage), meeb Equipment and meeb Bags: a piece of gear shows its slot, level and the jobs that can wear it, as meeb Shop does. A long list of jobs wraps between jobs in both.
 - meeb lists (Search Results, Linkshell and the others): the picked row stays marked, dimmer, while a box it opened (Options) is up.
 - meeb item box: an NPC's item box that stays up after the talk ends (gear reforging) shows in meeb's look too.
 

@@ -496,6 +496,8 @@ local function item_menu(e, n)
     if (d ~= '') then
         imgui.Separator();
         imgui.PushTextWrapPos(imgui.GetCursorPosX() + theme.px(240));
+        local okn, ni = pcall(require, 'modules/npcitem');   -- slot, level and jobs (dev 12-26)
+        if (okn) then ni.jobs_line(e.res); end
         imgui.TextDisabled(d);
         imgui.PopTextWrapPos();
     end
