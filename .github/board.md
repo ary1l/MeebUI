@@ -571,3 +571,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-26 23:50Z 1.0 prep thread: takes MeebSwap common/gcmoogle.lua, gcmove.lua (one option in M.Move) and gcinclude.lua's moogle_runner / init lines
 - The dev asked today: slips Pack and Get gear pull into Inventory go back to the bag they came from when the run ends, and the next run finds them there.
+
+### 12-27 00:20Z 1.0 prep thread: done and given back (meebswap gcmoogle.lua, gcmove.lua, gcinclude.lua)
+- A slip a run brings to Inventory is remembered by its bag (GcSlipHomes, a global: it outlives a job file's load, one character's). The run's last step puts them back, before its bag
+  moves when those come last. Bag full or out of reach: Case, Satchel, Sack. Under 3 free Inventory slots they go back on the way. A stopped run, a zone or a job change: put back once quiet.
+- gcmove.Move pieces take loose = true (found by id alone): a slip's Extra changes with each trade. Also fixed: a slip fetched into the last free slot left no room for its pieces.
+- Checks: tools/editor-headless slipsim.lua runs the real files against a stand-in server (swap, back again, full bags, 1-8 free slots, walking off, zoning, job change, dropped moves). Not tried in game.
