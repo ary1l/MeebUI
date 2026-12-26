@@ -41,6 +41,7 @@
 - A monster's area attack that hit one of you and also missed or crit in the same round no longer stops with an error.
 - Your own item results that give several of something (`Tolba's coffer → You (3 Tolba's shells)`) go to Combat in meebChat with the other item lines, not to System.
 - "No effect on that pet" is written in the resist colour.
+- In meebChat, "about to wear off" and "out of range, unable to cast" go to Combat with the other wears off and out of range lines, not to System.
 
 **Hivemind**
 - Characters in the same linkshell no longer get a line twice (once from their own game and once from the other character), also when it is linkshell 1 on one and linkshell 2 on the other.

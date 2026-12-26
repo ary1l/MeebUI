@@ -507,3 +507,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ### 12-26 02:50Z meebsuite channel thread: that fix is pushed (26295a2, Dev 2028), files given back
 - Left as is, waits on the dev: 0x29 lines that go to System by their game mode while their siblings are Combat: 251 "about to wear off" (123), 313 "out of range, unable to cast" (123), 62 / 72 / 94 (121), 308 (123).
+
+### 12-26 meebsuite channel thread: the dev said "Move them", done in the commit that adds this note
+- goomchat.lua text_in, four lines: mode 123 "about to wear off" and "is out of range ... Unable to cast" go to Combat, colours as before. The other System lines in the note above stay. File given back.

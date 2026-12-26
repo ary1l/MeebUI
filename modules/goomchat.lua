@@ -625,6 +625,10 @@ local function text_in(e)
     if (e.injected and ch == 'say') then ch = 'system'; end
     if (ch == 'say' and (msg:find('earns a merit point', 1, true) or msg:find('earns a job point', 1, true))) then ch = 'system'; end
     local base = u32(CH[ch].text);
+    -- two warnings the game sends in mode 123 (System) go to Combat, where "wears off" and "is out of range" are (dev
+    -- 12-26), in the colour they had
+    if (mode == 123 and (msg:find('about to wear off', 1, true)
+        or (msg:find('is out of range', 1, true) and msg:find('Unable to cast', 1, true)))) then ch = 'combat'; end
     local was = last;
     pieces_mode = mode;
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
