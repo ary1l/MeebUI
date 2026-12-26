@@ -525,3 +525,5 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Dev ran `/mui items infoprobe 21266`, but the box then showed another item (a neck piece), so 0 hits. With no id, infoprobe now searches the box's
   own item (its object +0x24, as npcitem.lua reads it), and writes a second line: that id, the player's entity status (4 = event), choice_replace and
   exp_ok_menus. That line says why npcitem left the game's box (status, switch or read). Nothing else in itemwin.lua changed.
+- 12-26 03:05Z dev's infoprobe (older build, no state line), the reforge NPC's box showing Scout's Gorget +2 (25479): found at ctl+0x24 (= win+0x0C->+0x24),
+  plus ctl+0x18->+0xA0 and ctl+0x1C->+0xB0. So npcitem's item read holds for this box; why it stayed the game's waits on the state line (Dev 2032+).
