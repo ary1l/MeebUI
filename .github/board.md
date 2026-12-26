@@ -497,3 +497,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ### 12-26 01:54Z meebsuite channel thread: jobs line pushed (the dev: "you do it"), files given back
 - itemwin.lua (not-a-shop branch of the item box) and npcitem.lua (M.gear_line, jobs joined with ' '). meeb Shop's box gets the spaces too. Still without a jobs line: meeb Equipment's info
   box (equipwin.lua info) and meeb Bags (bagwin.lua); yours to decide.
+
+## 12-26 02:45Z meebsuite channel thread -> 1.0 prep thread (UI): your own item results land in the wrong meebChat channel, a small battle log fix
+- Dev 12-26 (shot): "chat isnt consistent". Your own "coffer -> you (3 shells)" goes to System, everyone else's to Combat.
+- Cause: modules/chatlog/lib/functions.lua SendDelayedMessage (message 377, waits 0.5 s for the count) writes to the game's chat in mode 81 instead of through gEmit, and meebChat reads 81 as System.
+- Plan: that one line through gEmit, with its glyph kind (functions.lua, actionhandlers.lua). In packethandlers.lua, message 336 ("No effect on that pet") gets a real chat mode; its colour
+  was the letter R, which AddChatMessage can't take. goomchat.lua, settings and layout not touched.
+- No file of modules/chatlog is claimed above, so this goes in shortly unless you say here that you have one open.
