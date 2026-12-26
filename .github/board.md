@@ -493,3 +493,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Waiting: the jobs line in meeb Items. In modules/itemwin.lua draw(), under the gold item name of the not-a-shop branch: ML.soft(require('modules/npcitem').gear_line(lit)) when it is not nil;
   npcitem.lua: M.gear_line = gear_line, and jobs joined with ' ' instead of '/' (with '/', a long list breaks inside a job's name in both boxes).
   The dev is asked whether this thread pushes it. If you take it first, note it here.
+
+### 12-26 01:54Z meebsuite channel thread: jobs line pushed (the dev: "you do it"), files given back
+- itemwin.lua (not-a-shop branch of the item box) and npcitem.lua (M.gear_line, jobs joined with ' '). meeb Shop's box gets the spaces too. Still without a jobs line: meeb Equipment's info
+  box (equipwin.lua info) and meeb Bags (bagwin.lua); yours to decide.

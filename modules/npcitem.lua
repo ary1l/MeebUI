@@ -111,7 +111,7 @@ local SLOT = { [0x0001] = 'Main', [0x0002] = 'Sub', [0x0004] = 'Range', [0x0008]
     [0x2000] = 'Ring', [0x8000] = 'Back' };
 local ALL_JOBS = 0x7FFFFE;   -- bits 1 (WAR) to 22 (RUN)
 
--- "Body   Lv.99 DNC   Item level 119"; nil for an item that isn't worn
+-- "Body   Lv.99 MNK DNC   Item level 119"; nil for an item that isn't worn
 local lines = {};
 local function gear_line(res)
     local id, slots = res.Id or 0, res.Slots or 0;
@@ -130,11 +130,13 @@ local function gear_line(res)
         end
     end
     local t = { table.concat(s, '/') };
-    t[#t + 1] = ('Lv.%d %s'):format(res.Level or 0, table.concat(j, '/'));
+    t[#t + 1] = ('Lv.%d %s'):format(res.Level or 0, table.concat(j, ' '));   -- spaces: a long list wraps between jobs
     if ((res.ItemLevel or 0) > 0) then t[#t + 1] = ('Item level %d'):format(res.ItemLevel); end
     lines[id] = table.concat(t, '   ');
     return lines[id];
 end
+
+M.gear_line = gear_line;   -- meeb Items shows it too (itemwin.lua)
 
 -- the item's icon, name, Rare / Ex, who can wear it and its description, wrapped at w, at the cursor
 function M.body(res, w)
