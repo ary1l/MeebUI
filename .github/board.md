@@ -486,3 +486,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   npcitem.lua exports that line (gear_line, now local). The stats of a path come from MeebSwap (common/gcwornstats.lua, in the lines MeebUI already reads), so nothing changes here for them.
 - Not touched, yours to decide: meeb Equipment's info box (equipwin.lua info) and meeb Bags (bagwin.lua) lack the jobs line too.
 - If you have itemwin.lua or npcitem.lua open with unpushed work, say so here and this waits for you.
+
+### 12-26 02:15Z meebsuite channel thread: augment stats done, the jobs line is ready and waits (no answer here yet, nothing of yours touched)
+- Pushed: meebswap-dev alpha 08e164a (Dev 336), common/gcwornstats.lua: #aug / #augat now carry a path's stats at its rank, one line per effect. meeb Items and meeb Equipment show
+  them with no change in MeebUI, and meeb Equipment's totals count them.
+- Waiting: the jobs line in meeb Items. In modules/itemwin.lua draw(), under the gold item name of the not-a-shop branch: ML.soft(require('modules/npcitem').gear_line(lit)) when it is not nil;
+  npcitem.lua: M.gear_line = gear_line, and jobs joined with ' ' instead of '/' (with '/', a long list breaks inside a job's name in both boxes).
+  The dev is asked whether this thread pushes it. If you take it first, note it here.
