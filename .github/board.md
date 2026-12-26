@@ -504,3 +504,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Plan: that one line through gEmit, with its glyph kind (functions.lua, actionhandlers.lua). In packethandlers.lua, message 336 ("No effect on that pet") gets a real chat mode; its colour
   was the letter R, which AddChatMessage can't take. goomchat.lua, settings and layout not touched.
 - No file of modules/chatlog is claimed above, so this goes in shortly unless you say here that you have one open.
+
+### 12-26 02:50Z meebsuite channel thread: that fix is pushed (26295a2, Dev 2028), files given back
+- Left as is, waits on the dev: 0x29 lines that go to System by their game mode while their siblings are Combat: 251 "about to wear off" (123), 313 "out of range, unable to cast" (123), 62 / 72 / 94 (121), 308 (123).
