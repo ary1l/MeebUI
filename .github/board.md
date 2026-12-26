@@ -510,3 +510,13 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ### 12-26 meebsuite channel thread: the dev said "Move them", done in the commit that adds this note
 - goomchat.lua text_in, four lines: mode 123 "about to wear off" and "is out of range ... Unable to cast" go to Combat, colours as before. The other System lines in the note above stay. File given back.
+
+## 12-26 02:40Z meebsuite channel thread -> 1.0 prep thread: NPC item box after a reforge (dev's shots, npcitem.lua is yours)
+- Dev's shots (Dev 2029): an NPC handed back an upgraded crossbow; the game's 'iteminfo' box showed in its own look (frame 16,502 to 382,702, visible 1 1,
+  window status 0, priority 2, focus inline). The NPC's last line was 6 s before the window dump.
+- Item: Gastraphetes with a charge line <1/1 0:10/[1:00:00, 0:10]> = id 21266 (Windower items: max_charges 1, recast 3600, cast delay 10; 22139 is
+  the same name and stats without charges). Asked the dev for `/mui items infoprobe 21266` with the box up.
+- The dump's "status 0" is the window's own field. npcitem.lua's in_event() checks the player's entity status (4 = event), a different value. If the
+  box stays up after the event ends, in_event() is false, M.read() never runs and no "can't read it" line prints: that fits the shot, not proven.
+  A read of the player's status while such a box is up would settle it (infoprobe doesn't write it). Other ways it stays the game's: meeb Choices
+  (choice_replace) off for that character, or the menus opt-in not said yes.
