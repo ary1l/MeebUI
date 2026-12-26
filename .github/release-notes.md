@@ -83,6 +83,7 @@
 - Target bar: the burst window timer no longer stops early after a weapon skill with no skillchain property (Sanguine Blade, Mystic Boon, Spirit Taker, Spirits Within, Myrkr...), a Jump, a Bash or Steal on the mob.
 - `/mui listprobe off` (or `stop`) turns the automatic probe off.
 - meeb Items (Inventory, bags, storage): a piece of gear shows its slot, level and the jobs that can wear it, as meeb Shop does. A long list of jobs wraps between jobs in both.
+- meeb lists (Search Results, Linkshell and the others): the picked row stays marked, dimmer, while a box it opened (Options) is up.
 
 ## MeebUI 0.99.21
 

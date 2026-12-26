@@ -364,12 +364,15 @@ local function draw(id, rows, cur, rect, focused, more)
         M.drawn[id] = dr;
         dr.x, dr.y, dr.w, dr.h, dr.at, dr.liy = wx, wy, ww, wh, os.clock(), nil;
         for i, r in ipairs(rows) do
-            local on = focused and (r[1] == cur);
+            -- the game's own cursor row (+0x4C, read this frame): full while this list has the keys, dim while a box it
+            -- opened has them (dev 12-26: Search Results lost its row once Options opened, so which player wasn't shown)
+            local here = (r[1] == cur);
+            local on = focused and here;
             local x0 = (ncol > 0) and imgui.GetCursorPosX() or 0;
             ML.sel_push();
-            ML.lit(on, not focused, w);
+            ML.lit(here, not focused, w);
             local rx, ry = imgui.GetCursorScreenPos();
-            if (r[1] == cur) then dr.liy = ry; end
+            if (here) then dr.liy = ry; end
             local hit = ML.selectable(r[6] .. '##' .. key .. '_' .. i, on, 0, { w, 0 });
             -- the row under the mouse lights the game's cursor too (dev 12-22: easy for players who don't read)
             if (ML.hover_new(key, i) and focused and not on and not snap.all) then pcall(U.game_pick, id, r[1], true, 'move'); end

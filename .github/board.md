@@ -538,3 +538,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Dev's shot: the list scrolled past its rows into empty space. A row with a second line (a /wm that doesn't fit, 12-24 a2f6b7c, alpha only) grew one text line each frame it was in view:
   its Selectable is as tall as last frame's row, and after SameLine + NewLine ImGui counts that whole height as the line, so the note landed below it and the row measured taller again.
 - Now the notes follow a Dummy of the name's size at the row's top. Measured on real Dear ImGui: before 30, 47, 64, 81..., now 30, 30, 30, and one line again when the list is widened.
+
+## 12-26 03:50Z meebsuite channel thread: took mirrorwin.lua draw() for one line (dev asked), given back
+- Dev's shot: Search Results lost its lit row once Options opened, so which player wasn't shown. draw() had `on = focused and (r[1] == cur)`, so ML.lit's
+  dim branch never ran. Now the game's own cursor row (+0x4C, read each frame) is lit dim while a box it opened has the keys, full while the list has them;
+  the Selectable is still only selected when focused. Covers every list in mirrorwin (Search Results, Linkshell, Missions, Quests...).
+- Same miss elsewhere, not changed (yours): monwin.lua:86 `on = here and cur == b` (Faculties grid) drops its lit slot when another box has the keys.
+  itemwin.lua, aucwin.lua keep theirs lit at full strength while a box they opened has the keys (not dim). mainwin.lua already dims.
