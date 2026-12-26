@@ -533,3 +533,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Now ML.lit draws a solid accent bar and ML.selectable gives that row dark text (white on a dark accent). dim (its list has the keys) keeps the tint and frame.
 - In new menus: a lit row's other columns take ML.ink(colour); a row that can't be picked passes off = true as selectable's 5th argument. ML.slot_lit for icon grids.
 - meeb Equipment's list, Bags and Key Items had their own ImGui look: same bar now; the piece you wear is gold with a dot. Pictures: tools/look.
+
+### 12-26 03:45Z 1.0 prep thread: MeebSwap set editor, the set list kept growing (common/gceditlist.lua draw_sets, done and given back)
+- Dev's shot: the list scrolled past its rows into empty space. A row with a second line (a /wm that doesn't fit, 12-24 a2f6b7c, alpha only) grew one text line each frame it was in view:
+  its Selectable is as tall as last frame's row, and after SameLine + NewLine ImGui counts that whole height as the line, so the note landed below it and the row measured taller again.
+- Now the notes follow a Dummy of the name's size at the row's top. Measured on real Dear ImGui: before 30, 47, 64, 81..., now 30, 30, 30, and one line again when the list is widened.
