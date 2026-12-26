@@ -527,3 +527,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   exp_ok_menus. That line says why npcitem left the game's box (status, switch or read). Nothing else in itemwin.lua changed.
 - 12-26 03:05Z dev's infoprobe (older build, no state line), the reforge NPC's box showing Scout's Gorget +2 (25479): found at ctl+0x24 (= win+0x0C->+0x24),
   plus ctl+0x18->+0xA0 and ctl+0x1C->+0xB0. So npcitem's item read holds for this box; why it stayed the game's waits on the state line (Dev 2032+).
+
+### 12-26 03:40Z 1.0 prep thread: the selected row, all meeb menus (menulook, cmdmenu, itemwin, listwin, mainwin, mirrorwin, aucwin, equipsetwin, equipwin, bagwin, kiwin, checkwin; given back)
+- Dev's shot of Commands (12-26): the lit row should still be more obvious. Tried before: fill 0.30, then 0.42 with a frame and a wider bar; text and scene stayed the same tone.
+- Now ML.lit draws a solid accent bar and ML.selectable gives that row dark text (white on a dark accent). dim (its list has the keys) keeps the tint and frame.
+- In new menus: a lit row's other columns take ML.ink(colour); a row that can't be picked passes off = true as selectable's 5th argument. ML.slot_lit for icon grids.
+- meeb Equipment's list, Bags and Key Items had their own ImGui look: same bar now; the piece you wear is gold with a dot. Pictures: tools/look.

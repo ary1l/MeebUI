@@ -242,7 +242,8 @@ local function draw_grid(inv, sz, gap)
         local key = kb.on and kb.col == 'grid' and kb.k == k;
         if (sel == slot or hov or key) then
             V1[1], V1[2], V2[1], V2[2] = x, y, x + sz, y + sz;
-            DL.AddRect(dl, V1, V2, (sel == slot) and SLOT_SEL or SLOT_HOV, 3, 0, 2);
+            if (sel == slot or key) then ML.slot_lit(dl, x, y, sz, (sel == slot) and SLOT_SEL or SLOT_HOV);
+            else DL.AddRect(dl, V1, V2, SLOT_HOV, 3, 0, 2); end
         end
         if (hov and res ~= nil) then tip(res, true); end
         if ((key or (sel == slot)) and res ~= nil) then tip(res, false); end
@@ -289,11 +290,18 @@ local function draw_list(inv, job, lvl, w, h)
             end
             imgui.SameLine();
             local key = kb.on and kb.col == 'list' and kb.lrow == n;
-            local label = (key and '> ' or '') .. e.name .. ((e.c ~= 0) and ('  (' .. (BAG_NAME[e.c] or e.c) .. ')') or '')
+            local label = e.name .. ((e.c ~= 0) and ('  (' .. (BAG_NAME[e.c] or e.c) .. ')') or '')
                 .. '##geq_it' .. n;
-            if (e.no) then imgui.PushStyleColor(ImGuiCol_Text, { 0.5, 0.5, 0.5, 1 }); end
-            if (imgui.Selectable(label, on or key) and not e.no) then send(sel, e.c, e.i); end
+            -- the keys' row solid, the piece you wear in gold with a dot, as the other meeb menus (dev 12-26)
+            local room = imgui.GetContentRegionAvail() or theme.px(200);
+            ML.sel_push();
+            ML.lit(key, false, room);
+            ML.cur(on, room);
+            if (e.no) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF); end
+            if (ML.selectable(label, key, nil, nil, e.no) and not e.no) then send(sel, e.c, e.i); end
             if (e.no) then imgui.PopStyleColor(); end
+            ML.cur_end(on);
+            ML.sel_pop();
             if (key and kb.scroll) then imgui.SetScrollHereY(0.5); kb.scroll = false; end
             if (imgui.IsItemHovered()) then tip(e.res, true, e.c * 256 + e.i); elseif (key) then tip(e.res, false, e.c * 256 + e.i); end
         end

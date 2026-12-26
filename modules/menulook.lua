@@ -45,6 +45,16 @@ function M.accent() return f4(theme.P.tp_rdy); end
 -- selected fill clear (hover and press stay faint); M.sel_pop() after. M.lit(on, dim, w) just before a row's
 -- Selectable (and its icon): w its whole width; dim: the row whose list has the keys elsewhere, at half strength.
 local LIT_A, LIT_B, LIT_C = { 0, 0 }, { 0, 0 }, { 0, 0, 0, 0 };
+-- The row lit now is a solid bar in the accent with dark text (white on a dark accent), so it stands apart by brightness (dev
+-- 12-26: "should still be more obvious"; tint, frame and bar at 0.30 / 0.42 weren't enough: the text and the scene kept the
+-- same tone). M.ink(col): col, or the lit row's text colour while the row last given to M.lit is lit: for a row's other columns.
+local INK_DARK, INK_WHITE, INK_OFF = { 0.04, 0.03, 0.07, 1 }, { 1, 1, 1, 1 }, { 0, 0, 0, 1 };
+local ink_now = nil;
+local function lin(v) return (v <= 0.03928) and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4; end
+local function ink_of(a)
+    return (0.2126 * lin(a[1]) + 0.7152 * lin(a[2]) + 0.0722 * lin(a[3]) > 0.18) and INK_DARK or INK_WHITE;
+end
+function M.ink(col) return ink_now or col; end
 -- Row text (dev 12-18: "make text colored appropriate to theme ... configurable"): menu_text 'theme' (default, white
 -- tinted toward the theme's accent), 'white' or 'accent'. Pushed by M.sel_push with the row colours, so a caller's
 -- own grey goes after M.sel_push and comes off before M.sel_pop.
@@ -80,7 +90,22 @@ function M.sel_pop() imgui.PopStyleColor(4); end
 -- by default; dev 12-19: easier to read): a dark copy 1 px down-right (shadow) or on four sides (outline).
 local SE_O, SE_4 = { { 1, 1 } }, { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 local SEV = { 0, 0 };
-function M.selectable(label, sel, flags, size)
+local function plain_sel(label, sel, flags, size)
+    if (size ~= nil) then return imgui.Selectable(label, sel == true, flags or 0, size); end
+    if (flags ~= nil) then return imgui.Selectable(label, sel == true, flags); end
+    if (sel ~= nil) then return imgui.Selectable(label, sel == true); end
+    return imgui.Selectable(label);
+end
+-- off: a row that can't be picked now (its lit text is fainter)
+function M.selectable(label, sel, flags, size, off)
+    if (sel == true and ink_now ~= nil) then
+        local c = ink_now;
+        if (off) then INK_OFF[1], INK_OFF[2], INK_OFF[3], INK_OFF[4] = c[1], c[2], c[3], 0.6; c = INK_OFF; end
+        imgui.PushStyleColor(ImGuiCol_Text, c);
+        local hit = plain_sel(label, sel, flags, size);
+        imgui.PopStyleColor(1);
+        return hit;
+    end
     local m = cfg and cfg.menu_text_edge;
     if (m == 'shadow' or m == 'outline') then
         local txt = tostring(label):match('^(.-)##') or tostring(label);
@@ -95,12 +120,10 @@ function M.selectable(label, sel, flags, size)
             end
         end
     end
-    if (size ~= nil) then return imgui.Selectable(label, sel == true, flags or 0, size); end
-    if (flags ~= nil) then return imgui.Selectable(label, sel == true, flags); end
-    if (sel ~= nil) then return imgui.Selectable(label, sel == true); end
-    return imgui.Selectable(label);
+    return plain_sel(label, sel, flags, size);
 end
 function M.lit(on, dim, w)
+    ink_now = nil;
     if (not on) then return; end
     local x, y = imgui.GetCursorScreenPos();
     local h, hs = imgui.GetTextLineHeight(), imgui.GetTextLineHeightWithSpacing();
@@ -109,9 +132,9 @@ function M.lit(on, dim, w)
     local m = dim and 0.5 or 1;
     local dl = imgui.GetWindowDrawList();
     LIT_A[1], LIT_A[2], LIT_B[1], LIT_B[2] = x - 2, y - pad, x + w + 2, y + h + pad;
-    -- the lit row (dev 12-19: should be clearer): fill 0.42 (was 0.30), a thin accent frame round it, and a 4 px accent
-    -- bar at its left (was 2)
-    LIT_C[1], LIT_C[2], LIT_C[3], LIT_C[4] = a[1], a[2], a[3], 0.42 * m;
+    -- dim (the keys are in the list it opened): a tint, a frame and a bar at its left; else solid
+    LIT_C[1], LIT_C[2], LIT_C[3], LIT_C[4] = a[1], a[2], a[3], dim and 0.21 or 1;
+    if (not dim) then ink_now = ink_of(a); end
     theme.DL.AddRectFilled(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), h * 0.3);
     -- (dev 12-24: clearer still) the frame 1.5 px, full strength
     LIT_C[4] = 1.0 * m;
@@ -119,6 +142,14 @@ function M.lit(on, dim, w)
     LIT_A[1], LIT_B[1] = x - 4, x;
     LIT_C[4] = 1.0 * m;
     theme.DL.AddRectFilled(dl, LIT_A, LIT_B, imgui.GetColorU32(LIT_C), 1);
+end
+
+-- The picture slot the cursor is on (Equipment, Check): a thick frame on a dark one, so it reads over any icon.
+local FR_A, FR_B = { 0, 0 }, { 0, 0 };
+function M.slot_lit(dl, x, y, sz, col)
+    FR_A[1], FR_A[2], FR_B[1], FR_B[2] = x - 1, y - 1, x + sz + 1, y + sz + 1;
+    theme.DL.AddRect(dl, FR_A, FR_B, theme.u32(0, 0, 0, 230), 4, 0, 6);
+    theme.DL.AddRect(dl, FR_A, FR_B, col, 4, 0, 3.5);
 end
 
 -- The option that is set now, in a menu that picks one (dev 12-24: "more clear selected indicator on meeb menus w

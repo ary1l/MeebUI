@@ -189,7 +189,7 @@ local function more_mark(x, y, w, up)
     local h = imgui.GetTextLineHeight();
     local r = h * 0.28;
     local cx, cy = x + w - r - theme.px(2), y + h / 2;
-    local a = ML.accent();
+    local a = ML.ink(ML.accent());
     if (up) then
         TV1[1], TV1[2], TV2[1], TV2[2], TV3[1], TV3[2] = cx, cy - r * 0.6, cx + r, cy + r * 0.5, cx - r, cy + r * 0.5;
     else
@@ -377,7 +377,7 @@ local function draw(id, rows, cur, rect, focused, more)
             if (r.cols ~= nil) then
                 for c = 1, ncol do
                     local t = r.cols[c];
-                    if (cx[c] ~= nil and t ~= nil and t ~= '') then imgui.SameLine(x0 + cx[c]); imgui.TextColored((c == 1) and ML.text() or COUNT_C, t); end
+                    if (cx[c] ~= nil and t ~= nil and t ~= '') then imgui.SameLine(x0 + cx[c]); imgui.TextColored(ML.ink((c == 1) and ML.text() or COUNT_C), t); end
                 end
             end
             if (more ~= nil and ((i == 1 and more[1]) or (i == #rows and more[2]))) then

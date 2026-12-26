@@ -842,7 +842,7 @@ local function draw(id, rows, title, row, rect)
             -- the right column as wide as its text ('not gear' was cut to 'not g', dev 12-19)
             local rw = (right ~= '') and (imgui.CalcTextSize(right) + theme.px(6)) or 0;
             rw = math.max(rw, math.min(theme.px(60), cw - iw - (imgui.CalcTextSize(nm) or 0) - theme.px(6)));   -- (a long name takes the spare)
-            local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { cw - rw - iw, 0 });
+            local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { cw - rw - iw, 0 }, e.stuck ~= nil or block ~= nil);
             if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (picked and not snap.all and not SHOP[id]) then click(id, n, e, row); end
@@ -860,10 +860,10 @@ local function draw(id, rows, title, row, rect)
             if (right ~= '') then
                 if (SHOP[id]) then   -- prices line up at the right; one you can't pay is red
                     imgui.SameLine(ix + cw - (imgui.CalcTextSize(right) or 0));
-                    imgui.TextColored(((e.price or 0) > mine) and NO_GIL or PRICE, right);
+                    imgui.TextColored(ML.ink(((e.price or 0) > mine) and NO_GIL or PRICE), right);
                 else
                     imgui.SameLine(ix + cw - rw + theme.px(6));
-                    imgui.TextDisabled(right);
+                    if (on) then imgui.TextColored(ML.ink(ML.SOFT), right); else imgui.TextDisabled(right); end
                 end
             end
         end

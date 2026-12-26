@@ -256,13 +256,13 @@ local function draw_list(id, rows, row, w)
             local iw = PLAIN[id] and 0 or ML.icon(nil, e and item(e.id) or nil);
             if (none or not e) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF);
             elseif (e.now) then imgui.PushStyleColor(ImGuiCol_Text, ML.accent()); end   -- none for sale
-            local picked = ML.selectable(nm .. '##auc' .. n, on, 0, { math.max(theme.px(40), cw - sw - iw), 0 });
+            local picked = ML.selectable(nm .. '##auc' .. n, on, 0, { math.max(theme.px(40), cw - sw - iw), 0 }, none or not e);
             if (none or not e or e.now) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (imgui.IsItemHovered()) then over = n; end
             if (picked and e and not snap.all) then seek = { id = id, n = n, left = math.ceil(#rows / 5) + 2 }; end
             if (on and row ~= last_row) then imgui.SetScrollHereY(0.5); end
-            if (side ~= '') then imgui.SameLine(x0 + cw - sw + theme.px(8)); if (PLAIN[id]) then imgui.TextColored(ML.accent(), side); else ML.soft(side); end end
+            if (side ~= '') then imgui.SameLine(x0 + cw - sw + theme.px(8)); imgui.TextColored(ML.ink(PLAIN[id] and ML.accent() or ML.SOFT), side); end
         end
     end
     last_row = row;

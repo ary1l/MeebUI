@@ -219,9 +219,13 @@ local function rows(w)
         imgui.SameLine();
         local label = e.name .. ((e.count or 1) > 1 and (' x' .. e.count) or '')
             .. (show_bag and ('   ' .. (BAG_NAME[e.bag] or '')) or '');
-        if (imgui.Selectable(label .. '##gbag_' .. n, pick == e.id, 0, { w - sz - theme.px(24), sz }) and not snap.all) then
+        local rw = w - sz - theme.px(24);
+        ML.sel_push();
+        ML.lit(pick == e.id, false, rw);
+        if (ML.selectable(label .. '##gbag_' .. n, pick == e.id, 0, { rw, sz }) and not snap.all) then
             pick = (pick == e.id) and nil or e.id;
         end
+        ML.sel_pop();
         if (not snap.all) then item_menu(e, n); end
     end
     if (bag == -1) then

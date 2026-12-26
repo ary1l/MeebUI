@@ -324,7 +324,7 @@ local function draw()
                 ML.sel_push();
                 if (short) then imgui.PushStyleColor(ImGuiCol_Text, { 0.55, 0.55, 0.55, 1 }); end
                 ML.lit(n == sel, false, room);
-                local picked = ML.selectable(fit(e.name, room) .. '##glist_' .. n, n == sel, 0, { room, 0 });
+                local picked = ML.selectable(fit(e.name, room) .. '##glist_' .. n, n == sel, 0, { room, 0 }, short);
                 if (short) then imgui.PopStyleColor(); end
                 ML.sel_pop();
                 if (picked and not snap.all) then native_pick(n); end   -- (use(e): the old /ma send, kept unused)

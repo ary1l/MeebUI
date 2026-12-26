@@ -241,7 +241,7 @@ local function draw()
             ML.lit(on, dim, w);
             local iw = ML.icon(name);
             if (grey) then imgui.PushStyleColor(ImGuiCol_Text, OFF_COL); end
-            local hit = ML.selectable(name .. '##gmain_' .. i, on, 0, { w - iw, 0 });
+            local hit = ML.selectable(name .. '##gmain_' .. i, on, 0, { w - iw, 0 }, grey);
             if (grey) then imgui.PopStyleColor(1); off_tip(id, no); end
             -- the row under the mouse lights the game's cursor too; one click picks it (dev 12-22: fewer clicks)
             if (ML.hover_new('main', i) and here and not on and not snap.all) then
@@ -303,7 +303,7 @@ local function draw_sub(sid)
             ML.sel_push();
             ML.lit(on, dim, w);
             if (grey) then imgui.PushStyleColor(ImGuiCol_Text, OFF_COL); end
-            local hit = ML.selectable(name .. '##gmsub_' .. i, on, 0, { w, 0 });
+            local hit = ML.selectable(name .. '##gmsub_' .. i, on, 0, { w, 0 }, grey);
             if (grey) then imgui.PopStyleColor(1); off_tip(sid, no); end
             if (ML.hover_new('msub', i) and here and not on and not snap.all) then
                 if (vmap ~= nil) then pcall(U.game_pick, sid, vmap[i], true, 'move'); else pcall(U.game_pick, sid, i + off, false, 'move'); end
@@ -514,7 +514,7 @@ local function solo_draw(id, sub, x, y)
             ML.cur(cur, w, cdim);
             if (lv ~= nil and lv == 0) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF); end
             if (grey) then imgui.PushStyleColor(ImGuiCol_Text, OFF_COL); end
-            local hit = ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 });
+            local hit = ML.selectable(name .. '##gmsolo_' .. id .. i, on, 0, { w, 0 }, grey or lv == 0);
             if (grey) then imgui.PopStyleColor(1); off_tip(id, i); end
             -- as the main menu: the row under the mouse lights, one click picks (dev 12-22), but for rows that throw something
             -- away: those take a second click, unless the game asks after them itself (sub.asks)

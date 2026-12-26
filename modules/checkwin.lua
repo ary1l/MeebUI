@@ -157,7 +157,7 @@ local function draw(x, y)
             if (lit and cur ~= seen.cur) then seen.slot = slot; end   -- (moved here by the keys)
             if (lit or over or last == slot) then
                 V1[1], V1[2], V2[1], V2[2] = cx, cy, cx + sz, cy + sz;
-                DL.AddRect(dl, V1, V2, lit and SLOT_SEL or SLOT_HOV, 3, 0, 2);
+                if (lit) then ML.slot_lit(dl, cx, cy, sz, SLOT_SEL); else DL.AddRect(dl, V1, V2, SLOT_HOV, 3, 0, 2); end
             end
         end
         seen.cur = cur;

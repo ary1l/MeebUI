@@ -143,7 +143,7 @@ local function draw(sets)
                 ML.sel_pop();
                 if (imgui.IsItemHovered()) then last = s.n; end
                 if (hit and not snap.all) then AshitaCore:GetChatManager():QueueCommand(1, '/equipset ' .. s.n); end
-                imgui.SameLine(x0 + cw - sw + theme.px(6)); ML.soft(side);
+                imgui.SameLine(x0 + cw - sw + theme.px(6)); imgui.TextColored(ML.ink(ML.SOFT), side);
             end
             imgui.EndChild();
             local cur = nil;

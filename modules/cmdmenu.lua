@@ -606,17 +606,21 @@ local function draw_list(c, w, h)
                 e.fit, e.fit_room = t, name_room;
             end
             V1[1], V1[2] = rx, y;
-            DL.AddText(dl, V1, imgui.GetColorU32(ready(e.res) and ImGuiCol_Text or ImGuiCol_TextDisabled), e.fit);
+            local ink = key and ML.ink(nil) or nil;   -- on the lit row: its own text colour, fainter when not ready
+            local function col(ok, c)
+                if (ink == nil) then return ok and c or imgui.GetColorU32(ImGuiCol_TextDisabled); end
+                return imgui.GetColorU32({ ink[1], ink[2], ink[3], ok and 1 or 0.6 });
+            end
+            DL.AddText(dl, V1, col(ready(e.res), imgui.GetColorU32(ImGuiCol_Text)), e.fit);
             local c = theme.P.mp or { 76, 156, 255 };
             V1[1] = rx + room - csw;
-            DL.AddText(dl, V1, (cost > my_mp_now) and imgui.GetColorU32(ImGuiCol_TextDisabled)
-                or theme.u32(c[1], c[2], c[3], 255), cs);
+            DL.AddText(dl, V1, col(cost <= my_mp_now, theme.u32(c[1], c[2], c[3], 255)), cs);
         else
             local grey = (e.kind == 'ma' and e.res ~= nil and not ready(e.res));   -- no-MP spells on recast
             ML.sel_push();
             if (grey) then imgui.PushStyleColor(ImGuiCol_Text, GREY); end
             ML.lit(key, false, imgui.GetContentRegionAvail() or (w - sz));
-            if (ML.selectable(label, key)) then use(e); end
+            if (ML.selectable(label, key, nil, nil, grey)) then use(e); end
             if (grey) then imgui.PopStyleColor(1); end
             ML.sel_pop();
             if (key and kb.scroll) then imgui.SetScrollHereY(0.5); kb.scroll = false; end

@@ -62,7 +62,7 @@
 - meeb Items: the lit row is always the item the game will use. If MeebUI can't be sure (two stacks it can't tell apart, a shop list it can't check), the game's own list shows instead. While trading, and in a shop's Sell list, the game's own list shows.
 - meeb Items: when the game's own list stays (a list MeebUI doesn't handle, like Mog House > Storage), no more lines in chat about it, and the game's item count box goes back to its own place.
 - Moogle > Change Jobs: Main Job and Support Job show the job you have on now, and the job list tags your main and support jobs in gold.
-- meeb menus: darker panel by default for new setups (80%, was 60%; yours stays as you set it). The row you're on has a stronger frame, and where a menu has an option set now (Change Jobs, Job Points) it shows in gold with a gold dot at the row's end.
+- meeb menus: darker panel by default for new setups (80%, was 60%; yours stays as you set it). The row you're on is a solid bar in your theme's color with dark text (white on dark colors), and where a menu has an option set now (Change Jobs, Job Points) it shows in gold with a gold dot at the row's end.
 - meeb Widescan (off by default, `/mui scan`): beside the game's Widescan list, find a name, nearest first; click tracks, right click targets.
 - meeb Blue Magic (`/mui blu`, or beside the game's Set Blue Magic menu): every spell you can set, with its points and job trait. One click sets it or takes it off, and a Find box finds it.
 - meeb Automaton (`/mui pup`, or beside the game's equipment menu for it): head, frame and attachments the same way, with the room left per element.

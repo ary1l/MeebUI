@@ -163,9 +163,12 @@ local function draw(native)
         ML.child_pop();
         if (#list == 0) then imgui.TextDisabled('Nothing here.'); end
         for n, e in ipairs(list) do
-            if (imgui.Selectable(e.name .. '##gki_' .. n, pick == e.id) and not snap.all) then
+            ML.sel_push();
+            ML.lit(pick == e.id, false, imgui.GetContentRegionAvail() or w);
+            if (ML.selectable(e.name .. '##gki_' .. n, pick == e.id) and not snap.all) then
                 pick = (pick == e.id) and nil or e.id;
             end
+            ML.sel_pop();
         end
         imgui.EndChild();
         imgui.EndGroup();
