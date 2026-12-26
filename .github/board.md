@@ -545,3 +545,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   the Selectable is still only selected when focused. Covers every list in mirrorwin (Search Results, Linkshell, Missions, Quests...).
 - Same miss elsewhere, not changed (yours): monwin.lua:86 `on = here and cur == b` (Faculties grid) drops its lit slot when another box has the keys.
   itemwin.lua, aucwin.lua keep theirs lit at full strength while a box they opened has the keys (not dim). mainwin.lua already dims.
+
+## 12-26 04:20Z meebsuite channel thread: MeebSwap app's top row (companion/src/main.lua draw_strip, meebswap dc7762e, Dev 1341), done and given back
+- Names on the strip are never cut: a short Home and tighter buttons first, then lines under the first one. strip_h() grows with them, strip_h(true) is one line's.
+- The open file's name shows only where it fits (a cut "D..." read as one more character).
