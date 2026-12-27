@@ -590,3 +590,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   ('inventor') to their right, so the panel landed on it. Trade and the Delivery Box are now placed beside 'inventor' too (TRADEP, BOXP); what opens them
   is unchanged. A saved spot (boxwin_x / boxwin_y, one for every boxwin panel) still wins: one moved for one panel lands the others there too.
   Not changed, yours if wanted: a spot per panel. `/mui lists reset` clears it.
+- 01:15Z follow-up (boxwin.lua placing only, given back): every boxwin panel (Synthesis, Guild Shop, On sale, Gardening / furniture / Monstrosity) is now placed
+  right of the game's bag list too when it is open (with_bag); what opens each panel is unchanged. Checked the others by their code, nothing changed there:
+  in place of the game's window (game's hidden): itemwin, npcitem, checkwin, mirrorwin, optmenus / mainwin SOLO, aucwin, monwin. Beside: scanwin
+  (right of 'scanlist', nothing else opens with it). Fixed default spots, not tied to a game window: equipsetwin, macrowin (30 % across, 15 % down).
+  jobsetwin: placed from its caller's rect; not checked in game which game windows the Blue Magic / Automaton screens keep up. Yours if it overlaps.

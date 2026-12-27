@@ -281,6 +281,19 @@ local function draw(title, rows, rect, empty)
     theme.font_pop(fp);
 end
 
+-- the same windows plus the game's bag list, for placing: a panel goes right of all of them (dev 12-27: the trade summary
+-- sat on the bag list the game opens beside its trade window; synthesis, guild, auction and Mog House panels can have it too)
+local placing = {};
+local function with_bag(want)
+    local t = placing[want];
+    if (t == nil) then
+        t = { ['inventor'] = true };
+        for k in pairs(want) do t[k] = true; end
+        placing[want] = t;
+    end
+    return t;
+end
+
 local function find(want)
     local ok, n = pcall(U.game_windows, want, out, false, true);
     if (not ok or (n or 0) == 0) then return nil; end
@@ -314,7 +327,7 @@ function M.render()
     local listed = (sp ~= nil and os.clock() - sp[3] < 0.5) or (MW ~= nil and MW.right ~= nil and os.clock() - MW.at < 0.5);
     for _, p in ipairs(HOME.PANELS) do
         if (not off[p.group] and not (listed and p.group == 'monstrosity')) then
-            local r = find(p.wins);
+            local r = find(p.wins) and find(with_bag(p.wins));
             if (r ~= nil) then
                 local now = os.clock();
                 if (home.p ~= p or now - home.at > 0.5) then   -- (reads two bags: twice a second)
@@ -336,7 +349,7 @@ function M.render()
         return;
     end
     if (not off.synthesis) then
-        local r = find(SYNW);
+        local r = find(SYNW) and find(with_bag(SYNW));
         if (r ~= nil) then
             local now = os.clock();
             if (home.p ~= SYNW or now - home.at > 0.25) then
@@ -355,14 +368,14 @@ function M.render()
         end
     end
     if (not off.guild and guild[gside][1] ~= nil) then
-        local r = find(GUILDW);
+        local r = find(GUILDW) and find(with_bag(GUILDW));
         if (r ~= nil) then
             draw((gside == 'buy') and 'Guild Shop: for sale' or 'Guild Shop: what they buy', rows_guild(), r, '');
             return;
         end
     end
     if (not off.auction and next(sale) ~= nil) then
-        local r = find(AUCW);
+        local r = find(AUCW) and find(with_bag(AUCW));
         if (r ~= nil) then
             local rows = rows_sale();
             draw(('On sale %d/7'):format(#rows), rows, r, '');
