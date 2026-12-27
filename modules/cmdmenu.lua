@@ -62,6 +62,9 @@ end
 -- was taken in and hidden under this menu; 'lootope ' its lot / pass actions, ids as modules/poolhide.lua)
 local KEEP = { ['inline  '] = true, ['logwindo'] = true, ['logwin2 '] = true, ['fulllog '] = true,
     ['loot    '] = true, ['lootope '] = true,
+    -- the target window: its +0x6A callback keeps the arrows over your target and a sub-target pick (XIUI+ docs/reference/game-hud.md,
+    -- its Hide leaves that byte alone); it was taken in (the dev's probe 12-26)
+    ['targetwi'] = true, ['casttime'] = true,
     -- content timers / gauges pop up on their own (dev's probe 12-18: Izzat's gaugewin was taken in when it opened
     -- with this menu): never this menu's
     ['gaugewin'] = true, ['cnttime '] = true, ['titlewin'] = true,

@@ -330,3 +330,5 @@ Top to bottom (element numbers; the last element of most menus is the frame, not
 - `prty1` (7 rows): 1, 2, 5, 6, 3, 4, 7. `prty2` (7): 1, 6, 7, 4, 5, 2, 3. `prty3` (12): 1, 2, 11, 12, 3, 4, 9, 10, 5, 6, 7, 8.
   `prty4`: 2 rows. Row labels are sprites, so each Party variant still needs a screenshot for its text.
 - `trade` / `handover`: 8 item slots (1-4 top row, 5-8 bottom, 32 px), two 34 px cells (9, 10), gil number box (11).
+
+`mogdoor`, `guide00`, `guide01`, `fe_main`, `fp_cat`, `fp_cat2`, `scname`, `scchar`, `scmlev` under Refine: how each is read is at the top of modules/lastmenus.lua (lenonk/vana-client's notes, XiPackets, the client's menu file).

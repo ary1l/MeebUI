@@ -1144,7 +1144,7 @@ local HELP = {
     '/meebui choice                  meeb Choices on/off (in place of the game\'s NPC choice lists)',
     '/meebui choice reset            meeb Choices back where the game\'s list opens',
     '/meebui lists                   meeb lists on/off (Linkshell, Level Sync, Missions, Quests, Mog House, Auction, Help, Friends, Titles, Search, Synth History, Emotes)',
-    '/meebui lists off|on <group>    one group off/on: linkshell levelsync missions quests moghouse auction help friends titles search synthesis emotes',
+    '/meebui lists off|on <group>    one group off/on: linkshell levelsync missions quests moghouse auction help friends titles search synthesis emotes trust',
     '/meebui lists dump [secs]       write open game windows\' buttons to listrows.txt',
     '/meebui main move               meeb main menu: move the game\'s menu off screen (testing, not saved)',
     '/meebui lift                    the game\'s menus that meebChat covers move up above it (on/off)',

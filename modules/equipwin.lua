@@ -52,6 +52,9 @@ local HIDE = { ['equip   '] = true, ['mnstorag'] = true, ['iteminfo'] = true, ['
 -- all known: every window that opens while the menu is open, and was not open just before it, is taken as part of
 -- it and hidden with it (named once in chat, so the names get learnt). Never: the chat windows.
 local KEEP = { ['inline  '] = true, ['logwindo'] = true, ['fulllog '] = true,
+    -- the target window: its +0x6A callback keeps the arrows over your target and a sub-target pick (XIUI+ docs/reference/game-hud.md,
+    -- its Hide leaves that byte alone); it was taken in (the dev's probe 12-26)
+    ['targetwi'] = true, ['casttime'] = true,
     ['gaugewin'] = true, ['cnttime '] = true, ['titlewin'] = true,   -- content gauges pop up on their own
     ['netstat '] = true, ['netbar  '] = true, ['netmeter'] = true };  -- the game's Network box (poolhide's)
 local base = {};      -- windows open the frame before the menu opened

@@ -17,7 +17,7 @@ M.IDS = { 'auclist ', 'auchisto', 'auc1    ', 'auc2    ', 'auc3    ', 'auc4    '
     'inventor', 'bank    ', 'shop    ',   -- (whose rows itemwin.lua read_order reads: unseen so far)
     'roomlist', 'blklist ', 'msglist ', 'blkmain ', 'rmlo1   ', 'myroom  ',
     -- dev 12-25: the last ones the game still draws
-    'mogdoor ', 'guide00 ', 'guide01 ', 'fe_main ', 'fp_cat  ', 'fp_cat2 ', 'link5   ', 'link11  ', 'scresult', 'scname  ', 'scchar  ',
+    'mogdoor ', 'guide00 ', 'guide01 ', 'fe_main ', 'fp_cat  ', 'fp_cat2 ', 'link5   ', 'link11  ', 'scresult', 'scname  ', 'scchar  ', 'scmlev  ',
     'msgline ', 'faqsub  ', 'chocobor', 'racecard' };
 M.MAX = 90;   -- blocks a window
 

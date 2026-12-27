@@ -37,6 +37,8 @@ local function list_open()
 end
 local function game_map_open()
     if (not okU or U.game_windows == nil) then return false; end
+    -- the tutorial's pictures use the map's window (vana-client menus.md, the Adventuring Primer): the game's to show
+    if (U.game_window_addr('guide01 ') ~= nil) then return false; end
     local ok, n = pcall(U.game_windows, GAME, game_out, false, true);
     return ok and (n or 0) > 0;
 end
@@ -79,7 +81,7 @@ function M.render()
     if (list) then aside = true; elseif (not open) then aside = false; end
     if (aside) then placed = false; if (hidden) then vis(1); end return; end
     -- closed: 'hidden' is kept, so if the game reuses its window and meeb has no map next time, it is shown again
-    if (not open) then placed = false; return; end
+    if (not open) then placed = false; if (hidden and U.game_window_addr('guide01 ') ~= nil) then vis(1); end return; end
     local w = theme.px(tonumber(cfg.mapw_size) or 512);
     local pad, lh = theme.px(6), imgui.GetTextLineHeight();
     place(w + pad * 2);

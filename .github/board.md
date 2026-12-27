@@ -595,3 +595,15 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   in place of the game's window (game's hidden): itemwin, npcitem, checkwin, mirrorwin, optmenus / mainwin SOLO, aucwin, monwin. Beside: scanwin
   (right of 'scanlist', nothing else opens with it). Fixed default spots, not tied to a game window: equipsetwin, macrowin (30 % across, 15 % down).
   jobsetwin: placed from its caller's rect; not checked in game which game windows the Blue Magic / Automaton screens keep up. Yours if it overlaps.
+
+## 12-27 01:45Z 1.0 prep thread: takes the last four menus (new modules/lastmenus.lua; mirrorwin, pagewin, mapwin, statwin, ui.lua U.game_key, winprobe)
+- The dev: "use xiui+". XIUI+ has only their names; lenonk/vana-client (MIT, notes read from the client's code) has the rest: Mog House exit door, tutorials, Trust Ascension / Alter Ego Points, Search's boxes under Refine.
+
+### 12-27 02:15Z 1.0 prep thread: done and given back (new modules/lastmenus.lua; mirrorwin, pagewin, mapwin, statwin, ui.lua U.game_key, winprobe, one line each in cmdmenu and equipwin)
+- Rows from lenonk/vana-client's notes, each read checked against something else (counts, cursor, your level, the record's id); where they disagree the game's window stays. New lists group: trust.
+- The tutorial's names come from the player's own game files (55678 / 55677), so new topics show without an update. Its pictures open in 'mapframe': meeb Map steps aside while guide01 is open (it would have covered them).
+- Search > Refine > Level: the two numbers are put into the game's box with its own keys (a few a frame), then its OK; it checks they arrived first. U.game_key(id, 1 or 2, true): a line up or down, which is which learned from what moves.
+- cmdmenu / equipwin KEEP: 'targetwi' and 'casttime' never taken in. XIUI+ (docs/reference/game-hud.md) keeps the target window's +0x6A byte on: its callback places the arrows over the target and a sub-target pick;
+  the dev's 12-26 probe shows meeb Commands had taken it in. Perhaps what refused casts on 12-18, not proven.
+- Still the game's if a check fails: tutorials with the same number of topics (two have 11) when neither window names its record; Alter Ego Points > Skills when its own words don't read.
+- Checks: tools/editor-headless last.lua, pg.lua; look/last.lua draws them. Not tried in game.

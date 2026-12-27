@@ -50,6 +50,8 @@
 - New: Settings > Hivemind can stop a character passing on its linkshell or its linkshell 2 (`/hm ls1 off`, `/hm ls2 off`). Both start on. The page and `/hm status` name the characters in a linkshell with you.
 
 **meeb menus (experimental, off by default)**
+- meeb versions of the Mog House exit door (and its areas), the tutorials (/primer), Trust Ascension, Alter Ego Points with levels and costs, and Search's Name and Level boxes when you narrow a search.
+- meeb Map steps aside for the tutorial's pictures, and the arrows over your target stay while meeb Commands or meeb Equipment is open.
 - The game's help bar no longer comes up empty across the top of the screen when you leave a meeb menu. It still shows with the game's own menus.
 - NPC choices: the item an NPC is talking about (Temenos and Apollyon Furnace, Porter Moogle) shows in a meeb box with its stats, in place of the game's.
 - meeb Check looks like meeb Equipment: bigger slots, and the piece you point at shows its name, stats and who can wear it. Also the player's master level and linkshell.

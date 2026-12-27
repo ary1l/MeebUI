@@ -2,7 +2,7 @@
 * MeebUI: the game's last pages and typing boxes as meeb ones, part of meeb lists (lists_replace, lists_fs; groups search,
 * linkshell, unity, race, automaton). dev 12-25: 1.0 has a meeb version of everything but Config.
 *   Search by name / level / master level ('scname', 'scchar', 'scmlev'): type or slide here, then the game's own /sea runs. The
-*     game's box stays when it narrows a search already on screen (Refine): /sea can't add to one.
+*     game's own box is filled in when it narrows a search already on screen (Refine; lastmenus.lua): /sea can't add to one.
 *   Naming a new linkshell ('link11'), Unity's pages ('quest00' / 'quest01' over 'ut_menu') and accolades ('ut_point'), the
 *     automaton's status ('statpup'), the chocobo race's betting board ('chocobor') and entrants ('racecard').
 * Each page hides the game's window only while all it needs has been read; else the game's own shows.
@@ -27,6 +27,7 @@ local theme    = require('modules/theme');
 local snap     = require('modules/snap');
 local ML       = require('modules/menulook');
 local U        = require('modules/ui');
+local LAST     = require('modules/lastmenus');
 
 local M = {};
 local cfg = nil;
@@ -359,6 +360,28 @@ local function level_page(id, max, word)
     both(id, ('%s%d-%d'):format(word, ask.lo[1], ask.hi[1]));
 end
 
+-- Narrowing the search on screen: the game's own box takes it
+local function narrow_name(t, typing, here)
+    pick_row('scname  ', 1, typing and ('Name: ' .. t .. ((math.floor(os.clock() * 2) % 2 == 0) and '_' or ''))
+        or (t ~= '') and ('Name: ' .. t) or 'Name: click to type', here and not typing, theme.px(240));
+    if (here and not typing and imgui.IsItemClicked() and not snap.all) then LAST.name_type(); end
+    imgui.TextColored(SOFT, typing and 'Enter keeps it.' or 'Adds to the search on screen.');
+    pick_row('scname  ', 2, 'Search', here and not typing and t ~= '', theme.px(240));
+    pick_row('scname  ', 3, 'Cancel', here and not typing, theme.px(240));
+end
+local function narrow_level(id, max)
+    if (LAST.level_busy()) then imgui.TextColored(SOFT, ('Setting %d to %d...'):format(ask.lo[1], ask.hi[1])); return; end
+    local least = (id == 'scchar  ') and 1 or 0;
+    imgui.SetNextItemWidth(theme.px(220));
+    if (imgui.SliderInt('from##page_lo', ask.lo, least, max)) then ask.hi[1] = math.max(ask.hi[1], ask.lo[1]); end
+    imgui.SetNextItemWidth(theme.px(220));
+    if (imgui.SliderInt('to##page_hi', ask.hi, least, max)) then ask.lo[1] = math.min(ask.lo[1], ask.hi[1]); end
+    imgui.TextColored(SOFT, 'Adds to the search on screen.');
+    if (imgui.Button('Search##page_go') and not snap.all) then LAST.level_go(id, ask.lo[1], ask.hi[1]); end
+    imgui.SameLine();
+    if (imgui.Button('Cancel##page_no') and not snap.all) then pcall(U.game_key, id, 6); end
+end
+
 ----------------------------------------------------------------------------------------------------
 -- A new linkshell's name and colour
 ----------------------------------------------------------------------------------------------------
@@ -471,11 +494,31 @@ local PAGES = {
         if (not ok or t == nil) then return false; end
         page('shell', 'New Linkshell', (t.state == 0) and 'link11  ' or nil, x, y, function () shell_page(t, here); end);
     end },
-    { 'scname  ', 'search', function (_, x, y) page('search', 'Search by Name', 'scname  ', x, y, name_page); end, ask = true },
-    { 'scchar  ', 'search', function (_, x, y)
+    { 'scname  ', 'search', function (win, x, y, here)
+        if (open('scresult') ~= nil) then
+            local ok, t, typing = pcall(LAST.name_state, win);
+            if (not ok or t == nil) then return false; end
+            page('search', 'Narrow by Name', (not typing) and 'scname  ' or nil, x, y, function () narrow_name(t, typing, here); end);
+            return;
+        end
+        page('search', 'Search by Name', 'scname  ', x, y, name_page);
+    end, ask = true },
+    { 'scchar  ', 'search', function (win, x, y)
+        if (open('scresult') ~= nil) then
+            local ok, r = pcall(LAST.level_ready, win, my_level());
+            if (not ok or not r) then return false; end
+            page('search', 'Narrow by Level', 'scchar  ', x, y, function () narrow_level('scchar  ', 99); end);
+            return;
+        end
         page('search', 'Search by Level', 'scchar  ', x, y, function () level_page('scchar  ', 99, ''); end);
     end, ask = true },
-    { 'scmlev  ', 'search', function (_, x, y)
+    { 'scmlev  ', 'search', function (win, x, y)
+        if (open('scresult') ~= nil) then
+            local ok, r = pcall(LAST.level_ready, win, nil);
+            if (not ok or not r) then return false; end
+            page('search', 'Narrow by Master Level', 'scmlev  ', x, y, function () narrow_level('scmlev  ', 50); end);
+            return;
+        end
         page('search', 'Search by Master Level', 'scmlev  ', x, y, function () level_page('scmlev  ', 50, 'mlevel '); end);
     end, ask = true },
 };
@@ -485,6 +528,7 @@ function M.render()
     if (later ~= nil and os.clock() >= later[2]) then
         if (open(later[3]) == nil or os.clock() - later[2] > 1) then local c = later[1]; later = nil; cmd(c); end
     end
+    pcall(LAST.level_tick);
     local off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
     local okf, focus = pcall(U.focus_id);
     local asked = nil;
@@ -493,8 +537,7 @@ function M.render()
         local win = (not off[p[2]]) and open(id) or nil;
         if (win ~= nil and p.unity and not unity_on()) then win = nil; end
         if (win ~= nil and p.ask) then
-            -- narrowing a search on screen, or just sent: not ours
-            if (open('scresult') ~= nil or later ~= nil) then win = nil;
+            if (later ~= nil) then win = nil;   -- just sent
             else
                 asked = id;
                 if (ask.id ~= id) then
@@ -518,6 +561,7 @@ function M.reset() if (cfg ~= nil) then cfg.page_pos = nil; end end
 
 local report = require('modules/report');
 ashita.events.register('packet_in', 'meebui_pagewin_in', report.wrap('Unity and race packets', M.packet_in));
+ashita.events.register('packet_in', 'meebui_lastmenus_in', report.wrap('Alter Ego Points packet', LAST.packet_in));
 ashita.events.register('packet_out', 'meebui_pagewin_out', report.wrap('Unity packets', M.packet_out));
 
 return M;

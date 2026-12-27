@@ -65,7 +65,7 @@ local OTHER = { ['meritcat'] = true, ['meritinf'] = true, ['bluehelp'] = true, [
     ['fp_info '] = true, ['ut_menu '] = true, ['quest00 '] = true };
 -- lists meeb draws itself and hides the game's (mainwin SOLO; Trust Ascension off 12-16); quest00: the meeb lists
 -- (mirrorwin) hide the game's Quests page while they draw it
-local OTHER_MEEB = { ['quest00 '] = true };
+local OTHER_MEEB = { ['quest00 '] = true, ['fp_cat  '] = true, ['fp_cat2 '] = true };
 local oout = {};
 local sout, pout = {}, {};
 -- the Status menu's pages (window id -> title); each one's skills as { id, name }

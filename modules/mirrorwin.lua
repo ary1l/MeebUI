@@ -21,6 +21,7 @@ local theme    = require('modules/theme');
 local ML       = require('modules/menulook');
 local U        = require('modules/ui');
 local snap     = require('modules/snap');
+local LAST     = require('modules/lastmenus');   -- the rows of menus whose words their windows don't hold
 
 local M = {};
 
@@ -47,6 +48,8 @@ local TITLE = {
     ['arealist'] = 'Search Area',
     -- Communication > Emote List (dev's probe 12-17). Synthesis > History's list carries no text: modules/aucwin.lua
     ['emote   '] = 'Emotes',
+    -- 12-27 (modules/lastmenus.lua)
+    ['fe_main '] = 'Trust Ascension', ['fp_cat  '] = 'Alter Ego Points', ['fp_cat2 '] = 'Alter Ego Points',
 };
 -- groups each can be turned off on its own (/meebui lists off <group>), in case one reads wrong
 local GROUP = {};
@@ -56,13 +59,13 @@ for id in pairs(TITLE) do
         or (id:match('^guide') or id:match('^faq')) and 'help'
         or (id == 'friend  ' or id == 'blkmain ' or id == 'msglist ') and 'friends' or (id == 'titlehan') and 'titles'
         or (id == 'arealist' or id == 'scresult') and 'search'
-        or (id == 'emote   ') and 'emotes' or 'moghouse';
+        or (id == 'emote   ') and 'emotes' or id:match('^f[ep]_') and 'trust' or 'moghouse';
     GROUP[id] = g;
 end
 local GROUPS = { linkshell = true, levelsync = true, missions = true, quests = true, moghouse = true, auction = true,
     help = true, friends = true, titles = true, search = true, synthesis = true, emotes = true,
     trade = true, guild = true, gardening = true, furniture = true, monstrosity = true,   -- (these: boxwin.lua)
-    unity = true, race = true, automaton = true };                                        -- (and these: pagewin.lua)
+    trust = true, unity = true, race = true, automaton = true };                                        -- (and these: pagewin.lua)
 local ORDER = {};
 for id in pairs(TITLE) do ORDER[#ORDER + 1] = id; end
 table.sort(ORDER);
@@ -152,6 +155,18 @@ local function read(id)
         local nxt = rd32(node);
         if (nxt == node) then break; end
         node = nxt;
+    end
+    local last = LAST.ROWS[id];
+    if (last ~= nil) then   -- its own words only: a help line read as a row's text is no name
+        local all, words, own = {}, {}, {};
+        for _, t in ipairs({ rows, pics, blanks }) do for _, r in ipairs(t) do all[#all + 1] = r; end end
+        if (id == 'fp_cat  ' or id == 'fp_cat2 ') then
+            pcall(M.cell_rows, win, blanks, own, id);
+            for _, r in ipairs(own) do words[r[1]] = r[6]; end
+        end
+        rows = {};
+        last(win, all, rows, words);
+        return rows, rd16(win + 0x4C), win;
     end
     if (#rows == 0 and #blanks > 0) then
         local f = (id == 'link12  ') and M.ls_rows or (id == 'arealist') and M.area_rows or (id == 'link5   ') and M.shell_rows
@@ -314,7 +329,10 @@ local function draw(id, rows, cur, rect, focused, more)
         else
             local m = snap.rect('main');
             local h = mine and mine.h or theme.px(80);
-            if (m ~= nil and m.at ~= nil and now - m.at < 0.5 and ex < m.x + m.w and ex + w > m.x and ey < m.y + m.h
+            local MN = package.loaded['modules/mainwin'];
+            local ml = (id:match('^f[ep]_') and MN ~= nil and MN.menus_left ~= nil) and MN.menus_left() or 0;
+            if (ml > 0 and ex + w > ml) then ex = math.max(0, math.floor(ml - w - gap));   -- beside the Status list too
+            elseif (m ~= nil and m.at ~= nil and now - m.at < 0.5 and ex < m.x + m.w and ex + w > m.x and ey < m.y + m.h
                 and ey + h > m.y) then
                 ex = math.max(0, math.floor(m.x - w - gap));
             end
@@ -338,10 +356,17 @@ local function draw(id, rows, cur, rect, focused, more)
         end
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
-        ML.title(TITLE[id] or id);
+        ML.title(rows.title or TITLE[id] or id);
         if (id == 'link12  ') then pcall(ls_header, #rows); end
         if (id == 'scresult') then pcall(found_line); end
+        if (rows.under ~= nil) then imgui.TextColored(COUNT_C, rows.under); end
         local w = theme.px(220);
+        if (rows.pages ~= nil) then   -- the tutorial's categories, as Left and Right
+            for i, p in ipairs(rows.pages) do
+                if (i > 1) then imgui.SameLine(); end
+                if (imgui.SmallButton(p[1] .. '##' .. key .. '_pg' .. i) and focused and not snap.all) then pcall(U.game_key, id, p[2]); end
+            end
+        end
         -- (rows with more columns, r.cols: where each starts)
         local ncol, cw = 0, {};
         for i = 1, #rows do
@@ -373,7 +398,12 @@ local function draw(id, rows, cur, rect, focused, more)
             ML.lit(here, not focused, w);
             local rx, ry = imgui.GetCursorScreenPos();
             if (here) then dr.liy = ry; end
-            local hit = ML.selectable(r[6] .. '##' .. key .. '_' .. i, on, 0, { w, 0 });
+            if (r.off ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, ML.OFF); end
+            local hit = ML.selectable(r[6] .. '##' .. key .. '_' .. i, on, 0, { w, 0 }, r.off ~= nil);
+            if (r.off ~= nil) then
+                imgui.PopStyleColor(1);
+                if (imgui.IsItemHovered()) then imgui.SetTooltip(r.off); end
+            end
             -- the row under the mouse lights the game's cursor too (dev 12-22: easy for players who don't read)
             if (ML.hover_new(key, i) and focused and not on and not snap.all) then pcall(U.game_pick, id, r[1], true, 'move'); end
             ML.sel_pop();
@@ -403,7 +433,7 @@ local function draw(id, rows, cur, rect, focused, more)
             local now = os.clock();
             if (wheel ~= 0 and now - (M.wheel_at or 0) > 0.12 and ((wheel > 0 and more[1]) or (wheel < 0 and more[2]))) then
                 M.wheel_at = now;
-                pcall(U.game_key, id, (wheel > 0) and 4 or 3);
+                if (rows.lines) then pcall(LAST.guide_wheel, wheel > 0); else pcall(U.game_key, id, (wheel > 0) and 4 or 3); end
             end
         end
         if (id == 'quest01 ' and roe_on() and quest_roe()) then
@@ -456,7 +486,7 @@ function M.render()
             local more = nil;
             if (rows.list ~= nil) then okl, page, top, count = true, rows.list[1], rows.list[2], rows.list[3]; end
             if (okl and page ~= nil and count > page) then more = { top > 0, top + page < count }; end
-            draw(id, rows, cur, { out[2], out[3] }, okf and focus == id, more);
+            if (not rows.quiet) then draw(id, rows, cur, { out[2], out[3] }, okf and focus == id, more); end
             if (id == 'link12  ' or id == 'link5   ') then ls_head_hidden = true; pcall(U.game_windows_vis, LS_HEAD, 0); end
         else
             give_back(id);
@@ -985,7 +1015,7 @@ function M.command(arg, arg2)
     if ((arg == 'off' or arg == 'on') and arg2 ~= nil) then
         local g = arg2:lower();
         if (not GROUPS[g]) then
-            return 'meeb lists groups: linkshell, levelsync, missions, quests, moghouse, auction, help, friends, titles, search, synthesis, emotes, trade, guild, gardening, furniture, monstrosity.';
+            return 'meeb lists groups: linkshell, levelsync, missions, quests, moghouse, auction, help, friends, titles, search, synthesis, emotes, trust, trade, guild, gardening, furniture, monstrosity.';
         end
         cfg.lists_off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
         cfg.lists_off[g] = (arg == 'off') or nil;

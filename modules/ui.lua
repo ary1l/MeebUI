@@ -624,8 +624,9 @@ end
 -- Press one of the game's menu keys to an open game window, as U.game_pick presses Ok, while the game would take it
 -- (pick_target). key: 3 Right, 4 Left, 5 Ok, 6 Cancel (sruon/Ashita4-MenuManager ffxi/menu_key.h). For the meeb lists:
 -- the mouse wheel pages the game's list with Left / Right (asked by the menus session, dev 12-22). Untested in game.
-function U.game_key(id, key)
-    if (key ~= 3 and key ~= 4 and key ~= 5 and key ~= 6) then return false; end
+-- step: also 1 and 2, one line up or down (which is which isn't in a source: lastmenus.lua M.step sees it from what moves).
+function U.game_key(id, key, step)
+    if (key ~= 3 and key ~= 4 and key ~= 5 and key ~= 6 and not (step and (key == 1 or key == 2))) then return false; end
     local mng = pick_target(id); if (mng == nil) then return false; end
     return (pcall(pick_fns[2], mng, key));
 end
