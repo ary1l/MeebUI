@@ -1,12 +1,13 @@
 # Nameplates: handoff (12-27, 23:25Z)
 
-Build: Dev 2119 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
+Build: Dev 2120 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
 
 ## Seen working in game by the dev (Dev 2104 to 2114)
 - Sleep on every mob after an AoE sleep, with timers; HP % and distance in a pile; two columns; red edge on debuffs, blue on buffs; the bazaar bag; the hover box (then made smaller in 2114).
 - On 2116: the fixed party places, and the frame with the crystal on a targeted party member.
 - The dev on the HP %: too small to see. Dev 2118 makes it as big as the distance, white, then the bar's color from 75 % down; not seen in game yet.
 - The dev on icons on enemies: "huge". Dev 2119 (`icon_px`): your target's a third smaller, other enemies' at the smallest size that reads; your own stay big, as the dev asked before.
+- The dev in a real fight: "icons be tweakin/fighting for space". Dev 2120: each icon has one spot at its bar's end, one order, no side switching (`jitter.lua` on the bench counts it: 132 side changes and 591 swaps in 3 minutes before, 0 now).
 
 ## In the build, NOT seen in game
 - New in Dev 2116: the second frame color for `<st>`; your own plate with a thin edge; bigger party names with a thick outline; icons and plate in one dark block, or on a strip in a crowd; any mob with icons has its HP bar.

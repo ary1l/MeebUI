@@ -483,6 +483,7 @@ local function is_buff(id) return not IS_DEBUFF[id] and not ON_ENEMY[id] and not
 local DEMO_IDS = { { 13, 4, 134, 5, 6, 12, 194, 192, 33, 40 }, { 272, 95, 44, 178, 61, 130, 88, 32, 140, 900 } };
 local LISTS = { 'id', 'txt', 'long', 'buff', 'unsure', 'secs' };
 local mine = { ids = {}, secs = {}, read = require('modules/bufftimers').readSelf };
+function turns.rank(id) return (mobdebuff.IS_SLEEP[id] and 0 or (BAD[id] or 99) * 100000) + id; end
 local function gather(r, now)
     if (now - r.at < 0.21 + (r.i % 9) * 0.01 and now >= r.at) then return; end   -- (not all of them in the same frame)
     if (r.at > 0 and turns.icons >= 4 and now - r.at < 0.5 and now >= r.at) then return; end
@@ -519,18 +520,12 @@ local function gather(r, now)
                 r.timed = r.timed or left ~= nil;
                 r.unsure[r.n] = unsure ~= nil and unsure[id] == true;
                 r.secs[r.n] = left or false;
-                -- people: the worst first
-                if (not mob and not buff) then
-                    local j = r.n;
-                    while (j > 1 and not r.buff[j - 1] and (BAD[id] or 99) < (BAD[r.id[j - 1]] or 99)) do
-                        for _, l in ipairs(LISTS) do local t = r[l]; t[j], t[j - 1] = t[j - 1], t[j]; end
-                        j = j - 1;
-                    end
-                end
-                -- asleep: don't hit this one. Always first
-                if (mob and mobdebuff.IS_SLEEP[id]) then
-                    r.asleep = true;
-                    for j = r.n, 2, -1 do for _, l in ipairs(LISTS) do local t = r[l]; t[j], t[j - 1] = t[j - 1], t[j]; end end
+                if (mob and mobdebuff.IS_SLEEP[id]) then r.asleep = true; end
+                -- asleep first (don't hit this one), then the worst, then by number: always the same order, whatever the list's is, so none swap places
+                local j, mine_at = r.n, turns.rank(id);
+                while (j > 1 and r.buff[j - 1] == buff and mine_at < turns.rank(r.id[j - 1])) do
+                    for _, l in ipairs(LISTS) do local t = r[l]; t[j], t[j - 1] = t[j - 1], t[j]; end
+                    j = j - 1;
                 end
             end
         end
@@ -724,7 +719,7 @@ local function per_row(w)
     while (per > 2 and (w - (per - 1) * 5) / per < max(theme.px(13), READ)) do per = per - 1; end
     return per;
 end
-local tidy = {};   -- what changes about plates in a crowd, besides their places
+local tidy = { how = {} };   -- what changes about plates in a crowd, besides their places
 local function bar_on(r)
     local k, v = r.kind, nil;
     if (k == 'npc') then return false; end
@@ -777,6 +772,7 @@ end
 function turns.time(r, k) return (r.i == self_i) and 0.8 or 0.66 * max(0.9, k); end
 local function wing(r, k, fs, slim)
     local per, rows = max(1, floor(tonumber(cfg.per_row) or 4)) + ((r.i == self_i) and 2 or 0), slim and 1 or max(1, floor(tonumber(cfg.rows) or 3));
+    if (slim and (tidy.how.busy or r.lane ~= nil) and r.kind == 'mob' and not r.target) then per = min(per, 2); end   -- (a crowd: the first, and +N)
     local n, more = r.n, 0;
     if (n > per * rows) then more = n - (per * rows - 1); n = per * rows; end
     local s = icon_px(r, k, fs, slim);
@@ -877,13 +873,13 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
             end
             local room, pw, dw, m, md = beside_bar(r, w, k, fs, false);
             local sh = 0;
-            if (tie and r.i ~= self_i and (r.side or r.wing) ~= -1) then local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, false); sh = max(w / 2, q.nw) - w / 2 + ww + 5; end   -- (after the icons)
+            if (tie and r.i ~= self_i and r.side ~= -1) then local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, false); sh = max(w / 2, q.nw) - w / 2 + ww + 5; end   -- (after the icons)
             if (room > 0) then draw_beside(r, x + w + 6 + sh, mid, 1, pw, dw, m, md, part); end
         end
         -- slim: beside name and bar, on the outer side in two columns, after its debuffs: those stand right at the name they belong to
         if (nums and slim > 0.5 and not q.nobar and not q.notext) then
             local room, pw, dw, m, md = beside_bar(r, w, k, fs, true);
-            local side = ((r.side or r.wing) == -1) and -1 or 1;
+            local side = (r.side == -1) and -1 or 1;
             local mid = (name == nil) and ((dir > 0) and y + bh / 2 or y - bh / 2) or (y - (bh + 2 + px_of(fs, r.nm)) / 2);
             if (room > 0) then draw_beside(r, cx + side * (q.half + 6 + q.iw - q.tw), mid, side, pw, dw, m, md, part); end
         end
@@ -949,11 +945,11 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         n, more, per, s, cell, th, rh, over, ww, hh = wing(r, k, fs, slim > 0.5);
         local low = (name == nil and on > 0) and (foot + bh) or foot;   -- (the bar's bottom)
         if (r.i == self_i) then low = low + max(0, hh + 2 - (foot - peak)); end   -- (yours start level with the name: the free room is under it)
-        if (tie and r.i ~= self_i) then low = low + floor(max(0, hh - 2 - q.blkh) / 2 + 0.5); end   -- (level with the middle of name and bar)
+        if (tie and r.i ~= self_i) then low = low + floor(max(0, rh - 2 - q.blkh) / 2 + 0.5); end   -- (the first row level with the middle of name and bar, others over it: it stays where it is)
         local far = q.aside and q.tw or 0;
-        local left = (r.side or r.wing) == -1;
+        local left = r.side == -1;
         local x0 = left and floor(cx - q.half - 2 - far - ww) or floor(cx + q.half + 4 + far);
-        if (tie and slim < 0.3 and r.i ~= self_i) then local h = max(w / 2, q.nw) + 5; x0 = left and floor(cx - h - ww) or floor(cx + h); end   -- (right at it, the numbers after them)
+        if (tie and r.side == nil and r.i ~= self_i) then x0 = floor(cx + max(w / 2, q.nw) + 5); end   -- (right at its end, slim or not; the numbers after them)
         if (boxes) then
             A = icon_strength(r);
             font((th > 0) and turns.time(r, k) or 1);
@@ -1085,7 +1081,7 @@ function tidy.numbers_fit(n, now)
         local r = q.r;
         if (q.tw > 0 and q.slim > 0.5 and not r.target and not q.back) then
             local x, y = q.x + q.dx, q.y - q.lift;
-            local x1 = ((r.side or r.wing) == -1) and (x - q.hl) or (x + q.hr - q.tw);
+            local x1 = (r.side == -1) and (x - q.hl) or (x + q.half + q.iw - q.tw);
             local on = 0;
             for j = 1, n do
                 local o = place[j];
@@ -1096,7 +1092,8 @@ function tidy.numbers_fit(n, now)
                     on = on + share(x1, y - q.core * 0.75, x1 + q.tw, y - q.core * 0.1, ox - h1, oy - o.core, ox + h2, oy + 2);
                 end
             end
-            q.notext = tidy.steady(r, 'crossed', on > (r.crossed and 0.05 or 0.18), now, 0.25) and not (r.slot or (r.hpp < LOW and in_party[r.sid]));   -- (a place of its own: always)
+local want = on > (r.crossed and 0.03 or 0.12) or (q.spare and tidy.how.busy == true);
+            q.notext = tidy.steady(r, 'crossed', want, now, want and 0.1 or 1.5) and not (r.slot or (r.hpp < LOW and in_party[r.sid]));   -- (a place of its own: always)
         end
     end
 end
@@ -1144,7 +1141,7 @@ end
 -- what ties the icons to their plate: one dark ground under name, bar and icons. Where many of them lie on each other it would only be
 -- a dark patch, so then all but your target's and your own get a strip under the icons, level with the bar, and one thin line under both.
 -- Nothing else changes place for it.
-tidy.how, tidy.strip = {}, 0;
+tidy.strip = 0;
 tidy.LIT = 1.14;                                 -- how much bigger a targeted name of your party is; the room for it is always there
 tidy.DEEP = theme.u32(8, 8, 18, 190);
 tidy.MINE = theme.u32(255, 255, 255, 110);       -- round your own bar
@@ -1185,18 +1182,19 @@ tidy.GOLD, tidy.PICK = { 255, 206, 56 }, { 255, 120, 220 };
 local GROUND, STRIP, LINE = theme.u32(10, 10, 22, 125), theme.u32(14, 12, 6, 200), theme.u32(235, 235, 245, 170);
 function tidy.block(q)
     local r, cx, y, slim = q.r, q.cx, q.at, q.r.target and 0 or q.slim;
-    local _, ww, hh = nil, -5, 0;
-    if (r.tie) then _, _, _, _, _, _, _, _, ww, hh = wing(r, q.k, FS, slim > 0.5); end
-    local more, own = max(0, hh - 2 - q.blkh) / 2, r.i == self_i;
+    local _, ww, hh, rh = nil, -5, 0, 0;
+    if (r.tie) then _, _, _, _, _, _, rh, _, ww, hh = wing(r, q.k, FS, slim > 0.5); end
+    local more, own = max(0, rh - 2 - q.blkh) / 2, r.i == self_i;
+    local over = max(0, hh - 2 - more - q.blkh);   -- (rows of icons over the name's top)
     if (own) then more = max(0, hh + 2 - q.blkh); end
     local near = max(q.w / 2, q.nw);   -- (half of name and bar; the icons begin at `at`)
-    local at = (slim < 0.3 and not own) and near + 5 or q.half + 4;
+    local at = (r.side == nil and not own) and near + 5 or q.half + 4;
     local half = (slim > 0.5 and r.side ~= nil) and max(near + 5, q.half + 2) or near + 5;
     local x1, x2 = cx - half, cx + at + ww + 1;
-    local left = (r.side or r.wing) == -1;
+    local left = r.side == -1;
     if (left) then x1, x2 = cx - at - ww - 1, cx + half; end
     local pad = (slim > 0.5) and 1 or 3;   -- (one under the other: a little light between two)
-    return floor(x1), floor(y - q.blkh - pad - (own and 0 or more)), floor(x2), floor(y + max(2, pad) + more), left, at;
+    return floor(x1), floor(y - q.blkh - pad - (own and 0 or over)), floor(x2), floor(y + max(2, pad) + more), left, at;
 end
 function tidy.grounds(dl, n, now, dt)
     local m = 0;
@@ -1263,7 +1261,7 @@ local function sides_for(n, fs, now)
                     r.act_t, r.act_by = e.t0, nil;
                     if (q.slim > 0.5) then
                         -- (two columns: on its outer side)
-                        local s = r.side or crowd.side(place, n, q, w, h, theme.px(4) + 3, r.wing or 1);
+                        local s = r.side or crowd.side(place, n, q, w, h, theme.px(4) + 3, 1);
                         if (s ~= 0) then r.act_by = s; end
                     end
                 else   -- (where it is, for the next one that starts)
@@ -1290,12 +1288,12 @@ local function height(r, k, w, fs, now, name)
         h, sh = h + ah + 3, sh + ah + 3;
     end
     if (r.n > 0 and besides()) then
-        local _, _, _, _, _, _, _, _, _, hh = wing(r, k, fs, false);
-        local _, _, _, _, _, _, _, _, _, sl = wing(r, k, fs, true);
+        local _, _, _, _, _, _, rh, _, _, hh = wing(r, k, fs, false);
+        local _, _, _, _, _, _, rl, _, _, sl = wing(r, k, fs, true);
         if (r.i == self_i) then return top, h, stop, sh, max(0, hh + 2 - top - h); end
         if (r.tie) then
-            local e, es = max(0, hh - 2 - top), max(0, sl - 2 - stop);
-            return top, max(h, e / 2 + 3), stop, max(sh, es / 2 + 3), e / 2 + ((es - e) / 2) * (r.slim or 0) + 3;
+            local e, es = max(0, rh - 2 - top) / 2, max(0, rl - 2 - stop) / 2;   -- (as in draw_plate: the first row's half of it goes under the bar, the rest over the name)
+            return top, max(h, hh - 2 - e - top + 3, 3), stop, max(sh, sl - 2 - es - stop + 3, 3), e + (es - e) * (r.slim or 0) + 3;
         end
         h, sh = max(h, hh - 2 - top), max(sh, sl - 2 - stop);
     elseif (r.n > 0) then
@@ -1683,7 +1681,7 @@ local function frame(ring)
     if (cfg.apart ~= false) then
         crowd.place(place, np, now, dt, theme.px, not join); tidy.one_name(np); sides_for(np, fs, now);
         if (join) then tidy.veil(np, now, dt); tidy.icons_fit(np, now, fs); tidy.numbers_fit(np, now); else tidy.fewer(np, now, fs); end
-    else for o = 1, np do local q = place[o]; q.r.slot = nil; q.lift, q.dx, q.slim, q.back, q.r.slim, q.r.side, q.r.mute, q.r.veil, q.tw, q.r.wing = 0, 0, 0, false, 0, nil, false, 0, 0, nil; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
+    else for o = 1, np do local q = place[o]; q.r.slot = nil; q.lift, q.dx, q.slim, q.back, q.r.slim, q.r.side, q.r.mute, q.r.veil, q.tw = 0, 0, 0, false, 0, nil, false, 0, 0; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
 
     slow.go('drawing');
     draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base);

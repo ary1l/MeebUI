@@ -19,7 +19,9 @@ local C = {};
 local max, min, abs = math.max, math.min, math.abs;
 
 local ROOM  = 58;        -- px at normal size: the most a plate rises
-local HOLD  = 0.6;       -- seconds a plate stays slim after the last touch
+local HOLD  = 1.5;       -- seconds a plate stays slim after the last touch
+local OUT_S = 4;         -- and left out at least
+local FAST  = 170;       -- px a second at normal size: no plate goes faster against its owner
 local COLS_ON, COLS_OFF = 0.70, 0.90;     -- squeezed to less than this: two columns; back to one over that
 local DEEP_ON, DEEP_OFF = 3.5, 2.5;       -- or this many on top of the first one, each touching the next (five in all), however little they rise for it:
                                           -- a party that stands in a line away from you too; back to one under that
@@ -50,39 +52,12 @@ local function meets(a, b, soft)
     return c;
 end
 
--- how far it reaches left and right of its middle: its icons are on the right, in the left one of two columns on the left
+-- how far it reaches left and right of its middle. Icons are always on the right, right at the bar's end, only in the left column of your party's
+-- block on the left: no plate ever changes side (the dev, 12-27: "icons be tweakin/fighting for space"). An enemy's numbers make nobody move
 local function wings(q)
-    local left = (q.r.side or q.r.wing) == -1;
-    q.hl, q.hr = q.half + (left and q.iw or 0), q.half + (left and 0 or q.iw);
+    local left, w = q.r.side == -1, (q.spare and not q.fix) and q.icons or q.iw;
+    q.hl, q.hr = q.half + (left and w or 0), q.half + (left and 0 or w);
     q.il, q.ir = q.half + (left and q.icons or 0), q.half + (left and 0 or q.icons);   -- (with its icons only)
-end
-
--- which side its icons go when it isn't in a column: right, unless someone's name or bar is there and there is more room on the left. As they
--- stood in the last frame; it changes only for a much better side, and not again at once
-local function pick_wing(Q, n, q, now)
-    local r = q.r;
-    local wide = (q.icons > 0) and q.icons or q.tw;   -- (no icons: its numbers)
-    if (q.fix or q.held or wide <= 0 or r.side ~= nil) then r.wing = nil; return; end
-    local x, y = q.x + (r.dx or 0), q.y - (r.lift or 0);
-    local on = { 0, 0 };
-    for k = 1, n do
-        local o = Q[k];
-        if (o ~= q and not o.r.back) then
-            local ox, oy = o.x + (o.r.dx or 0), o.y - ((o.held or o.fix) and 0 or o.r.lift or 0);
-            local h = min(y + 6, oy + 4) - max(y - q.up - 4, oy - o.up);
-            if (h > 0) then
-                for s = 1, 2 do
-                    local x1 = (s == 1) and (x + q.half) or (x - q.half - wide);
-                    local w = min(x1 + wide, ox + ((o.fix or o.own) and o.hr or o.half)) - max(x1, ox - ((o.fix or o.own) and o.hl or o.half));
-                    if (w > 0) then on[s] = on[s] + w * h; end
-                end
-            end
-        end
-    end
-    local at = (r.wing == -1) and 2 or 1;
-    if (on[at] > 12 and on[3 - at] < on[at] * 0.4 and (r.wing_at == nil or now - r.wing_at > 0.6 or now < r.wing_at)) then
-        r.wing, r.wing_at = (at == 1) and -1 or nil, now;
-    end
 end
 
 -- front to back; two change places only once one is `slack` px lower
@@ -226,7 +201,7 @@ function C.block(Q, n, now, ease, px)
         q.held = false;
         if (q.own) then me = q; elseif (q.fix) then t = q; end
     end
-    if (me == nil) then for k = 1, n do Q[k].r.slot = nil; end return; end
+    if (me == nil) then for k = 1, n do Q[k].r.slot, Q[k].r.side = nil, nil; end return; end
     me.held = true;
     local near, wide, pitch = px(ROOM) * 1.8, 0, 0;
     for k = 1, n do
@@ -256,9 +231,9 @@ function C.block(Q, n, now, ease, px)
         r.bx, r.by = r.bx + (dx - r.bx) * ease, r.by + (dy - r.by) * ease;
         if (abs(dx - r.bx) < 0.3 and abs(dy - r.by) < 0.3) then r.bx, r.by = dx, dy; end
         r.dx, r.lift = me.x + r.bx - q.x, q.y - me.y - r.by;
-        r.side, r.wing, q.held, q.half = side, nil, true, wide;
+        r.side, r.lane, q.held, q.half = side, nil, true, wide;
     end
-    for k = 1, n do local q = Q[k]; if (not q.held) then q.r.bx = nil; end end
+    for k = 1, n do local q = Q[k]; if (not q.held or q.own) then q.r.bx, q.r.side = nil, nil; end end
     if (t ~= nil) then
         local r = t.r;
         top = me.y - me.up_full - rows * pitch;
@@ -306,12 +281,11 @@ function C.place(Q, n, now, dt, px, still)
         if (q.held) then q.ky = 0; if (not q.own) then q.px, q.y = q.x + r.dx, q.y - r.lift; end end
     end
     for k = 1, n do local q = Q[k]; if (q.own) then for j = 1, n do if (Q[j].held) then Q[j].ky = q.y; end end break; end end
-    if (not still) then for k = 1, n do pick_wing(Q, n, Q[k], now); wings(Q[k]); end end
     if (still) then   -- (the names are the game's and stay: only slim)
-        for k = 1, n do local q = Q[k]; q.r.side, q.r.wing, q.r.cols, q.r.seen_crowd = nil, nil, nil, true; wings(q); q.lift, q.dx, q.slim, q.back = 0, 0, q.r.slim, false; end
+        for k = 1, n do local q = Q[k]; q.r.side, q.r.lane, q.r.cols, q.r.seen_crowd = nil, nil, nil, true; wings(q); q.lift, q.dx, q.slim, q.back = 0, 0, q.r.slim, false; end
         return;
     end
-    local m = sort_line(Q, n, px(7));
+    local m = sort_line(Q, n, px(12));
     solve(m, soft, room);
     -- too many for one column: two
     local any = false;
@@ -319,10 +293,13 @@ function C.place(Q, n, now, dt, px, still)
         local q = at[line[k]];
         local s, d = S[K[k]], D[K[k]];
         q.r.pile = at[line[cl[k]]].i;
-        q.cols = not q.fix and not q.held and (s < (q.r.cols and COLS_OFF or COLS_ON) or d > (q.r.cols and DEEP_OFF or DEEP_ON));
-        q.r.cols = q.cols;
+        local want, r = not q.fix and not q.held and (s < (q.r.cols and COLS_OFF or COLS_ON) or d > (q.r.cols and DEEP_OFF or DEEP_ON)), q.r;
+        if (r.seen_crowd == nil or r.cols == nil or q.fix or q.held) then r.cols, r.cols_at = want, now;
+        elseif (want == r.cols or now < r.cols_at) then r.cols_at = now;
+        elseif (now - r.cols_at > (want and 0.4 or 2)) then r.cols, r.cols_at = want, now; end
+        q.cols = r.cols;
         any = any or q.cols;
-        if (not q.cols and not q.held and q.r.side ~= nil) then q.r.side = nil; wings(q); end
+        if (not q.cols) then q.r.lane = nil; end
     end
     if (any) then
         for p = 1, m do
@@ -334,7 +311,7 @@ function C.place(Q, n, now, dt, px, still)
                 if (cl[k] == p and q.cols) then
                     if (q.spare) then m2, c2 = m2 + q.x, c2 + 1; else m1, c1 = m1 + q.x, c1 + 1; end
                     local g = q.spare and 2 or 1;
-                    if (q.r.side == -1) then lt[g] = lt[g] + 1; elseif (q.r.side == 1) then rt[g] = rt[g] + 1; end
+                    if (q.r.lane == -1) then lt[g] = lt[g] + 1; elseif (q.r.lane == 1) then rt[g] = rt[g] + 1; end
                 end
             end
             if (c1 + c2 > 1) then
@@ -343,7 +320,7 @@ function C.place(Q, n, now, dt, px, still)
                 for k = p, m do
                     local q = at[line[k]];
                     if (cl[k] == p and q.cols) then
-                        local side, g = q.r.side, q.spare and 2 or 1;
+                        local side, g = q.r.lane, q.spare and 2 or 1;
                         local left, right, mid = lt[g], rt[g], q.spare and m2 or m1;
                         if (side == nil) then
                             if (left == right) then side = (q.x < mid) and -1 or 1; else side = (left < right) and -1 or 1; end
@@ -353,20 +330,19 @@ function C.place(Q, n, now, dt, px, still)
                             side = -side;
                         end
                         lt[g], rt[g] = left, right;
-                        q.r.side = side;
+                        q.r.lane = side;
                         if (q.spare) then if (side < 0) then fl = max(fl, q.half); else fr = max(fr, q.half); end
                         elseif (side < 0) then wl = max(wl, q.half); else wr = max(wr, q.half); end
                     end
                 end
-                -- each column as wide as its widest, so names, bars and what stands beside them line up
+                -- (room for an icon at the end of the left ones' bars, whether they have one now or not)
                 for k = p, m do
                     local q = at[line[k]];
                     if (cl[k] == p and q.cols) then
-                        local side, mid = q.r.side, q.spare and m2 or m1;
-                        if (q.spare) then q.half = (side < 0) and fl or fr; else q.half = (side < 0) and wl or wr; end
-                        wings(q);
+                        local side, mid = q.r.lane, q.spare and m2 or m1;
+                        local half = q.spare and ((side < 0) and fl or fr) or ((side < 0) and wl or wr);
                         -- never far from its own place
-                        q.px = q.x + max(-q.half * 1.3, min(q.half * 1.3, mid + side * (q.half + 3) - q.x));
+                        q.px = q.x + max(-half * 1.3, min(half * 1.3, mid + ((side < 0) and -half - 3 - px(20) or half + 3) - q.x));
                     end
                 end
             end
@@ -380,18 +356,22 @@ function C.place(Q, n, now, dt, px, still)
         again.at = now;
         for k = 1, m do   -- (the next one after the last that was tried)
             local q = at[line[k]];
-            if (q.gone and not q.veiled and (try == nil or (q.i > again.i and (try.i <= again.i or q.i < try.i)) or (try.i <= again.i and q.i < try.i))) then try = q; end
+            if (q.gone and not q.veiled and now - (q.r.out_at or -9) > OUT_S and (try == nil or (q.i > again.i and (try.i <= again.i or q.i < try.i)) or (try.i <= again.i and q.i < try.i))) then try = q; end
         end
         if (try ~= nil) then
             again.i, try.gone = try.i, false;
             solve(m, soft, room);
-            if (over(m, soft) ~= nil) then try.gone = true; solve(m, soft, room); end
+            if (over(m, soft) ~= nil) then try.gone, try.r.out_at = true, now; solve(m, soft, room); end
         end
     end
     if (try == nil) then
         local worst = over(m, soft);
-        if (worst ~= nil) then worst.gone = true; solve(m, soft, room); end
+        if (worst == nil) then again.since = nil;
+        elseif (again.since == nil) then again.since = now; end   -- (only once it has been too tight for a moment, or one step of somebody takes a plate away)
+        if (worst ~= nil and (worst.r.seen_crowd == nil or now - again.since > 0.5)) then worst.gone, worst.r.out_at = true, now; solve(m, soft, room); end
     end
+    local t, most = nil, px(FAST) * dt;
+    for k = 1, n do if (Q[k].fix) then t = Q[k]; end end
     for k = 1, m do
         local q = at[line[k]];
         local r = q.r;
@@ -401,8 +381,15 @@ function C.place(Q, n, now, dt, px, still)
         elseif (q.fix) then r.back, r.seen_crowd = false, true; r.lift, r.dx = r.clear_at == now and r.clear or 0, (r.dx or 0) * (1 - ease); q.lift, q.dx, q.slim, q.back = 0, r.dx, r.slim, false;   -- (y has its lift: C.block)
         else
         local up, dx = B[k] + (L[k] - B[k]) * S[K[k]] - LOW[cl[k]], q.px - q.x;
+        if (t ~= nil and not q.gone and min(q.x + dx + q.hr, t.x + t.hr) - max(q.x + dx - q.hl, t.x - t.hl) > 3) then   -- never on your target's plate or its icons: over it, or under it
+            local over, under = q.y + q.down - (t.y - t.up) + 2, q.y - q.up - (t.y + t.down) - 2;   -- (how far up to be over it; no further up than that to be under it)
+            if (up < over and up > under) then
+                r.under = under > 0 and t.r.clear == 0 and up - under < (over - up) * (r.under and 1.5 or 0.8);
+                up = r.under and under or over;
+            end
+        end
         if (r.seen_crowd == nil or r.lift == nil or q.gone) then r.lift, r.dx = up, dx;
-        else r.lift, r.dx = r.lift + (up - r.lift) * ease, r.dx + (dx - r.dx) * ease; end
+        else r.lift, r.dx = r.lift + max(-most, min(most, (up - r.lift) * ease)), r.dx + max(-most, min(most, (dx - r.dx) * ease)); end
         r.seen_crowd = true;
         q.lift, q.dx, q.slim, q.back = r.lift, r.dx, r.slim, q.gone;
         end
