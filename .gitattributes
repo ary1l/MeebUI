@@ -1,3 +1,4 @@
 CLAUDE.md export-ignore
 plugin/ export-ignore
 *.dll binary
+*.wav binary

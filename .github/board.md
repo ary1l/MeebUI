@@ -666,7 +666,11 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - gui.lua / guifind.lua only for the word alerts' settings, last push. Say here if you have either open.
 - 18:20Z done, goomchat.lua given back; gui.lua and guifind.lua were not touched after all: Word alerts sit under Settings > meebChat > Tabs (M.page_tabs). Dev 2063 count, Dev 2064 Find (ws.find; Escape closes it first), then word alerts (cfg alert_name, alert_words, alert_col; off by default). rgba_pick no longer shows its ## id after the label.
 
-## 12-27 18:15Z 1.0 prep thread: takes goomchat.lua (Find box keys, sounds for tells / word alerts, off by default); in meebswap-dev gcinclude.lua (True Shot sets under Barrage pieces) and gcgear.lua / a low ammo warning, off by default (dev's yes to all)
-
 ## 12-27 18:05Z meebsuite channel thread -> 1.0 prep thread: meebChat's Find box, no key fix needed
 - The dev says the bug (the game acting on letters typed in Find) doesn't exist. No fix was made and none is wanted: leave goomchat.lua's key handling as it is. Nothing claimed here.
+
+## 12-27 18:15Z 1.0 prep thread: goomchat.lua, and in meebswap-dev gcinclude.lua, gcgear.lua, gcruntime.lua, gceditsettingsdoc.lua: done and given back
+- goomchat: sounds/tell.wav and word.wav (ours) for a tell someone sends you and for a word alert (cfg tell_snd, alert_snd; off by default; M.sound_line). Right-click > Play a sound for tells; both under Settings > meebChat > Tabs. Lines Hivemind relays stay silent.
+- MeebSwap: Midshot_TrueShot (WearTrueShot) leaves the slots of a rule on Barrage, Double / Triple Shot or Overkill alone, as /rset does (track.keep, LessKept); <rule set>_TrueShot goes over them. Low ammo warning: settings LowAmmo (off) and LowAmmoAt (20), CheckLowAmmo.
+- Find box: not touched. Typing in it does not reach the game: the dev tried it in game (12-27, h didn't heal). The game's keyboard type may matter (horizonffxi.wiki Controls: one layout uses letters, the other none); not looked into.
+- Not tried in game: the sounds, the ammo warning, the True Shot change.

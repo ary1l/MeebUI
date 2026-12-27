@@ -136,6 +136,8 @@ M.defaults = T{
     glyphs    = true,      -- battle log lines: an action glyph in place of the mark (needs Send chat to meebChat only)
     alert_name = false,    -- word alerts: a line someone says with your character's name in it lights up
     alert_words = T{ },    -- and with any of these words
+    tell_snd = false,      -- a sound when someone sends you a tell
+    alert_snd = false,     -- and for a word alert
     alert_col = T{ 255, 200, 60, 60 },   -- the light behind it: colour and opacity
     x = 20, y = 520, w = 620, h = 300,
     x2 = 660, y2 = 520, w2 = 460, h2 = 300,   -- window 2 (shown while a tab is in it)
@@ -569,6 +571,18 @@ function M.alert_line(l)
     if (cfg.alert_name == true and me ~= nil and M.has_word(what, me)) then l.lit = true; return; end
     for _, w in ipairs(cfg.alert_words) do if (M.has_word(what, w:lower())) then l.lit = true; return; end end
 end
+-- Sounds (dev 12-27, off until ticked): sounds\\tell.wav and word.wav, MeebUI's own, played as Ashita's chatmon addon
+-- plays its own (ashita.misc.play_sound: PlaySoundA, SND_ASYNC). Only for a line the game itself just gave this
+-- character: not one Hivemind relays (that box plays its own), not your own. One sound in SND_GAP s at most.
+local SND_GAP = 2;
+function M.play(name) pcall(function () ashita.misc.play_sound(addon.path .. '\\sounds\\' .. name .. '.wav'); end); end
+function M.sound_line(l, mode)
+    if (cfg == nil or mode == nil or l.mine or l.ch == nil) then return; end
+    local s = (l.ch == 'tell' and cfg.tell_snd == true) and 'tell' or ((l.lit == true and cfg.alert_snd == true) and 'word' or nil);
+    if (s == nil or os.clock() - (M.snd_at or -SND_GAP) < SND_GAP) then return; end
+    M.snd_at = os.clock();
+    M.play(s);
+end
 function M.alert_all() for _, l in pairs(lines) do M.alert_line(l); end end
 
 local function norm(t) return (t or ''):gsub('%s+', ''); end
@@ -609,7 +623,7 @@ local function push(ch, p, plain, via, g, mode, raw, to)
         end
         M.paint(l);
     end
-    if (M.SAID[ch]) then M.alert_line(lines[last]); end
+    if (M.SAID[ch]) then M.alert_line(lines[last]); M.sound_line(lines[last], mode); end
     local keep = (cfg and cfg.keep) or 1000;
     while (last - first + 1 > keep) do lines[first] = nil; first = first + 1; end
     last_add = os.clock();
@@ -1805,6 +1819,11 @@ local function chat_menu(wn, big)
         if (type(g) == 'table') then g.gc_page, g.page = 2, nil; end   -- Settings > meebChat > Tabs, Word alerts
         M.on_open();
     end
+    if (imgui.MenuItem((cfg.tell_snd == true) and 'Stop the sound for tells' or 'Play a sound for tells')) then
+        cfg.tell_snd = cfg.tell_snd ~= true;
+        if (cfg.tell_snd) then M.play('tell'); end
+        pcall(settings.save, 'goomchat');
+    end
     if (imgui.MenuItem('meebChat settings') and M.on_open) then M.on_open(); end
     imgui.EndPopup();
 end
@@ -2975,7 +2994,7 @@ function M.page_tabs()
         save();
     end
 
-    W.section('Word alerts', 'A line lights up in every tab when someone says your name or a word you pick, in say, shout, '
+    W.section('Word alerts and sounds', 'A line lights up in every tab when someone says your name or a word you pick, in say, shout, '
         .. 'yell, tell, party, linkshells, Unity or an emote. Your own lines don\'t. Lines already in the chat change too.');
     local v = { cfg.alert_name == true };
     if (imgui.Checkbox('Light up lines with my character\'s name##gc_alname', v)) then cfg.alert_name = v[1]; M.alert_all(); save(); end
@@ -3005,6 +3024,12 @@ function M.page_tabs()
         W.hover('Click to take it off the list.');
     end
     if (drop ~= nil) then table.remove(cfg.alert_words, drop); M.alert_all(); save(); end
+    local st = { cfg.tell_snd == true };
+    if (imgui.Checkbox('Play a sound for tells##gc_sndt', st)) then cfg.tell_snd = st[1]; save(); if (st[1]) then M.play('tell'); end end
+    W.hover('A short chime when someone sends you a tell. Ticking it plays it.');
+    local sw = { cfg.alert_snd == true };
+    if (imgui.Checkbox('Play a sound for word alerts##gc_sndw', sw)) then cfg.alert_snd = sw[1]; save(); if (sw[1]) then M.play('word'); end end
+    W.hover('A softer one when a line lights up: your name or a word above. Ticking it plays it.');
     if (cfg.alert_name == true or #cfg.alert_words > 0) then
         rgba_pick('Colour of the light##gc_alcol', 'alert_col', 'The light behind the line: colour and opacity.');
     end
