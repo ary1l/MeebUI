@@ -979,7 +979,7 @@ ashita.events.register('d3d_present', 'meebui_plates_draw', guard('Nameplates', 
     local fp = fontpick.push('plates', 1);
     local ok, err = pcall(plates.render, ring);
     fontpick.pop(fp);
-    if (not ok) then error(err, 0); end
+    if (not ok) then pcall(plates.restore); error(err, 0); end   -- (turned off by the guard: the game's own names back)
 end));
 ashita.events.register('d3d_beginscene', 'meebui_plates_scene', function () if (plates.on()) then pcall(plates.scene); end end);
 ashita.events.register('d3d_present', 'thud_bar_draw',  guard('Target bar', function ()
