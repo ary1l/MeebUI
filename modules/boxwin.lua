@@ -232,8 +232,11 @@ local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAuto
 local BORDER = ((ashita.interface_version or 0) >= 4.3) and ImGuiChildFlags_Borders or true;
 local out, moved = {}, false;
 local BOXW = { ['delivery'] = true, ['post2   '] = true, ['rmpost  '] = true };
-local TRADEW = { ['trade   '] = true, ['gift    '] = true, ['money   '] = true };
+local BOXP = { ['delivery'] = true, ['post2   '] = true, ['rmpost  '] = true, ['inventor'] = true };   -- (placed beside the bag list too, as TRADEP)
 local TRADE1, GUILDW = { ['trade   '] = true }, { ['guildsho'] = true };
+-- placed beside the trade windows and the bag list the game opens to their right (dev 12-27: the trade summary sat over
+-- the game's own window; placing went by 'trade' / 'gift' / 'money' alone, so it landed on 'inventor')
+local TRADEP = { ['trade   '] = true, ['gift    '] = true, ['money   '] = true, ['inventor'] = true };
 local SYNW = { ['tskill1 '] = true };
 local AUCW = { ['auc1    '] = true, ['auc3    '] = true };
 
@@ -299,9 +302,8 @@ function M.render()
     if (cfg == nil or cfg.lists_replace ~= true) then return; end
     local off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
     if (not off.moghouse) then
-        local r = find(BOXW);
-        if (r ~= nil) then
-            draw((which == 2) and 'Outgoing' or 'Delivery Box', rows_box(which), r, 'Nothing here.');
+        if (find(BOXW) ~= nil) then
+            draw((which == 2) and 'Outgoing' or 'Delivery Box', rows_box(which), find(BOXP), 'Nothing here.');
             return;
         end
     end
@@ -330,7 +332,7 @@ function M.render()
         end
     end
     if (not off.trade and find(TRADE1) ~= nil) then
-        draw('Trade', rows_trade(), find(TRADEW), '');
+        draw('Trade', rows_trade(), find(TRADEP), '');
         return;
     end
     if (not off.synthesis) then

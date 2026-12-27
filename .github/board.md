@@ -584,3 +584,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   a command has <st...>, or a content's objective text is in it. Leave 8a280f3 / b9958cc's lesson in: never hidden while an <st> goes out.
 - Not known: why 12-18's bar stayed longer than the fade. /mui cmd probe now ends with a help bar line (kept hidden / given back, and the text slots; more than 3 is none).
 - Check: tools/editor-headless helpbar.lua (the real ui.lua against a stand-in window list). Not tried in game.
+
+## 12-27 01:05Z meebsuite channel thread: took boxwin.lua placing only (dev: the meeb trade summary sat over the game's window), given back
+- draw() places a panel right of the windows find() is given. Trade went by trade / gift / money only, but in a trade the game opens its bag list
+  ('inventor') to their right, so the panel landed on it. Trade and the Delivery Box are now placed beside 'inventor' too (TRADEP, BOXP); what opens them
+  is unchanged. A saved spot (boxwin_x / boxwin_y, one for every boxwin panel) still wins: one moved for one panel lands the others there too.
+  Not changed, yours if wanted: a spot per panel. `/mui lists reset` clears it.
