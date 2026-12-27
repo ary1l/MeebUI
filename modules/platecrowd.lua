@@ -79,6 +79,8 @@ local function solve(m, soft, room)
         end
     end
     for k = 1, m do S[k], SR[k] = 1, room; end
+    -- (rows of icons over or under some of them: room for those too, in two columns half of it)
+    for k = 1, m do local a = at[line[k]]; if (not a.gone and a.row > 0) then SR[cl[k]] = min(room * 1.6, SR[cl[k]] + a.row * (a.cols and 0.5 or 1)); end end
     for k = 1, m do local a = at[line[k]]; if (not a.gone) then SR[cl[k]] = max(SR[cl[k]], a.up * 1.4); end end
     for k = 1, m do
         local a, p = at[line[k]], cl[k];
@@ -96,7 +98,7 @@ local function solve(m, soft, room)
 end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' beside that,
---   half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how far under y, fix = your target, spare = an enemy or a stranger, drop = may be left out }.
+--   half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how far under y, fix = your target, spare = an enemy or a stranger, drop = may be left out, row = how high its icons over or under it are }.
 -- Sets r.pile (which pile it is in: an entity index), q.lift, q.dx (px up, px sideways), q.slim (0..1) and q.back. now, dt: seconds; px: theme.px; still: nothing moves
 function C.place(Q, n, now, dt, px, still)
     local soft, room = px(24), px(ROOM);

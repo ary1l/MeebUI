@@ -580,6 +580,16 @@ local function beside(r, e)
     return r.act_by;
 end
 
+-- the size a text pushed at m has
+local function px_of(fs, m) return (m == 1) and fs or max(6, floor(fs * m + 0.5)); end
+-- an icon's size: with meeb's names no bigger than fits their letters, so small names get small icons, but never too small to read. A faded
+-- plate is smaller, its icons aren't
+local function icon_px(r, k, fs, slim)
+    local f = 1 - SMALLER * (r.fade or 0);
+    local s = theme.px(slim and 17 or 20) * k / f;
+    if (cfg.name ~= false and r.nm ~= nil) then s = min(s, px_of(fs, r.nm) / f * (slim and 1.3 or 1.5)); end
+    return max(theme.px(12), 13, floor(s + 0.5));
+end
 -- icons in a row: fewer when they would get too small to read
 local function per_row(w)
     local per = max(1, floor(tonumber(cfg.per_row) or 4));
@@ -601,8 +611,6 @@ end
 local function name_m(k) return 0.85 * max(0.8, k); end
 
 local order, place, moved_at = {}, {}, 0;
--- the size a text pushed at m has
-local function px_of(fs, m) return (m == 1) and fs or max(6, floor(fs * m + 0.5)); end
 -- the action's: its letters, its bar, all of it
 local function act_px(fs, k)
     local th, fh = px_of(fs, 0.82 * max(0.85, k)), max(2, theme.px(3));
@@ -632,8 +640,7 @@ local function wing(r, k, fs, slim)
     local per, rows = max(1, floor(tonumber(cfg.per_row) or 4)), slim and 1 or max(1, floor(tonumber(cfg.rows) or 3));
     local n, more = r.n, 0;
     if (n > per * rows) then more = n - (per * rows - 1); n = per * rows; end
-    k = k / (1 - SMALLER * (r.fade or 0));   -- (a faded plate is smaller, its icons aren't)
-    local s = max(10, floor(theme.px(slim and 17 or 20) * k + 0.5));
+    local s = icon_px(r, k, fs, slim);
     local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
     local cell = s;
     if (th > 0) then cell = max(s, math.ceil((imgui.CalcTextSize(r.target and '8:88' or '59m') or 0) * th / fs)); end
@@ -707,12 +714,12 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                 if (wide > 0) then draw_beside(r, x + w + 6, top + bh / 2, 1, pw, dw, m); end
             end
         end
-        -- slim: beside name and bar, on the outer side in two columns; an enemy's debuffs come first, your group's numbers do, so they line up
+        -- slim: beside name and bar, on the outer side in two columns, after its debuffs: those stand right at the name they belong to
         if (words and slim > 0.5 and not q.nobar and not q.notext) then
             local wide, pw, dw, m = beside_bar(r, w, k, fs, true);
             local side = (r.side == -1) and -1 or 1;
             local mid = (name == nil) and ((dir > 0) and y + bh / 2 or y - bh / 2) or (y - (bh + 2 + px_of(fs, r.nm)) / 2);
-            if (wide > 0) then draw_beside(r, cx + side * (q.half + 3 + ((r.kind == 'mob') and q.iw - q.tw or 0)), mid, side, pw, dw, m); end
+            if (wide > 0) then draw_beside(r, cx + side * (q.half + 3 + q.iw - q.tw), mid, side, pw, dw, m); end
         end
         y = y + dir * (bh + ((slim > 0.5) and 3 or 5));
     end
@@ -728,7 +735,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
             y = y + 1 - floor(px_of(fs, r.nm) * pname.tall(cfg, r.marks)) + ((slim > 0.5) and 0 or -3);
         end
         peak = y;
-        if (on > 0) then dir, y = 1, foot + 5; end
+        if (on > 0) then dir, y = 1, foot + 3; end   -- (right under the bar's frame)
     end
     -- what it is doing: right at the bar, the icons move along for it; in a crowd beside the name
     do
@@ -768,11 +775,11 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
     end
     -- debuffs, then buffs: beside name and bar, level with them, so whose they are is plain
     local n = r.n;
-    if (n > 0 and besides()) then
+    if (n > 0 and (besides() or q.aside)) then
         local more, per, s, cell, th, rh, over, ww, hh;
         n, more, per, s, cell, th, rh, over, ww, hh = wing(r, k, fs, slim > 0.5);
         local low = (name == nil and on > 0) and (foot + bh) or foot;   -- (the bar's bottom)
-        local far = (r.kind == 'mob') and 0 or q.tw;
+        local far = q.aside and q.tw or 0;
         local x0 = (r.side == -1) and floor(cx - q.half - 2 - far - ww) or floor(cx + q.half + 4 + far);
         if (boxes) then
             A = icon_strength(r);
@@ -793,10 +800,10 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         local more = 0;
         if (n > room) then more = n - (room - 1); n = room; end
         local gap = 2;
-        local s = max(8, min(floor((w - (per - 1) * gap) / per), floor(theme.px(20) * k + 0.5)));
+        local s = max(8, min(floor((w - (per - 1) * gap) / per), icon_px(r, k, fs, slim > 0.5)));
         local cell = max(s, floor((w - (per - 1) * gap) / per));
-        local th = (cfg.times ~= false) and px_of(fs, 0.66 * max(0.9, k)) or 0;
-        local rh = s + th + 2;
+        local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
+        local rh = s + th + 1;
         if (dir < 0) then peak = y - math.ceil(n / per) * rh; end
         if (boxes) then
             local txt = r.txt;
@@ -872,6 +879,28 @@ local function veil(n, now, dt)
         want = steady(r, 'veiled', want, now, 0.25);
         r.veil = (r.veil or 0) + ((want and 1 or 0) - (r.veil or 0)) * min(1, dt * 10);
         if (r.veil < 0.02) then r.veil = 0; elseif (r.veil > 0.98) then r.veil = 1; end
+    end
+end
+-- icons over a name or under a bar in a crowd: where they'd lie on another plate, they go beside their own
+local function icons_fit(n, now, fs)
+    if (besides()) then return; end
+    for k = 1, n do
+        local q = place[k];
+        local r = q.r;
+        if (r.n > 0 and q.slim > 0.5 and not r.target and not q.back) then
+            local s = icon_px(r, q.k, fs, true);
+            local half, x, y = min(r.n, per_row(q.w)) * (s + 2) / 2, q.x + q.dx, q.y - q.lift + 3;
+            if (cfg.icons ~= 'under') then y = q.y - q.lift - q.core - s; end
+            local free = true;
+            for j = 1, n do
+                local o = place[j];
+                if (j ~= k and not o.back and (o.r.veil or 0) < 0.5) then
+                    local ox, oy = o.x + o.dx, o.y - o.lift;   -- (name, bar and what stands beside them)
+                    if (share(x - half, y, x + half, y + s, ox - o.hl, oy - o.core, ox + o.hr, oy + 2) > (r.aside and 0.02 or 0.15)) then free = false; break; end
+                end
+            end
+            q.aside = steady(r, 'aside', not free, now, 0.25);
+        end
     end
 end
 -- the game's names can't make room, so in a pile there are fewer bars: a bar that would cross another bar or someone else's name is left
@@ -961,8 +990,8 @@ local function height(r, k, w, fs, now, name)
         local _, _, _, _, _, _, _, _, _, sl = wing(r, k, fs, true);
         h, sh = max(h, hh - 2 - top), max(sh, sl - 2 - stop);
     elseif (r.n > 0) then
-        local row = theme.px(20) * k + ((cfg.times ~= false) and fs * 0.66 or 0) + 2;
-        h, sh = h + min(math.ceil(r.n / per_row(w)), max(1, cfg.rows or 3)) * row, sh + row;
+        local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
+        h, sh = h + min(math.ceil(r.n / per_row(w)), max(1, cfg.rows or 3)) * (icon_px(r, k, fs, false) + th + 1) + 2, sh + icon_px(r, k, fs, true) + th + 5;   -- (some room beyond: they belong to this plate, not the next)
     end
     return top, h, stop, sh;
 end
@@ -1149,7 +1178,7 @@ local function frame(ring)
                 if (q == nil) then q = {}; place[np] = q; end
                 -- up from y and down from it, full size and slim
                 local a, h, sa, sh = height(r, k, w, fs, now, join and not keep and r.mute ~= true);
-                if (join and dir > 0) then q.up_full, q.up_slim, q.down = a, sa, h;
+                if (join and dir > 0) then q.up_full, q.up_slim, q.down = a, sa, h + (sh - h) * (r.slim or 0);
                 elseif (dir > 0) then q.up_full, q.up_slim, q.down = 0, 0, a + h;
                 else q.up_full, q.up_slim, q.down = a + h, sa + sh, 0; end
                 if (not join) then   -- (the game's name is in the way too)
@@ -1166,7 +1195,9 @@ local function frame(ring)
                     r.ny = (kind == 'pc') and (sy * fy + 0.22 * ppy * fy + letters * 0.45 * lk) or (sy * fy + 5.5 * sh / 1080 + letters * lk);
                 end
                 q.keep, q.i, q.r, q.w, q.k, q.x, q.y, q.half, q.iw, q.tw = keep, i, r, w, k, cx, y, half, 0, 0;
-                q.nobar, q.notext = false, false;
+                q.nobar, q.notext, q.aside = false, false, false;
+                -- name and bar alone, slim; what the icons add over or under them
+                q.core, q.row = sa, (r.n > 0 and not besides() and not r.target) and icon_px(r, k, fs, true) + 3 or 0;
                 local wide = beside_bar(r, w, k, fs, false);
                 q.half1, q.iw1 = half, 0;   -- (full size, for whether it would touch another)
                 if (r.n > 0 and besides()) then
@@ -1191,7 +1222,7 @@ local function frame(ring)
     end
     if (cfg.apart ~= false) then
         crowd.place(place, np, now, dt, theme.px, not join); one_name(np); sides_for(np, fs, now);
-        if (join) then veil(np, now, dt); else fewer(np, now, fs); end
+        if (join) then veil(np, now, dt); icons_fit(np, now, fs); else fewer(np, now, fs); end
     else for o = 1, np do local q = place[o]; q.lift, q.dx, q.slim, q.back, q.r.slim, q.r.side, q.r.mute, q.r.veil, q.tw = 0, 0, 0, false, 0, nil, false, 0, 0; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
 
     draw_all(ent, np, dir, join, now, ring, fy, sw, sh);

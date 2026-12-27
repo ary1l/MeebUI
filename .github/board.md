@@ -821,3 +821,4 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   message 270 lands, 656 resists, 519 / 520 / 521 / 591 steps, 522 Violent Flourish; M.ours(sid): one of the group's debuffs is on it. GetActiveDebuffs can return -1 as a time: new callers must handle it.
 - New nameicon.lua: pictures cut from the client's own ROM/119/51.DAT ('menu    ustatshd'), an XIPivot overlay first (minimap.lua now exports pivot_path). plates.lua, platecrowd.lua, platename.lua.
 - plates keys: icons_ls is gone, bazaar (on) and linkshell (off) instead; rev 2 sets both once and puts lift back to 0.
+- plates.lua icon_px: icons follow the name's size; icons_fit: over or under a plate in a crowd they step beside it when another plate is there.
