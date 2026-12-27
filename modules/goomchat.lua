@@ -82,6 +82,9 @@ for m = 100, 122 do if (m ~= 121) then MODE[m] = 'combat'; end end
 modes('combat', { 129, 191 });
 local function channel_of(mode) return MODE[mode] or 'system'; end
 M.channel_of = channel_of;
+-- lines you said yourself (FancyChat's utils.lua modesDA: tell_out, linkshell1out, linkshell2out ...; 1-7 are the
+-- modes of your own lines, 9-15 others')
+M.MINE = { [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [6] = true, [7] = true, [211] = true, [213] = true };
 local NEVER_BLOCK = { [150] = true, [151] = true };   -- NPC talk: the game's dialog box needs it
 
 -- The battle log (modules/chatlog.lua, on with chatlog_on) blocks the game's own lines in these modes that end in
@@ -540,7 +543,7 @@ local function push(ch, p, plain, via, g, mode, raw, to)
     -- (double / triple attack), and a merged '[x2]' read as that (dev 12-18). Each repeat is its own line, as the game.
     last = last + 1;
     lines[last] = { t = os.time(), ch = ch, p = p, plain = plain, via = via, bare = strip_stamp(p, plain), g = g,
-        p0 = p, plain0 = plain };
+        p0 = p, plain0 = plain, mine = mode ~= nil and M.MINE[mode] or nil };
     local kd = mode ~= nil and M.kind_of(mode, plain);
     if (kd == 'wear') then
         local okw, side = pcall(WEAR.of, plain, to);
@@ -1291,9 +1294,15 @@ local function draw_body(dl, x, y, w, h, fs, wn)
     local width = w;
     local key = width * 1000 + fs + gscale() * 0.01 + (cfg.chips and 0.5 or 0) + (cfg.time == 'long' and 0.25 or (cfg.time == 'short' and 0.125 or 0));
     -- scrolled up: new lines in this tab push the count up, so the view holds still (dev 12-20)
+    -- ws.new: how many of them wait below, ws.new_tell: the newest tell from someone among them (the pill, dev 12-27)
+    if (ws.scroll == 0 or ws.at_ti ~= ti) then ws.new, ws.new_tell, ws.at_ti = 0, nil, ti; end
     if (ws.scroll > 0 and ws.at_last ~= nil and ws.at_last < last) then
         for j = math.max(first, ws.at_last + 1), last do
-            if (lines[j] ~= nil and in_tab(tab, lines[j].ch)) then ws.scroll = ws.scroll + 1; end
+            local l = lines[j];
+            if (l ~= nil and in_tab(tab, l.ch)) then
+                ws.scroll, ws.new = ws.scroll + 1, ws.new + 1;
+                if (l.ch == 'tell' and not l.mine) then ws.new_tell = j; end
+            end
         end
     end
     ws.at_last = last;
@@ -1349,6 +1358,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 end
                 -- right-click on a line: the menu's Copy line takes this one
                 if (over and imgui.IsMouseClicked(1) and hmy >= top and hmy < by) then ws.menu_hit = l; end
+                if (ws.new_tell ~= nil and i >= ws.new_tell) then ws.new_tell = nil; end   -- on screen now
                 ws.vis[#ws.vis + 1] = l;
                 by = top - theme.px(2);
             end
@@ -1380,12 +1390,17 @@ local function draw_body(dl, x, y, w, h, fs, wn)
         -- a click on it steps the NPC's text on, as Enter (dev 12-16: balloon's stepdialog); M.render reads the spot
         STEP.x0, STEP.y0, STEP.x1, STEP.y1, STEP.at = px, py, px + pw, py + fs + theme.px(6), os.clock();
     end
+    if (#ws.vis == 0 and skipped > 0 and by >= y + h) then   -- the lines it stood on are gone (Lines kept): the oldest page
+        ws.scroll = math.max(0, skipped - math.max(1, math.floor(h / (fs + theme.px(4)))));
+    end
+    if (ws.new > skipped) then ws.new = skipped; end   -- scrolled down to some of them: those are read
     if (more_below) then
-        local label = 'newer lines below';
+        local tell = ws.new > 0 and ws.new_tell ~= nil;
+        local label = (ws.new > 0) and ('%d new%s'):fmt(ws.new, tell and ', with a tell' or '') or 'newer lines below';
         local pw = tw(label) + fs;
         local px, py = x + (w - pw) / 2, y + h - fs - theme.px(8);
         V1[1], V1[2], V2[1], V2[2] = px, py, px + pw, py + fs + theme.px(6);
-        DL.AddRectFilled(dl, V1, V2, A(ACC), fs);
+        DL.AddRectFilled(dl, V1, V2, A(tell and u32(CH.tell.chip) or ACC), fs);
         V1[1], V1[2] = px + fs / 2, py + theme.px(3);
         DL.AddText(dl, V1, A(ACC_TXT), label);
         imgui.SetCursorScreenPos({ px, py });
