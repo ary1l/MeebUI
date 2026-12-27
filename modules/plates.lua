@@ -136,6 +136,11 @@ end
 -- made, ink: letters drawn for the first time at a size (ImGui draws each into its font picture then, which is what makes a new pull slow)
 local turns = { icons = 0, size = 0, new = 0, ink = 0, fresh = 0 };
 local ready;                -- (below, at the fonts)
+-- the icon the pointer is on (its name, time and a bigger picture)
+local hov = { x = 0, y = 0, moved = -10, near = false, now = 0, r = nil, k = 0, seen = -10, id = 0, size = { 0, 0 }, at = { 0, 0 }, pivot = { 0, 1 } };
+-- how bad it is to have, worst first: doom, petrified, asleep, charmed, terror, stunned, paralyzed, silenced, amnesia, mute, curse, plague,
+-- bound, slowed, heavy, weak, blind, disease, poison. The rest after them
+local BAD = {}; for k, id in ipairs({ 15, 7, 18, 2, 19, 193, 14, 17, 28, 10, 4, 6, 16, 29, 9, 20, 30, 31, 11, 13, 12, 1, 5, 8, 3 }) do BAD[id] = k; end
 local fails, demo = 0, false;
 local plugin = { at = -100, font = nil };         -- the Nameplate plugin's letter height, nil: not loaded
 
@@ -473,7 +478,7 @@ local ON_ENEMY = { [378] = true, [379] = true, [380] = true, [463] = true, [464]
 local function is_buff(id) return not IS_DEBUFF[id] and not ON_ENEMY[id] and not ((id >= 386 and id <= 400) or (id >= 448 and id <= 452)); end
 
 local DEMO_IDS = { { 13, 4, 134, 5, 6, 12, 194, 192, 33, 40 }, { 272, 95, 44, 178, 61, 130, 88, 32, 140, 900 } };
-local LISTS = { 'id', 'txt', 'long', 'buff', 'unsure' };
+local LISTS = { 'id', 'txt', 'long', 'buff', 'unsure', 'secs' };
 local mine = { ids = {}, secs = {}, read = require('modules/bufftimers').readSelf };
 local function gather(r, now)
     if (now - r.at < 0.21 + (r.i % 9) * 0.01 and now >= r.at) then return; end   -- (not all of them in the same frame)
@@ -510,6 +515,15 @@ local function gather(r, now)
                 r.long[r.n] = open and '?' or (left and long_text(left) or '');
                 r.timed = r.timed or left ~= nil;
                 r.unsure[r.n] = unsure ~= nil and unsure[id] == true;
+                r.secs[r.n] = left or false;
+                -- people: the worst first
+                if (not mob and not buff) then
+                    local j = r.n;
+                    while (j > 1 and not r.buff[j - 1] and (BAD[id] or 99) < (BAD[r.id[j - 1]] or 99)) do
+                        for _, l in ipairs(LISTS) do local t = r[l]; t[j], t[j - 1] = t[j - 1], t[j]; end
+                        j = j - 1;
+                    end
+                end
                 -- asleep: don't hit this one. Always first
                 if (mob and mobdebuff.IS_SLEEP[id]) then
                     r.asleep = true;
@@ -545,6 +559,7 @@ end
 local OWN = 1.2;   -- your own plate: that much bigger than your party's
 local function plate_size(r, ppy, depth, base)
     local set = theme.px(tonumber(cfg.width) or 96);
+    if (r.i == self_i) then return floor(set * 0.82 * base + 0.5), 0.82 * base; end   -- (yours: one size, however far the camera is)
     if (cfg.by_size == false or r.wide == nil) then
         local k = base * max(0.7, min(1.1, 12 / max(depth, 1))) * (r.big and 1.15 or 1);
         return floor(set * k + 0.5), k;
@@ -686,16 +701,18 @@ end
 
 -- an icon's size: with meeb's names no bigger than fits their letters, so small names get small icons, but never too small to read. A faded
 -- plate is smaller, its icons aren't
+local READ = 16;         -- px: a status picture smaller than this can't be told apart (the dev, 12-27); with no room there are fewer, the worst first, and +N
 local function icon_px(r, k, fs, slim)
+    if (r.i == self_i) then return max(20, theme.px(22)); end   -- (yours: as in the debuff box, however far the camera is)
     local f = 1 - SMALLER * (r.fade or 0);
     local s = theme.px(slim and 17 or 20) * k / f;
     if (cfg.name ~= false and r.nm ~= nil) then s = min(s, px_of(fs, r.nm) / f * (slim and 1.3 or 1.5)); end
-    return max(theme.px(12), 13, floor(s + 0.5));
+    return max(theme.px(13), READ, floor(s + 0.5));
 end
 -- icons in a row: fewer when they would get too small to read
 local function per_row(w)
     local per = max(1, floor(tonumber(cfg.per_row) or 4));
-    while (per > 3 and (w - (per - 1) * 2) / per < theme.px(13)) do per = per - 1; end
+    while (per > 2 and (w - (per - 1) * 5) / per < max(theme.px(13), READ)) do per = per - 1; end
     return per;
 end
 local function bar_on(r)
@@ -726,15 +743,17 @@ local function icon_at(dl, r, i, more, ix, iy, s, th, over, txt)
         words_at(dl, ix + floor((s - wide(t)) / 2), iy + floor((s - cur) / 2), WHITE, t);
         return;
     end
+    if (hov.near and math.abs(ix + s / 2 - hov.x) < s / 2 + 5 and math.abs(iy + s / 2 - hov.y) < s / 2 + 5) then hov.r, hov.k, hov.seen = r, i, hov.now; end
     local id, ic = r.id[i], nil;
     if (sicon.have(id)) then ic = sicon.get(id); elseif (turns.new < 1) then turns.new = 1; ic = sicon.get(id); end   -- (one new picture a frame)
     local t = (s >= 14) and 2 or 1;
     if (ic ~= nil) then
-        P1[1], P1[2], P2[1], P2[2] = ix + t - 1, iy + t - 1, ix + s - t + 1, iy + s - t + 1;
+        P1[1], P1[2], P2[1], P2[2] = ix, iy, ix + s, iy + s;
         DL.AddImage(dl, ic.ptr, P1, P2, UV0, UV1, 0xFFFFFF + floor(255 * A + 0.5) * 0x1000000);
     end
     local edge = r.buff[i] and GOOD_C or BAD_C;
-    P1[1], P1[2], P2[1], P2[2] = ix - 1, iy - 1, ix + s + 1, iy + s + 1;
+    local o = t / 2 + 0.5;   -- (round the picture, not on it)
+    P1[1], P1[2], P2[1], P2[2] = ix - o, iy - o, ix + s + o, iy + s + o;
     DL.AddRect(dl, P1, P2, (A < 1) and theme.scale_alpha(edge, A) or edge, 2, 0, t);
     if (th > 0) then
         local t = txt[i];
@@ -744,18 +763,20 @@ end
 
 -- the icons beside the plate: how many, how many more, in a row, icon, cell, letters, row height, how far the times lie on the icons;
 -- then the whole block's width and height. One row when slim; your target's times are long (1:37)
+-- the letters of the times under them
+function turns.time(r, k) return (r.i == self_i) and 0.8 or 0.66 * max(0.9, k); end
 local function wing(r, k, fs, slim)
-    local per, rows = max(1, floor(tonumber(cfg.per_row) or 4)), slim and 1 or max(1, floor(tonumber(cfg.rows) or 3));
+    local per, rows = max(1, floor(tonumber(cfg.per_row) or 4)) + ((r.i == self_i) and 2 or 0), slim and 1 or max(1, floor(tonumber(cfg.rows) or 3));
     local n, more = r.n, 0;
     if (n > per * rows) then more = n - (per * rows - 1); n = per * rows; end
     local s = icon_px(r, k, fs, slim);
-    local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
+    local th = (cfg.times ~= false and r.timed) and px_of(fs, turns.time(r, k)) or 0;
     local cell = s;
     if (th > 0) then cell = max(s, math.ceil(wide1(r.target and '8:88' or '59m') * th / fs)); end
     local over = slim and floor(th * 0.35) or 0;
-    local rh = s + th - over + 1;
+    local rh = s + th - over + 3;
     local both = r.buff[1] == false and r.buff[n] == true;   -- (debuffs, a little room, buffs)
-    return n, more, per, s, cell + 3, th, rh, over, min(n, per) * (cell + 3) + (both and APART or 0), math.ceil(n / per) * rh;
+    return n, more, per, s, cell + 5, th, rh, over, min(n, per) * (cell + 5) + (both and APART or 0), math.ceil(n / per) * rh;
 end
 local function besides() return cfg.icons ~= 'above' and cfg.icons ~= 'under'; end
 
@@ -897,12 +918,13 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         local more, per, s, cell, th, rh, over, ww, hh;
         n, more, per, s, cell, th, rh, over, ww, hh = wing(r, k, fs, slim > 0.5);
         local low = (name == nil and on > 0) and (foot + bh) or foot;   -- (the bar's bottom)
+        if (r.i == self_i) then low = low + max(0, hh + 2 - (foot - peak)); end   -- (yours start level with the name: the free room is under it)
         local far = q.aside and q.tw or 0;
         local left = (r.side or r.wing) == -1;
         local x0 = left and floor(cx - q.half - 2 - far - ww) or floor(cx + q.half + 4 + far);
         if (boxes) then
             A = icon_strength(r);
-            font((th > 0) and 0.66 * max(0.9, k) or 1);
+            font((th > 0) and turns.time(r, k) or 1);
             for i = 1, n do
                 local row, col = floor((i - 1) / per), (i - 1) % per;
                 local at = x0 + (left and (min(n - row * per, per) - 1 - col + max(0, per - (n - row * per)) * ((n > per) and 1 or 0)) or col) * cell;
@@ -918,16 +940,16 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         local room = per * ((slim > 0.5) and 1 or max(1, floor(tonumber(cfg.rows) or 3)));
         local more = 0;
         if (n > room) then more = n - (room - 1); n = room; end
-        local gap = 2;
-        local s = max(8, min(floor((w - (per - 1) * gap) / per), icon_px(r, k, fs, slim > 0.5)));
+        local gap = 5;
+        local s = icon_px(r, k, fs, slim > 0.5);
         local cell = max(s, floor((w - (per - 1) * gap) / per));
-        local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
+        local th = (cfg.times ~= false and r.timed) and px_of(fs, turns.time(r, k)) or 0;
         local rh = s + th + 1;
         if (dir < 0) then peak = y - math.ceil(n / per) * rh; end
         if (boxes) then
             local txt = r.txt;
             if (th > 0) then
-                font(0.66 * max(0.9, k));
+                font(turns.time(r, k));
                 if (wide('8:88') <= cell - 1) then txt = r.long; end
             else font(1); end
             for i = 1, n do
@@ -1133,9 +1155,10 @@ local function height(r, k, w, fs, now, name)
     if (r.n > 0 and besides()) then
         local _, _, _, _, _, _, _, _, _, hh = wing(r, k, fs, false);
         local _, _, _, _, _, _, _, _, _, sl = wing(r, k, fs, true);
+        if (r.i == self_i) then return top, h, stop, sh, max(0, hh + 2 - top - h); end
         h, sh = max(h, hh - 2 - top), max(sh, sl - 2 - stop);
     elseif (r.n > 0) then
-        local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
+        local th = (cfg.times ~= false and r.timed) and px_of(fs, turns.time(r, k)) or 0;
         h, sh = h + min(math.ceil(r.n / per_row(w)), max(1, cfg.rows or 3)) * (icon_px(r, k, fs, false) + th + 1) + 2, sh + icon_px(r, k, fs, true) + th + 5;   -- (some room beyond: they belong to this plate, not the next)
     end
     return top, h, stop, sh;
@@ -1147,7 +1170,7 @@ end
 local function record(ent, i, sid, kind)
     local r = rec[i];
     if (r == nil or r.sid ~= sid) then
-        r = { i = i, luopan = kind ~= 'pc' and luopan(ent, i), sid = sid, at = -10, sized = -10, n = 0, id = {}, txt = {}, long = {}, buff = {}, unsure = {}, name = ent:GetName(i) or '' };
+        r = { i = i, luopan = kind ~= 'pc' and luopan(ent, i), sid = sid, at = -10, sized = -10, n = 0, id = {}, txt = {}, long = {}, buff = {}, unsure = {}, secs = {}, name = ent:GetName(i) or '' };
         rec[i] = r;
     end
     return r;
@@ -1422,8 +1445,11 @@ local function frame(ring)
                 r.nm = r.nm * ((i == self_i) and 1 or small) * (tonumber(cfg.name_size) or 100) / 100;
                 -- your whole group at one size: yours (nearest to the camera when you have no plate)
                 if (group_i[i] or group_pet[i]) then
-                    if (one_size == nil) then one_size = r.nm; end
-                    r.nm = one_size * ((i == self_i) and OWN or 1);
+                    if (i == self_i) then r.nm = r.nm * OWN;
+                    else
+                        if (one_size == nil) then one_size = r.nm; end
+                        r.nm = one_size;
+                    end
                 end
                 if (keep) then
                     -- over the game's name, which starts 0.22 yalms under the point, and its stars, 30 px at font size 22
@@ -1450,10 +1476,11 @@ local function frame(ring)
                 local q = place[np];
                 if (q == nil) then q = {}; place[np] = q; end
                 -- up from y and down from it, full size and slim
-                local a, h, sa, sh = height(r, k, w, fs, now, join and not keep and r.mute ~= true);
+                local a, h, sa, sh, below = height(r, k, w, fs, now, join and not keep and r.mute ~= true);
                 if (join and dir > 0) then q.up_full, q.up_slim, q.down = a, sa, h + (sh - h) * (r.slim or 0);
                 elseif (dir > 0) then q.up_full, q.up_slim, q.down = 0, 0, a + h;
                 else q.up_full, q.up_slim, q.down = a + h, sa + sh, 0; end
+                if (below ~= nil) then q.down = q.down + below; end
                 if (not join) then   -- (the game's name is in the way too)
                     if (dir > 0) then q.up_full, q.up_slim = letters * lk, letters * lk; else q.down = letters * lk; end
                 end
@@ -1516,11 +1543,13 @@ function M.render(ring)
     slow.step, slow.t, slow.long = 'the start', t0, 0;
     shown_n, mini.shown, tick = 0, 0, tick + 1;
     nicon.left = 1;
+    hov.look(t0);
     turns.icons, turns.size, turns.new, turns.ink, turns.fresh = 0, 0, 0, 0, 0;
     mobdebuff.follow = cfg.debuffs ~= false and (cfg.players ~= 'off' or cfg.pals ~= 'off');
     ring.cursor_room(nil);
     local ok, err = pcall(frame, ring);
     font_end();
+    if (ok and hov.r ~= nil) then hov.show(); end
     if (ok) then release(false); end   -- the game's own name again where there is no plate now
     slow.go(nil);
     local ms = (slow.t - t0) * 1000;
@@ -1542,6 +1571,47 @@ end
 ------------------------------------------------------------
 function M.cost_line()
     return ('Nameplates: %d shown%s, %.2f ms a frame (longest %.2f in the last 2 seconds).'):format(shown_n, (mini.shown > 0) and (', %d as a small name'):format(mini.shown) or '', cost.avg, cost.top);
+end
+
+-- Is the pointer in use? It only looks: no window takes the mouse, so clicks and the camera work as ever. Not with a button held, over a
+-- window, or left lying (a controller)
+function hov.look(now)
+    local x, y = ui.mouse_x or 0, ui.mouse_y or 0;
+    if (x ~= hov.x or y ~= hov.y) then hov.x, hov.y, hov.moved = x, y, now; end
+    hov.now, hov.near = now, x > 0 and now - hov.moved < 8;
+    if (not hov.near or now - hov.seen > 0.3) then hov.r = nil; end   -- (plates move: it stays a moment after the icon has slipped away)
+end
+function hov.show()
+    local r, k = hov.r, hov.k;
+    local id = r.id[k];
+    if (id == nil or k > r.n or imgui.IsAnyMouseDown() or imgui.GetIO().WantCaptureMouse) then hov.r = nil; return; end
+    local left, line = r.secs[k], nil;
+    if (r.i ~= self_i and r.kind == 'pc') then   -- (known or learned from your group's own, as in the party list)
+        local s, kind = require('modules/bufftimers').info(r.sid, id, 1, ashita.time.get_tick64() / 1000);
+        if (kind == 'exact' or kind == 'same' or kind == 'learned') then left = s; end
+        if (kind == 'same' or kind == 'learned') then line = 'about '; end
+    end
+    local text;
+    if (left and left >= 0) then
+        left = floor(max(0, left));
+        text = (line or '') .. ((left >= 3600) and ('%d:%02d:%02d'):format(left / 3600, left % 3600 / 60, left % 60) or ('%d:%02d'):format(left / 60, left % 60)) .. ' left' .. ((r.kind == 'mob') and ' (estimate)' or '');
+    elseif (left and r.asleep) then text = 'Still asleep, how long is not known';
+    else text = 'Time left not known'; end
+    hov.at[1], hov.at[2] = hov.x + theme.px(10), hov.y - theme.px(8);
+    imgui.SetNextWindowPos(hov.at, ImGuiCond_Always, hov.pivot);
+    imgui.BeginTooltip();
+    local ic = sicon.get(id);
+    if (ic ~= nil) then
+        hov.size[1], hov.size[2] = theme.px(44), theme.px(44);
+        imgui.Image(ic.ptr, hov.size);
+        imgui.SameLine();
+    end
+    imgui.BeginGroup();
+    imgui.Text(AshitaCore:GetResourceManager():GetString('buffs.names', id) or ('Status ' .. id));
+    imgui.TextDisabled(text);
+    imgui.TextDisabled((r.buff[k] and 'Buff on ' or 'Debuff on ') .. r.name);
+    imgui.EndGroup();
+    imgui.EndTooltip();
 end
 
 function M.slow_line()

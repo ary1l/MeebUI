@@ -38,8 +38,9 @@ local LOW = {};          -- pile -> how far all of it goes down, where your targ
 -- 0..1: how much of a side-by-side overlap counts: a little at the side is fine, and it comes on slowly. Not an icon on or under someone else's
 -- name or bar, which would read as theirs (the dev, 12-27: a doom skull under the neighbour's bar)
 local function meets(a, b, soft)
-    local w = min(a.px + a.hr, b.px + b.hr) - max(a.px - a.hl, b.px - b.hl) - ((a.fix or b.fix or a.own or b.own) and 0 or soft * 0.4);
-    local c = (w <= 0) and 0 or min(1, w / soft);
+    local clear = a.fix or b.fix or a.own or b.own;   -- (your target's and your own stay whole)
+    local w = min(a.px + a.hr, b.px + b.hr) - max(a.px - a.hl, b.px - b.hl) - (clear and 0 or soft * 0.4);
+    local c = (w <= 0) and 0 or min(1, w / (clear and soft * 0.3 or soft));
     if (c < 1 and (a.icons > 0 or b.icons > 0)) then
         w = max(min(a.px + a.ir, b.px + b.half) - max(a.px - a.il, b.px - b.half), min(b.px + b.ir, a.px + a.half) - max(b.px - b.il, a.px - a.half));
         if (w > 1) then c = max(c, min(1, (w - 1) / (soft * 0.3))); end
@@ -119,6 +120,7 @@ local function solve(m, soft, room)
             local c, r = meets(a, t, soft), a.r;
             local free = a.y - a.up - t.y - t.down;
             r.over = free < (r.over and 0.3 or 0) * a.up;
+            if (a.own) then r.over = a.y < t.y + (r.own_over and 8 or 0); r.own_over = r.over; end   -- (yours only when you are behind it: else your group hangs under it)
             local need = (a.y + a.down - (t.y - t.up) + 2) * c;
             if (c > 0 and r.over and need > 0 and a.y - a.up < t.y + t.down and need <= room * 1.5) then L[k], B[k] = need, need; end
         end
@@ -153,6 +155,12 @@ local function solve(m, soft, room)
     end
     for k = 1, m do local a = at[line[k]]; if (not a.gone) then SR[K[k]] = max(SR[K[k]], a.up * 1.4); end end
     for k = 1, m do D[K[k]] = max(D[K[k]], H[k]); end
+    if (t ~= nil) then
+        for k = 1, m do
+            local a = at[line[k]];
+            if (a.own and not a.r.over and meets(a, t, soft) > 0 and a.y > t.y - t.up) then LOW[cl[k]] = max(0, min(room, t.y + t.down + 3 - (a.y - a.up))); end
+        end
+    end
     for g = OURS, 0, -OURS do   -- your group first
         for k = 1, m do
             local a, p = at[line[k]], K[k];
@@ -177,7 +185,7 @@ local function solve(m, soft, room)
                     local t = at[line[j]];
                     if (t.fix and t.y < a.y and B[k] == 0 and meets(a, t, soft) > 0.5) then
                         local free = a.y - a.up - t.y - t.down;
-                        if (free > 0 and g > 0) then local d = min(room * 0.6, L[k] * 0.9 - free); if (d > LOW[cl[k]]) then LOW[cl[k]] = d; end free = free + max(0, d); end
+                        if (free > 0 and g > 0) then local d = min(room, L[k] * 0.9 - free); if (d > LOW[cl[k]]) then LOW[cl[k]] = d; end free = free + max(0, d); end
                         if (free > 0) then local s = max(0.5, free / L[k]); if (s < S[p]) then S[p], LIM[p] = s, k; end end
                     end
                 end
