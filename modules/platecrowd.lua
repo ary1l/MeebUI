@@ -96,18 +96,18 @@ local function solve(m, soft, room)
 end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' beside that,
---   up_full / up_slim = how high it is, down = how far under y, fix = your target, spare = may be left out }.
+--   half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how far under y, fix = your target, spare = an enemy or a stranger, drop = may be left out }.
 -- Sets r.pile (which pile it is in: an entity index), q.lift, q.dx (px up, px sideways), q.slim (0..1) and q.back. now, dt: seconds; px: theme.px; still: nothing moves
 function C.place(Q, n, now, dt, px, still)
     local soft, room = px(24), px(ROOM);
     local ease, quick = min(1, dt * 7), min(1, dt * 14);
-    for k = 1, n do local q = Q[k]; q.px, q.gone = q.x, false; wings(q); end
+    for k = 1, n do local q = Q[k]; q.px, q.gone = q.x, (q.r.veil or 0) > 0.9; q.veiled = q.gone; wings(q); end
     -- who touches whom, full size, at their own places
     for k = 1, n do
         local a = Q[k];
         for j = k + 1, n do
             local b = Q[j];
-            if (min(a.x + a.hr, b.x + b.hr) - max(a.x - a.hl, b.x - b.hl) > soft * 0.4 and a.y - a.up_full < b.y + b.down and b.y - b.up_full < a.y + a.down) then
+            if (min(a.x + a.half1 + a.iw1, b.x + b.half1 + b.iw1) - max(a.x - a.half1, b.x - b.half1) > soft * 0.4 and a.y - a.up_full < b.y + b.down and b.y - b.up_full < a.y + a.down) then
                 a.r.touch, b.r.touch = now, now;
             end
         end
@@ -149,6 +149,7 @@ function C.place(Q, n, now, dt, px, still)
             end
             if (c > 1) then
                 mid = mid / c;
+                local wl, wr, fl, fr = 0, 0, 0, 0;   -- (your group's columns and the others' each their own)
                 for k = p, m do
                     local q = at[line[k]];
                     if (cl[k] == p and q.cols) then
@@ -161,6 +162,16 @@ function C.place(Q, n, now, dt, px, still)
                             side = -side;
                         end
                         q.r.side = side;
+                        if (q.spare) then if (side < 0) then fl = max(fl, q.half); else fr = max(fr, q.half); end
+                        elseif (side < 0) then wl = max(wl, q.half); else wr = max(wr, q.half); end
+                    end
+                end
+                -- each column as wide as its widest, so names, bars and what stands beside them line up
+                for k = p, m do
+                    local q = at[line[k]];
+                    if (cl[k] == p and q.cols) then
+                        local side = q.r.side;
+                        if (q.spare) then q.half = (side < 0) and fl or fr; else q.half = (side < 0) and wl or wr; end
                         wings(q);
                         -- never far from its own place
                         q.px = q.x + max(-q.half * 1.3, min(q.half * 1.3, mid + side * (q.half + 3) - q.x));
@@ -175,7 +186,7 @@ function C.place(Q, n, now, dt, px, still)
         local worst = nil;
         for k = m, 1, -1 do
             local q = at[line[k]];
-            if (q.spare and not q.gone and S[cl[k]] < (q.r.back and BACK_OFF or BACK_ON)) then worst = q; break; end
+            if (q.drop and not q.gone and S[cl[k]] < (q.r.back and BACK_OFF or BACK_ON)) then worst = q; break; end
         end
         if (worst == nil) then break; end
         worst.gone = true;
@@ -184,6 +195,7 @@ function C.place(Q, n, now, dt, px, still)
     for k = 1, m do
         local q = at[line[k]];
         local r = q.r;
+        q.gone = q.gone and not q.veiled;   -- (a veiled one, plates.lua: out of the others' way, at its own place)
         r.back = q.gone;
         local up, dx = L[k] * S[cl[k]], q.px - q.x;
         if (r.seen_crowd == nil or r.lift == nil or q.gone) then r.lift, r.dx = up, dx;

@@ -815,3 +815,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 21:15Z nameplates thread: game names under meeb's see-through windows (dev's meeb Inventory shot), not tried in game
 - The names in that shot were the game's own (enemies nobody was fighting). plates.lua hide_under: with plates on, a name whose middle is under any window in snap.cuts is hidden as a plate's is. Nothing to do per window.
+
+## 12-27 21:45Z nameplates thread: sleep on every mob, the game's own bag and pearl, % and distance in a crowd, fewer bars on the game's names; not tried in game
+- mobdebuff.lua (also the target bar's row): a sleep stays known past its counted time (cap; time -1, drawn as ?) until the mob is hit, acts (0x028 from it, not an interrupted cast) or 0x029 says awake; "no effect" of a sleep means asleep;
+  message 270 lands, 656 resists, 519 / 520 / 521 / 591 steps, 522 Violent Flourish; M.ours(sid): one of the group's debuffs is on it. GetActiveDebuffs can return -1 as a time: new callers must handle it.
+- New nameicon.lua: pictures cut from the client's own ROM/119/51.DAT ('menu    ustatshd'), an XIPivot overlay first (minimap.lua now exports pivot_path). plates.lua, platecrowd.lua, platename.lua.
+- plates keys: icons_ls is gone, bazaar (on) and linkshell (off) instead; rev 2 sets both once and puts lift back to 0.

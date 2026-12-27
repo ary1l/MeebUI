@@ -415,6 +415,7 @@ local function pivot_path(path)
     pivot_seen[path] = ('no overlay has %s'):fmt(rel);
     return nil;
 end
+M.pivot_path = pivot_path;   -- (nameicon.lua too)
 
 local function store(key, lv, src)
     local n, oldest = 0, nil;

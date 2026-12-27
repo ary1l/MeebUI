@@ -75,7 +75,8 @@ M.defaults = T{
     pet_bar  = 'target',    -- your group's pets: the same
     bar_all  = false,       -- everyone else with a plate: true: always, false: only as your target
     you      = true,        -- a plate for yourself too
-    icons_ls = true,        -- linkshell pearl or bazaar bag before a player's name (meeb's names; the game's has its own)
+    bazaar   = true,        -- the game's bazaar bag before a player's name (meeb's names; the game's have their own)
+    linkshell = false,      -- the game's linkshell pearl there, in the shell's colour
     stars    = false,       -- the three stars over a player whose job is mastered; off: the game's names have none either
     apart    = true,        -- slim and off each other in a crowd
     max      = 12,          -- at most this many plates (nearest first; the target always)
@@ -199,6 +200,9 @@ function M.set_cfg(t)
         if (t.marks == true) then t.name = false; end   -- (the game's names on players: now one choice for all)
         t.marks = nil;
     end
+    -- (12-27, later: bazaar and linkshell each their own, the dev wants only the bazaar; the bar on the game's names sits under its name now, so
+    -- a move saved from before would put it on someone else's)
+    if (t ~= nil and (tonumber(t.rev) or 0) < 2) then t.rev = 2; t.icons_ls = nil; t.bazaar, t.linkshell, t.lift = true, false, 0; end
     if (t ~= nil and t.hp == false) then t.mob_bar, t.hp = 'off', nil; end   -- the old on/off for the bar, turned off
 end
 
@@ -272,10 +276,11 @@ end
 local function luopan(ent, i) return ent:GetName(i) == 'Luopan'; end
 local function no_luopan(ent, i, kind) return kind ~= 'pc' and i ~= my_pet and cfg.luopans ~= true and luopan(ent, i); end
 local function alive(ent, i, kind) return kind == 'npc' or (ent:GetHPPercent(i) or 0) > 0; end
--- fighting your group: claimed by one of you (asleep or bound too), or it hit one of you or was hit in the last ENGAGED_S seconds
+-- fighting your group: claimed by one of you, one of your debuffs on it, or it hit one of you or was hit in the last ENGAGED_S seconds
 local function engaged(ent, i, now)
     local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
     if (cl ~= 0 and group_low[cl]) then return true; end
+    if (mobdebuff.ours(ent:GetServerId(i) or 0)) then return true; end   -- (slept or weakened by one of you, claimed or not)
     local h = hit[ent:GetServerId(i) or 0];
     return h ~= nil and now - h <= ENGAGED_S;
 end
@@ -428,9 +433,10 @@ end
 local function is_buff(id) return not IS_DEBUFF[id] and not ((id >= 386 and id <= 400) or (id >= 448 and id <= 452)); end
 
 local DEMO_IDS = { { 13, 4, 134, 5, 6, 12, 194, 192, 33, 40 }, { 272, 95, 44, 178, 61, 130, 88, 32, 140, 900 } };
+local LISTS = { 'id', 'txt', 'long', 'buff', 'unsure' };
 local function gather(r, now)
     if (now - r.at < 0.25 and now >= r.at) then return; end
-    r.at, r.n, r.timed = now, 0, false;
+    r.at, r.n, r.timed, r.asleep = now, 0, false, false;
     local ids, times, unsure;
     local mob = r.kind == 'mob';
     if (demo) then ids, times = DEMO_IDS[1], DEMO_IDS[2];
@@ -450,10 +456,16 @@ local function gather(r, now)
             if (buff == (pass == 2) and ((buff and cfg.buffs ~= false) or (not buff and cfg.debuffs ~= false))) then
                 r.n = r.n + 1;
                 local left = times ~= nil and times[k] or nil;   -- (none in the game's own list)
-                r.id[r.n], r.txt[r.n], r.buff[r.n] = id, left and time_text(left) or '', buff;
-                r.long[r.n] = left and long_text(left) or '';
+                local open = left ~= nil and left < 0;   -- (a sleep past its counted time, not seen to end)
+                r.id[r.n], r.txt[r.n], r.buff[r.n] = id, open and '?' or (left and time_text(left) or ''), buff;
+                r.long[r.n] = open and '?' or (left and long_text(left) or '');
                 r.timed = r.timed or left ~= nil;
                 r.unsure[r.n] = unsure ~= nil and unsure[id] == true;
+                -- asleep: don't hit this one. Always first
+                if (mob and mobdebuff.IS_SLEEP[id]) then
+                    r.asleep = true;
+                    for j = r.n, 2, -1 do for _, l in ipairs(LISTS) do local t = r[l]; t[j], t[j - 1] = t[j - 1], t[j]; end end
+                end
             end
         end
     end
@@ -508,9 +520,13 @@ local PARTY, ALLY, PLAYER, NPC = theme.u32(69, 199, 255), theme.u32(158, 227, 25
 local FREE, OURS, OTHERS = theme.u32(247, 237, 140), theme.u32(255, 77, 77), theme.u32(212, 107, 212);
 local P1, P2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
 
-local FADED = 0.6;      -- how strong a faded plate is
-local function strength(r) local a = 1 - (1 - FADED) * (r.fade or 0); return (a > 0.97) and 1 or a; end
+local FADED, SMALLER = 0.6, 0.18;   -- how strong a faded plate is, how much smaller
+-- (veil: how far it is taken out because it lies under other plates)
+local function strength(r) local a = (1 - (1 - FADED) * (r.fade or 0)) * (1 - (r.veil or 0)); return (a > 0.97) and 1 or a; end
+-- its icons: hardly faded, what is on an enemy matters most on the ones you aren't hitting
+local function icon_strength(r) local a = (r.asleep and 1 or 1 - 0.1 * (r.fade or 0)) * (1 - (r.veil or 0)); return (a > 0.97) and 1 or a; end
 local A = 1;            -- how strong what is drawn now is
+local BDL = nil;        -- the draw list of this frame
 local OUTL, BLACK = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }, theme.u32(0, 0, 0);
 local TP = { 0, 0 };
 local function words_at(dl, x, y, col, s)
@@ -616,6 +632,7 @@ local function wing(r, k, fs, slim)
     local per, rows = max(1, floor(tonumber(cfg.per_row) or 4)), slim and 1 or max(1, floor(tonumber(cfg.rows) or 3));
     local n, more = r.n, 0;
     if (n > per * rows) then more = n - (per * rows - 1); n = per * rows; end
+    k = k / (1 - SMALLER * (r.fade or 0));   -- (a faded plate is smaller, its icons aren't)
     local s = max(10, floor(theme.px(slim and 17 or 20) * k + 0.5));
     local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
     local cell = s;
@@ -625,6 +642,34 @@ local function wing(r, k, fs, slim)
     return n, more, per, s, cell + 2, th, rh, over, min(n, per) * (cell + 2), math.ceil(n / per) * rh;
 end
 local function besides() return cfg.icons ~= 'above' and cfg.icons ~= 'under'; end
+
+-- HP % and distance that go beside the bar: the distance always, the % when the bar is slim or too small for it. How wide they are together,
+-- each one's room (always the same, so they stand in line under each other in a column) and their size. 0: nothing there
+local function beside_bar(r, w, k, fs, slim)
+    local p = cfg.pct ~= false and (slim or not (r.big or w >= theme.px(56)));
+    local d = cfg.dist == true;
+    if (not (p or d) or not bar_on(r)) then return 0, 0, 0, 1; end
+    local m = max(slim and 0.66 * max(0.9, k) or 0.74 * max(0.85, k), 9 / fs);
+    local f = px_of(fs, m) / fs;
+    local pw = p and (imgui.CalcTextSize('100%') or 0) * f or 0;
+    local dw = d and (imgui.CalcTextSize('88.8') or 0) * f or 0;
+    return pw + dw + ((p and d) and 4 or 0), pw, dw, m;
+end
+-- side: 1 right of x, -1 left of it (the % next to the bar on both)
+local function draw_beside(r, x, mid, side, pw, dw, m)
+    font(m);
+    local ty = floor(mid - imgui.GetFontSize() / 2 + 0.5);
+    if (pw > 0) then
+        local t = r.hpp .. '%';
+        words_at(BDL, floor((side > 0) and x or (x - (imgui.CalcTextSize(t) or 0))), ty, WHITE, t);
+        x = x + side * (pw + 4);
+    end
+    if (dw > 0) then
+        local t = ('%.1f'):format(r.dist or 0);
+        words_at(BDL, floor((side > 0) and x or (x - (imgui.CalcTextSize(t) or 0))), ty, GREY, t);
+    end
+    font_off();
+end
 
 -- cx: the middle; w: the bar's width; k: the size of the rest; dir 1 grows down from the name, -1 up.
 -- name: y is the bar's bottom, the name stands on the bar and the rest goes on from there (dir -1) or under the bar.
@@ -643,7 +688,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         local pct = cfg.pct ~= false and (r.big or w >= theme.px(56));
         bh = max(5, floor(theme.px(pct and 11 or 8) * k + 0.5));
         bh = floor(bh + (max(4, theme.px(4)) - bh) * slim + 0.5);
-        if (boxes) then
+        if (boxes and not q.nobar) then
             local top = (dir > 0) and y or (y - bh);
             theme.plate(dl, x - 2, top - 2, x + w + 2, top + bh + 2, PANEL, 'bar', A);
             bar_at(dl, x, top, w, bh, r.hpp / 100, theme.HP_U32[r.hpp] or WHITE);
@@ -651,18 +696,23 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                 P1[1], P1[2], P2[1], P2[2] = x - 3, top - 3, x + w + 3, top + bh + 3;
                 DL.AddRect(dl, P1, P2, EDGE_T, 4, 0, 1);
             end
-            local side = cfg.dist == true and ('%.1f'):format(r.dist) or nil;
-            if ((pct or side ~= nil) and slim < 0.3) then
-                font(0.74 * max(0.85, k));
-                local th = imgui.GetFontSize();
-                local ty = top + floor((bh - th) / 2);
+            if (slim < 0.3) then
                 if (pct) then
+                    font(0.74 * max(0.85, k));
                     local s = r.hpp .. '%';
-                    words_at(dl, x + floor((w - (imgui.CalcTextSize(s) or 0)) / 2), ty, WHITE, s);
+                    words_at(dl, x + floor((w - (imgui.CalcTextSize(s) or 0)) / 2), top + floor((bh - imgui.GetFontSize()) / 2), WHITE, s);
+                    font_off();
                 end
-                if (side ~= nil) then words_at(dl, x + w + 6, ty, GREY, side); end
-                font_off();
+                local wide, pw, dw, m = beside_bar(r, w, k, fs, false);
+                if (wide > 0) then draw_beside(r, x + w + 6, top + bh / 2, 1, pw, dw, m); end
             end
+        end
+        -- slim: beside name and bar, on the outer side in two columns; an enemy's debuffs come first, your group's numbers do, so they line up
+        if (words and slim > 0.5 and not q.nobar and not q.notext) then
+            local wide, pw, dw, m = beside_bar(r, w, k, fs, true);
+            local side = (r.side == -1) and -1 or 1;
+            local mid = (name == nil) and ((dir > 0) and y + bh / 2 or y - bh / 2) or (y - (bh + 2 + px_of(fs, r.nm)) / 2);
+            if (wide > 0) then draw_beside(r, cx + side * (q.half + 3 + ((r.kind == 'mob') and q.iw - q.tw or 0)), mid, side, pw, dw, m); end
         end
         y = y + dir * (bh + ((slim > 0.5) and 3 or 5));
     end
@@ -722,8 +772,10 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         local more, per, s, cell, th, rh, over, ww, hh;
         n, more, per, s, cell, th, rh, over, ww, hh = wing(r, k, fs, slim > 0.5);
         local low = (name == nil and on > 0) and (foot + bh) or foot;   -- (the bar's bottom)
-        local x0 = (r.side == -1) and floor(cx - q.half - 2 - ww) or floor(cx + q.half + 4);
+        local far = (r.kind == 'mob') and 0 or q.tw;
+        local x0 = (r.side == -1) and floor(cx - q.half - 2 - far - ww) or floor(cx + q.half + 4 + far);
         if (boxes) then
+            A = icon_strength(r);
             if (th > 0) then font(0.66 * max(0.9, k)); end
             for i = 1, n do
                 local row, col = floor((i - 1) / per), (i - 1) % per;
@@ -735,6 +787,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         peak = min(peak, low + 2 - hh);
     -- or rows of per_row, each row in the middle, growing away from the name
     elseif (n > 0) then
+        A = icon_strength(r);
         local per = per_row(w);
         local room = per * ((slim > 0.5) and 1 or max(1, floor(tonumber(cfg.rows) or 3)));
         local more = 0;
@@ -779,6 +832,87 @@ local function one_name(n)
             end
         end
         r.says = not r.mute and r.kind == 'mob' and (r.slim or 0) > 0.5;
+    end
+end
+
+-- how much of a (x1 y1 x2 y2) lies under b, 0..1
+local function share(x1, y1, x2, y2, u1, v1, u2, v2)
+    local w, h = min(x2, u2) - max(x1, u1), min(y2, v2) - max(y1, v1);
+    return (w <= 0 or h <= 0) and 0 or w * h / max(1, (x2 - x1) * (y2 - y1));
+end
+local function box(q)
+    local x, y = q.x + q.dx, q.y - q.lift;
+    return x - q.half, y - (q.up_full + (q.up_slim - q.up_full) * q.slim), x + q.half, y + q.down;
+end
+-- a choice kept for a moment, so nothing blinks: key's value changes only when `want` has differed for `wait` seconds
+local function steady(r, key, want, now, wait)
+    local at = key .. '_at';
+    if (r[key] == nil or r[at] == nil or now < r[at]) then r[key], r[at] = want, now;
+    elseif (want == r[key]) then r[at] = now;
+    elseif (now - r[at] > wait) then r[key], r[at] = want, now; end
+    return r[key];
+end
+-- a faded enemy whose name lies under another plate only makes both hard to read: it is taken out, unless it casts or sleeps
+-- (the dev, 12-27: dimmed names behind the party's)
+local function veil(n, now, dt)
+    for k = 1, n do
+        local q = place[k];
+        local r, want = q.r, false;
+        if (r.kind == 'mob' and not r.target and (r.fade or 0) > 0.5 and not r.asleep and not q.back) then
+            local x1, y1, x2, y2 = box(q);
+            local sum = 0;
+            for j = 1, n do
+                local o = place[j];
+                if (j ~= k and not o.back and not (o.spare and (o.r.veiled or o.y < q.y or (o.y == q.y and j < k)))) then
+                    sum = sum + share(x1, y1, x2, y2, box(o));
+                end
+            end
+            want = sum > (r.veiled and 0.12 or 0.25);
+        end
+        want = steady(r, 'veiled', want, now, 0.25);
+        r.veil = (r.veil or 0) + ((want and 1 or 0) - (r.veil or 0)) * min(1, dt * 10);
+        if (r.veil < 0.02) then r.veil = 0; elseif (r.veil > 0.98) then r.veil = 1; end
+    end
+end
+-- the game's names can't make room, so in a pile there are fewer bars: a bar that would cross another bar or someone else's name is left
+-- out, and its % and distance where only those would. Your target first, then you, your group, enemies, front to back
+local line = {};
+local function first(a, b)
+    if (a.rank ~= b.rank) then return a.rank < b.rank; end
+    if (a.y ~= b.y) then return a.y > b.y; end
+    return a.i < b.i;
+end
+local function fewer(n, now, fs)
+    for k = 1, n do local q = place[k]; line[k] = q; q.rank = q.r.target and 0 or ((q.i == self_i) and 1 or (q.spare and 3 or 2)); end
+    for k = #line, n + 1, -1 do line[k] = nil; end
+    table.sort(line, first);
+    for k = 1, n do
+        local q = line[k];
+        local r = q.r;
+        q.b1, q.t1, q.nobar, q.notext, r.veil, r.veiled = nil, nil, false, false, 0, nil;
+        if (bar_on(r) and q.slim > 0.5) then
+            local h = max(4, theme.px(4)) + 4;
+            local x1, x2, y1 = q.x - q.w / 2 - 2, q.x + q.w / 2 + 2, q.y - ((cfg.side == 'above') and h or 0);
+            local tw = (q.tw > 0) and q.tw or 0;
+            local function free(a1, a2, pad)
+                for j = 1, n do
+                    local o = line[j];
+                    if (o ~= q and share(a1, y1 - pad, a2, y1 + h + pad, o.x - o.r.nw / 2, o.r.ny - o.r.nh, o.x + o.r.nw / 2, o.r.ny) > ((pad > 1) and 0.12 or 0.22)) then return false; end
+                    if (j < k and ((o.b1 and share(a1, y1 - pad, a2, y1 + h + pad, o.b1, o.b2, o.b3, o.b4) > 0) or (o.t1 and share(a1, y1 - pad, a2, y1 + h + pad, o.t1, o.b2, o.t2, o.b4) > 0))) then return false; end
+                end
+                return true;
+            end
+            q.nobar = not steady(r, 'barred', free(x1, x2, r.barred and 0 or 2), now, 0.3);
+            if (not q.nobar) then
+                q.b1, q.b2, q.b3, q.b4 = x1, y1, x2, y1 + h;
+                local t1 = q.x + q.half + 3;
+                q.notext = tw == 0 or not steady(r, 'texted', free(t1, t1 + tw, r.texted and 0 or 2), now, 0.3);
+                if (not q.notext) then q.t1, q.t2 = t1, t1 + tw; end
+            else q.notext = true; end
+            if (q.notext) then q.iw, q.hr, q.tw = q.iw - q.tw, q.hr - q.tw, 0; end
+        elseif (bar_on(r)) then
+            q.b1, q.b2, q.b3, q.b4 = q.x - q.w / 2 - 2, q.y - q.up_full, q.x + q.w / 2 + 2, q.y + q.down;
+        end
     end
 end
 
@@ -840,6 +974,7 @@ end
 local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh)
     local dl = imgui.GetBackgroundDrawList();
     if (dl == nil) then return; end
+    BDL = dl;
     for o = np, 1, -1 do
         local q = place[o];
         local i, r = q.i, q.r;
@@ -875,7 +1010,7 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh)
         for who = 1, 3 do
             for o = np, 1, -1 do
                 local q = place[o];
-                if (not q.out and not q.back and not q.r.target and who == ((q.i == self_i) and 3 or (q.spare and 1 or 2))) then
+                if (not q.out and not q.back and not q.r.target and (q.r.veil or 0) < 1 and who == ((q.i == self_i) and 3 or (q.spare and 1 or 2))) then
                     draw_plate(dl, q, dir, q.name, now, q.slim, part);
                 end
             end
@@ -971,7 +1106,7 @@ local function frame(ring)
                 if (cfg.debuffs ~= false or cfg.buffs ~= false) then gather(r, now); else r.n = 0; end
 
                 local w, k = plate_size(r, ppy * fx, depth, base);
-                local small = 1 - 0.18 * r.fade;
+                local small = 1 - SMALLER * r.fade;
                 w, k = floor(w * small + 0.5), k * small;
                 local cx, y = sx * fx, sy * fy;
                 local keep = join and kind == 'pc' and r.fought == true;
@@ -1022,22 +1157,42 @@ local function frame(ring)
                 end
                 local half = w / 2 + 2;
                 if (join and not keep) then half = max(half, (pname.width(cfg, r.name, strength(r), r.marks) or 0) * r.nm / 2 + 1); end
-                if (not join) then half = max(half, #r.name * letters * lk * 0.24); end   -- (about how wide the game writes it)
-                q.keep, q.i, q.r, q.w, q.k, q.x, q.y, q.half, q.iw = keep, i, r, w, k, cx, y, half, 0;
-                if (r.n > 0 and besides()) then
-                    local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, (r.slim or 0) > 0.5 and not r.target);
-                    q.iw = ww + 4;
+                if (not join) then
+                    -- the game's name: about how wide it is written, where its letters end; a slim bar is no wider than its name
+                    local nw = #r.name * letters * lk * 0.48;
+                    w = floor(w + (max(theme.px(40), min(w, nw)) - w) * (r.slim or 0) + 0.5);
+                    half = max(w / 2 + 2, nw / 2);
+                    r.nw, r.nh = nw, letters * lk;
+                    r.ny = (kind == 'pc') and (sy * fy + 0.22 * ppy * fy + letters * 0.45 * lk) or (sy * fy + 5.5 * sh / 1080 + letters * lk);
                 end
-                -- (the distance is right of the bar: make room between the two)
-                if (cfg.dist == true and q.iw > 0 and (r.slim or 0) < 0.3 and bar_on(r)) then q.half = max(half, w / 2 + 10 + fs * 2 * 0.74); end
+                q.keep, q.i, q.r, q.w, q.k, q.x, q.y, q.half, q.iw, q.tw = keep, i, r, w, k, cx, y, half, 0, 0;
+                q.nobar, q.notext = false, false;
+                local wide = beside_bar(r, w, k, fs, false);
+                q.half1, q.iw1 = half, 0;   -- (full size, for whether it would touch another)
+                if (r.n > 0 and besides()) then
+                    local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, false);
+                    q.iw1 = ww + 4;
+                    if (wide > 0) then q.half1 = max(half, w / 2 + 6 + wide); end   -- (between bar and icons)
+                end
+                if ((r.slim or 0) > 0.5 and not r.target) then
+                    wide = beside_bar(r, w, k, fs, true);
+                    if (wide > 0) then q.tw = wide + 3; q.iw = q.tw; end
+                    if (r.n > 0 and besides()) then
+                        local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, true);
+                        q.iw = q.iw + ww + 4;
+                    end
+                else q.half, q.iw = q.half1, q.iw1; end
                 q.fix, q.spare = r.target, not r.target and i ~= self_i and not in_party[sid] and group_pet[i] ~= true;
+                q.drop = q.spare and not r.asleep;
                 if (r.at_tick ~= tick - 1) then r.seen_crowd = nil; end   -- (new, or back: where it belongs at once)
                 r.at_tick = tick;
             end
         end
     end
-    if (cfg.apart ~= false) then crowd.place(place, np, now, dt, theme.px, not join); one_name(np); sides_for(np, fs, now);
-    else for o = 1, np do local q = place[o]; q.lift, q.dx, q.slim, q.back, q.r.slim, q.r.side, q.r.mute = 0, 0, 0, false, 0, nil, false; q.hl, q.hr = q.half, q.half + q.iw; end end
+    if (cfg.apart ~= false) then
+        crowd.place(place, np, now, dt, theme.px, not join); one_name(np); sides_for(np, fs, now);
+        if (join) then veil(np, now, dt); else fewer(np, now, fs); end
+    else for o = 1, np do local q = place[o]; q.lift, q.dx, q.slim, q.back, q.r.slim, q.r.side, q.r.mute, q.r.veil, q.tw = 0, 0, 0, false, 0, nil, false, 0, 0; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
 
     draw_all(ent, np, dir, join, now, ring, fy, sw, sh);
 end
@@ -1102,9 +1257,9 @@ local NAMES = { wide = { 'letters', 'wide', 'wide letters' }, close = { 'letters
 local PARTS = { percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
     times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, border = { 'edge', 'Border round your target\'s bar' }, name = { 'name', 'meeb draws the name' },
     bysize = { 'by_size', 'Size by enemy' },
-    apart = { 'apart', 'Tidy crowds' }, fade = { 'fade', 'Other enemies faded' }, crowds = { 'apart', 'Tidy crowds' }, luopans = { 'luopans', 'Other players\' luopans' }, partyaction = { 'pc_act', 'What your party casts or uses' }, me = { 'you', 'Over your own name' }, othershp = { 'bar_all', 'HP bar on everyone else with a plate' }, marks = { 'icons_ls', 'Linkshell and bazaar' }, stars = { 'stars', 'Stars of a mastered job' } };
+    apart = { 'apart', 'Tidy crowds' }, fade = { 'fade', 'Other enemies faded' }, crowds = { 'apart', 'Tidy crowds' }, luopans = { 'luopans', 'Other players\' luopans' }, partyaction = { 'pc_act', 'What your party casts or uses' }, me = { 'you', 'Over your own name' }, othershp = { 'bar_all', 'HP bar on everyone else with a plate' }, bazaar = { 'bazaar', 'Bazaar bag' }, linkshell = { 'linkshell', 'Linkshell pearl' }, stars = { 'stars', 'Stars of a mastered job' } };
 
--- /mui plates [on|off | target|engaged|all | up|down [px] | beside|above|under | name|bysize|percent|debuffs|buffs|times|action|distance|border|fade|crowds|partyaction|luopans|me|marks|stars|othershp|names [...] |
+-- /mui plates [on|off | target|engaged|all | up|down [px] | beside|above|under | name|bysize|percent|debuffs|buffs|times|action|distance|border|fade|crowds|partyaction|luopans|me|bazaar|linkshell|stars|othershp|names [...] |
 --   players|trusts|npcs off|target|group|all | hp target|engaged|all|off | partyhp|pethp always|hurt|target|off | cost | probe | demo]
 function M.command(a, b)
     if (cfg == nil) then return nil; end
@@ -1155,14 +1310,14 @@ function M.command(a, b)
         cfg[p[1]] = not cfg[p[1]]; save();
         return ('Nameplates: %s %s.'):format(p[2], cfg[p[1]] and 'on' or 'off');
     elseif (a == 'cost') then
-        return M.cost_line() .. ((plugin.font ~= nil) and (' Nameplate plugin: letters %d px.'):format(plugin.font) or ' Nameplate plugin: not loaded.');
+        return M.cost_line() .. ((plugin.font ~= nil) and (' Nameplate plugin: letters %d px.'):format(plugin.font) or ' Nameplate plugin: not loaded.') .. ' Name icons: ' .. require('modules/nameicon').info() .. '.';
     elseif (a == 'probe') then
         return M.probe();
     elseif (a == 'demo') then
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | beside | above | under | name | bysize | percent | debuffs | buffs | times | action | distance | border | fade | crowds | partyaction | luopans | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/engaged/all/off | partyhp, pethp always/hurt/target/off | othershp | me | marks | stars | names 100/wide/close/big/small/thin/thick/game/meeb | cost | probe | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | beside | above | under | name | bysize | percent | debuffs | buffs | times | action | distance | border | fade | crowds | partyaction | luopans | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/engaged/all/off | partyhp, pethp always/hurt/target/off | othershp | me | bazaar | linkshell | stars | names 100/wide/close/big/small/thin/thick/game/meeb | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -1229,7 +1384,8 @@ local function page()
     pick('NPCs', NPC_ITEMS, 'npcs', 'plates_npc', 'Name and debuffs, no HP bar.');
 
     W.section('On every plate');
-    check('HP % on the bar##plates_pct', 'pct');
+    check('HP %##plates_pct', 'pct');
+    W.hover('On the bar, or beside it where the bar is thin or small.');
     imgui.SameLine();
     check('Distance##plates_dist', 'dist');
     check('Debuffs##plates_debuffs', 'debuffs');
@@ -1249,8 +1405,11 @@ local function page()
     check('Stars of a mastered job##plates_stars', 'stars');
     W.hover('The three stars over a player whose job is mastered. Off: the game\'s names lose them too, each with that player\'s next update.');
     if (cfg.name ~= false) then
-        check('Linkshell and bazaar##plates_ls', 'icons_ls');
-        W.hover('Before a player\'s name: a pearl in the linkshell\'s colour, or a bag for a bazaar. After a reload each shows with that player\'s next update.');
+        check('Bazaar##plates_bazaar', 'bazaar');
+        W.hover('The game\'s bag before the name of a player with a bazaar. After a reload it shows with that player\'s next update.');
+        imgui.SameLine();
+        check('Linkshell##plates_shell', 'linkshell');
+        W.hover('The game\'s pearl in the linkshell\'s colour. With both, a bazaar shows its bag, as in the game.');
         local lk = W.choice_row('Look', LOOK_ITEMS, cfg.look, 'plates_look', imgui.GetFontSize() * 9);
         W.hover('Sets the choices below in one go.');
         if (lk ~= nil) then set_look(lk); end

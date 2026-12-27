@@ -27,19 +27,22 @@
 - Move windows: the name of the target and focus bars sits above the action strip, not on it.
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.
 
+**Debuffs on enemies** (target bar and Nameplates)
+- Sleeps no longer vanish from the row while the enemy is still asleep, and go as soon as it is hit, acts or wakes. Steps (with their level's icon) and Violent Flourish are followed too.
+
 **Nameplates** (off by default, first test version)
 - `/mui plates`: each enemy's name, HP, debuffs and buffs with their time left, and what it is casting or readying, as one plate just above the enemy, sized to how big it looks. The target cursor moves up over it.
 - On your target and what is fighting your group, or `/mui plates target` / `/mui plates all`. Players, trusts, pets and NPCs get plates too, with debuffs only, each with its own choice. All of it is on its own page: Settings > Nameplates.
 - HP bars on your target, on every enemy fighting your group, and on you and your party. Only the target, every plate or none are choices.
 - Your target stands out: with an enemy targeted, the other enemies' plates are smaller and fainter, but for one that is casting (Fade the others).
-- Debuffs sit right beside the name they belong to. Above or under it are choices.
-- In a crowd plates get a thin bar and move only a little off each other, so every name in your party can be read. Your target's plate stays full size on top. A dead enemy's name goes away.
+- Debuffs sit right beside the name they belong to. Above or under it are choices. Every enemy with one of your group's debuffs has a plate, also without a red name, and sleep comes first and is never faded. The game doesn't say how long a sleep lasts: after its base time the icon shows ? and stays until the enemy is hit, acts, or the game says it is awake. What landed before you were near can't be known.
+- In a crowd plates get a thin bar and move only a little off each other, so every name in your party can be read, with HP % and distance at its outer side. A faded enemy name that would lie under another plate is left out, unless it is asleep or casting. Your target's plate stays full size on top. A dead enemy's name goes away.
 - Your party's plates show what they cast, with a bar, and flash abilities and weapon skills. In a crowd it goes beside the name.
 - On GEO your luopan has a plate with its HP. Other players' luopans have none, as in the game; tick "Other players' luopans too" to see them.
 - The target bar can stay away while your target's nameplate shows, and come back when it is off screen or behind you (Settings > Nameplates > Enemies, off by default). The skillchain window stays.
-- meeb's names look close to the game's, with a linkshell pearl or a bazaar bag at players' names. Size, letters, outline, colours and font are choices (Settings > Nameplates > Names).
+- meeb's names look close to the game's, with the game's own bazaar bag at players who have one; the linkshell pearl in its colour is a tick of its own, off by default. Size, letters, outline, colours and font are choices (Settings > Nameplates > Names).
 - Names no longer show through meeb's see-through windows: while Nameplates are on, one that is under a window is hidden.
-- Or keep the game's own names (Whose names: The game's), with or without the Nameplate plugin: meeb adds its bar, icons and casts at them. The stars of a mastered job are hidden; tick Stars of a mastered job to have them.
+- Or keep the game's own names (Whose names: The game's), with or without the Nameplate plugin: meeb adds its bar, icons and casts at them. In a crowd only bars that don't cross another bar or name show: your target's, yours, then who stands in front. The stars of a mastered job are hidden; tick Stars of a mastered job to have them.
 - `/mui plates up 5` or `down 5` moves the plates.
 
 **Party list**

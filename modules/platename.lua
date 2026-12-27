@@ -1,6 +1,6 @@
 --[[
 * MeebUI: the name on a nameplate (modules/plates.lua): letters set apart a little, a dark outline and the game's colours, or
-* plain and small in meeb's; a linkshell pearl in the shell's colour, or a bazaar bag, before a player's name (icons_ls), and the
+* plain and small in meeb's; the game's own bazaar bag (bazaar) or linkshell pearl (linkshell) before a player's name, and the
 * three stars of a mastered job over it (stars; off: the dev, 12-27, doesn't want them).
 *   marks ... from the game's own packets, XiPackets world/server: 0x000D (a player) Flags1 bit 17 linkshell, bit 31 bazaar,
 *             Flags2 the linkshell's colour (r, g, b), Flags4 bit 6 job mastered, sent with SendFlg bit 2; 0x0037 (yourself)
@@ -11,6 +11,7 @@
 local imgui = require('imgui');
 local ffi   = require('ffi');
 local theme = require('modules/theme');
+local nicon = require('modules/nameicon');
 local DL = theme.DL;
 local N = {};
 local floor, max, band, sin, cos, rad = math.floor, math.max, bit.band, math.sin, math.cos, math.rad;
@@ -32,7 +33,7 @@ local function keep(sid, ls, bag, stars, r, g, b)
     end
     m.ls, m.bag, m.stars = ls, bag, stars;
     local c = r * 0x10000 + g * 0x100 + b;
-    if (m.rgb ~= c) then m.rgb, m.col = c, theme.u32(r, g, b); m.hi = theme.u32(floor((r + 510) / 3), floor((g + 510) / 3), floor((b + 510) / 3), 210); end
+    m.rgb = c;
 end
 -- hide: the game doesn't draw the stars either (its copy of the packet says no)
 function N.packet(e, hide)
@@ -60,9 +61,8 @@ local function tri(dl, x1, y1, x2, y2, x3, y3, col)
     V[1][1], V[1][2], V[2][1], V[2][2], V[3][1], V[3][2] = x1, y1, x2, y2, x3, y3;
     DL.AddTriangleFilled(dl, V[1], V[2], V[3], col);
 end
-local function disc(dl, x, y, r, col) V[1][1], V[1][2] = x, y; DL.AddCircleFilled(dl, V[1], r, col, 16); end
 
-local DARK, DARK2 = theme.u32(20, 16, 10, 235), theme.u32(0, 0, 0, 220);
+local DARK = theme.u32(20, 16, 10, 235);
 local GOLD, PALE = theme.u32(240, 188, 92), theme.u32(255, 240, 196);
 -- a star: five triangles from a tip to the two inner corners across from it
 local TIP = {};
@@ -80,17 +80,6 @@ local function star(dl, x, y, r)
     end
     if (r >= 5) then tri(dl, x, y - r * 0.72, x - r * 0.18, y + r * 0.05, x, y + r * 0.1, PALE); end
 end
-local function pearl(dl, x, y, r, m)
-    disc(dl, x, y - r * 0.18, r + 1.2, DARK2); disc(dl, x, y + r * 0.18, r + 1.2, DARK2);
-    disc(dl, x, y - r * 0.18, r, m.col); disc(dl, x, y + r * 0.18, r, m.col);
-    disc(dl, x - r * 0.25, y - r * 0.4, r * 0.34, m.hi);
-end
-local function bag(dl, x, y, r)
-    disc(dl, x, y + r * 0.25, r + 1.2, DARK); tri(dl, x - r * 0.75, y - r * 1.35, x + r * 0.75, y - r * 1.35, x, y + r * 0.3, DARK);
-    disc(dl, x, y + r * 0.25, r, GOLD); tri(dl, x - r * 0.5, y - r * 1.1, x + r * 0.5, y - r * 1.1, x, y + r * 0.2, GOLD);
-    disc(dl, x - r * 0.3, y, r * 0.3, PALE);
-end
-
 ------------------------------------------------------------
 -- the letters
 ------------------------------------------------------------
@@ -98,7 +87,7 @@ local wide = {};   -- font, size -> letter -> its width
 local BLACK = theme.u32(0, 0, 0);
 -- thin: the four sides; thick: the four corners, which cover the sides too (all eight cost near twice as much and look the same)
 local OUT = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
-local P = { 0, 0 };
+local P, A1, A2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
 local function widths()
     local key = tostring(theme.face) .. floor(imgui.GetFontSize() + 0.5);
     local t = wide[key];
@@ -121,9 +110,16 @@ local function length(s, sp)
     return w + sp * (#s - 1);
 end
 -- the width at the current font
-local function has_mark(cfg, m) return m ~= nil and cfg.icons_ls ~= false and (m.bag or m.ls); end
+-- the icon before it, a little taller than the letters and never under 13 px: a bag that small is only a brown spot. The bazaar goes first
+local function mark(cfg, m, px)
+    if (m == nil) then return nil; end
+    local kind = (m.bag and cfg.bazaar ~= false) and 'bag' or ((m.ls and cfg.linkshell == true) and 'pearl' or nil);
+    if (kind == nil) then return nil; end
+    return nicon.get(kind, max(theme.px(13), px * 1.2), m.rgb);
+end
 function N.width(cfg, s, strong, m)
-    return ((has_mark(cfg, m)) and imgui.GetFontSize() * 0.85 or 0) + N.letters(cfg, s, strong);
+    local ic = mark(cfg, m, imgui.GetFontSize());
+    return (ic and ic.w + 1 or 0) + N.letters(cfg, s, strong);
 end
 -- the height of it all as a share of the text size
 function N.tall(cfg, m) return (cfg.stars == true and m ~= nil and m.stars) and 2.1 or 1; end
@@ -134,12 +130,14 @@ function N.draw(dl, cfg, cx, y, col, s, strong, m)
     local px = imgui.GetFontSize();
     local faint = strong ~= nil and strong < 1;
     local sp = faint and 0 or space(cfg, s, px);   -- (a faint one: one text in place of a letter at a time, a tenth of the calls)
-    local side = has_mark(cfg, m) and px * 0.85 or 0;
+    local ic = mark(cfg, m, px);
+    local side = ic and ic.w + 1 or 0;
     local x, top = floor(cx - (length(s, sp) + side) / 2 + 0.5), y - floor(px + 0.5);
-    if (side > 0) then
-        local r = px * 0.29;
-        if (m.bag) then bag(dl, x + r + 1, top + px * 0.52, r); else pearl(dl, x + r + 1, top + px * 0.52, r, m); end
-        x = floor(x + side + 0.5);
+    if (ic) then
+        local y0 = floor(top + px * 0.52 - ic.h / 2 + 0.5);
+        A1[1], A1[2], A2[1], A2[2] = x, y0, x + ic.w, y0 + ic.h;
+        DL.AddImage(dl, ic.ptr, A1, A2, UV0, UV1, 0xFFFFFF + floor(255 * (strong or 1) + 0.5) * 0x1000000);
+        x = x + side;
     end
     local black = BLACK;
     if (faint) then black, col = theme.scale_alpha(BLACK, strong), theme.scale_alpha(col, strong); end

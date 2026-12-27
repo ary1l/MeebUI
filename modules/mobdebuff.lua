@@ -205,12 +205,12 @@ local reusableDebuffUncertain = {};
 
 -- Status-on = the server said the effect is on the target (no ?).
 -- 101 USES is only "entity uses", not a land — keep it out.
-local statusOnMes = {[127]=true, [160]=true, [164]=true, [166]=true, [186]=true, [194]=true, [203]=true, [205]=true, [230]=true, [236]=true, [266]=true, [267]=true, [268]=true, [269]=true, [237]=true, [271]=true, [272]=true, [277]=true, [278]=true, [279]=true, [280]=true, [319]=true, [320]=true, [375]=true, [412]=true, [645]=true, [754]=true, [755]=true, [804]=true};
+local statusOnMes = {[127]=true, [160]=true, [164]=true, [166]=true, [186]=true, [194]=true, [203]=true, [205]=true, [230]=true, [236]=true, [266]=true, [267]=true, [268]=true, [269]=true, [270]=true, [237]=true, [271]=true, [272]=true, [277]=true, [278]=true, [279]=true, [280]=true, [319]=true, [320]=true, [375]=true, [412]=true, [645]=true, [754]=true, [755]=true, [804]=true};
 local statusOffMes = {[64]=true, [83]=true, [123]=true, [159]=true, [168]=true, [204]=true, [206]=true, [321]=true, [322]=true, [341]=true, [342]=true, [343]=true, [344]=true, [350]=true, [378]=true, [531]=true, [647]=true, [805]=true, [806]=true};
 local deathMes = {[6]=true, [20]=true, [97]=true, [113]=true, [406]=true, [605]=true, [646]=true};
 local spellDamageMes = {[2]=true, [252]=true, [264]=true, [265]=true};
--- Physical/ability hits (110 = bash/jump, 185 = WS). Not a per-ability list.
-local physicalHitMes = {[103]=true, [110]=true, [185]=true, [187]=true, [238]=true, [242]=true, [317]=true, [802]=true};
+-- Physical/ability hits (110 = bash/jump, 185 = WS, 522 = Violent Flourish). Not a per-ability list.
+local physicalHitMes = {[522]=true, [103]=true, [110]=true, [185]=true, [187]=true, [238]=true, [242]=true, [317]=true, [802]=true};
 -- Messages only job abilities emit (110/317 damage, 127/266/267/319/320 status,
 -- 156/323 no effect). Weapon skills use 185/242/189, so these mark an ability id.
 local jaOnlyMes = {[110]=true, [127]=true, [156]=true, [266]=true, [267]=true, [317]=true, [319]=true, [320]=true, [323]=true};
@@ -220,17 +220,31 @@ local additionalEffectMes = {[160]=true, [164]=true};
 local missMes = {[15]=true, [63]=true, [158]=true, [188]=true, [213]=true, [324]=true, [354]=true};
 -- Hits that deal HP damage (wakes Sleep). Healing messages are omitted.
 local damageHitMes = {
-    [1]=true, [2]=true, [67]=true, [110]=true, [163]=true, [185]=true,
+    [1]=true, [2]=true, [67]=true, [110]=true, [163]=true, [185]=true, [522]=true,
     [187]=true, [229]=true, [252]=true, [264]=true, [265]=true, [317]=true,
     [352]=true, [353]=true, [379]=true, [576]=true, [577]=true, [802]=true,
 };
 local SLEEP_BUFF_IDS = { 2, 19, 193 };
+local IS_SLEEP = { [2]=true, [19]=true, [193]=true };
+-- MeebUI: steps say the level that is on the mob now (message ids and texts: LandSandBoat data/enums/msg_basic.yaml, from the client's own
+-- ROM/27/72.DAT; the value is the level: XiPackets 0x0028). Message -> the daze's first icon; there are five, a dancer's go to 10.
+local DAZE = { [519]=386, [520]=391, [521]=396, [591]=448 };
+local function daze_base(id)
+    if (id == nil) then return nil; end
+    for _, b in pairs(DAZE) do if (id >= b and id <= b + 4) then return b; end end
+end
+-- MeebUI: how long a sleep stays known past its counted time, as times that time. Only the base time is known: a bard's gear, job points and
+-- Troubadour make a lullaby last several times that (bg-wiki Horde Lullaby II: 60 s, 114 at +9), and the game never says how long. The end is
+-- seen instead: the mob is hit, acts, or the game says it is awake.
+local SLEEP_LONG, LULLABY_LONG = 3, 6;
+local function max_end(e) return math.max(e.expiry or 0, e.cap or 0); end
+local by_us = false;   -- the action being read is one of your group's
 local BIND_BUFF_ID = 11;
 -- "No effect" confirms a matching uncertain debuff is already present (do not refresh timer).
 -- Distinct from complete resist / immunity (655), which means the effect is not present.
 -- 75 MAGIC_NO_EFFECT, 156 JA_NO_EFFECT, 189 SKILL_NO_EFFECT, 283 NO_EFFECT, 323 JA_NO_EFFECT_2
 local noEffectMes = {[75]=true, [156]=true, [189]=true, [283]=true, [323]=true};
-local immuneMes = {[655]=true}; -- MagicCompleteResist — target immune / cannot take the effect
+local immuneMes = {[655]=true, [656]=true}; -- MagicCompleteResist — target immune / cannot take the effect
 -- TP is already spent when 0x028 arrives, so scaled durations assume a 1-hit WS.
 local ASSUMED_TP = 1000;
 local ALLIANCE_MEMBER_SLOTS = 18;
@@ -445,7 +459,12 @@ local function ApplyBuffExpiry(targetDebuffs, buffId, expiry, uncertain)
     local prev = targetDebuffs[buffId];
     local seq = (type(prev) == 'table') and prev.seq or nil;
     if seq == nil then debuffSeq = debuffSeq + 1; seq = debuffSeq; end
-    targetDebuffs[buffId] = { expiry = expiry, uncertain = uncertain == true, seq = seq };
+    local e = { expiry = expiry, uncertain = uncertain == true, seq = seq, us = by_us or (type(prev) == 'table' and prev.us) or nil };
+    if (IS_SLEEP[buffId]) then
+        local now = os.time();
+        e.at, e.cap = os.clock(), now + math.max(0, expiry - now) * SLEEP_LONG;
+    end
+    targetDebuffs[buffId] = e;
 end
 
 -- Status already present ("no effect"): upgrade uncertain -> certain without refreshing timer.
@@ -466,6 +485,24 @@ end
 local function ClearSleepDebuffs(targetDebuffs)
     for i = 1, #SLEEP_BUFF_IDS do
         targetDebuffs[SLEEP_BUFF_IDS[i]] = nil;
+    end
+end
+-- MeebUI: the sleep on it, also past its counted time; nil: none known
+local function SleepOn(t, now)
+    for i = 1, #SLEEP_BUFF_IDS do
+        local e = t[SLEEP_BUFF_IDS[i]];
+        if (e ~= nil and max_end(e) > now) then return e; end
+    end
+end
+-- MeebUI: a mob that acts is awake. Not when what comes is the end of its cast (interrupted: 'sp', XiPackets 0x0028), as sleep does, nor in
+-- the first second, when the action may have left before the sleep landed.
+local SP = 0x7073;
+local function Woke(action)
+    local t = debuffHandler.enemies[action.actor];
+    if (t == nil or bit.band(action.param or 0, 0xFFFF) == SP) then return; end
+    for i = 1, #SLEEP_BUFF_IDS do
+        local e = t[SLEEP_BUFF_IDS[i]];
+        if (e ~= nil and (e.at == nil or os.clock() - e.at > 1 or os.clock() < e.at)) then t[SLEEP_BUFF_IDS[i]] = nil; end
     end
 end
 
@@ -689,7 +726,9 @@ local function ApplySpellData(targetDebuffs, spellData, isOwnActor, now, packetB
     if buffId == nil and SpellHasBuff(spellData, packetBuffId) then
         buffId = packetBuffId;
     end
-    ApplyBuffExpiry(targetDebuffs, buffId or spellData.buffId or packetBuffId, expiry, uncertain);
+    buffId = buffId or spellData.buffId or packetBuffId;
+    ApplyBuffExpiry(targetDebuffs, buffId, expiry, uncertain);
+    if (spellData.songFamily ~= nil and IS_SLEEP[buffId]) then targetDebuffs[buffId].cap = now + (expiry - now) * LULLABY_LONG; end
 end
 
 -- uncertain: true when the WS secondary is inferred (no land message).
@@ -767,6 +806,8 @@ local function ApplyMessage(debuffs, action)
     local actorId = action.actor;
     -- Constant for the whole packet; resolve once instead of per target.
     local isOwnActor = IsOwnActor(actorId);
+    by_us = IsAllianceActor(actorId);
+    if (not by_us) then Woke(action); end
 
     for _, target in pairs(action.targets) do
         for _, ability in pairs(target.results) do
@@ -807,8 +848,18 @@ local function ApplyMessage(debuffs, action)
                     ClearTrackedDebuff(targetDebuffs, BIND_BUFF_ID);
                 end
 
+                -- MeebUI: a step: its daze at the level it has now, 1 minute, 30 s more with each, 2 minutes at most (bg-wiki Daze; job
+                -- points add to it, not known for others)
+                if DAZE[message] ~= nil then
+                    local base, left = DAZE[message], 0;
+                    for id = base, base + 4 do
+                        if (targetDebuffs[id] ~= nil) then left = math.max(left, targetDebuffs[id].expiry - now); targetDebuffs[id] = nil; end
+                    end
+                    ApplyBuffExpiry(targetDebuffs, base + math.max(1, math.min(5, ability.value or 1)) - 1, now + ((left > 0) and math.min(120, left + 30) or 60), false);
+                elseif message == 522 then   -- Violent Flourish: damage, and stunned
+                    ApplyBuffExpiry(targetDebuffs, 10, now + 2, false);
                 -- Type 1 melee only: Feint applies on regular melee hits (not ranged, not WS).
-                if action.category == 1 and physicalHitMes[message] then
+                elseif action.category == 1 and physicalHitMes[message] then
                     local pending = debuffHandler.pendingOnHit[actorId];
                     if pending and pending.expires > now then
                         -- Guaranteed on connecting melee hit (including 0 dmg / countered).
@@ -870,9 +921,17 @@ local function ApplyMessage(debuffs, action)
                     end
                 -- Confirm ? without refreshing. Only alliance actors.
                 elseif noEffectMes[message] then
-                    if IsAllianceActor(actorId) then
+                    if by_us then
+                        local sleeps = false;
                         for _, buffId in ipairs(ResolveActionBuffIds(action.category, spell, ability.value, isJobAbility)) do
                             ConfirmUncertainDebuff(targetDebuffs, buffId, now);
+                            sleeps = sleeps or IS_SLEEP[buffId];
+                        end
+                        -- MeebUI: a sleep that has no effect: it is asleep already (ffxiclopedia Horde Lullaby II), for how long isn't known
+                        if sleeps then
+                            local e = SleepOn(targetDebuffs, now);
+                            if (e == nil) then ApplyBuffExpiry(targetDebuffs, 2, now, true); e = targetDebuffs[2]; end
+                            e.cap = math.max(e.cap or 0, now + 90);
                         end
                     end
                 elseif immuneMes[message] then
@@ -928,6 +987,8 @@ local function ClearMessage(debuffs, basic)
                 ClearSleepDebuffs(debuffs[basic.target]);
             else
                 debuffs[basic.target][basic.param] = nil
+                local base = daze_base(basic.param);   -- (levels over 5 have no icon of their own)
+                if (base ~= nil) then for id = base, base + 4 do debuffs[basic.target][id] = nil; end end
             end
         end
     end
@@ -989,6 +1050,10 @@ debuffHandler.GetActiveDebuffs = function(serverId, book)
             if entry.uncertain then
                 reusableDebuffUncertain[buffId] = true;
             end
+        elseif (expiryTime ~= nil and (entry.cap or 0) > currentTime) then   -- (MeebUI: still asleep as far as was seen; -1: no time)
+            count = count + 1;
+            reusableDebuffIds[count], reusableDebuffTimes[count] = buffId, -1;
+            reusableDebuffUncertain[buffId] = true;
         else
             -- Drop dead entries so a recycled server id can't inherit them.
             book[serverId][buffId] = nil;
@@ -1056,6 +1121,7 @@ end
 local icon = require('modules/statusicon').get; -- status icons (shared with the other module)
 
 local function fmt(s)
+    if (s < 0) then return '?'; end   -- (a sleep past its counted time)
     if (s >= 3600) then return string.format('%dh', math.floor(s / 3600)); end
     if (s >= 60) then return string.format('%dm', math.floor(s / 60)); end
     return tostring(math.floor(s));
@@ -1069,10 +1135,19 @@ function debuffHandler.has(sid)
     if (t == nil) then return false; end
     local now = os.time();
     for _, e in pairs(t) do
-        if (e.expiry ~= nil and e.expiry > now) then return true; end
+        if (e.expiry ~= nil and max_end(e) > now) then return true; end
     end
     return false;
 end
+-- one of your group's debuffs is on it: it is in your fight, also without a claim (nameplates)
+function debuffHandler.ours(sid)
+    local t = debuffHandler.enemies[sid];
+    if (t == nil) then return false; end
+    local now = os.time();
+    for _, e in pairs(t) do if (e.us and e.expiry ~= nil and max_end(e) > now) then return true; end end
+    return false;
+end
+debuffHandler.IS_SLEEP = IS_SLEEP;
 
 -- In its panel (above the target panel): one line of icons, `size` px or smaller to fit `width`; times on hover.
 -- Fixed cell width (widest timer, '59m') so icons never shift as timers count down.
@@ -1082,14 +1157,16 @@ end
 local TIP_DIM, TIP_POS, TIP_PIVOT = { 0.7, 0.7, 0.75, 1 }, { 0, 0 }, { 0, 1 };
 local function tooltip(id, left, mob, uncertain)
     local name = AshitaCore:GetResourceManager():GetString('buffs.names', id) or '?';
+    local none = (left or 0) < 0;
     left = math.max(0, math.floor(left or 0));
     TIP_POS[1], TIP_POS[2] = ui.mouse_x, ui.mouse_y - 4;
     imgui.SetNextWindowPos(TIP_POS, ImGuiCond_Always, TIP_PIVOT); -- above the cursor (bottom-left corner at it)
     imgui.BeginTooltip();
     imgui.Text(('%s (#%d)'):format(name, id));
-    imgui.TextColored(TIP_DIM, ('%d:%02d left (estimate)%s'):format(math.floor(left / 60), left % 60,
-        (mob ~= nil and mob ~= '') and (' on ' .. mob) or ''));
-    if (uncertain) then imgui.TextColored(TIP_DIM, 'Inferred from a hit: may have been resisted.'); end
+    local on = (mob ~= nil and mob ~= '') and (' on ' .. mob) or '';
+    if (none) then imgui.TextColored(TIP_DIM, 'Not seen to wake yet, how long isn\'t known' .. on);
+    else imgui.TextColored(TIP_DIM, ('%d:%02d left (estimate)%s'):format(math.floor(left / 60), left % 60, on)); end
+    if (uncertain and not none) then imgui.TextColored(TIP_DIM, 'Inferred from a hit: may have been resisted.'); end
     imgui.EndTooltip();
 end
 
