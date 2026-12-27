@@ -15,7 +15,10 @@ change saves right away. Hover an option to see what it does. On / off options a
 *Done: save positions*, or closing the settings window saves the positions.
 
 - **Move lists together** (default): dragging one moves all three. *Snap alliances above party* re-places them
-  (stacked, or side by side with *Snap stacks alliances vertically* off).
+  (stacked, or side by side with *Stack alliances* off).
+- **Stack alliances** (default): alliance 1 sits right above your party's top row and alliance 2 above that. They close
+  up by themselves as people join and leave, and with your own row hidden. *Fixed size (6 rows)* keeps room for 6. A
+  list you drag on its own (*Move together* off) stays where you drop it until you press *Snap alliances above party*.
 - Lists are kept fully on screen.
 
 **Game UI** (Party list page, per character):

@@ -86,7 +86,7 @@ local defaults = T{
     crewHover    = true,  -- show crew recasts on hover
     buffTips     = true,  -- buff icon hover: name (#id), time left (exact: self / crew; else estimated)
     lofiHover    = false, -- low-fi: hover is opt-in (needs rx socket)
-    allyStack    = true,  -- snap: alliances stacked above party (false = side by side)
+    allyStack    = true,  -- alliances stacked above party, each right above the rows shown below it (false = side by side)
     crewPort     = 37810, -- uses crewPort .. crewPort+7
     party        = T{ x = -1, y = -1, scale = 1.0 },
     alliance1    = T{ x = -1, y = -1, scale = 0.9 },
@@ -2066,6 +2066,7 @@ local function fullTick(party, c)
     F.budget, F.iconBudget = K.fontBudget, K.iconBudget;
     F.pass = F.pass + 1;
     P.h, PL.h = RB.BASE.P + RB.under(32), RB.BASE.PL + RB.under(16);   -- taller rows with buffs under them
+    RB.tops(party); -- where each list starts (stacked alliances: right above the rows shown below them)
     iconsTrim(); -- nothing queued yet this tick
     local entity = S.showDist and mm:GetEntity() or nil;
     if (S.showBuffs and not setup) then
@@ -2079,12 +2080,11 @@ local function fullTick(party, c)
     for li = 0, 2 do
         local L = S[listKeys[li]];
         local s = L.scale * theme.ui_scale;
-        -- your own row hidden: the list starts a row lower, so the others stay where they were (bottom kept, dev 12-16)
-        if (li == 0 and S.hideSelf and not setup) then
-            local sh = F.shL or {};
-            F.shL = sh;
-            sh.x, sh.scale = L.x, L.scale;
-            sh.y = L.y + (S.lowfi and PL.h or P.h) * s;
+        -- your own row hidden: the list starts a row lower, so the others stay where they were (bottom kept, dev 12-16);
+        -- stacked alliances: RB.tops
+        if (RB.top[li] ~= L.y) then
+            local sh = RB.shL[li];
+            sh.x, sh.y, sh.scale = L.x, RB.top[li], L.scale;
             L = sh;
         end
         local n = 0;
@@ -2342,7 +2342,60 @@ local function snapLists()
     else
         a2.x, a2.y = floor(a1.x - a2w - 10), a1.y;                 -- left of alliance1
     end
+    a1.stacked, a2.stacked = true, true; -- (until dragged on their own; counts while Stack alliances is on)
     dragInit = {};
+end
+
+-- Stacked alliances (dev 12-27: gaps above a party with your own row hidden, and between alliances short of 6). A
+-- saved spot is the top of a list's room for 6 rows, and rows fill it from the top, so a list snapped above the party
+-- kept the room of the rows missing below it. While stacked, a list is drawn with its last row right above the first
+-- row shown below it, counted each tick; an empty alliance takes no room. The saved spots stay as they are. A list
+-- dragged on its own (Move together off) goes back to its own spot until Snap or Stack alliances is pressed.
+--   RB.top[li]   where list li is drawn from (its title strip, if any)
+--   RB.tall[li]  a stacked list's height as shown; nil: not stacked (room for 6 rows from its saved spot)
+RB.top, RB.tall, RB.num = { [0] = 0, 0, 0 }, {}, { 0, 0 };
+RB.shL, RB.boxOff = { [0] = {}, {}, {} }, {};
+-- Saves from before L.stacked: stacked if they sit where Snap puts them (clampLists may have held them at the top edge).
+function RB.stackInit()
+    local p, a1, a2 = S.party, S.alliance1, S.alliance2;
+    local right = p.x + listSize(0);
+    local function at(L, li, below)
+        local w, h = listSize(li);
+        return math.abs(L.x - (right - w)) <= 2 and math.abs(L.y - math.max(0, below - h - 6)) <= 2;
+    end
+    if (a1.stacked == nil) then a1.stacked = at(a1, 1, p.y); end
+    if (a2.stacked == nil) then a2.stacked = a1.stacked and at(a2, 2, a1.y); end
+end
+function RB.tops(party)
+    local top = RB.top;
+    top[0] = S.party.y;
+    if (S.hideSelf and not setup) then top[0] = top[0] + (S.lowfi and PL.h or P.h) * S.party.scale * theme.ui_scale; end
+    if (S.allyStack and (S.alliance1.stacked == nil or S.alliance2.stacked == nil)) then RB.stackInit(); end
+    local moving = hilite.snap.all and not setup;
+    local held = moving and dragInit.moved; -- someone joins or leaves mid-drag: counted once it is let go
+    local edge = top[0];
+    for li = 1, 2 do
+        local L = S[listKeys[li]];
+        top[li], RB.tall[li] = L.y, nil;
+        if (S.allyStack and L.stacked and not S.hideAlliance) then
+            if (not held) then
+                local n = 0;
+                for k = li * 6, li * 6 + 5 do
+                    if (setup or party:GetMemberIsActive(k) ~= 0) then n = n + 1; end
+                end
+                RB.num[li] = n;
+            end
+            local n = RB.num[li];
+            if (moving and n == 0) then n = 1; end        -- Move windows: an empty list's box still needs a place
+            if (n > 0) then
+                if (S.fixedRows) then n = 6; end
+                local s = L.scale * theme.ui_scale;
+                local h = (S.titles and P.th * s or 0) + n * (S.lowfi and AL.h or A.h) * s;
+                edge = math.max(0, floor(edge - h - 6));
+                top[li], RB.tall[li] = edge, h;
+            end
+        end
+    end
 end
 
 -- clamp a list fully on screen (saved position is updated so the drag box matches)
@@ -2677,20 +2730,20 @@ local function sliderF(label, t, key, lo, hi, after, fmt)
 end
 
 local function drawSetup()
+    RB.tops(mm:GetParty());
     for li = 0, 2 do
         local L = S[listKeys[li]];
         if (li == 0 or not S.hideAlliance) then
             local w, h = listSize(li);
-            -- your row hidden (Move windows, not setup): the box covers what is drawn, a row lower and a row shorter
-            -- (dev 12-19: the outline still showed the removed slot); L keeps the list's own top
-            local off = 0;
-            if (li == 0 and S.hideSelf and not setup) then
-                off = (S.lowfi and PL.h or P.h) * L.scale * theme.ui_scale;
-                h = math.max(theme.px(8), h - off);
-            end
-            if (not dragInit[li]) then
+            -- your row hidden (Move windows, not setup) or a stacked alliance: the box covers what is drawn (dev 12-19:
+            -- the outline still showed the removed slot); L keeps the list's own top. Whole pixels, as ImGui places
+            -- windows: a part of one read as a drag.
+            local off = floor(RB.top[li] - L.y);
+            if (li == 0) then h = math.max(theme.px(8), h - off); else h = RB.tall[li] or h; end
+            if (not dragInit[li] or RB.boxOff[li] ~= off) then
                 imgui.SetNextWindowPos({ L.x, L.y + off }, ImGuiCond_Always);
                 dragInit[li] = true;
+                RB.boxOff[li] = off;
             end
             hilite.snap.pre(listKeys[li]);   -- while dragged: where it snaps (grouped: the lists move together, not snapped to each other)
             imgui.SetNextWindowSize({ w, h }, ImGuiCond_Always);
@@ -2707,6 +2760,12 @@ local function drawSetup()
                     dragInit.moved = true;
                     local dx, dy = x - L.x, y - L.y;
                     L.x, L.y = x, y;
+                    if (not S.group) then -- on its own: it stays where it is dropped, what stood on it is back at its own spot
+                        if (li > 0 and L.stacked and S.allyStack) then L.y = y + off; RB.boxOff[li] = 0; end
+                        if (li < 2) then S.alliance1.stacked = false; end
+                        S.alliance2.stacked = false;
+                        RB.tops(mm:GetParty());
+                    end
                     if (S.group) then
                         for o = 0, 2 do
                             if (o ~= li) then
@@ -2839,7 +2898,9 @@ function M.draw_options()
     check('Move together##pl_grp', 'group');
     W.hover('Dragging one list moves all three.');
     check('Stack alliances##pl_stack', 'allyStack', snapLists);
-    W.hover('Snap puts alliance 2 above alliance 1. Off: alliance 2 sits left of alliance 1.');
+    W.hover('Alliance 1 sits right above your party and alliance 2 above that, and they close up as people join and leave. '
+        .. 'One you drag on its own (Move together off) stays where you drop it until you press Snap. '
+        .. 'Off: alliance 2 sits left of alliance 1.');
     RB.rowEnd();
 
     W.section('Size', 'On top of the Look page UI scale.');
@@ -2876,7 +2937,7 @@ function M.draw_options()
     W.hover('A faint plate and edge round each member, with a small gap between, so the rows read apart (most use '
         .. 'with buffs under each member).');
     check('Titles##pl_ti', 'titles', clampLists);
-    W.hover('Party A / B / C at the top of each list. With full alliances, Snap alliances above party re-spaces them.');
+    W.hover('Party A / B / C at the top of each list. Alliances not stacked: Snap alliances above party re-spaces them.');
     RB.rowEnd();
     W.row_label('Extras', RB.row());
     check('Click to target##pl_ct', 'clickTarget');
@@ -2885,7 +2946,8 @@ function M.draw_options()
     W.hover('The TP bar pulses for 3, 4 or 5 s as TP reaches 1000, 2000 or 3000; the TP number keeps a colour per '
         .. '1000. Not in low-fi.');
     check('Fixed size (6 rows)##pl_fr', 'fixedRows');
-    W.hover('The list panel (Look page > Panels) stays 6 rows tall however many are in the party.');
+    W.hover('The list panel (Look page > Panels) stays 6 rows tall however many are in the party. Stacked alliances '
+        .. 'keep room for 6 too.');
     RB.rowEnd();
     if (S.tpFlash) then
         check('Red flash when TP is spent##pl_tsf', 'tpSpentFlash');
@@ -2970,23 +3032,24 @@ end
 function M.dock()
     if (not visible) then return nil; end
     local p = S.party;
-    local right, top = p.x + listSize(0), p.y;
-    if (S.hideSelf and not setup) then top = top + (S.lowfi and PL.h or P.h) * p.scale * theme.ui_scale; end   -- (as drawn)
+    RB.tops(mm:GetParty());
+    local right, top = p.x + listSize(0), RB.top[0];   -- (as drawn)
     local above, stack = nil, nil;
     if (not S.hideAlliance) then
         local party = mm:GetParty();
         for li = 1, 2 do
             local L = S[listKeys[li]];
-            if (L.y < top and L.x < right and L.x + listSize(li) > p.x) then
+            local ly = RB.top[li];
+            if (ly < top and L.x < right and L.x + listSize(li) > p.x) then
                 local n = 0;
                 for k = li * 6, li * 6 + 5 do
                     if (setup or party:GetMemberIsActive(k) ~= 0) then n = n + 1; end
                 end
                 if (n > 0) then
                     local ls = L.scale * theme.ui_scale;
-                    local bottom = L.y + (S.titles and P.th * ls or 0) + n * (S.lowfi and AL.h or A.h) * ls;
+                    local bottom = ly + (S.titles and P.th * ls or 0) + n * (S.lowfi and AL.h or A.h) * ls;
                     if (above == nil or bottom > above) then above = bottom; end
-                    if (stack == nil or L.y < stack) then stack = L.y; end
+                    if (stack == nil or ly < stack) then stack = ly; end
                 end
             end
         end
@@ -3050,23 +3113,11 @@ local function present()
                 if (on) then
                     local L = S[listKeys[li]];
                     local w, h = listSize(li);
-                    if (hl) then
-                        -- your row hidden: outline what is drawn, a row lower and a row shorter (dev 12-18)
-                        local hy, hh = L.y, h;
-                        if (li == 0 and S.hideSelf and not setup) then
-                            local rh = (S.lowfi and PL.h or P.h) * L.scale * theme.ui_scale;
-                            hy, hh = L.y + rh, h - rh;
-                        end
-                        hilite.add(L.x, hy, w, hh);
-                    end
-                    if (sn) then
-                        local sy, shh = L.y, h;
-                        if (li == 0 and S.hideSelf and not setup) then
-                            local rh = (S.lowfi and PL.h or P.h) * L.scale * theme.ui_scale;
-                            sy, shh = L.y + rh, h - rh;
-                        end
-                        hilite.snap.note(listKeys[li], S.group and 'party' or nil, L.x, sy, w, shh);
-                    end
+                    -- as drawn (dev 12-18): your row hidden, a row lower and a row shorter; stacked alliances, their rows
+                    local y = RB.top[li];
+                    if (li == 0) then h = h - (y - L.y); else h = RB.tall[li] or h; end
+                    if (hl) then hilite.add(L.x, y, w, h); end
+                    if (sn) then hilite.snap.note(listKeys[li], S.group and 'party' or nil, L.x, y, w, h); end
                 end
             end
         end

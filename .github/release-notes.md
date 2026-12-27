@@ -25,6 +25,7 @@
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.
 
 **Party list**
+- **Stack alliances** leaves no gaps: each alliance sits right above the list below it, and they close up as people join and leave or when your own row is hidden. Lists you moved by hand stay where they are; press Snap alliances above party to stack them.
 - The party cursor check no longer reads the game's memory after the pick has closed. That read could have unloaded MeebUI.
 
 **meebChat**
