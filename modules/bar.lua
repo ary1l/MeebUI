@@ -1045,6 +1045,9 @@ local function rebuild_menu_info()
                 menu_cache.cd_frac = 0
 
                 menu_cache.recast_color = (ptp >= 1000) and C.MENU_READY or C.MENU_NOTRDY
+                -- under 1000 TP a weapon skill isn't ready (dev 12-27 shot: "TP 0  Ready"): no word, the red TP says it;
+                -- -1 so 'Ready' is written again once the TP is there
+                if ptp < 1000 then menu_cache.recast = ''; menu_cache.last_recast_str_sec = -1 end
             else
                 menu_cache.cost = ''
                 set_menu_recast(raw, maxs)

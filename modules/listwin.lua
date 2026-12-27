@@ -274,7 +274,18 @@ local function draw()
         last_w, last_h = ww, wh;
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- the meeb Commands menu's look
         local _, ty = imgui.GetCursorScreenPos();
-        ML.title((kind == 'ma') and 'Magic' or ((kind == 'mt') and 'Mount' or 'Abilities'));
+        -- the Abilities window's Weapon Skills list (dev 12-27 shot: titled "Abilities" over a list of weapon skills): every
+        -- row an id under 0x200 (entry() reads those as weapon skills) is titled as the game's own list
+        local ttl = (kind == 'ma') and 'Magic' or ((kind == 'mt') and 'Mount' or 'Abilities');
+        if (kind == 'ja' and n_rows > 0) then
+            local ws = true;
+            for n = 1, n_rows do
+                local id = rows[n];
+                if (id == nil or id < 1 or id >= 0x200) then ws = false; break; end
+            end
+            if (ws) then ttl = 'Weapon Skills'; end
+        end
+        ML.title(ttl);
         -- the cost column (dev 12-16: say the numbers are MP): an "MP" head on the title line over it, the costs in
         -- the theme's MP colour, names cut short before it
         local fs = imgui.GetFontSize();
@@ -385,6 +396,10 @@ function M.render()
     local k = (out[1] == 'magic   ') and 'ma' or ((out[1] == 'mount   ') and 'mt' or 'ja');
     if (k ~= kind) then kind, n_rows, last_read, last_sel = k, 0, -10, 0; end
     was_open = true;
+    -- the top help bar says what the list's own foot already says (dev 12-27 shot: both, the bar under the MeebSwap bar):
+    -- hidden while the list shows, given back while the game picks a target (modules/ui.lua U.help_bar)
+    local oks, sub = pcall(function () return AshitaCore:GetMemoryManager():GetTarget():GetIsSubTargetActive(); end);
+    pcall(U.help_bar, 'list', not (oks and (tonumber(sub) or 0) ~= 0));
     pcall(U.game_windows_vis, WANT, 0);
     pcall(U.game_windows_cursor, WANT, 0);
     local bar = need('modules/bar');
@@ -414,6 +429,7 @@ end
 -- Unload, switched off or the list closed: give the game its windows back.
 function M.restore()
     if (was_open) then pcall(U.game_windows_vis, WANT, 1); pcall(U.game_windows_cursor, WANT, 1); was_open = false; end
+    pcall(U.help_bar, 'list', false);
 end
 
 function M.set_cfg(t) cfg = t; end

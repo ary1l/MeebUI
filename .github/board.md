@@ -648,3 +648,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - With the zone map open, the Markers list (top right, 10 picture rows with names, empty ones blank) and the help bar show the game's look. Only 'mapv2'
   (Check / Markers / Change Name) is in optmenus; the list's own window id isn't known (not in docs/native-window-ids.md under that name). Asked the dev
   for `/mui lists dump` with it open. mapwin.lua is yours: whoever builds it, the rows' names may read from the buttons' text pointers.
+
+## 12-27 07:25Z meebsuite channel thread: took listwin.lua + bar.lua (dev's shot of the meeb Weapon Skills list), given back
+- listwin: title "Weapon Skills" when every row is an id 1..0x1FF (entry() already reads those as ws); help bar owner 'list' held while the list
+  shows, let go while the sub-target is active and in M.restore (same U.help_bar as cmd / equip / bank). Pet command / JA lists keep "Abilities".
+- bar.lua menu panel: a weapon skill under 1000 TP shows no "Ready" (recast text blank, last_recast_str_sec -1 so Ready comes back at 1000).

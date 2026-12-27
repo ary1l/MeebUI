@@ -96,6 +96,7 @@
 - meeb menus move out of the way while the game's gil or number entry box is up (an Auction House bid was typed under meeb's list).
 - meeb Linkshell list: which shell is No.1 and No.2 is no longer swapped.
 - meeb trade and Delivery Box summaries show your Inventory room, and a trade says when what you're given won't fit.
+- meeb Abilities list: the Weapon Skills list is titled Weapon Skills; the game's help bar at the top no longer shows over the list (back while you pick a target); the target bar's menu box no longer says Ready for a weapon skill under 1000 TP.
 
 ## MeebUI 0.99.21
 
