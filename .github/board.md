@@ -637,3 +637,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - 05:50Z boxwin.lua again (dev: the trade summary didn't show Inventory room), given back: inv_room() adds "Inventory used/size, n free" under Trade and
   under the Delivery Box (box 1), and in a trade "Takes n slots" / "Needs n free slots, you have m" (a stack counts as joining an Inventory stack only
   when that stack has room for all of it; what you give isn't counted as freeing room). Dev's shot: trade summary right of the bag list, test 29 passed.
+
+## 12-27 06:00Z meebsuite channel thread: party.lua list placing (dev: "stacking alliances does nothing here cos of the missed slot from partylist"), given back
+- Saved list spots are the top of a 6-row room; Snap stacked those rooms, so a hidden own row or an alliance short of 6 left gaps. With Stack alliances on, fullTick now
+  draws each alliance with its last row 6 px above the first row shown below it (RB.tops: RB.top[li] = drawn top, RB.tall[li] = height as shown). Saved spots are not written;
+  new key alliance1 / alliance2.stacked, false once dragged on its own (Move together off), true on Snap. Fixed size keeps 6 rows.
+- M.dock(), the hover outline, Move windows' boxes and the snap rects use the drawn places. pool.lua unchanged: with no gap left its summary goes above the stack.
