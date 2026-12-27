@@ -462,15 +462,16 @@ end
 -- (timers_buff_hide / timers_buff_only), read into a set once per list change, not per frame
 local bset_key, bset_mode, bset = nil, nil, {};
 -- whole groups ('|g.song|' in the same lists): a kind (timerdata.lua), or a set of status ids
--- (Windower Resources buffs.lua: 300-307 Fire..Dark Maneuver, 523-530 Ignis..Tenebrae, 178-185 / 589-596 Firestorm..Voidstorm I / II)
+-- (of: the kind they are; Windower Resources buffs.lua: 300-307 Fire..Dark Maneuver, 523-530 Ignis..Tenebrae, 178-185 / 589-596 Firestorm..Voidstorm I / II)
 local function id_range(a, b, t) t = t or {}; for i = a, b do t[i] = true; end return t; end
 M.GROUPS = {
     { key = 'song', label = 'All songs', kind = 'song' }, { key = 'roll', label = 'All rolls', kind = 'roll' },
     { key = 'sp', label = 'All SP abilities', kind = 'sp' }, { key = 'ja', label = 'All job abilities', kind = 'ja' },
     { key = 'magic', label = 'All magic buffs', kind = 'magic' }, { key = 'other', label = 'All other', kind = 'other' },
-    { key = 'maneuver', label = 'Maneuvers', set = id_range(300, 307) }, { key = 'rune', label = 'Runes', set = id_range(523, 530) },
-    { key = 'storm', label = 'Storms', set = id_range(589, 596, id_range(178, 185)) },
+    { key = 'maneuver', label = 'Maneuvers', of = 'other', set = id_range(300, 307) }, { key = 'rune', label = 'Runes', of = 'ja', set = id_range(523, 530) },
+    { key = 'storm', label = 'Storms', of = 'magic', set = id_range(589, 596, id_range(178, 185)) },
 };
+function M.group_has(g, id) return g.set ~= nil and g.set[id] == true; end
 local GROUP = {};
 for _, g in ipairs(M.GROUPS) do GROUP[g.key] = g; end
 local function in_group(g, id)

@@ -1560,6 +1560,7 @@ end
 ----------------------------------------------------------------------------------------------------
 local TIMER_KINDS = { { 'song', 'Songs' }, { 'roll', 'Rolls' }, { 'sp', 'SP abilities' }, { 'ja', 'Job abilities' },
     { 'magic', 'Magic buffs' }, { 'other', 'Other (food, etc.)' } };
+local TM_KIND_KEY = { }; for _, k in ipairs(TIMER_KINDS) do TM_KIND_KEY[k[1]] = true; end
 
 local rc_spell_q, rc_spell_known = { '' }, true;
 local buff_q, rc_q = { '' }, { '' };
@@ -1589,42 +1590,80 @@ local function show_mode(c, key, id)
     return c[key] == 'only';
 end
 
--- Buffs shown: pick single buffs (by status id)
+-- Which buffs show. Two saved things decide it (timers.lua): the kind's own switch (timers_song ...) and the list of the
+-- mode picked. The page asks once: All but hidden has the kind switches and ticks that hide; Only ticked has one tick
+-- per kind that is both. A tick always says what happens: a buff that a whole kind or group already shows or hides is
+-- ticked and grey, and in Only ticked a buff of a switched-off kind is unticked, whatever the list still has.
+local function kind_on(c, kind) return c['timers_' .. kind] ~= false; end
+-- a pick in a switched-off kind: the kind back on, for that pick only (not all of the kind)
+local function kind_wake(c, kind)
+    if (kind_on(c, kind)) then return; end
+    c['timers_' .. kind] = true;
+    if (timers.rc_listed(c.timers_buff_only, 'g.' .. kind)) then c.timers_buff_only = timers.rc_toggle(c.timers_buff_only, 'g.' .. kind); end
+end
+local function pick_set(c, key, name, on)
+    if (timers.rc_listed(c[key], name) ~= on) then c[key] = timers.rc_toggle(c[key], name); end
+end
 local function buff_picker(c, timers)
     local only = show_mode(c, 'timers_buff_mode', 'tm_bmode');
-    W.hover('All but hidden: tick a buff to hide it. Only ticked: only ticked buffs show. The kind ticks above still apply.');
+    W.hover('All but hidden: every buff of the ticked kinds, less the ones you hide. Only ticked: nothing but what you tick.');
     local key = only and 'timers_buff_only' or 'timers_buff_hide';
-    -- whole groups: a ticked group counts as every buff in it ticked (all kinds only in Only ticked: Kinds shown hides those)
-    imgui.TextDisabled(only and 'Show whole groups' or 'Hide whole groups');
-    W.hover(only and 'Every buff of that group shows, ticked one by one or not. The kind ticks above still apply.'
-        or 'Every buff of that group is hidden.');
     local ncol, cw = grid_cols();
     local cx, i = imgui.GetCursorPosX(), 0;
+    local function cell()
+        local col = i % ncol;
+        if (col > 0) then imgui.SameLine(cx + cw * col); end
+        i = i + 1;
+    end
+    imgui.TextDisabled(only and 'Show all of a kind' or 'Kinds shown');
+    if (not only) then
+        for _, k in ipairs(TIMER_KINDS) do cell(); check(c, 'bar', k[2] .. '##tm_' .. k[1], 'timers_' .. k[1]); end
+        imgui.TextDisabled('Hide whole groups');
+        i = 0;
+    end
+    -- (a kind in Only ticked: ticked when it is switched on and all of it is in the list)
+    local function whole(kind) return only and kind_on(c, kind) and timers.rc_listed(c[key], 'g.' .. kind); end
+    -- one tick: covered: already so through its whole kind or group
+    local function tick(label, covered, on, kind, name)
+        if (covered) then
+            imgui.BeginDisabled();
+            imgui.Checkbox(label, { true });
+            imgui.EndDisabled();
+            return;
+        end
+        local v = { on };
+        if (imgui.Checkbox(label, v)) then
+            if (only and v[1] and name == 'g.' .. kind) then c['timers_' .. kind] = true;
+            elseif (only and v[1]) then kind_wake(c, kind); end
+            pick_set(c, key, name, v[1]);
+            settings.save('bar');
+        end
+    end
     for _, g in ipairs(timers.GROUPS) do
         if (only or g.kind == nil) then
-            local col = i % ncol;
-            if (col > 0) then imgui.SameLine(cx + cw * col); end
-            i = i + 1;
-            local v = { timers.rc_listed(c[key], 'g.' .. g.key) };
-            if (imgui.Checkbox(g.label .. '##tm_bg_' .. g.key, v)) then
-                c[key] = timers.rc_toggle(c[key], 'g.' .. g.key);
-                settings.save('bar');
-            end
+            cell();
+            local kind = g.kind or g.of;
+            local covered = g.kind == nil and (whole(kind) or (not only and not kind_on(c, kind)));
+            local on = timers.rc_listed(c[key], 'g.' .. g.key) and (not only or kind_on(c, kind));
+            tick(g.label .. '##tm_bg_' .. g.key, covered, on, kind, 'g.' .. g.key);
         end
     end
     local list = c[key] or '|';
-    local q = tick_box('tm_b', buff_q, only and 'Tick to show' or 'Tick to hide');
+    local q = tick_box('tm_b', buff_q, only and 'or one by one' or 'Tick to hide');
     local shown, done = 0, {};
     local function row(e, on)
         done[e.id] = true;
         shown = shown + 1;
-        local v = { on };
-        if (imgui.Checkbox(e.name .. '##tm_b_' .. e.id, v)) then
-            c[key] = timers.rc_toggle(c[key], tostring(e.id));
-            settings.save('bar');
+        local kind = (TM_KIND_KEY[e.kind] ~= nil) and e.kind or 'other';
+        local by = (whole(kind) or (not only and not kind_on(c, kind))) and (timers.KIND_LABEL[kind] or '') or nil;
+        if (by == nil and kind_on(c, kind)) then
+            for _, g in ipairs(timers.GROUPS) do
+                if (timers.group_has(g, e.id) and timers.rc_listed(c[key], 'g.' .. g.key)) then by = g.label; end
+            end
         end
+        tick(e.name .. '##tm_b_' .. e.id, by ~= nil, on and (not only or kind_on(c, kind)), kind, tostring(e.id));
         imgui.SameLine();
-        imgui.TextDisabled(timers.KIND_LABEL[e.kind] or '');
+        imgui.TextDisabled((by ~= nil) and (by .. (only and ': all shown' or ': all hidden')) or (timers.KIND_LABEL[e.kind] or ''));
     end
     local function match(e) return q == '' or e.low:find(q, 1, true) ~= nil; end
     -- ticked first, then this session's buffs, then (searching) every other buff
@@ -1860,14 +1899,6 @@ local function tab_tm_buffs(c, you)
         box_colour(c, 'b', 'timers_bcol', 'tm_bcol');
         slider(c, 'bar', 'Warn at (s left)##tm_warn', 'timers_warn', 0, 60, '%.0f', true);
         W.hover('The time left changes to the Warning colour at this many seconds or fewer.');
-    end
-    imgui.TextDisabled('Kinds shown');
-    local ncol, cw = grid_cols();
-    local cx = imgui.GetCursorPosX();
-    for i, k in ipairs(TIMER_KINDS) do
-        local col = (i - 1) % ncol;
-        if (col > 0) then imgui.SameLine(cx + cw * col); end
-        check(c, 'bar', k[2] .. '##tm_' .. k[1], 'timers_' .. k[1]);
     end
     imgui.Dummy({ 0, imgui.GetFontSize() * 0.3 });
     buff_picker(c, timers);
