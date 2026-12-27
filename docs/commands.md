@@ -105,7 +105,7 @@
 | `/meebui plates` | (alpha, untested) nameplates over enemies on / off: name, HP, debuffs, buffs and the action over each enemy, sized to it (*Nameplates* page) |
 | `/meebui plates target\|engaged\|all` | on your target only, on your target and enemies fighting your group, or on every enemy in range |
 | `/meebui plates up 5` / `down 5` | move them, in pixels; `beside` / `above` / `under`: where the icons go |
-| `/meebui plates name` | on: meeb draws the name and the game's own is hidden for enemies with a plate; off: the plate goes beside the game's name |
+| `/meebui plates name` | whose names: meeb's, with the game's hidden for those that have a plate, or the game's own (or the Nameplate plugin's), with meeb's bar, icons and casts at them |
 | `/meebui plates bysize` | plates as big as each enemy looks, or all the same |
 | `/meebui plates percent\|debuffs\|buffs\|times\|action\|distance\|border` | one part on / off |
 | `/meebui plates cost` | how many show and what they take per frame; `demo`: sample icons on every plate; `probe`: what was read for your target, to report a plate that sits wrong |
@@ -114,7 +114,8 @@
 | `/meebui plates fade` | with an enemy targeted, the other enemies' plates smaller and fainter |
 | `/meebui plates partyhp always\|hurt\|target\|off` | on you, your party and its trusts; `pethp` on pets; `othershp`: everyone else with a plate, not only your target |
 | `/meebui plates me` | a plate for yourself too |
-| `/meebui plates marks` | keep the game's names on players, with their linkshell, star and bazaar marks |
+| `/meebui plates marks` | linkshell pearl or bazaar bag before players' names (meeb's names) |
+| `/meebui plates stars` | the three stars over a player whose job is mastered (off: hidden on the game's names too) |
 | `/meebui plates names big\|small` | meeb's names close to the game's, or small and plain in meeb's colours; one by one: `100` (size in %), `wide` / `close` letters, `thin` / `thick` outline, `game` / `meeb` colours |
 | `/meebui plates crowds` | plates that touch get slim and move a little off each other (on), or lie on each other at full size (off) |
 | `/meebui plates partyaction` | what your party and alliance cast or use, on their plates |

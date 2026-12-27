@@ -808,3 +808,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   main_data is a local after the sample line, nil while plates.shows(sid). gui.lua SH.offplate, guifind.lua one name. acts, bar, gui, guifind given back.
 - New defaults (saved old ones move over once, `rev`): HP bar on every enemy fighting the group, icons beside the name.
 - Next here: one choice for whose names show, fonts, linkshell and bazaar marks, stars.
+
+## 12-27 21:05Z nameplates thread: whose names, linkshell and bazaar marks, stars; not tried in game
+- plates.lua, platename.lua (marks back, from 5a35bc3), platecrowd.lua. meebui.lua: the Nameplates packet row gets 0x00D and 0x037 again; with plates on and stars off, plates clear JobMasterFlag in the packet the game reads
+  (data_modified_raw: 0x00D +0x33 bit 0x40, 0x037 +0x58 bit 0x80), so the game's own names lose the stars. meebui.lua given back.

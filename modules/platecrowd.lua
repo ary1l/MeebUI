@@ -97,8 +97,8 @@ end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' beside that,
 --   up_full / up_slim = how high it is, down = how far under y, fix = your target, spare = may be left out }.
--- Sets r.pile (which pile it is in: an entity index), q.lift, q.dx (px up, px sideways), q.slim (0..1) and q.back. now, dt: seconds; px: theme.px
-function C.place(Q, n, now, dt, px)
+-- Sets r.pile (which pile it is in: an entity index), q.lift, q.dx (px up, px sideways), q.slim (0..1) and q.back. now, dt: seconds; px: theme.px; still: nothing moves
+function C.place(Q, n, now, dt, px, still)
     local soft, room = px(24), px(ROOM);
     local ease, quick = min(1, dt * 7), min(1, dt * 14);
     for k = 1, n do local q = Q[k]; q.px, q.gone = q.x, false; wings(q); end
@@ -119,6 +119,10 @@ function C.place(Q, n, now, dt, px)
         r.slim = (r.seen_crowd == nil) and want or (r.slim + (want - r.slim) * quick);
         if (abs(want - r.slim) < 0.02) then r.slim = want; end
         q.up = q.up_full + (q.up_slim - q.up_full) * r.slim;
+    end
+    if (still) then   -- (the names are the game's and stay: only slim)
+        for k = 1, n do local q = Q[k]; q.r.side, q.r.cols, q.r.seen_crowd = nil, nil, true; wings(q); q.lift, q.dx, q.slim, q.back = 0, 0, q.r.slim, false; end
+        return;
     end
     local m = sort_line(Q, n, px(7));
     solve(m, soft, room);
@@ -182,7 +186,7 @@ function C.place(Q, n, now, dt, px)
         local r = q.r;
         r.back = q.gone;
         local up, dx = L[k] * S[cl[k]], q.px - q.x;
-        if (r.seen_crowd == nil or q.gone) then r.lift, r.dx = up, dx;
+        if (r.seen_crowd == nil or r.lift == nil or q.gone) then r.lift, r.dx = up, dx;
         else r.lift, r.dx = r.lift + (up - r.lift) * ease, r.dx + (dx - r.dx) * ease; end
         r.seen_crowd = true;
         q.lift, q.dx, q.slim, q.back = r.lift, r.dx, r.slim, q.gone;
