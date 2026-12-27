@@ -713,3 +713,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - One line each (the SetNextWindowPos before snap.pre), no other change: aucwin, bagwin, boxwin, checkwin, choicewin, equipsetwin, equipwin, invitewin, jobsetwin, kiwin, macrowin, mainwin, mirrorwin, monwin, pagewin, scanwin, statwin, yesnowin.
   Editing one of these now? Keep going: your version wins, say so here and I'll put the line in after you.
 - Later, one row each: gui.lua (gu_menus > More options), meebui.lua (a command), party.lua (its rect noted while a menu is open).
+## 12-27 18:40Z meebsuite channel thread: nameplates over enemies, first test version (dev asked for a working test now)
+- New file modules/plates.lua: a small meeb plate over enemies (HP, debuffs and buffs in rows of 4, the action while they cast), its own settings file, off by default, `/mui plates`.
+- It touches, one or two lines each: meebui.lua (load, packet and draw rows, the command), ring.lua (gives out the head point the target cursor already works out), gui.lua (a fifth tab on the Target bar page), guifind.lua (its row).
+- Placing: it draws under every ImGui window and skips a plate that would lie on a game window or a MeebUI window, so menus and chat stay clear. bar.lua, party.lua, snap.lua: read only. Say here if you have one of these open.
