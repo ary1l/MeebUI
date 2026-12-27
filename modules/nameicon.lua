@@ -138,14 +138,21 @@ end
 
 -- kind: 'pearl' or 'bag'; h: px high without the edge; rgb: the linkshell's colour (0xRRGGBB). { ptr, w, h } with the edge, or nil.
 -- Kept until unused for a minute, at most about 60 at a time.
+-- One size is made a call of M.left (the caller sets it anew each frame; nil: no limit), and the bigger ones only in steps: making one takes up to
+-- a millisecond, and a name's size goes with its distance
+M.left = nil;
+local STEPS = { 21, 24, 28, 33, 40, 50, 64 };
+function M.ready()
+    if (src ~= nil) then return; end
+    local ok, r = pcall(read);
+    if (not ok) then why = tostring(r); r = false; end
+    src = r;
+end
 function M.get(kind, h, rgb)
-    if (src == nil) then
-        local ok, r = pcall(read);
-        if (not ok) then why = tostring(r); r = false; end
-        src = r;
-    end
+    M.ready();
     if (not src) then return nil; end
     h = max(6, min(64, floor(h + 0.5)));
+    if (h > 18) then for k = 1, #STEPS do if (h <= STEPS[k] + 1 or k == #STEPS) then h = STEPS[k]; break; end end end
     local r, g, b = 128, 128, 128;
     if (kind == 'pearl') then r, g, b = floor(rgb / 0x10000), floor(rgb / 0x100) % 256, rgb % 256; else rgb = 0; end
     local key = ((kind == 'pearl') and 0x40 or 0) * 0x1000000 + h * 0x1000000 + rgb;
@@ -155,6 +162,7 @@ function M.get(kind, h, rgb)
         for k, v in pairs(made) do if (now - v.at > 60 or now < v.at) then made[k] = nil; count = count - 1; end end
         if (count >= 60) then return nil; end
     end
+    if (M.left ~= nil) then if (M.left < 1) then return nil; end M.left = M.left - 1; end
     local c = src[kind];
     local s, w, hh = bake(c, max(4, floor(h * c.w / c.h + 0.5)), h, r / 128, g / 128, b / 128);
     local ok, tex = pcall(texture, s, w, hh);

@@ -40,11 +40,11 @@
 - Your party's plates show what they cast, with a bar, and flash abilities and weapon skills. In a crowd it goes beside the name.
 - Your own plate is easy to find: a white name, a bigger bar with a white edge and the HP % in it, in the middle under your party's in a crowd. Your debuffs are beside it with their time left, also with your own debuff box off.
 - On GEO your luopan has a plate with its HP. Other players' luopans have none, as in the game; tick "Other players' luopans too" to see them.
-- The target bar can stay away while your target's nameplate shows, and come back when it is off screen or behind you (Settings > Nameplates > Enemies, off by default). A target that dies with its plate in view doesn't bring the bar back. The skillchain window stays.
+- The target bar can stay away while your target's nameplate shows, and come back when it is off screen or behind you (Settings > Nameplates > Enemies, off by default). A chest, a door or anything else without a name over it gets one with its distance as your target, and with no plate to see the bar shows. A target that dies with its plate in view doesn't bring the bar back. The skillchain window stays.
 - meeb's names look close to the game's, with the game's own bazaar bag at players who have one; the linkshell pearl in its colour is a tick of its own, off by default. Size, letters, outline, colours and font are choices (Settings > Nameplates > Names).
 - Names no longer show through meeb's see-through windows: while Nameplates are on, one that is under a window is hidden.
 - Or keep the game's own names (Whose names: The game's), with or without the Nameplate plugin: meeb adds its bar, icons and casts at them. In a crowd only bars that don't cross another bar or name show: your target's, yours, then who stands in front. The stars of a mastered job are hidden; tick Stars of a mastered job to have them.
-- `/mui plates up 5` or `down 5` moves the plates.
+- `/mui plates up 5` or `down 5` moves the plates. The page's last lines say what they cost a frame, and what the slowest frame since loading was at.
 
 **Party list**
 - **Stack alliances** leaves no gaps: each alliance sits right above the list below it, and they close up as people join and leave or when your own row is hidden. Lists you moved by hand stay where they are; press Snap alliances above party to stack them.

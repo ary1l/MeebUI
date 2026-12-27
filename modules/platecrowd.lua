@@ -30,6 +30,7 @@ local LIM, G = {}, {};   -- pile -> the plate that squeezes it most; whether one
 local D, H = {}, {};     -- pile -> how many are on top of its first; position -> how many it stands on
 local S, SR = {}, {};    -- pile -> squeeze
 local OURS, K = 1000, {};    -- position -> its pile, for one of your group + OURS (S, SR, D and LIM have both)
+local M = {};               -- positions k * 64 + j (j in front of k) -> how much they meet, for solve
 local COUNT = { { 0, 0 }, { 0, 0 } };
 local own_spot;
 local LOW = {};          -- pile -> how far all of it goes down, where your target's plate leaves too little room over it
@@ -125,6 +126,7 @@ local function solve(m, soft, room)
             for j = 1, k - 1 do
                 local b = at[line[j]];
                 local c = (b.gone or b.fix) and 0 or meets(a, b, soft);
+                M[k * 64 + j] = c;
                 if (c > 0) then
                     local need = (a.y + a.down - (b.y - L[j] - b.up)) * c;
                     -- (in columns already: near is enough, or one step back would undo them)
@@ -159,7 +161,7 @@ local function solve(m, soft, room)
                     for j = 1, k - 1 do
                         local b = at[line[j]];
                         if (cl[j] == p and not b.gone and not b.fix) then
-                            local c = meets(a, b, soft);
+                            local c = M[k * 64 + j];
                             if (c > 0) then
                                 local up = (K[j] > OURS) and B[j] + (L[j] - B[j]) * S[K[j]] + b.up + a.down or B[j];
                                 B[k] = max(B[k], min(L[k], room * 0.9, (a.y - b.y + up) * c));
@@ -184,6 +186,29 @@ local function solve(m, soft, room)
     end
 end
 
+-- pressed together too much for q to stay in pile p
+local function tight(q, p) if (p > OURS or G[p]) then return S[p] < (q.r.back and OURS_OFF or OURS_ON); end return S[p] < (q.r.back and BACK_OFF or BACK_ON); end
+
+-- who has to go: the one that rises most in a pile that is too tight, or, when that may not, one it stands on; nil: nobody
+local again = { at = -10, i = 0 };
+local function over(m, soft)
+    for n = 1, m * 2 do
+        local p = (n > m) and n - m + OURS or n;
+        local x = LIM[p];
+        if (x ~= nil) then
+            local q = at[line[x]];
+            if (q.drop and not q.gone) then if (tight(q, p)) then return q; end
+            else
+                for k = x - 1, 1, -1 do
+                    local o = at[line[k]];
+                    if (o.drop and not o.gone and cl[k] == cl[x] and tight(o, p) and meets(q, o, soft) > 0) then return o; end
+                end
+            end
+        end
+    end
+    return nil;
+end
+
 -- Your own plate: full size, under the others of your group whose plates it touches, in the middle of them, so it is always in the same spot
 -- (the dev, 12-27: not to be looked for in the pile). It moves there and back slowly
 function own_spot(Q, n, m, soft, room, ease)
@@ -198,12 +223,10 @@ function own_spot(Q, n, m, soft, room, ease)
     local down, side = min(room, low - me.y), max(-me.half, min(me.half, x / c - me.x));
     if (r.seen_crowd == nil or r.own_y == nil) then r.own_y, r.own_x = down, side;
     else r.own_y, r.own_x = r.own_y + (down - r.own_y) * ease, r.own_x + (side - r.own_x) * ease; end
+    if (c == 1 and math.abs(r.own_y) < 0.5 and math.abs(r.own_x) < 0.5) then return; end
     me.y, me.px = me.y + r.own_y, me.x + r.own_x;
     solve(m, soft, room);
 end
-
--- pressed together too much for q to stay in pile p
-local function tight(q, p) if (p > OURS or G[p]) then return S[p] < (q.r.back and OURS_OFF or OURS_ON); end return S[p] < (q.r.back and BACK_OFF or BACK_ON); end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' and numbers' beside that, icons, tw = the icons' and the numbers' part of it,
 --   half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how far under y, fix = your target, own = yours, spare = an enemy or a stranger, drop = may be left out, row = how high its icons over or under it are }.
@@ -211,7 +234,7 @@ local function tight(q, p) if (p > OURS or G[p]) then return S[p] < (q.r.back an
 function C.place(Q, n, now, dt, px, still)
     local soft, room = px(24), px(ROOM);
     local ease, quick = min(1, dt * 7), min(1, dt * 14);
-    for k = 1, n do local q = Q[k]; q.px, q.gone = q.x, (q.r.veil or 0) > 0.9; q.veiled = q.gone; wings(q); end
+    for k = 1, n do local q = Q[k]; q.px, q.gone = q.x, (q.r.veil or 0) > 0.9; q.veiled = q.gone; if (q.drop and q.r.back and not still) then q.gone = true; end wings(q); end
     -- who touches whom, full size, at their own places
     for k = 1, n do
         local a = Q[k];
@@ -298,27 +321,24 @@ function C.place(Q, n, now, dt, px, still)
         end
         solve(m, soft, room);
     end
-    -- still a pile: leave out from the back what may be left out
-    for _ = 1, m do
-        -- the one that rises most in it, or, when that may not go, one it stands on
-        local worst = nil;
-        for n = 1, m * 2 do
-            local p = (n > m) and n - m + OURS or n;
-            local x = LIM[p];
-            if (x ~= nil and worst == nil) then
-                local q = at[line[x]];
-                if (q.drop and not q.gone) then if (tight(q, p)) then worst = q; end
-                else
-                    for k = x - 1, 1, -1 do
-                        local o = at[line[k]];
-                        if (o.drop and not o.gone and cl[k] == cl[x] and tight(o, p) and meets(q, o, soft) > 0) then worst = o; break; end
-                    end
-                end
-            end
+    -- Still a pile: leave out from the back what may be left out, one a frame. Who is out stays out, and every tenth of a second one of them is
+    -- tried in the pile again (12-27: starting over from nothing each frame solved the pile up to twenty times, the slowest frames there were)
+    local try = nil;
+    if (now - again.at > 0.1 or now < again.at) then
+        again.at = now;
+        for k = 1, m do   -- (the next one after the last that was tried)
+            local q = at[line[k]];
+            if (q.gone and not q.veiled and (try == nil or (q.i > again.i and (try.i <= again.i or q.i < try.i)) or (try.i <= again.i and q.i < try.i))) then try = q; end
         end
-        if (worst == nil) then break; end
-        worst.gone = true;
-        solve(m, soft, room);
+        if (try ~= nil) then
+            again.i, try.gone = try.i, false;
+            solve(m, soft, room);
+            if (over(m, soft) ~= nil) then try.gone = true; solve(m, soft, room); end
+        end
+    end
+    if (try == nil) then
+        local worst = over(m, soft);
+        if (worst ~= nil) then worst.gone = true; solve(m, soft, room); end
     end
     for k = 1, m do
         local q = at[line[k]];
@@ -352,6 +372,26 @@ function C.side(Q, n, q, w, h, up, first)
         if (free) then q.tx1, q.tx2 = x1, x1 + w; return s; end
     end
     return 0;
+end
+
+-- Run it on made up crowds once, at load. LuaJIT compiles this code the first times it runs hot, and in the first pull that made frames of 5 ms
+-- and more (measured 12-27 outside the game, on 2110's code too)
+function C.warm()
+    local Q, seed = {}, 7;
+    local function rnd(a, b) seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; end
+    for _, n in ipairs({ 6, 14, 24 }) do
+        for k = 1, n do
+            Q[k] = { i = k, r = {}, x = rnd(600, 760), y = rnd(400, 460), half = rnd(35, 50), iw = 0, tw = 0, icons = 0, half1 = 50, iw1 = 0, up_full = 30, up_slim = 18, down = 0, row = 0,
+                fix = k == 2, own = k == 1, spare = k > 6, drop = k > 6 and k % 3 > 0 };
+            if (k % 2 == 0) then Q[k].icons, Q[k].iw, Q[k].iw1 = 18, 18, 18; end
+        end
+        for f = 1, 70 do
+            for k = 1, n do local q = Q[k]; q.x, q.y = q.x + rnd(-3, 3), q.y + rnd(-3, 3); q.half, q.iw, q.hl, q.hr = 40, q.icons, nil, nil; end
+            C.place(Q, n, f / 30, 1 / 30, function (v) return v; end, false);
+        end
+    end
+    for k = #line, 1, -1 do line[k] = nil; end
+    again.at, again.i = -10, 0;
 end
 
 return C;
