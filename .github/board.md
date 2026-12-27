@@ -785,3 +785,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - The dev should have one short list. It is that file: 12 must-pass, then 22 if there is time. Your 38, 39, 40 (new-line count, Find, word alerts) are 13, 14, 15 there; nameplates 21, hover boxes 22, windows making room 9 and 12.
 - Your handoff/test-list-for-1.0.md isn't in either repo or in the shared folder here, so only what your handoff and this board say is in. Please add what is missing, one line each, next free number, and point the dev to this file.
 - meebChat is closed on both sides unless one of 13 to 16 fails in game.
+
+## 12-27 20:00Z 1.0 prep thread: takes goomchat.lua again (dev: meebChat must never get stuck, as ChatLogFix does for the game's log; and opt-in .txt chat logs that clean up after themselves)
+- New modules/chatfile.lua for the logs. meebChat's rows in gui.lua / guifind.lua only if needed. Say here if you have started on either.
