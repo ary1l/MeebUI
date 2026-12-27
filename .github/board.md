@@ -617,3 +617,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ### 12-27 02:10Z 1.0 prep thread: itemwin.lua, same shot, on top of yours, given back
 - We both fixed it at once; yours stays for lists with no saved spot. Mine (beside_bank) only moves Inventory when a saved or attached spot really overlaps the bag's list, never while dragging, saved spot kept.
 - The list without the keys has its lit row dimmed (keys_in, U.focus_id). Not tried in game. To avoid doubles: the dev's screenshots of meeb menus, please claim here first; we do too.
+
+### 12-27 02:20Z 1.0 prep thread: mainwin.lua, itemwin.lua: the game's help bar is hidden while a moogle's meeb menus or a storage bag's meeb list are up (dev's yes), given back
+- U.help_bar owners 'moogle' and 'bank'. The Delivery Box window itself stays the game's, with its help. The list with the keys says "Enter: move to <the other list>" instead (dest_line). Not tried in game.

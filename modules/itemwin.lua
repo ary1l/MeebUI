@@ -767,6 +767,17 @@ local wardrobe_target = nil;   -- { full } while a wardrobe's list is open besid
 -- right of it, or left with no room there. Only where it is drawn: its saved place stays. bank_now: the bag's list as
 -- drawn this frame (bank comes first in IDS); keys_in: the list with the keys, the other one's lit row is dimmed.
 local bank_now, keys_in = nil, nil;
+-- Where Enter (or a click) sends the lit item, on a line under the list with the keys (dev 12-27: the help bar's hint
+-- "should be meebified/in the submenu if anything"). The game's bar names the other list's bag there (seen in the dev's
+-- shot; lenonk/vana-client docs/modlog/items.md, Storage views: Enter works on both sides, row help names the
+-- destination). named: each list's title and when it was drawn; the other list keeps the line's room, so nothing jumps.
+local named = {};
+local function dest_line(key, lit_e, blocked)
+    local o = named[(key == 'items') and 'bankl' or 'items'];
+    if (key == 'shopl' or o == nil or os.clock() - o[2] > 0.25) then return; end
+    if (not (keys_in == ((key == 'items') and 'inventor' or 'bank    ')) or lit_e == nil or blocked) then imgui.Text(' '); return; end
+    ML.soft(('Enter: move to %s'):format(o[1]));
+end
 local function beside_bank(x, y, dw)
     local b, me = bank_now, drawn.items;
     if (b == nil) then return nil; end
@@ -857,7 +868,7 @@ local function draw(id, rows, title, row, rect)
         imgui.BeginChild('##gitems_list_' .. key, { w, lh }, BORDER);
         ML.child_pop();
         if (rows.empty) then imgui.TextDisabled('Nothing stored here.'); end
-        local lit, lit_e = nil, nil;
+        local lit, lit_e, lit_no = nil, nil, false;
         local ix, cw = imgui.GetCursorPosX(), imgui.GetContentRegionAvail();   -- the rows' room beside the scroll bar
         for n, e in ipairs(rows) do
             local nm, res = iname(e.id);
@@ -867,7 +878,7 @@ local function draw(id, rows, title, row, rect)
             local right = (e.stuck ~= nil and not SHOP[id]) and e.stuck or block or (e.bz and ((e.price or 0) > 0 and (tostring(e.price) .. 'g') or ''))
                 or SHOP[id] and (gil(e.price or 0) .. 'g') or ((e.n or 1) > 1 and ('x' .. e.n) or '');
             local on = (row == n);
-            if (on) then lit, lit_e = res, e; end
+            if (on) then lit, lit_e, lit_no = res, e, e.stuck ~= nil or block ~= nil; end
             -- a click picks the row in the game's Items window, as Enter on it (ui.lua game_pick: rows on the page
             -- showing only); a shop's rows don't: buying stays on the game's own keys
             ML.sel_push();
@@ -907,6 +918,8 @@ local function draw(id, rows, title, row, rect)
         imgui.EndChild();
         local bw = package.loaded['modules/bagwin'];
         if (bw ~= nil and bw.drop_popup ~= nil) then pcall(bw.drop_popup, 'items'); end
+        dest_line(key, lit_e, lit_no);
+        named[key] = { title, os.clock() };
         -- the description's room: at least the name and 5 lines, and never shorter than the tallest one shown since
         -- the list opened, so the window doesn't jump up and down from item to item (dev 12-19)
         local dy0 = imgui.GetCursorPosY();
@@ -964,12 +977,14 @@ function M.render()
         for id in pairs(hidden) do give_back(id); end
         shop_extras(false);
         inv_extras(false);
+        pcall(U.help_bar, 'bank', false);
         main_back();
         return;
     end
     render_lists();
     shop_extras(hidden['shop    '] == true);
     inv_extras(hidden['inventor'] == true);
+    pcall(U.help_bar, 'bank', hidden['bank    '] == true);   -- a storage bag's list: no help bar (dev 12-27)
     -- the Buy / Sell box: meeb while the game's is open; hidden, not drawn, while meeb Shop's list is up
     local okm, nm = pcall(U.game_windows, SHOPMAIN, out, false, true);
     if (okm and (nm or 0) > 0) then
@@ -1168,7 +1183,7 @@ function M.packet_in(e)
 end
 
 -- Unload or switched off: the game's windows show again.
-function M.restore() for id in pairs(hidden) do give_back(id); end shop_extras(false); inv_extras(false); main_back(); end
+function M.restore() for id in pairs(hidden) do give_back(id); end shop_extras(false); inv_extras(false); pcall(U.help_bar, 'bank', false); main_back(); end
 
 function M.set_cfg(t) cfg = t; end
 

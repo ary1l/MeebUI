@@ -414,6 +414,14 @@ function M.solo_at(id)
     local r = solo_open[id] and solo_rect[id] or nil;
     if (r ~= nil) then return r[1], r[2], r[3], r[4]; end
 end
+-- The game's help bar goes while a moogle's menus are meeb's (dev 12-27: "y" to hiding it there), as with the main menu;
+-- the bag's list opened from them does the same (itemwin.lua). mogpost's Delivery Box itself is the game's window: its help shows.
+local MOOGLE = { 'mogext  ', 'mogpost ', 'jobchang', 'storage2', 'storage ', 'jobcselu' };
+local function moogle_help()
+    local on = false;
+    for _, id in ipairs(MOOGLE) do if (solo_open[id]) then on = true; break; end end
+    pcall(U.help_bar, 'moogle', on);
+end
 local function solo_restore(keep)
     for id in pairs(solo_open) do
         if (keep == nil or not keep[id]) then
@@ -430,6 +438,7 @@ local function solo_restore(keep)
             solo_open[id] = nil;
         end
     end
+    if (keep == nil) then moogle_help(); end
 end
 local function job_lv(i)
     local ok, lv = pcall(function () return AshitaCore:GetMemoryManager():GetPlayer():GetJobLevel(i); end);
@@ -745,6 +754,7 @@ function M.render()
         return;
     end
     solo_render();
+    moogle_help();
     local ok, n = pcall(U.game_windows, WANT, out, false, true);   -- true: still open while we hide it
     if (not ok or n == 0) then
         if (sub_moved ~= nil) then   -- closed with the menu: nothing to write back to
