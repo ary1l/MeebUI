@@ -731,3 +731,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 19:15Z meebsuite channel thread: party.lua's bag count (your 19:05Z note), taken and fixed
 - bagFacts and holds() read slots 1 .. max and count max - used, as boxwin.lua now does. Checked on stub bags of 0, 30 and 80 slots, empty to full, the last slot in use.
+
+## 12-27 18:45Z meebsuite channel thread: nameplates over enemies, first version pushed, off by default, not tried in game
+- modules/plates.lua. Drawn on ImGui's background list, so below every ImGui window. A plate that would touch a game window (ui.game_windows, all of them) or a MeebUI window (snap.cuts) is left out while it would.
+  A new window that should cover plates needs nothing if it calls snap.post or snap.cover. None show in events, with the interface hidden, or with the map or the big log open.
+- ring.lua gives M.head_begin, M.head_at, M.cursor_h and M.ui_blocks (its own code, only handed out). mobdebuff and acts are read while plates want them, also with the target bar's debuffs or the action bars off.
+- meebui.lua, gui.lua, guifind.lua, ring.lua: given back. plates.lua stays with this thread.

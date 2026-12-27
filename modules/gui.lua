@@ -149,7 +149,7 @@ local SPLIT_ITEMS = { { 'pet', 'Own pet HP bar', 'show_pet' }, { 'sub', 'Sub-tar
 
 -- Target bar page: its tabs (the strip under the page's search box, like Timers)
 -- (dev 12-16: Panels + Position as Layout, Mob info under Target)
-local BAR_TABS = { 'Layout', 'Target', 'Debuffs', 'You & focus' };
+local BAR_TABS = { 'Layout', 'Target', 'Debuffs', 'You & focus', 'Over enemies' };
 
 -- Panels: a row per panel, Show and Detach; detached, its X / Y / Width boxes on that row (the next line if it is
 -- too narrow)
@@ -540,6 +540,7 @@ local function page_bar(c, bar)
     local i = G.bar_page;
     if (i == 2) then tab_tb_target(c, bar); tab_tb_mobinfo(c);
     elseif (i == 3) then tab_tb_debuffs(c, bar); elseif (i == 4) then tab_tb_you(c, bar);
+    elseif (i == 5 and G.plates ~= nil) then G.plates.page();   -- modules/plates.lua
     else G.bar_page = 1; tab_tb_panels(c, bar); tab_tb_position(c, bar); end
 end
 

@@ -1,0 +1,592 @@
+--[[
+* MeebUI: nameplates over enemies (alpha, off by default; /mui plates, Settings > Target bar > Over enemies).
+* A small plate at each enemy's name: its HP, its debuffs and buffs in short rows, and what it is casting or readying.
+* The target bar stays as it is.
+*
+* Where: the head point the target cursor uses (ring.lua: the skeleton point the game puts the name on, through the
+*   camera the device holds). Nothing here writes to the game or hooks it.
+*   The name's height on screen: 11 px (the game's letters; about 11.4 on a 1080 high screen) times how close it is,
+*   12 / depth held between 0.6 and 3. With the Nameplate plugin loaded: its FontSizeInPx in place of the 11
+*   (config\nameplate\defaults.ini; its default is 22). Move up / down (lift) is there for what this gets wrong.
+* What: HP from the entity; debuffs and buffs from modules/mobdebuff.lua (kept for every mob seen, the times are
+*   estimates); actions from modules/acts.lua (0x028, every actor).
+* Who (show): 'target'; 'engaged' = the target, mobs your party or alliance has claimed, and mobs that acted on one
+*   of you or that one of you acted on in the last ENGAGED_S seconds; 'all' = every mob in range.
+* Under everything: drawn on ImGui's background list (below every ImGui window). The game's own windows are drawn
+*   before that, so a plate that would lie on one, or on a MeebUI window, is left out.
+* Cost: the entity table is swept in slices (SWEEP a frame); only the plates shown are read and drawn each frame; icons
+*   and times are gathered 4 times a second. /mui plates cost prints the measured time.
+* Untested in game.
+--]]
+
+require('common');
+local imgui     = require('imgui');
+local settings  = require('settings');
+local bit       = require('bit');
+local theme     = require('modules/theme');
+local ui        = require('modules/ui');
+local snap      = require('modules/snap');
+local acts      = require('modules/acts');
+local mobdebuff = require('modules/mobdebuff');
+local IS_DEBUFF = require('modules/debuffs');
+local clock     = require('modules/clock');
+local parse_action = require('modules/action');
+local icon      = require('modules/statusicon').get;
+local W         = require('modules/widgets');
+local DL        = theme.DL;
+
+local M = {};
+
+M.defaults = T{
+    on       = false,       -- the whole thing
+    show     = 'engaged',   -- 'target' | 'engaged' | 'all'
+    max      = 12,          -- at most this many plates (nearest first; the target always)
+    range    = 30,          -- yalms
+    hp       = true,        -- HP bar
+    pct      = true,        -- HP % on it
+    debuffs  = true,
+    buffs    = true,
+    times    = true,        -- time left under each icon
+    per_row  = 4,           -- icons in a row
+    rows     = 3,           -- rows at most; the rest is counted (+3)
+    act      = true,        -- what it is casting or readying
+    dist     = false,       -- distance beside the bar
+    side     = 'under',     -- the plate 'under' or 'above' the name
+    lift     = 0,           -- px up (+) or down (-)
+    width    = 96,          -- the bar's width, px at normal size
+    size     = 100,         -- %
+};
+
+local cfg = nil;
+local SWEEP, MAX_INDEX = 300, 0x8FF;
+local ENGAGED_S = 20;
+local floor, max, min, sqrt, band = math.floor, math.max, math.min, math.sqrt, bit.band;
+
+local cand, ncand = {}, 0;          -- the last whole sweep: { i, d } (d: yalms squared), nearest first
+local sweep = { i = 1, n = 0, list = {} };
+local rec = {};                     -- entity index -> what its plate shows
+local hit = {};                     -- mob server id -> os.clock() of the last action between it and your group
+local group, group_low, group_at = {}, {}, -10;   -- server ids of party and alliance; their low 16 bits (claim ids)
+local cut, ncut, cut_at = {}, 0, -10;             -- rects to keep clear, x1 y1 x2 y2 in px
+local shown_n, cost = 0, { sum = 0, n = 0, worst = 0, avg = 0, top = 0, at = 0 };
+local fails, demo = 0, false;
+local plugin = { at = -100, font = nil };         -- the Nameplate plugin's letter height, nil: not loaded
+
+function M.set_cfg(t) cfg = t; rec = {}; end
+function M.on() return cfg ~= nil and cfg.on == true; end
+function M.want_debuffs() return M.on() and (cfg.debuffs ~= false or cfg.buffs ~= false); end
+function M.want_acts() return M.on() and cfg.act ~= false; end
+
+local function save() pcall(settings.save, 'plates'); end
+
+------------------------------------------------------------
+-- who is fighting whom
+------------------------------------------------------------
+local function read_group(now)
+    if (now - group_at < 1 and now >= group_at) then return; end
+    group_at = now;
+    for k in pairs(group) do group[k] = nil; end
+    for k in pairs(group_low) do group_low[k] = nil; end
+    local pt = AshitaCore:GetMemoryManager():GetParty();
+    for m = 0, 17 do
+        if (pt:GetMemberIsActive(m) ~= 0) then
+            local id = pt:GetMemberServerId(m);
+            if (id ~= nil and id ~= 0) then group[id], group_low[band(id, 0xFFFF)] = true, true; end
+        end
+    end
+end
+
+-- 0x028: a group member acting on something, or something acting on one, marks it as engaged. Zone (0x00A): all over.
+function M.packet_in(e)
+    if (e.id == 0x00A) then hit, rec, cand, ncand, sweep.i, sweep.n = {}, {}, {}, 0, 1, 0; return; end
+    if (e.id ~= 0x028 or not M.on()) then return; end
+    local a = parse_action(e);
+    if (a == nil) then return; end
+    local now = os.clock();
+    if (group[a.actor]) then
+        for _, t in ipairs(a.targets) do if (not group[t.id]) then hit[t.id] = now; end end
+    else
+        for _, t in ipairs(a.targets) do if (group[t.id]) then hit[a.actor] = now; break; end end
+    end
+end
+
+------------------------------------------------------------
+-- which mobs
+------------------------------------------------------------
+local function nearer(a, b) return a.d < b.d; end
+
+local function is_mob(ent, i)
+    local rf = ent:GetRenderFlags0(i) or 0;   -- 0x200 drawn, 0x4000 hidden (mobpick.lua, minimap.lua)
+    if (band(rf, 0x200) == 0 or band(rf, 0x4000) ~= 0) then return false; end
+    return band(ent:GetSpawnFlags(i) or 0, 0x10) ~= 0;
+end
+
+-- One slice of the entity table a frame; a finished sweep becomes the list.
+local function step_sweep(ent, now)
+    local far = (tonumber(cfg.range) or 30) ^ 2;
+    local s, all = sweep, cfg.show == 'all';
+    local last = min(s.i + SWEEP - 1, MAX_INDEX);
+    for i = s.i, last do
+        if (is_mob(ent, i) and (ent:GetHPPercent(i) or 0) > 0) then
+            local d = ent:GetDistance(i) or 9999;
+            if (d <= far) then
+                local take = all;
+                if (not take) then
+                    local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
+                    take = cl ~= 0 and group_low[cl] == true;
+                    if (not take) then
+                        local h = hit[ent:GetServerId(i) or 0];
+                        take = h ~= nil and now - h <= ENGAGED_S;
+                    end
+                end
+                if (take) then
+                    s.n = s.n + 1;
+                    local c = s.list[s.n];
+                    if (c == nil) then c = {}; s.list[s.n] = c; end
+                    c.i, c.d = i, d;
+                end
+            end
+        end
+    end
+    s.i = last + 1;
+    if (s.i <= MAX_INDEX) then return; end
+    for k = #s.list, s.n + 1, -1 do s.list[k] = nil; end
+    table.sort(s.list, nearer);
+    cand, s.list, ncand = s.list, cand, s.n;
+    s.i, s.n = 1, 0;
+    for id, t in pairs(hit) do if (now - t > ENGAGED_S or now < t) then hit[id] = nil; end end
+    for i, r in pairs(rec) do if (now - r.seen > 5 or now < r.seen) then rec[i] = nil; end end
+end
+
+------------------------------------------------------------
+-- what stays clear: the game's windows (its window list) and MeebUI's, 10 times a second
+------------------------------------------------------------
+local ANY = setmetatable({}, { __index = function () return true; end });
+local gw, mw = {}, {};
+local function read_cuts(now, w, h)
+    if (now - cut_at < 0.1 and now >= cut_at) then return; end
+    cut_at, ncut = now, 0;
+    local function add(x1, y1, x2, y2)
+        if (x2 - x1 > 0.7 * w and y2 - y1 > 0.7 * h) then return; end   -- a frame round the whole screen covers nothing
+        local o = ncut * 4;
+        cut[o + 1], cut[o + 2], cut[o + 3], cut[o + 4] = x1, y1, x2, y2;
+        ncut = ncut + 1;
+    end
+    local ok, n = pcall(ui.game_windows, ANY, gw);
+    for k = 0, (ok and n or 0) - 1 do
+        local o = k * 5;
+        add(gw[o + 2] * w, gw[o + 3] * h, gw[o + 4] * w, gw[o + 5] * h);
+    end
+    ok, n = pcall(snap.cuts, mw);
+    for k = 0, (ok and n or 0) - 1 do
+        local o = k * 4;
+        add(mw[o + 1] * w, mw[o + 2] * h, (mw[o + 1] + mw[o + 3]) * w, (mw[o + 2] + mw[o + 4]) * h);
+    end
+end
+
+local function covered(x1, y1, x2, y2)
+    for o = 0, (ncut - 1) * 4, 4 do
+        if (x1 < cut[o + 3] and x2 > cut[o + 1] and y1 < cut[o + 4] and y2 > cut[o + 2]) then return true; end
+    end
+    return false;
+end
+
+------------------------------------------------------------
+-- the name's height on screen
+------------------------------------------------------------
+local function read_plugin(now, force)
+    if (not force and now - plugin.at < 15 and now >= plugin.at) then return; end
+    plugin.at = now;
+    local ok, on = pcall(function () return AshitaCore:GetPluginManager():IsLoaded('Nameplate'); end);
+    if (not ok or on ~= true) then plugin.font = nil; return; end
+    plugin.font = 22;   -- its default
+    pcall(function ()
+        local f = io.open(AshitaCore:GetInstallPath() .. '\\config\\nameplate\\defaults.ini', 'r');
+        if (f == nil) then return; end
+        for line in f:lines() do
+            local v = tonumber(line:match('^%s*FontSizeInPx%s*=%s*([%d%.]+)'));
+            if (v ~= nil and v >= 1 and v <= 256) then plugin.font = v; end
+        end
+        f:close();
+    end);
+end
+
+------------------------------------------------------------
+-- one mob's icons, gathered 4 times a second
+------------------------------------------------------------
+local TIMES = {};
+local function time_text(s)
+    s = max(0, floor(s));
+    local t = TIMES[s];
+    if (t == nil) then
+        t = (s >= 3600) and ('%dh'):format(floor(s / 3600)) or ((s >= 60) and ('%dm'):format(floor(s / 60)) or tostring(s));
+        TIMES[s] = t;
+    end
+    return t;
+end
+local LONG = {};      -- 97 -> 1:37 (under 10 minutes), where the icon is wide enough for it
+local function long_text(s)
+    s = max(0, floor(s));
+    if (s < 60 or s >= 600) then return time_text(s); end
+    local t = LONG[s];
+    if (t == nil) then t = ('%d:%02d'):format(floor(s / 60), s % 60); LONG[s] = t; end
+    return t;
+end
+-- a buff on a mob: not in debuffs.lua and not a step's daze (386-400, 448-452)
+local function is_buff(id) return not IS_DEBUFF[id] and not ((id >= 386 and id <= 400) or (id >= 448 and id <= 452)); end
+
+local DEMO_IDS = { { 13, 4, 134, 5, 6, 12, 194, 192, 33, 40 }, { 272, 95, 44, 178, 61, 130, 88, 32, 140, 900 } };
+local function gather(r, now)
+    if (now - r.at < 0.25 and now >= r.at) then return; end
+    r.at, r.n = now, 0;
+    local ids, times, unsure;
+    if (demo) then ids, times = DEMO_IDS[1], DEMO_IDS[2]; else ids, times, unsure = mobdebuff.GetActiveDebuffs(r.sid); end
+    if (ids == nil) then return; end
+    for pass = 1, 2 do   -- debuffs, then buffs
+        for k = 1, #ids do
+            local id = ids[k];
+            local buff = is_buff(id);
+            if (buff == (pass == 2) and ((buff and cfg.buffs ~= false) or (not buff and cfg.debuffs ~= false))) then
+                r.n = r.n + 1;
+                r.id[r.n], r.txt[r.n], r.buff[r.n] = id, time_text(times[k] or 0), buff;
+                r.long[r.n] = long_text(times[k] or 0);
+                r.unsure[r.n] = unsure ~= nil and unsure[id] == true;
+            end
+        end
+    end
+end
+
+------------------------------------------------------------
+-- drawing one plate
+------------------------------------------------------------
+local PANEL  = theme.u32(14, 12, 6, 165);
+local WHITE  = theme.u32(255, 255, 255);
+local SURE   = theme.u32(240, 242, 248);
+local UNSURE = theme.u32(255, 208, 64);
+local GREY   = theme.u32(200, 205, 215);
+local EDGE_T = theme.u32(255, 255, 255, 200);    -- round your target's bar
+local BUFF_C = theme.u32(90, 190, 255, 255);     -- a line over a buff, so it isn't read as a debuff
+local P1, P2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
+
+local pushed = false;   -- a font of ours is on ImGui's stack
+local function font(m) pushed = theme.font_push(m); end
+local function font_off() if (pushed) then pushed = false; theme.font_pop(true); end end
+
+local function fit(s, w)
+    if ((imgui.CalcTextSize(s) or 0) <= w) then return s; end
+    local n = #s;
+    while (n > 1 and (imgui.CalcTextSize(s:sub(1, n) .. '..') or 0) > w) do n = n - 1; end
+    return s:sub(1, n) .. '..';
+end
+
+-- Spells, items and skills. Not abilities: a mob whose plain attacks come as one would say 'Attack' all fight (acts.lua).
+local DEMO_E = { kind = 'ma', name = 'Sample Spell IV', state = 'go', t0 = 0, len = 3 };
+local function doing(sid, now)
+    if (cfg.act == false) then return nil; end
+    if (demo) then DEMO_E.t0 = now - (now % 3); return DEMO_E; end
+    local e = acts.state(sid, now);
+    return (e ~= nil and e.kind ~= 'ja') and e or nil;
+end
+
+-- cx: the middle; y: the plate's edge at the name; dir 1 grows down from it, -1 up. k: size.
+local function draw_plate(dl, r, cx, y, dir, k, now)
+    local w = floor(theme.px(tonumber(cfg.width) or 96) * k + 0.5);
+    local x = floor(cx - w / 2 + 0.5);
+    -- HP
+    local bh = 0;
+    if (cfg.hp ~= false) then
+        bh = max(5, floor(theme.px(cfg.pct ~= false and 11 or 8) * k + 0.5));
+        local top = (dir > 0) and y or (y - bh);
+        theme.plate(dl, x - 2, top - 2, x + w + 2, top + bh + 2, PANEL, 'bar');
+        theme.bar(dl, x, top, w, bh, r.hpp / 100, theme.HP_U32[r.hpp] or WHITE);
+        if (r.target) then
+            P1[1], P1[2], P2[1], P2[2] = x - 3, top - 3, x + w + 3, top + bh + 3;
+            DL.AddRect(dl, P1, P2, EDGE_T, 4, 0, 1);
+        end
+        local side = cfg.dist == true and ('%.1f'):format(r.dist) or nil;
+        if (cfg.pct ~= false or side ~= nil) then
+            font(0.74 * max(0.85, k));
+            local th = imgui.GetFontSize();
+            local ty = top + floor((bh - th) / 2);
+            if (cfg.pct ~= false) then
+                local s = r.hpp .. '%';
+                theme.text_outlined(dl, x + floor((w - (imgui.CalcTextSize(s) or 0)) / 2), ty, WHITE, s);
+            end
+            if (side ~= nil) then theme.text_outlined(dl, x + w + 6, ty, GREY, side); end
+            font_off();
+        end
+        y = y + dir * (bh + 5);
+    end
+    -- what it is doing: right at the bar, the icons move along for it
+    do
+        local e = doing(r.sid, now);
+        if (e ~= nil) then
+            local name, st = acts.label(e);
+            local fl, ta = acts.tail(e, now);
+            local c = (e.state == 'stop') and acts.COL.stop or (acts.COL[e.kind] or acts.COL.ws);
+            if (name ~= nil and ta > 0.02) then
+                font(0.82 * max(0.85, k));
+                local th = imgui.GetFontSize();
+                local fh = max(2, theme.px(3));
+                local h = th + fh + 1;
+                local top = (dir > 0) and y or (y - h);
+                local s = fit(name, w * 1.6);
+                local tw = imgui.CalcTextSize(s) or 0;
+                local col = (fl == 1) and WHITE or theme.u32(c[1], c[2], c[3]);
+                if (ta < 1) then col = theme.scale_alpha(col, ta); end
+                -- (faded: no outline, which stays black)
+                if (ta > 0.6) then theme.text_outlined(dl, floor(cx - tw / 2), top, col, s);
+                else P1[1], P1[2] = floor(cx - tw / 2), top; DL.AddText(dl, P1, col, s); end
+                if (e.state == 'go') then theme.bar(dl, x, top + th + 1, w, fh, acts.frac(e, now), col); end
+                font_off();
+                y = y + dir * (h + 3);
+            end
+        end
+    end
+    -- debuffs, then buffs: rows of per_row, each row in the middle, growing away from the name
+    local n = r.n;
+    if (n > 0) then
+        local per = max(1, floor(tonumber(cfg.per_row) or 4));
+        local room = per * max(1, floor(tonumber(cfg.rows) or 3));
+        local more = 0;
+        if (n > room) then more = n - (room - 1); n = room; end
+        local gap = 2;
+        local s = max(8, min(floor((w - (per - 1) * gap) / per), floor(theme.px(20) * k + 0.5)));
+        local cell = max(s, floor((w - (per - 1) * gap) / per));
+        local th = 0;
+        local txt = r.txt;
+        if (cfg.times ~= false) then
+            font(0.66 * max(0.9, k)); th = imgui.GetFontSize();
+            if ((imgui.CalcTextSize('8:88') or 0) <= cell + gap) then txt = r.long; end
+        end
+        local rh = s + th + 2;
+        for i = 1, n do
+            local row, col = floor((i - 1) / per), (i - 1) % per;
+            local inrow = min(per, n - row * per);
+            local cw = inrow * cell + (inrow - 1) * gap;
+            local ix = floor(cx - cw / 2 + col * (cell + gap) + (cell - s) / 2 + 0.5);
+            local iy = (dir > 0) and (y + row * rh) or (y - (row + 1) * rh);
+            if (more > 0 and i == n) then
+                local t = '+' .. more;
+                theme.text_outlined(dl, ix + floor((s - (imgui.CalcTextSize(t) or 0)) / 2), iy + floor((s - imgui.GetFontSize()) / 2), WHITE, t);
+            else
+                local ic = icon(r.id[i]);
+                P1[1], P1[2], P2[1], P2[2] = ix, iy, ix + s, iy + s;
+                if (ic ~= nil) then DL.AddImage(dl, ic.ptr, P1, P2, UV0, UV1, 0xFFFFFFFF); end
+                if (r.buff[i]) then theme.frect(dl, ix, iy, ix + s, iy + 2, BUFF_C); end
+                if (th > 0) then
+                    local t = txt[i];
+                    theme.text_outlined(dl, ix + floor((s - (imgui.CalcTextSize(t) or 0)) / 2), iy + s - 1, r.unsure[i] and UNSURE or SURE, t);
+                end
+            end
+        end
+        font_off();
+    end
+end
+
+-- its height with what it shows now, for the check against windows
+local function height(r, k, fs, now)
+    local h = (cfg.hp ~= false) and theme.px(16) * k or 0;
+    if (doing(r.sid, now) ~= nil) then h = h + fs + theme.px(6); end
+    if (r.n > 0) then
+        local rows = min(math.ceil(r.n / max(1, cfg.per_row or 4)), max(1, cfg.rows or 3));
+        h = h + rows * (theme.px(20) * k + ((cfg.times ~= false) and fs * 0.66 or 0) + 2);
+    end
+    return h;
+end
+
+------------------------------------------------------------
+-- a frame
+------------------------------------------------------------
+local order = {};
+local function frame(ring)
+    local mm = AshitaCore:GetMemoryManager();
+    local player = mm:GetPlayer();
+    if (player == nil or player:GetIsZoning() ~= 0) then return; end
+    if (mm:GetParty():GetMemberTargetIndex(0) == 0) then return; end
+    if (ring.ui_blocks() or ui.event()) then return; end   -- the interface hidden, a cutscene, the map or the big log
+
+    local now = os.clock();
+    local ent = mm:GetEntity();
+    read_group(now);
+    if (cfg.show ~= 'target') then step_sweep(ent, now); else ncand = 0; end
+
+    local tg = mm:GetTarget();
+    local t1 = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;
+
+    -- the target first, then the nearest
+    local n, cap = 0, max(1, floor(tonumber(cfg.max) or 12));
+    if (t1 ~= 0 and t1 <= MAX_INDEX and is_mob(ent, t1) and (ent:GetHPPercent(t1) or 0) > 0) then n = 1; order[1] = t1; end
+    for c = 1, ncand do
+        if (n >= cap) then break; end
+        local i = cand[c].i;
+        if (i ~= t1) then n = n + 1; order[n] = i; end
+    end
+    if (n == 0) then return; end
+
+    local vw, vh = ring.head_begin();
+    if (vw == nil) then return; end
+    local ds = imgui.GetIO().DisplaySize;
+    local sw, sh = ds.x, ds.y;
+    local fx, fy = sw / vw, sh / vh;
+    read_cuts(now, sw, sh);
+    read_plugin(now);
+    local dl = imgui.GetBackgroundDrawList();
+    if (dl == nil) then return; end
+    local fs = imgui.GetFontSize();
+    local letters = plugin.font or (11.4 * sh / 1080);
+    local base = max(0.5, min(2, (tonumber(cfg.size) or 100) / 100));
+
+    for o = n, 1, -1 do   -- far to near, your target last: nearer ones on top
+        local i = order[o];
+        local sid = ent:GetServerId(i) or 0;
+        local hpp = ent:GetHPPercent(i) or 0;
+        if (sid ~= 0 and hpp > 0 and is_mob(ent, i)) then
+            local sx, sy, depth = ring.head_at(ent, i);
+            if (sx ~= nil and sx * fx > -60 and sx * fx < sw + 60 and sy * fy > -40 and sy * fy < sh + 40) then
+                local r = rec[i];
+                if (r == nil or r.sid ~= sid) then
+                    r = { sid = sid, at = -10, n = 0, id = {}, txt = {}, long = {}, buff = {}, unsure = {} };
+                    rec[i] = r;
+                end
+                r.seen, r.hpp, r.target = now, min(100, max(0, floor(hpp))), i == t1;
+                if (cfg.dist == true) then r.dist = sqrt(max(0, ent:GetDistance(i) or 0)); end
+                if (cfg.debuffs ~= false or cfg.buffs ~= false) then gather(r, now); else r.n = 0; end
+
+                local near = max(0.6, min(3, 12 / max(depth, 1)));
+                local k = base * max(0.7, min(1.1, near)) * (r.target and 1.15 or 1);
+                local cx, y = sx * fx, sy * fy - (tonumber(cfg.lift) or 0);
+                local dir = (cfg.side == 'above') and -1 or 1;
+                if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * near + 3;
+                else y = y - 4 - (r.target and ring.cursor_h() or 0); end
+                y = floor(y + 0.5);
+                local h, hw = height(r, k, fs, now), theme.px(tonumber(cfg.width) or 96) * k / 2;
+                local y1, y2 = y, y + h;
+                if (dir < 0) then y1, y2 = y - h, y; end
+                if (not covered(cx - hw, y1, cx + hw, y2)) then
+                    draw_plate(dl, r, cx, y, dir, k, now);
+                    shown_n = shown_n + 1;
+                end
+            end
+        end
+    end
+end
+
+-- a bad frame is skipped; three in a row and the caller's guard turns nameplates off and says so
+function M.render(ring)
+    if (not M.on()) then shown_n = 0; return; end
+    local t0 = clock.now();
+    shown_n = 0;
+    local ok, err = pcall(frame, ring);
+    font_off();
+    local ms = (clock.now() - t0) * 1000;
+    cost.sum, cost.n, cost.worst = cost.sum + ms, cost.n + 1, max(cost.worst, ms);
+    if (t0 - cost.at >= 2 or t0 < cost.at) then
+        cost.avg, cost.top, cost.sum, cost.n, cost.worst, cost.at = cost.sum / cost.n, cost.worst, 0, 0, 0, t0;
+    end
+    if (ok) then fails = 0; return; end
+    fails = fails + 1;
+    if (fails >= 3) then error(err, 0); end
+end
+
+------------------------------------------------------------
+-- the command and the settings page
+------------------------------------------------------------
+function M.cost_line()
+    return ('Nameplates: %d shown, %.2f ms a frame (longest %.2f in the last 2 seconds).'):format(shown_n, cost.avg, cost.top);
+end
+
+local SHOW = { target = 'your target only', engaged = 'your target and enemies fighting your group', all = 'every enemy in range' };
+local PARTS = { hp = { 'hp', 'HP bar' }, percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
+    times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' } };
+
+-- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | hp|percent|debuffs|buffs|times|action|distance | cost | demo]
+function M.command(a, b)
+    if (cfg == nil) then return nil; end
+    if (a == nil or a == 'on' or a == 'off') then
+        if (a == nil) then cfg.on = not cfg.on; else cfg.on = (a == 'on'); end
+        save();
+        if (not cfg.on) then return 'Nameplates off.'; end
+        read_plugin(os.clock(), true);
+        return ('Nameplates on (alpha, untested): %s. On the name? /mui plates down 5 or up 5. More in Settings > Target bar > Over enemies.')
+            :format(SHOW[cfg.show] or SHOW.engaged);
+    elseif (SHOW[a] ~= nil) then
+        cfg.show = a; save();
+        return 'Nameplates on ' .. SHOW[a] .. (cfg.on and '.' or '. They are off: /mui plates');
+    elseif (a == 'up' or a == 'down') then
+        local n = tonumber(b) or 5;
+        cfg.lift = max(-200, min(200, (tonumber(cfg.lift) or 0) + ((a == 'up') and n or -n)));
+        save();
+        return ('Nameplates moved %s. Now %+d px.'):format(a, cfg.lift);
+    elseif (a == 'under' or a == 'above') then
+        cfg.side = a; save();
+        return 'Nameplates ' .. a .. ' the name.';
+    elseif (PARTS[a] ~= nil) then
+        local p = PARTS[a];
+        cfg[p[1]] = not cfg[p[1]]; save();
+        return ('Nameplates: %s %s.'):format(p[2], cfg[p[1]] and 'on' or 'off');
+    elseif (a == 'cost') then
+        return M.cost_line() .. ((plugin.font ~= nil) and (' Nameplate plugin: letters %d px.'):format(plugin.font) or ' Nameplate plugin: not loaded.');
+    elseif (a == 'demo') then
+        demo = not demo;
+        return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
+    end
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | hp | percent | debuffs | buffs | times | action | distance | cost | demo';
+end
+
+local function check(label, key)
+    local v = { cfg[key] == true };
+    if (imgui.Checkbox(label, v)) then cfg[key] = v[1]; save(); end
+end
+local function num(label, key, lo, hi, o)
+    o = o or {}; o.int, o.def = true, M.defaults[key];
+    local n = W.number(label, cfg[key], lo, hi, o);
+    if (n ~= nil) then cfg[key] = n; save(); end
+end
+local SHOW_ITEMS = { { 'target', 'Target' }, { 'engaged', 'Fighting you' }, { 'all', 'All nearby' } };
+local SIDE_ITEMS = { { 'under', 'Under the name' }, { 'above', 'Above the name' } };
+
+local function page()
+    if (cfg == nil) then return; end
+    W.section('Nameplates over enemies (alpha)', 'HP, debuffs, buffs and actions at each enemy\'s name, beside the target bar. Untested in game.');
+    local v = { cfg.on == true };
+    if (imgui.Checkbox('Nameplates over enemies##plates_on', v)) then cfg.on = v[1]; read_plugin(os.clock(), true); save(); end
+    W.hover('Off by default. /mui plates');
+    local x = imgui.GetFontSize() * 6;
+    local p = W.choice_row('Show on', SHOW_ITEMS, cfg.show, 'plates_show', x);
+    W.hover('Fighting you: your target, enemies your party or alliance claimed, and any that hit one of you or were hit in the last 20 seconds.');
+    if (p ~= nil) then cfg.show = p; save(); end
+    p = W.choice_row('Place', SIDE_ITEMS, cfg.side, 'plates_side', x);
+    if (p ~= nil) then cfg.side = p; save(); end
+    num('Move up or down##plates_lift', 'lift', -200, 200);
+    W.hover('Pixels. More: higher. Use it if the bar lies on the name.');
+
+    W.section('On the nameplate');
+    check('HP bar##plates_hp', 'hp');
+    imgui.SameLine();
+    check('HP %##plates_pct', 'pct');
+    imgui.SameLine();
+    check('Distance##plates_dist', 'dist');
+    check('Debuffs##plates_debuffs', 'debuffs');
+    imgui.SameLine();
+    check('Buffs##plates_buffs', 'buffs');
+    imgui.SameLine();
+    check('Time left##plates_times', 'times');
+    W.hover('Estimates, as on the target bar. Yellow: the debuff may have been resisted.');
+    check('Action bar while it casts or readies a skill##plates_act', 'act');
+    num('Icons in a row##plates_row', 'per_row', 1, 8);
+    num('Rows##plates_rows', 'rows', 1, 6);
+    W.hover('What doesn\'t fit is counted, like +3.');
+
+    W.section('Nameplate size and number');
+    num('Size %##plates_size', 'size', 50, 200, { step = 5 });
+    num('Bar width##plates_width', 'width', 50, 240, { step = 2 });
+    num('At most##plates_max', 'max', 1, 30);
+    W.hover('Nearest first. Your target always has one.');
+    num('Range##plates_range', 'range', 5, 50);
+    W.hover('Yalms.');
+    if (cfg.on) then imgui.TextDisabled(M.cost_line()); end
+end
+M.page = page;
+
+return M;

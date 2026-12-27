@@ -179,6 +179,7 @@ local vclock   = require('modules/vclock');   -- meeb clock: Vana'diel time, day
 local ctimer = require('modules/ctimer'); -- content time left (Odyssey ...), its own panel (/meebui timer)
 local acts   = require('modules/acts');   -- who is doing what, from 0x028 (action bars)
 local actbar = require('modules/actbar'); -- meeb action bar in place of the game's cast bar (/meebui actbar)
+local plates = require('modules/plates'); -- nameplates over enemies (alpha, off by default, /meebui plates)
 local cmdmenu = require('modules/cmdmenu'); -- meeb Commands menu in place of the game's (Game UI page)
 local equipwin = require('modules/equipwin'); -- meeb equipment window in place of the game's (Game UI page)
 local listwin = require('modules/listwin'); -- meeb Magic / Abilities list in place of the game's (Game UI page)
@@ -757,6 +758,7 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     gui.shorthand = shorthand;  -- Shorthand page
     jobchange.on_open = function () gui.show_page('jobchange'); end  -- /jc
     hivemind.on_open = function () gui.show_page('hivemind'); end  -- /hivemind
+    gui.plates = plates;
     zonelines.on_open = function () gui.show_page('zonelines'); end  -- /zl
     -- first run on this PC: the welcome window, once logged in (modules/gui.lua welcome)
     local welcome_file = ('%s\\config\\addons\\%s\\welcome.txt'):fmt(AshitaCore:GetInstallPath(), addon.name);
@@ -803,6 +805,8 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     settings.register('tourist', 'thud_tourist_switch', tourist.set_cfg);
     settings.register('hivemind', 'thud_hivemind_switch', hivemind.set_cfg);
     settings.register('goomchat', 'thud_goomchat_switch', goomchat.set_cfg);
+    plates.set_cfg(settings.load(plates.defaults, 'plates'));
+    settings.register('plates', 'meeb_plates_switch', plates.set_cfg);
     settings.register('zonelines', 'thud_zonelines_switch', zonelines.set_cfg);
 end, true));
 
@@ -858,7 +862,7 @@ local PACKET_IN = {
     { 'AAEV',          function (e) aaev.packet_in(e); end },
     -- Mob debuffs: 0x028 / 0x029 only while the row is on (Target bar page); zone, merit and job point packets always.
     { 'Mob debuffs',   function (e)
-        local on = (cfg.bar == nil) or (cfg.bar.show_debuffs ~= false);
+        local on = (cfg.bar == nil) or (cfg.bar.show_debuffs ~= false) or plates.want_debuffs();
         if (on ~= debuffs_on) then
             debuffs_on = on;
             if (not on) then mobdebuff.clear(); end
@@ -876,8 +880,9 @@ local PACKET_IN = {
     { 'Sortie radar',  function (e) sortie.packet_in(e); end },
     { 'Content timer', function (e) if (e.id == 0x075 or e.id == 0x00A) then ctimer.packet_in(e); end end },
     { 'Action bars',   function (e)
-        if (e.id == 0x00A) then acts.clear(); elseif (e.id == 0x028 and actbar.tracking()) then acts.packet_in(e); end
+        if (e.id == 0x00A) then acts.clear(); elseif (e.id == 0x028 and (actbar.tracking() or plates.want_acts())) then acts.packet_in(e); end
     end },
+    { 'Nameplates',    function (e) if (e.id == 0x028 or e.id == 0x00A) then plates.packet_in(e); end end },
     { 'meeb Items',    function (e) if (e.id == 0x03C) then itemwin.packet_in(e); end end },
     { 'meeb Check',    function (e) if (e.id == 0x0C9) then checkwin.packet_in(e); end end },
     { 'meeb Status',   function (e) if (e.id == 0x01B or e.id == 0x063 or e.id == 0x113 or e.id == 0x118) then statwin.packet_in(e); end end },
@@ -968,6 +973,13 @@ ashita.events.register('d3d_present', 'meeb_carry_note', function ()
     if (carry_note ~= nil and char_folder() ~= 'defaults') then print(carry_note); carry_note = nil; end
 end);
 ashita.events.register('d3d_present', 'thud_ring_draw', guard('Rings', function () ring.render(); end, true)); -- world-space, no ImGui text
+ashita.events.register('d3d_present', 'meebui_plates_draw', guard('Nameplates', function ()
+    if (not plates.on()) then return; end
+    local fp = fontpick.push('bar', 1);   -- the target bar's font
+    local ok, err = pcall(plates.render, ring);
+    fontpick.pop(fp);
+    if (not ok) then error(err, 0); end
+end));
 ashita.events.register('d3d_present', 'thud_bar_draw',  guard('Target bar', function ()
     pcall(require('modules/ui').prehide, cfg.bar ~= nil and cfg.bar.menu_prehide == true);   -- (game menus hidden before they draw)
     local fp = bar.text_begin(); -- Target bar > Target > Text: its size and colours
@@ -1162,6 +1174,9 @@ local HELP = {
     '/meebui timer moveoff <id>      test: move a game window off screen and back (ids from /mui cmd probe)',
     '/meebui actbar                  (alpha) meeb action bar in place of the game\'s cast bar (on/off)',
     '/meebui actbar game|ja|party|target|focus   (alpha) one of its parts on/off',
+    '/meebui plates                  (alpha) nameplates over enemies: HP, debuffs, buffs, action (on/off)',
+    '/meebui plates target|engaged|all   on your target, on enemies fighting your group, or on every enemy near you',
+    '/meebui plates up 5 | down 5 | under | above | cost   move them, or see what they cost per frame',
     '/meebui modeframes              target bar: a frame colour per mode (pick, Switch Target, focus) (on/off)',
     '/meebui tradeframe [native]     meeb frame and title round the game\'s trade window (native: round Trust Ascension, Merits...)',
     '/meebui look [next|prev|<preset>] colour preset (no word = show current)',
@@ -1354,6 +1369,9 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
         if (m ~= nil) then say(m); end
     elseif (sub == 'actbar') then
         local m = actbar.command(args[3] and args[3]:lower() or nil);
+        if (m ~= nil) then say(m); end
+    elseif (sub == 'plates') then
+        local m = plates.command(args[3] and args[3]:lower() or nil, args[4]);
         if (m ~= nil) then say(m); end
     elseif (sub == 'points') then
         local m = points.command(args[3] and args[3]:lower() or nil);

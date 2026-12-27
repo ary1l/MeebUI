@@ -2228,6 +2228,23 @@ if (jit ~= nil and jit.off ~= nil) then
     jit.off(cursor_anchor);
 end
 
+-- For modules/plates.lua: the same head point on screen. head_begin() reads the camera, once a frame: the viewport's
+-- width and height, or nil. head_at(ent, index): x, y in that viewport and the depth in yalms, or nil (behind the
+-- camera, not drawn). cursor_h(): how high the target cursor stands over the point, 0 when off.
+function M.head_begin()
+    if (not update_matrices()) then return nil; end
+    return tr.vw, tr.vh;
+end
+function M.head_at(ent, index)
+    local x, h, z = cursor_anchor(ent, index);
+    if (x == nil) then return nil; end
+    local sx, sy, _, rhw = project(x, h, z);
+    if (sx == nil) then return nil; end
+    return sx - tr.vx, sy - tr.vy, 1 / (rhw * (tr.persp and tr.pk or 1));
+end
+function M.cursor_h() return (cfg.cursor ~= false) and (CUR_H * 1.5 * (cfg.cursor_size or 1.0) + 4) or 0; end
+M.ui_blocks = ui_blocks_rings;
+
 -- Drawing in box px: bx, by the box's top left on screen, s the size.
 local function cursor_fan(pts, cx, cy, bx, by, s, color) -- filled, from a centre point
     local n = #pts;

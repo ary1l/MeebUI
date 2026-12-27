@@ -38,6 +38,11 @@
 | `/meebui clock lines` | meeb clock on one line or three |
 | `/meebui bt` | (dev / alpha builds only) buff timers: learned lengths, tracked gains per member (`?` = unknown, `*` = caster seen) |
 | `/meebui actbar` | (alpha, untested) meeb action bar: your spell, item, weapon skill or ability with its target, a fill and then done / damage / interrupted; hides the game's cast bar while on. `/meebui actbar game|ja|party|target|focus` turns one part on or off (the game's cast bar hidden, abilities shown, small bars on the party list, target bar, focus panel) |
+| `/meebui plates` | (alpha, untested) nameplates over enemies on / off: HP, debuffs, buffs and the action at each enemy's name (also *Target bar* page > *Over enemies*) |
+| `/meebui plates target\|engaged\|all` | on your target only, on your target and enemies fighting your group, or on every enemy in range |
+| `/meebui plates up 5` / `down 5` | move them, in pixels; `under` / `above`: which side of the name |
+| `/meebui plates hp\|percent\|debuffs\|buffs\|times\|action\|distance` | one part on / off |
+| `/meebui plates cost` | how many show and what they take per frame; `demo`: sample icons on every plate |
 | `/meebui tdebug` | (dev / alpha builds only) target / sub-target values per party row (for a missing `>` / highlight) |
 | `/meebui tinfo` | (dev / alpha builds only) what the target bar reads for your current target and sub-target (for a target it does not show) |
 
