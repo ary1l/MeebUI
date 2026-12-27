@@ -139,7 +139,7 @@ local function draw(title, opts, cur, top, win, rect, info)
         -- Move windows' sample, never placed: clear of the settings window (snap.sample_spot; dev 12-24)
         if (win == nil and snap.all and snap.sample_spot ~= nil) then ex, ey = snap.sample_spot('choice', ex, ey, w, theme.px(110)); end
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise('choice');
     snap.pre('choice', true);
     local fp = theme.font_push((tonumber(cfg.choice_fs) or 100) / 100);

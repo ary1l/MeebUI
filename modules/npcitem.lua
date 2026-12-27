@@ -218,26 +218,10 @@ local function give_back(keep)
     mine, at, back, h0 = false, nil, 0, 0;
 end
 
--- over the bottom edge the game's box had, clear of meebChat's windows (their full size): above one, else right of it
+-- over the bottom edge the game's box had
 local function place(d, w)
     local x, b = math.floor(at[1] * d.x), math.floor(at[2] * d.y);
     local h = (h0 > 0) and h0 or at[3] * d.y;   -- (the first frame: the game's box's height)
-    local gc = package.loaded['modules/goomchat'];
-    local okr, rects = false, nil;
-    if (gc ~= nil and type(gc.rects) == 'function') then okr, rects = pcall(gc.rects); end
-    if (okr and rects ~= nil) then
-        local gap = theme.px(6);
-        for _ = 1, 3 do
-            local hit = nil;
-            for _, r in ipairs(rects) do
-                if (x < r[1] + r[3] and r[1] < x + w and b - h < r[2] + r[4] and r[2] < b) then hit = r; break; end
-            end
-            if (hit == nil) then break; end
-            if (hit[2] - gap - h >= 0) then b = hit[2] - gap;
-            elseif (hit[1] + hit[3] + gap + w <= d.x) then x = hit[1] + hit[3] + gap;
-            else break; end
-        end
-    end
     return math.max(0, math.min(x, d.x - w)), math.max(0, math.min(b, d.y) - h);
 end
 
@@ -252,7 +236,7 @@ local function draw(res)
             if (snap.sample_spot ~= nil) then x, y = snap.sample_spot('npcitem', x, y, w, theme.px(90), { 'choice', 'yesno' }); end
         end
     end
-    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    snap.spot(x, y);
     snap.raise('npcitem');
     snap.pre('npcitem', true);
     local fp = theme.font_push((tonumber(cfg.choice_fs) or 100) / 100);

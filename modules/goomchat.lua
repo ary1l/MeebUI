@@ -2012,11 +2012,14 @@ local function render_win(wn)
     if (small ~= (ws.small == true)) then ws.small = small; ws.placed = false; end
     -- expanded (as the game's log can be, dev 12-15): expand_lines tall, its bottom edge where it is; not saved
     local big = ws.big == true;
+    -- (its own size while the game asks for a number or text under it: gil was once bid blind, dev 12-27)
+    local big_h = math.floor(chrome + row * math.max(5, math.floor(tonumber(cfg.expand_lines) or 40)) + 0.5);
+    if (big and snap.over_game(cfg[X], math.max(0, cfg[Y] + cfg[Ht] - big_h), cfg[Wd], big_h)) then big = false; end
     if (big ~= (ws.was_big == true)) then ws.was_big = big; ws.placed = false; ws.big_t = os.clock(); end
     if (not ws.placed) then
         if (big) then
             local bottom = cfg[Y] + cfg[Ht];
-            local top = math.max(0, bottom - math.floor(chrome + row * math.max(5, math.floor(tonumber(cfg.expand_lines) or 40)) + 0.5));
+            local top = math.max(0, bottom - big_h);
             imgui.SetNextWindowPos({ cfg[X], top }, ImGuiCond_Always);
             imgui.SetNextWindowSize({ cfg[Wd], bottom - top }, ImGuiCond_Always);
         elseif (small) then

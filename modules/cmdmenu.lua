@@ -976,7 +976,6 @@ local function keys(ents)
     end
 end
 
-local last_w, last_h = 0, 0;   -- the menu's size last frame (to keep it off meebChat)
 local anchor = { open_at = nil, x = nil, y = nil };   -- where the game's menu was when it opened
 local function draw(native)
     local d = imgui.GetIO().DisplaySize;
@@ -994,12 +993,7 @@ local function draw(native)
             ex, ey = anchor.x, anchor.y;
         else ex, ey = math.floor(d.x * 0.02), math.floor(d.y * 0.55); end
     end
-    -- over a meebChat window: moved above it, or right of it when there's no room above (modules/offchat.lua)
-    if (not snap.all and last_w > 0) then
-        local oko, OC = pcall(require, 'modules/offchat');
-        if (oko) then ex, ey = OC.place(ex, ey, last_w, last_h); end
-    end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise('cmd');
     snap.pre('cmd', true);
     local fp = theme.font_push((tonumber(cfg.cmd_fs) or 100) / 100);
@@ -1007,7 +1001,6 @@ local function draw(native)
         snap.post('cmd', snap.all);
         snap.grab('cmd');
         local wx, wy = imgui.GetWindowPos();
-        last_w, last_h = imgui.GetWindowSize();
         if (snap.dragging('cmd')) then
             if (wx ~= cfg.cmd_x or wy ~= cfg.cmd_y) then cfg.cmd_x, cfg.cmd_y, moved = wx, wy, true; end
         elseif (moved) then

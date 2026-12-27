@@ -70,7 +70,7 @@ function M.render()
     local w = theme.px(260);
     local x, y = tonumber(cfg.invite_x), tonumber(cfg.invite_y);
     if (x == nil or y == nil) then x, y = math.floor((d.x - w) / 2), math.floor(d.y * 0.3); end
-    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    snap.spot(x, y);
     snap.raise('invite');
     snap.pre('invite', true);
     local fp = theme.font_push((tonumber(cfg.invite_fs) or 100) / 100);

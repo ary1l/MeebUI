@@ -61,6 +61,8 @@ local function vis(v)
     hidden = (v == 0);
 end
 
+-- its own place, told to snap every frame (snap.home): it makes room for meebChat and other menus, and that isn't saved
+local home_x, home_y = nil, nil;
 local function place(w)
     if (placed) then return; end
     local x, y = cfg.mapw_x, cfg.mapw_y;
@@ -68,6 +70,7 @@ local function place(w)
         local io = imgui.GetIO();
         x, y = math.floor((io.DisplaySize.x - w) / 2), math.floor((io.DisplaySize.y - w) / 2);
     end
+    home_x, home_y = x, y;
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
     placed = true;
 end
@@ -85,6 +88,7 @@ function M.render()
     local w = theme.px(tonumber(cfg.mapw_size) or 512);
     local pad, lh = theme.px(6), imgui.GetTextLineHeight();
     place(w + pad * 2);
+    snap.home(home_x, home_y);
     snap.pre('mapw', true);
     local flags = snap.held() and bit.bor(FLAGS, ImGuiWindowFlags_NoMove) or FLAGS;
     p_open[1] = true;
@@ -117,7 +121,10 @@ function M.render()
             local cy = math.max(0, math.min(ny, math.floor(ds.y - wh)));
             if (cx ~= nx or cy ~= ny) then nx, ny, placed = cx, cy, false; end
         end
-        if (nx ~= cfg.mapw_x or ny ~= cfg.mapw_y) then cfg.mapw_x, cfg.mapw_y, moved = nx, ny, true; end
+        if (not snap.shifted('mapw')) then
+            home_x, home_y = nx, ny;
+            if (nx ~= cfg.mapw_x or ny ~= cfg.mapw_y) then cfg.mapw_x, cfg.mapw_y, moved = nx, ny, true; end
+        end
         if (moved and not imgui.IsMouseDown(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
     imgui.End();

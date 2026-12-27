@@ -164,7 +164,7 @@ local function cmd(s) AshitaCore:GetChatManager():QueueCommand(1, s); end
 
 local function draw(t)
     local d = imgui.GetIO().DisplaySize;
-    imgui.SetNextWindowPos({ tonumber(cfg.macrow_x) or math.floor(d.x * 0.3), tonumber(cfg.macrow_y) or math.floor(d.y * 0.15) }, ImGuiCond_Always);
+    snap.spot(tonumber(cfg.macrow_x) or math.floor(d.x * 0.3), tonumber(cfg.macrow_y) or math.floor(d.y * 0.15));
     snap.pre('macrow', true);
     local fp = theme.font_push((tonumber(cfg.main_fs) or 100) / 100);
     if (imgui.Begin('##meebui_macros', P_OPEN, FLAGS)) then

@@ -191,6 +191,8 @@ local function cache_load()
     if (parse_05e(d)) then saved_at = t; end
 end
 
+-- its own place, told to snap every frame (snap.home): it makes room for meebChat and other menus, and that isn't saved
+local home_x, home_y = nil, nil;
 local function place()
     if (placed) then return; end
     local x, y = cfg.conq_x, cfg.conq_y;
@@ -198,6 +200,7 @@ local function place()
         local io = imgui.GetIO();
         x, y = math.floor(io.DisplaySize.x - theme.px(260)), theme.px(140);
     end
+    home_x, home_y = x, y;
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
     placed = true;
 end
@@ -360,6 +363,7 @@ function M.render()
     if (pg.ready()) then dup_vis(pg, 0); else dup_vis(nil, 1); end
     local ls = pg.lines();
     place();
+    snap.home(home_x, home_y);
     snap.pre('conq', true);
     local flags = snap.held() and bit.bor(FLAGS, ImGuiWindowFlags_NoMove) or FLAGS;
     p_open[1] = true;
@@ -415,7 +419,10 @@ function M.render()
             local cy = math.max(0, math.min(ny, math.floor(ds.y - wh)));
             if (cx ~= nx or cy ~= ny) then nx, ny, placed = cx, cy, false; end
         end
-        if (nx ~= cfg.conq_x or ny ~= cfg.conq_y) then cfg.conq_x, cfg.conq_y, moved = nx, ny, true; end
+        if (not snap.shifted('conq')) then
+            home_x, home_y = nx, ny;
+            if (nx ~= cfg.conq_x or ny ~= cfg.conq_y) then cfg.conq_x, cfg.conq_y, moved = nx, ny, true; end
+        end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
     imgui.End();

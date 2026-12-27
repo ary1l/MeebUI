@@ -12,6 +12,9 @@
 *                      x, y, w, h)                  on a click in the window; group: rects that move with it, not
 *                                                   snapped to (the target bar's stacked panels, the party lists)
 *   S.note(id, group, x, y, w, h) ................. a rect only (parts not drawn as an ImGui window)
+*   S.spot(x, y) .................................. a meeb menu, in place of its SetNextWindowPos just before S.pre: where
+*                                                   it wants to be. Drawn at the nearest clear place while something it must
+*                                                   not cover is there (modules/room.lua)
 *   S.all ............................................ Move windows on: modules treat their lock as off
 *
 * The drag follows the mouse itself (offset kept from the click), so the window shows where it will land; ImGui's own
@@ -33,6 +36,7 @@ local bit = require('bit');
 local chat = require('chat');
 local settings = require('settings');
 local theme = require('modules/theme');
+local room = require('modules/room');
 
 local S = { all = false };
 local DL = theme.DL;
@@ -59,15 +63,18 @@ local function note(id, g, x, y, w, h)
     if (x == nil or w == nil or w <= 0 or h == nil or h <= 0) then return; end
     local r = rects[id];
     if (r == nil) then r = { dx = 0, dy = 0 }; rects[id] = r; end
+    if (r.hard ~= false and (r.x ~= x or r.y ~= y or r.w ~= w or r.h ~= h)) then room.touched(id, r); end
     r.x, r.y, r.w, r.h, r.g, r.at = x, y, w, h, g, os.clock();
 end
 S.note = note;
 
-function S.set_cfg(t) cfg = t; end
+function S.set_cfg(t) cfg = t; room.set_cfg(t); end
+S.room = room;
 
 -- Ground rings stay out of every MeebUI window (ring.lua LATE): snap parts (rects) and other windows (S.cover, after
 -- their Begin: settings, AAEV), noted within STALE.
 local covers = { };     -- id -> { x, y, w, h, at }: not snap parts (nothing snaps to them)
+room.bind(rects, covers);
 function S.cover(id)
     local x, y = imgui.GetWindowPos();
     local w, h = imgui.GetWindowSize();
@@ -380,67 +387,44 @@ end
 
 -- before Begin: while this window is dragged, put it where its snapped part goes; attached (follow: it may be),
 -- on the edge it is attached to. True when it set the place.
--- The game's number entry (gil to bid, sell or trade: 'moneyctr', with its Current Gil 'money' beside it; text and
--- keypad entry too) must never sit under a meeb window (dev 12-27: an Auction House bid typed blind under meeb's list,
--- real gil). While one is up, a window whose last rect covers it is moved clear for that time only (right of it, else
--- below, else left), and goes back when the box closes. Nothing is saved.
-local ENTRY = { ['moneyctr'] = true, ['stringdl'] = true, ['keypad3 '] = true, ['passinpu'] = true };
-local MONEY = { ['money   '] = true };
-local eout, ent, ent_at = {}, nil, -1;
-local moved_off = {};   -- id -> { x, y } window position used while the box is up
-local function entry_box()
-    local now = os.clock();
-    if (now - ent_at < 0.03) then return ent; end
-    ent_at, ent = now, nil;
-    local U = package.loaded['modules/ui'];
-    local ds = imgui.GetIO().DisplaySize;
-    if (U == nil or U.game_windows == nil or ds == nil or ds.x <= 0) then return nil; end
-    local ok, n = pcall(U.game_windows, ENTRY, eout, false, false);
-    if (not ok or (n or 0) == 0) then return nil; end
-    local l, t, r, b = 1, 1, 0, 0;
-    local function add(m)
-        for i = 0, m - 1 do
-            l, t = math.min(l, eout[i * 5 + 2]), math.min(t, eout[i * 5 + 3]);
-            r, b = math.max(r, eout[i * 5 + 4]), math.max(b, eout[i * 5 + 5]);
-        end
-    end
-    add(n);
-    local okm, nm = pcall(U.game_windows, MONEY, eout, false, false);
-    if (okm and (nm or 0) > 0) then add(nm); end
-    if (r <= l or b <= t) then return nil; end
-    ent = { l * ds.x - 4, t * ds.y - 4, r * ds.x + 4, b * ds.y + 4 };
-    return ent;
+local SP, spot_x, spot_y = { 0, 0 }, nil, nil;
+function S.spot(x, y)
+    SP[1], SP[2] = x, y;
+    imgui.SetNextWindowPos(SP, ImGuiCond_Always);
+    spot_x, spot_y = x, y;
 end
-S.entry_box = entry_box;
-local function clear_entry(id)
-    -- meeb menus only (theme.menu_w: inside meebui.lua's menu_guard): HUD windows that save where they sit when moved
-    -- (an unlocked hotbar, the party lists in setup) are left alone
-    if (not theme.menu_w) then return; end
-    local e = entry_box();
-    if (e == nil) then moved_off[id] = nil; return; end
-    local r = rects[id];
-    if (r == nil or drag ~= nil) then return; end
-    local m = moved_off[id];
-    if (m == nil) then
-        local x, y = r.x, r.y;
-        if (x >= e[3] or x + r.w <= e[1] or y >= e[4] or y + r.h <= e[2]) then return; end   -- clear of it
-        local ds = imgui.GetIO().DisplaySize;
-        local gap = 8;
-        if (e[3] + gap + r.w <= ds.x) then x = e[3] + gap;
-        elseif (e[4] + gap + r.h <= ds.y) then y = e[4] + gap;
-        elseif (e[1] - gap - r.w >= 0) then x = e[1] - gap - r.w;
-        else return; end
-        m = { x + (r.dx or 0), y + (r.dy or 0) };
-        moved_off[id] = m;
-    end
-    imgui.SetNextWindowPos(m, ImGuiCond_Always);
-end
-
+-- the same for a window that sets its own place only when it opens (Conquest, Map, Merits)
+function S.home(x, y) spot_x, spot_y = x, y; end
+local RP = { 0, 0 };
+local away = {};   -- id -> true: drawn off its own place last frame
 function S.pre(id, can_follow, up, left)
+    local x, y = spot_x, spot_y;
+    spot_x, spot_y = nil, nil;
     local res = S.pre_spot(id, can_follow, up, left);
-    pcall(clear_entry, id);
+    if (x == nil and not theme.menu_w) then return res; end   -- not a meeb menu
+    if (S.all or not room.on() or (drag ~= nil and drag.id == id)) then
+        pcall(room.hold, id);
+        if (away[id]) then away[id] = nil; if (x ~= nil and not res) then RP[1], RP[2] = x, y; imgui.SetNextWindowPos(RP, ImGuiCond_Always); end end
+        return res;
+    end
+    if (res) then x, y = V1[1], V1[2]; end   -- on the edge it is attached to
+    local ok, nx, ny = pcall(room.pre, id, x, y);
+    if (ok and nx ~= nil) then
+        away[id] = true;
+        RP[1], RP[2] = nx, ny;
+        imgui.SetNextWindowPos(RP, ImGuiCond_Always);
+    elseif (away[id]) then
+        away[id] = nil;
+        if (x ~= nil) then RP[1], RP[2] = x, y; imgui.SetNextWindowPos(RP, ImGuiCond_Always); end
+    end
     return res;
 end
+-- drawn away from its own place now: a window that saves where it is drawn must not save that
+function S.shifted(id) return away[id] == true; end
+-- a clear place (px) for one of the game's own windows, which every MeebUI window would cover
+function S.free(x, y, w, h) return room.free(x, y, w, h); end
+function S.over_game(x, y, w, h) return room.over_game(x, y, w, h); end
+function S.gen() return room.gen(); end   -- changes when a menu or chat window came, went or moved
 function S.pre_spot(id, can_follow, up, left)
     if (can_follow) then
         local f = follow[id];
@@ -479,6 +463,8 @@ function S.pre_spot(id, can_follow, up, left)
         drag = nil;     -- released: the window stays where it was put last frame
         if (d.g ~= nil and PIN[d.g]) then pin_check[d.g] = true; end
         settle(d);
+        local okd, new = pcall(room.dropped, d.id, d.x, d.y, d.w, d.h);
+        if (okd and new) then pcall(settings.save, 'bar'); end
         return false;
     end
     local mx, my = imgui.GetMousePos();
@@ -508,6 +494,7 @@ function S.post(id, movable, g, x, y, w, h)
     note(id, g, x, y, w, h);
     local r = rects[id];
     if (r ~= nil and r.at ~= nil) then r.dx, r.dy = wx - x, wy - y; end
+    if (r ~= nil and r.hard) then room.post(id, w, h); end
     if (S.why_till ~= nil and os.clock() < S.why_till and imgui.IsMouseClicked(0)) then
         -- /meebui move why: each window under a click says why a drag did or didn't start (dev 12-20: target bar,
         -- hotbar and gear grid didn't move while the minimap did)
@@ -658,7 +645,8 @@ end
 
 function S.dragging(id) return drag ~= nil and (id == nil or drag.id == id); end
 -- attached windows follow what they are attached to: the parts it may be need their rects every frame
-function S.wanted() return drag ~= nil or (cfg ~= nil and type(cfg.snap_links) == 'table' and next(cfg.snap_links) ~= nil); end
+-- (also while a meeb menu is up, so it opens clear of the party lists and MeebSwap's gear grid)
+function S.wanted() return drag ~= nil or room.busy() or (cfg ~= nil and type(cfg.snap_links) == 'table' and next(cfg.snap_links) ~= nil); end
 
 -- Move windows on: a window's name (and its outline, w / h given) on top of everything, so no other window covers it
 function S.label(x, y, text, w, h)

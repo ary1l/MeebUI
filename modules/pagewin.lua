@@ -68,7 +68,7 @@ local function page(key, title, id, x, y, body)
         if (l > 0 and x + r[3] > l and l - r[3] - theme.px(6) >= 0) then x = l - r[3] - theme.px(6); end
         x, y = math.max(0, math.min(x, d.x - r[3])), math.max(0, math.min(y, d.y - r[4]));
     end
-    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    snap.spot(x, y);
     snap.raise(k);
     snap.pre(k, true);
     local fp = theme.font_push((tonumber(cfg.lists_fs) or 100) / 100);

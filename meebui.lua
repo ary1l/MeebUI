@@ -632,7 +632,7 @@ local function reset_table(t, d)
 end
 local function reset_spots()
     reset_table(cfg.bar, bar.defaults);
-    if (cfg.bar ~= nil) then cfg.bar.snap_links = {}; end -- (windows attached to each other: let go, as on a new install)
+    if (cfg.bar ~= nil) then cfg.bar.snap_links, cfg.bar.menu_room_ok = {}, nil; end -- (windows attached to each other: let go, as on a new install)
     reset_table(cfg.ring, ring.defaults);
     reset_table(cfg.aaev, aaev.defaults);
     reset_table(cfg.map, minimap.defaults);
@@ -1159,6 +1159,7 @@ local HELP = {
     '/meebui lists off|on <group>    one group off/on: linkshell levelsync missions quests moghouse auction help friends titles search synthesis emotes trust',
     '/meebui lists dump [secs]       write open game windows\' buttons to listrows.txt',
     '/meebui main move               meeb main menu: move the game\'s menu off screen (testing, not saved)',
+    '/meebui room [on|off]           meeb menus make room for meebChat and each other (list: where each one is)',
     '/meebui lift                    the game\'s menus that meebChat covers move up above it (on/off)',
     '/meebui poolhide                hide the game\'s treasure pool window while MeebUI\'s shows (on/off)',
     '/meebui nethide                 hide the game\'s Network box at the top right (on/off)',
@@ -1205,7 +1206,7 @@ local HELP = {
 -- a word /mui doesn't know: one line (dev 12-24: it printed all of HELP)
 local NO_CMD = '/mui %s: no such command. /mui help lists them.';
 -- the meeb menus' commands: alpha builds only (ALPHA_BUILD), out of the help elsewhere
-local MENUS = { cmd = true, equip = true, list = true, ki = true, main = true, bag = true, status = true, items = true, yesno = true, choice = true, lift = true, poolhide = true, nethide = true, netbar = true, points = true, conquest = true, merits = true, timer = true, modeframes = true, tradeframe = true };
+local MENUS = { cmd = true, equip = true, list = true, ki = true, main = true, bag = true, status = true, items = true, yesno = true, choice = true, lift = true, room = true, poolhide = true, nethide = true, netbar = true, points = true, conquest = true, merits = true, timer = true, modeframes = true, tradeframe = true };
 if (not (ALPHA_BUILD or MEEB_MENUS)) then
     for i = #HELP, 1, -1 do
         local w = HELP[i]:match('^/meebui (%a+)');
@@ -1340,6 +1341,12 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
     elseif (sub == 'lift') then
         local m = menulift.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
+    elseif (sub == 'room' and (ALPHA_BUILD or MEEB_MENUS) and cfg.bar ~= nil) then
+        local a = args[3] and args[3]:lower() or nil;
+        if (a == 'list') then snap.room.report(say); return; end
+        if (a == 'on' or a == 'off') then cfg.bar.menu_room = (a == 'on'); else cfg.bar.menu_room = (cfg.bar.menu_room == false); end
+        settings.save('bar');
+        say(cfg.bar.menu_room and 'meeb menus make room for meebChat and each other.' or 'meeb menus open where they are placed, even over meebChat or each other.');
     elseif (sub == 'poolhide') then
         local m = poolhide.command();
         if (m ~= nil) then say(m); end

@@ -424,7 +424,7 @@ end
 -- The open Status page (id), in meeb Status' place (sx, sy: its top left), Status itself not drawn meanwhile (dev
 -- 12-18: Currencies beside Status was big and cluttered; "render on top of status and hide status when its active")
 local function draw_page(id, sx, sy)
-    imgui.SetNextWindowPos({ sx, sy }, ImGuiCond_Always);
+    snap.spot(sx, sy);
     -- moves as Status does (Move windows), the same saved place: the page sits where Status is (dev 12-19: the
     -- Profile page couldn't be moved)
     snap.raise('stat');
@@ -455,7 +455,7 @@ local function draw(native, page)
     local d = imgui.GetIO().DisplaySize;
     -- a solid patch over the game's page, under every ImGui window; only while meeb Status sits there: once moved the
     -- patch was a black box left behind (dev 12-16), and the visibility bytes hide the page on their own
-    if (native and cfg.stat_x == nil and not nh_on()) then
+    if (native and cfg.stat_x == nil and not nh_on() and not snap.shifted('stat')) then
         V1[1], V1[2] = math.floor(pout[2] * d.x), math.floor(pout[3] * d.y);
         V2[1], V2[2] = math.ceil(pout[4] * d.x), math.ceil(pout[5] * d.y);
         theme.DL.AddRectFilled(imgui.GetBackgroundDrawList(), V1, V2, COVER, theme.px(4));
@@ -466,7 +466,7 @@ local function draw(native, page)
         else ex, ey = math.floor(d.x * 0.30), math.floor(d.y * 0.20); end
     end
     if (page ~= nil) then draw_page(page, ex, ey); return; end   -- a Status page open: it takes Status' place
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise('stat');
     snap.pre('stat', true);
     local fp = theme.font_push((tonumber(cfg.stat_fs) or 100) / 100);
@@ -521,7 +521,7 @@ function M.render()
         local d = imgui.GetIO().DisplaySize;
         V1[1], V1[2] = math.floor(page_out[2] * d.x), math.floor(page_out[3] * d.y);   -- a patch over the game's page
         V2[1], V2[2] = math.ceil(page_out[4] * d.x), math.ceil(page_out[5] * d.y);
-        if (cfg.stat_x == nil and not nh_on()) then theme.DL.AddRectFilled(imgui.GetBackgroundDrawList(), V1, V2, COVER, theme.px(4)); end
+        if (cfg.stat_x == nil and not nh_on() and not snap.shifted('stat')) then theme.DL.AddRectFilled(imgui.GetBackgroundDrawList(), V1, V2, COVER, theme.px(4)); end
     elseif (page_hidden) then
         pcall(U.game_windows_vis, PAGEW, 1); page_hidden = false;
     end

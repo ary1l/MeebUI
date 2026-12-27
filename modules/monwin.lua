@@ -62,7 +62,7 @@ local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAuto
 local out, got, got_at, moved = {}, nil, -10, false;
 
 local function draw(t, x, y, cur, here)
-    imgui.SetNextWindowPos({ tonumber(cfg.monfac_x) or x, tonumber(cfg.monfac_y) or y }, ImGuiCond_Always);
+    snap.spot(tonumber(cfg.monfac_x) or x, tonumber(cfg.monfac_y) or y);
     snap.raise('monfac');
     snap.pre('monfac', true);
     local fp = theme.font_push((tonumber(cfg.lists_fs) or 100) / 100);

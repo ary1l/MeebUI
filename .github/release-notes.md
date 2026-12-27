@@ -11,6 +11,7 @@
 - Hotbar and crossbar names that don't fit their slot show the whole word in smaller text (Savage, Fighter, Atonement, Stoneskin), or a short form like Tact, HSamba and HLullaby, instead of being cut off. Two actions on a bar never share one, and the hover still has the full name. A label you typed yourself keeps its words.
 - Hotbar Undo still works after a reload or relog (the last 30 steps).
 - Deleting a palette names it and asks first, and it can be put back later, even after a relog.
+- **meeb menus and meebChat fit together**: a menu, list or prompt that would open over meebChat, another meeb menu, your bars or the game's gil box opens at the nearest clear place instead, and goes back to its own place once that is free. Where you dragged it stays saved. An expanded meebChat window goes back to its size while the game asks for gil or a number under it, and the game's count box is never under a meeb window. Off: Settings > Look & game UI > meeb menus > More options, or `/mui room`.
 
 **One font for every window**
 - Settings > Look & game UI > Look > **Font**: any font installed in Windows, for settings, hotbars, timers, meeb menus, treasure pool, minimap and the rest. Pick one, then press Reload MeebUI now. meebChat and the target bar follow it unless you give them their own. The party list and ZoneLines' labels keep their own Font settings.

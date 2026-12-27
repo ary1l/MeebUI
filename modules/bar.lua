@@ -219,6 +219,7 @@ local default_cfg = T{
     net_hide_native    = false, -- the game's Network box (top right) hidden (modules/poolhide.lua, alpha)
     block_num5         = false, -- numpad 5 kept from the game, no first-person switch (modules/num5.lua, alpha)
     lift_menus         = false, -- the game's menus that meebChat covers move up above it (modules/menulift.lua, alpha)
+    menu_room = true,           -- meeb menus: drawn clear of meebChat and each other (modules/room.lua, /meebui room)
     bag_fs = 100,               -- meeb Bags text size, % of MeebUI's (modules/bagwin.lua)
     menu_op = 80,               -- meeb menus: panel opacity % (modules/menulook.lua; 60 until 12-24, dev: darker by default)
     menu_prehide = false,       -- meeb menus: the game's menus hidden before they draw (needs meebhide; dev 12-19), opt in

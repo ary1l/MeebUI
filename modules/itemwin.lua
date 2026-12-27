@@ -643,9 +643,11 @@ local function draw_buysell(row)
         if (rw == nil or rw <= 0 or rh == nil or rh <= 0) then rw, rh = d.x, d.y; end
         ex, ey = math.floor(16 * d.x / rw), math.floor(48 * d.y / rh);
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
+    snap.pre('shopmain', false);
     local fp = theme.font_push((tonumber(cfg.items_fs) or 100) / 100);
     if (imgui.Begin('##meebui_shopmain', P_OPEN, FLAGS)) then
+        snap.post('shopmain', false);
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
@@ -664,10 +666,12 @@ end
 
 -- The game's count box ('itemctrl', "Set the number of items": moving a stack between bags; dev's probe 12-18 at
 -- 16,240 to 128,296) opens under meeb's lists, where it can't be seen or used. While it is open it is moved under
--- the lowest meeb list drawn this moment, at their left edge, with the game's own move (once per placement).
+-- the lowest meeb list drawn this moment, at their left edge, with the game's own move (once per placement), or at the
+-- nearest place no MeebUI window covers: they all draw over it (dev 12-27: a list sits right above meebChat).
 local drawn = {};          -- key -> { x, y, w, h, clock } of meeb's lists as drawn
 M.drawn = drawn;           -- (boxwin.lua places its panels right of them)
 local count_set = {};      -- win -> 'x,y' we moved it to
+local count_at = {};       -- the clear place found: key (what it was worked out for), x, y (px)
 local count_home = {};     -- win -> { x, y }: its own place before the first move (put back when no meeb list shows)
 local function place_count()
     local okw, win = pcall(U.game_window_addr, 'itemctrl');
@@ -690,10 +694,16 @@ local function place_count()
     local okr, rw, rh = pcall(U.game_ref);
     local d = imgui.GetIO().DisplaySize;
     if (not okr or rw == nil or rw <= 0 or rh == nil or rh <= 0 or d.x <= 0 or d.y <= 0) then return; end
-    local okf, ok2, l, t = pcall(U.game_window_frame, win);
+    local okf, ok2, l, t, r, b = pcall(U.game_window_frame, win);
     if (not okf or not ok2 or l == nil) then return; end
-    local tl = math.floor(left * rw / d.x);
-    local tt = math.floor((bottom + theme.px(6)) * rh / d.y);
+    local ck = ('%d,%d,%d'):format(left, bottom, snap.gen());
+    if (count_at.key ~= ck) then
+        local x, y = left, bottom + theme.px(6);
+        if (r ~= nil and b ~= nil and r > l and b > t) then x, y = snap.free(x, y, (r - l) * d.x / rw, (b - t) * d.y / rh); end
+        count_at.key, count_at.x, count_at.y = ck, x, y;
+    end
+    local tl = math.floor(count_at.x * rw / d.x);
+    local tt = math.floor(count_at.y * rh / d.y);
     if (l == tl and t == tt) then return; end
     local okp, x, y = pcall(U.game_window_pos, win);
     if (not okp or x == nil) then return; end
@@ -762,11 +772,8 @@ local function click_step(id, rows, row)   -- each frame the list is drawn
 end
 local anchor = {};   -- key -> { x, y, t }: a list's place, latched when it opened (no saved place)
 local wardrobe_target = nil;   -- { full } while a wardrobe's list is open beside Inventory (this frame)
--- A storage bag's list and Inventory's are open together at a moogle, and their places can overlap (the game's own, or
--- saved ones): both are see-through, so neither could be read (dev 12-27 shot). Inventory's goes beside the bag's then,
--- right of it, or left with no room there. Only where it is drawn: its saved place stays. bank_now: the bag's list as
--- drawn this frame (bank comes first in IDS); keys_in: the list with the keys, the other one's lit row is dimmed.
-local bank_now, keys_in = nil, nil;
+-- the list with the keys (this frame): the other one's lit row is dimmed. (Inventory beside a storage bag's list: snap.spot.)
+local keys_in = nil;
 -- Where Enter (or a click) sends the lit item, on a line under the list with the keys (dev 12-27: the help bar's hint
 -- "should be meebified/in the submenu if anything"). The game's bar names the other list's bag there (seen in the dev's
 -- shot; lenonk/vana-client docs/modlog/items.md, Storage views: Enter works on both sides, row help names the
@@ -777,17 +784,6 @@ local function dest_line(key, lit_e, blocked)
     if (key == 'shopl' or o == nil or os.clock() - o[2] > 0.25) then return; end
     if (not (keys_in == ((key == 'items') and 'inventor' or 'bank    ')) or lit_e == nil or blocked) then imgui.Text(' '); return; end
     ML.soft(('Enter: move to %s'):format(o[1]));
-end
-local function beside_bank(x, y, dw)
-    local b, me = bank_now, drawn.items;
-    if (b == nil) then return nil; end
-    local w = (me ~= nil) and me[3] or b[3];
-    local h = (me ~= nil) and me[4] or b[4];
-    if (x >= b[1] + b[3] or x + w <= b[1] or y >= b[2] + b[4] or y + h <= b[2]) then return nil; end
-    local gap = theme.px(8);
-    local right, left = b[1] + b[3] + gap, b[1] - gap - w;
-    if (right + w <= dw or left < 0) then return math.max(0, math.min(right, dw - w)); end
-    return left;
 end
 local function draw(id, rows, title, row, rect)
     local d = imgui.GetIO().DisplaySize;
@@ -817,14 +813,9 @@ local function draw(id, rows, title, row, rect)
         end
     end
     local w = theme.px(280);
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise(key);
     snap.pre(key, true);
-    if (key == 'items' and bank_now ~= nil and not snap.dragging()) then
-        local ax, ay = snap.attached_at(key);
-        local bx = beside_bank(ax or ex, ay or ey, d.x);
-        if (bx ~= nil) then imgui.SetNextWindowPos({ bx, ay or ey }, ImGuiCond_Always); end
-    end
     local dim = (id == 'inventor' and keys_in == 'bank    ') or (id == 'bank    ' and keys_in == 'inventor');
     local fp = theme.font_push((tonumber(cfg.items_fs) or 100) / 100);
     if (imgui.Begin('##meebui_' .. key, P_OPEN, FLAGS)) then
@@ -839,7 +830,6 @@ local function draw(id, rows, title, row, rect)
         end
         local ww, wh = imgui.GetWindowSize();
         drawn[key] = { wx, wy, ww, wh, os.clock() };
-        if (key == 'bankl') then bank_now = drawn[key]; end
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
         if (SHOP[id] and title == 'Shop') then ML.title(('%s  (%d)   %s gil'):format(title, #rows, gil()));
         elseif (rows.empty) then
@@ -1001,7 +991,6 @@ function M.render()
 end
 
 render_lists = function ()
-    bank_now = nil;
     local okk, kf = pcall(U.focus_id);
     keys_in = okk and kf or nil;
     local okbo, nbo = pcall(U.game_windows, BANK_OUT, bank_out, false, true);

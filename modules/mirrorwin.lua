@@ -341,7 +341,7 @@ local function draw(id, rows, cur, rect, focused, more)
             end
         end
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise(key);
     snap.pre(key, true);
     local fp = theme.font_push((tonumber(cfg.lists_fs) or 100) / 100);

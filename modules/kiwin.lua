@@ -124,7 +124,7 @@ local function draw(native)
         else ex, ey = math.floor(d.x * 0.30), math.floor(d.y * 0.25); end
     end
     local w = theme.px(300);
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise('ki');
     snap.pre('ki', true);
     local fp = theme.font_push((tonumber(cfg.ki_fs) or 100) / 100);

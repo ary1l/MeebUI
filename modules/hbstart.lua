@@ -240,6 +240,8 @@ function P.draw(now, rects, frame)
     if (imgui.Begin('##meebui_hbstart', nil, FLAGS)) then
         if (show_off) then off_box(); elseif (what == 'move') then move_box(b); else start_box(b); end
         box.w, box.h = imgui.GetWindowSize();
+        local wx, wy = imgui.GetWindowPos();
+        snap.note('hbstart', nil, wx, wy, box.w, box.h);   -- (meeb menus open clear of it)
     end
     imgui.End();
     W.style_pop(nc, nv);

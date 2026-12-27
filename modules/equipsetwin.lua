@@ -109,7 +109,7 @@ local cache = { at = -10 };
 
 local function draw(sets)
     local d = imgui.GetIO().DisplaySize;
-    imgui.SetNextWindowPos({ tonumber(cfg.equipsetw_x) or math.floor(d.x * 0.3), tonumber(cfg.equipsetw_y) or math.floor(d.y * 0.15) }, ImGuiCond_Always);
+    snap.spot(tonumber(cfg.equipsetw_x) or math.floor(d.x * 0.3), tonumber(cfg.equipsetw_y) or math.floor(d.y * 0.15));
     snap.pre('equipsetw', true);
     local fp = theme.font_push((tonumber(cfg.main_fs) or 100) / 100);
     if (imgui.Begin('##meebui_equipsets', P_OPEN, FLAGS)) then

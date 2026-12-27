@@ -243,20 +243,13 @@ local function my_mp()
     return ok and v or 0;
 end
 
-local last_w, last_h = 0, 0;   -- the list's size last frame (to keep it off meebChat)
 local function draw()
     local d = imgui.GetIO().DisplaySize;
     local ex, ey = tonumber(cfg.list_x), tonumber(cfg.list_y);
     if (ex == nil or ey == nil) then ex, ey = math.floor(out[2] * d.x), math.floor(out[3] * d.y); end
     local w = math.max(theme.px(220), math.floor((out[4] - out[2]) * d.x));
     local h = math.max(theme.px(160), math.floor((out[5] - out[3]) * d.y));
-    -- over a meebChat window (dev 12-16 screenshots: the Magic list under the chat at the bottom left): moved above
-    -- it, or right of it when there's no room above, as meeb Commands (modules/offchat.lua); not while dragged
-    if (not snap.all and last_w > 0 and not snap.dragging('list')) then
-        local oko, OC = pcall(require, 'modules/offchat');
-        if (oko) then ex, ey = OC.place(ex, ey, last_w, last_h); end
-    end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise('list');
     snap.pre('list', true);
     local fp = theme.font_push((tonumber(cfg.list_fs) or 100) / 100);
@@ -271,7 +264,6 @@ local function draw()
             pcall(settings.save, 'bar');
         end
         local ww, wh = imgui.GetWindowSize();
-        last_w, last_h = ww, wh;
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- the meeb Commands menu's look
         local _, ty = imgui.GetCursorScreenPos();
         -- the Abilities window's Weapon Skills list (dev 12-27 shot: titled "Abilities" over a list of weapon skills): every

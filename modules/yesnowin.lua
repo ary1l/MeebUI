@@ -136,7 +136,7 @@ local function draw(id, text, win, rect)
         -- Move windows' sample, never placed: clear of the settings window and of meeb Choices' sample (dev 12-24)
         if (win == nil and snap.all and snap.sample_spot ~= nil) then ex, ey = snap.sample_spot('yesno', ex, ey, w, theme.px(70), { 'choice' }); end
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.pre('yesno', true);
     local fp = theme.font_push((tonumber(cfg.yesno_fs) or 100) / 100);
     pcall(snap.raise, 'yesno');
@@ -215,7 +215,7 @@ local function draw_dead(win, rect)
     local ex, ey = tonumber(cfg.yesno_dead_x), tonumber(cfg.yesno_dead_y);
     if (ex == nil or ey == nil) then ex, ey = math.floor(rect[1] * d.x), math.floor(rect[2] * d.y); end
     local w = theme.px(200);
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.pre('dead', true);
     local fp = theme.font_push((tonumber(cfg.yesno_fs) or 100) / 100);
     pcall(snap.raise, 'dead');

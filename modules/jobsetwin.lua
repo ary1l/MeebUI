@@ -320,7 +320,7 @@ local function draw(k, st, rect)
         ex = math.floor((rect and rect[1] or 0.35) * d.x) + theme.px(8);
         ey = math.floor((rect and rect[2] or 0.2) * d.y);
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.pre('jobset', true);
     local fp = theme.font_push((tonumber(cfg.jobset_fs) or 100) / 100);
     if (imgui.Begin('##meebui_jobset', P_OPEN, FLAGS)) then

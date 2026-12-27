@@ -196,7 +196,7 @@ local function draw()
         end
         ex, ey = math.floor(nx * d.x) - w - theme.px(20), math.floor(ny * d.y);
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise('main');
     snap.pre('main', true);
     local fp = theme.font_push((tonumber(cfg.main_fs) or 100) / 100);
@@ -272,12 +272,14 @@ local function draw_sub(sid)
     local sx = lx;
     if (cfg.main_sub_side == 'right') then sx = (rx + sw <= dx or lx < 0) and rx or lx;
     elseif (lx < 0 and rx + sw <= dx) then sx = rx; end
-    main_rect.sub_x = sx;
-    imgui.SetNextWindowPos({ sx, main_rect[2] }, ImGuiCond_Always);
+    snap.spot(sx, main_rect[2]);
+    snap.pre('main_sub', false);
     local fp = theme.font_push((tonumber(cfg.main_fs) or 100) / 100);
     if (imgui.Begin('##meebui_main_sub', P_OPEN, FLAGS)) then
+        snap.post('main_sub', false);
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
+        main_rect.sub_x = wx;
         main_rect.sub_w = ww;   -- (last frame's width places it next frame)
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');
         ML.title(sub[1]);
@@ -460,11 +462,11 @@ local solo_moved = false;
 local function solo_draw(id, sub, x, y)
     -- the job grid: room for 'Rune Fencer  L99  main'; Change Jobs: 'Support Job  DNC58'
     local w = theme.px(sub.cols and 210 or (sub.now and 175) or 150);
-    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    snap.spot(x, y);
     -- a list with no parent (the Nomad Moogle's menu...) moves with Move windows (dev 12-17: "cant move this menu");
     -- its own lists follow it
     local key = (sub.parent == nil) and ('solo_' .. id:gsub(' ', '')) or nil;
-    if (key ~= nil) then snap.pre(key, false); end
+    snap.pre(key or 'solo_' .. id, false);
     local fp = theme.font_push((tonumber(cfg.main_fs) or 100) / 100);
     if (imgui.Begin('##meebui_solo_' .. id, P_OPEN, FLAGS)) then
         if (key ~= nil) then
@@ -479,7 +481,7 @@ local function solo_draw(id, sub, x, y)
                 solo_moved = false;
                 pcall(settings.save, 'bar');
             end
-        end
+        else snap.post('solo_' .. id, false); end
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
         solo_rect[id] = { wx, wy, ww, wh };
@@ -600,13 +602,8 @@ local function solo_render(only_cmd)   -- only_cmd: just the lists meeb Commands
             local lx = (main_rect[3] > 0) and (menus_left() - g - sw) or -1;
             x = (lx >= 0) and lx or math.max(0, d.x - sw - g);
         end
-        -- the game puts these at the log's top-left: keep them above meebChat, not under it
-        local okc, cx, cy, cw = pcall(function () return require('modules/goomchat').rect(); end);
         local w = (solo_rect[id] and solo_rect[id][3]) or theme.px(150);
         local h = (solo_rect[id] and solo_rect[id][4]) or theme.px(90);
-        if (not placed and okc and cx ~= nil and x < cx + cw and x + w > cx and y + h > cy) then
-            y = math.max(0, cy - h - theme.px(6));
-        end
         -- past the screen's bottom (dev 12-17: Change Jobs' job grid beside the moogle menu at the log's top-left):
         -- moved up to fit
         if (y + h > d.y) then y = math.max(0, d.y - h - theme.px(6)); end

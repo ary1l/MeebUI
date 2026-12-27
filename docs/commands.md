@@ -275,6 +275,7 @@ The meeb versions of the game's own windows, set on the Look & game UI page. The
 | `/meebui blu` / `/meebui pup` | meeb Blue Magic / Automaton: everything you can set, one click sets it or takes it off; again closes it; `reset` puts it back where it opens |
 | `/meebui macros` | meeb Macros: the set you're on by name and what each macro does; again closes it; `reset` |
 | `/meebui lists` | meeb lists for Linkshell, Level Sync, Missions, Quests, Mog House, Auction categories, Help, Friends, a title NPC's Titles, Search's filters, Synthesis History, the Emote list, the Delivery Box's contents, your auction sales, trades and guild shops (alpha); `reset`, `dump [secs]`, `off <group>` / `on <group>` |
+| `/meebui room [on\|off]` | meeb menus make room for meebChat and each other (on by default); `list`: where each open menu is |
 | `/meebui lift` | the game's menus above meebChat |
 | `/meebui poolhide` | hide the game's treasure pool window while MeebUI's shows |
 

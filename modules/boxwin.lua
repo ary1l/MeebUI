@@ -282,7 +282,7 @@ local function draw(title, rows, rect, empty)
     if (ex == nil or ey == nil) then
         ex, ey = math.floor(rect[1] * d.x) + theme.px(8), math.floor(rect[2] * d.y);
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.pre('boxwin', true);
     local fp = theme.font_push((tonumber(cfg.lists_fs) or 100) / 100);
     if (imgui.Begin('##meebui_boxwin', P_OPEN, FLAGS)) then

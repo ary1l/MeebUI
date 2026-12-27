@@ -703,7 +703,8 @@ draw = function (native)
             if (goff ~= nil) then ex, ey = ex - goff[1], math.max(0, ey - goff[2]); end
         else ex, ey = math.floor(d.x * 0.1), math.floor(d.y * 0.15); end
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    -- (over the patch it stays there; snap.spot: makes room for meebChat and other menus)
+    if (native and not hidden) then imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always); else snap.spot(ex, ey); end
     snap.raise('equip');
     snap.pre('equip', true);
     local fp = theme.font_push((tonumber(cfg.equip_fs) or 100) / 100);

@@ -70,7 +70,7 @@ function M.render()
         ex = (ok and (n or 0) > 0) and math.floor((out[4] or 0.3) * d.x + 8) or math.floor(d.x * 0.3);
         ey = (ok and (n or 0) > 0) and math.floor((out[3] or 0.2) * d.y) or math.floor(d.y * 0.2);
     end
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.pre('scan', true);
     if (imgui.Begin('##meebui_scan', P_OPEN, FLAGS)) then
         snap.post('scan', snap.all);

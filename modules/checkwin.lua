@@ -95,7 +95,7 @@ local function draw(x, y)
     -- movable in Move windows (dev 12-19), saved as main_check_x / _y; else where the game's Check opens
     local sx, sy = tonumber(cfg.main_check_x), tonumber(cfg.main_check_y);
     if (sx ~= nil and sy ~= nil) then x, y = sx, sy; end
-    imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
+    snap.spot(x, y);
     snap.pre('check', true);
     local fp = theme.font_push((tonumber(cfg.main_fs) or 100) / 100);
     pcall(snap.raise, 'check');

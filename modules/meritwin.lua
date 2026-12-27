@@ -441,6 +441,8 @@ local function game_open()
     return ok and (n or 0) > 0;
 end
 
+-- its own place, told to snap every frame (snap.home): it makes room for meebChat and other menus, and that isn't saved
+local home_x, home_y = nil, nil;
 local function place()
     if (placed) then return; end
     local x, y = tonumber(cfg.merit_x), tonumber(cfg.merit_y);
@@ -448,6 +450,7 @@ local function place()
         local io = imgui.GetIO();
         x, y = math.floor(io.DisplaySize.x * 0.55), math.floor(io.DisplaySize.y * 0.15);
     end
+    home_x, home_y = x, y;
     imgui.SetNextWindowPos({ x, y }, ImGuiCond_Always);
     placed = true;
 end
@@ -473,6 +476,7 @@ function M.render()
     check_who();
     local mj = call(pl, 'GetMainJob');
     place();
+    snap.home(home_x, home_y);
     snap.pre('merit', true);
     local flags = snap.held() and bit.bor(FLAGS, ImGuiWindowFlags_NoMove) or FLAGS;
     P_OPEN[1] = true;
@@ -505,7 +509,10 @@ function M.render()
             dismissed = true;
         end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
-        if (nx ~= cfg.merit_x or ny ~= cfg.merit_y) then cfg.merit_x, cfg.merit_y, moved = nx, ny, true; end
+        if (not snap.shifted('merit')) then
+            home_x, home_y = nx, ny;
+            if (nx ~= cfg.merit_x or ny ~= cfg.merit_y) then cfg.merit_x, cfg.merit_y, moved = nx, ny, true; end
+        end
         if (moved and not imgui.IsMouseDown(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
     imgui.End();

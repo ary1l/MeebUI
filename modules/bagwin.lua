@@ -243,7 +243,7 @@ local function draw()
     local ex, ey = tonumber(cfg.bag_x), tonumber(cfg.bag_y);
     if (ex == nil or ey == nil) then ex, ey = math.floor(d.x * 0.30), math.floor(d.y * 0.20); end
     local w = theme.px(320);
-    imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
+    snap.spot(ex, ey);
     snap.raise('bag');
     snap.pre('bag', true);
     local fp = theme.font_push((tonumber(cfg.bag_fs) or 100) / 100);

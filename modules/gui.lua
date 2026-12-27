@@ -1285,6 +1285,9 @@ local function gu_menus(c)
                 .. 'of its own that you drag where you like. /mui ki desc <side>');
         end
         W.section('With meebChat');
+        check(c, 'bar', 'Menus make room for meebChat and each other##gui_room', 'menu_room');
+        W.hover('A meeb menu that would open over meebChat, another menu, your bars or the game\'s gil box is drawn at the nearest '
+            .. 'clear place instead, and goes back to its own place once that is free. Where you put it stays saved. /mui room');
         check(c, 'bar', 'Lift game menus above meebChat##gui_lift', 'lift_menus');
         W.hover('A game menu or prompt in the lower half of the screen that meebChat covers (NPC choices, shop prompts, '
             .. 'spell lists...) moves up to just above meebChat, and goes back when it closes. Keys and clicks stay the '
