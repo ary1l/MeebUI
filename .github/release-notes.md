@@ -87,6 +87,7 @@
 - meeb lists (Search Results, Linkshell and the others): the picked row stays marked, dimmer, while a box it opened (Options) is up.
 - meeb item box: an NPC's item box that stays up after the talk ends (gear reforging) shows in meeb's look too.
 - meeb Equipment: a piece's whole text shows, with its augments beside it, in a box along the bottom instead of a small one that scrolled. Gear totals sit beside Resistances, and the list of gear for a slot is about twice as long.
+- meeb Commands: the game's Chat menu (Say, Tell, Party...) no longer shows through a list after you leave Chat.
 
 ## MeebUI 0.99.21
 

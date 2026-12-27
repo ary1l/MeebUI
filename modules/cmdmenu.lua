@@ -50,6 +50,14 @@ local M = { free = false };
 
 local WANT = { ['playermo'] = true };
 local HIDE = { ['playermo'] = true };
+-- The game's Chat menu (Say, Tell, Party...: 'chatctrl', opened from meeb's Chat row by Right) can stay drawn after its
+-- keys go back to the command menu, and then showed through meeb's Items list (dev's shot 12-27). It is hidden while
+-- meeb Commands has the keys and given back whenever the keys go to the game's Chat row or the menu closes.
+local CHATW = { ['chatctrl'] = true };
+local chat_hidden = false;
+local function chat_back()
+    if (chat_hidden) then pcall(U.game_windows_vis, CHATW, 1); pcall(U.game_windows_cursor, CHATW, 1); chat_hidden = false; end
+end
 -- never: the chat windows, and the Treasure row's own windows (dev's trace 12-17: the pool list 'loot    ', 10 rows,
 -- was taken in and hidden under this menu; 'lootope ' its lot / pass actions, ids as modules/poolhide.lua)
 local KEEP = { ['inline  '] = true, ['logwindo'] = true, ['logwin2 '] = true, ['fulllog '] = true,
@@ -1137,6 +1145,7 @@ function M.render()
     pcall(U.game_window_ids, ids);
     if (not ok or n == 0) then
         if (was_open) then pcall(U.game_windows_vis, HIDE, 1); pcall(U.game_windows_cursor, HIDE, 1); pcall(U.help_bar, 'cmd', false); end
+        chat_back();
         -- the game's menu closed (Escape): meeb equipment opened from it closes with it (dev 12-14)
         if (was_open and equip_ours) then
             local okE, ew = pcall(require, 'modules/equipwin');
@@ -1171,6 +1180,7 @@ function M.render()
             hand.on, hand.keep, hand.hidden = false, false, false;
             kb.col = 'left';
         else
+            chat_back();   -- (its Chat menu is the game's again)
             -- the game's command menu stays hidden while its chat modes are open from meeb's Chat row (hand.hidden)
             local v = hand.hidden and 0 or 1;
             pcall(U.game_windows_vis, HIDE, v);
@@ -1191,6 +1201,11 @@ function M.render()
     end
     pcall(U.game_windows_vis, HIDE, 0);
     pcall(U.game_windows_cursor, HIDE, 0);   -- its pointing arrow draws through the visibility bytes (dev 12-13)
+    if (ids['chatctrl'] and U.focus_id() ~= 'chatctrl') then   -- a Chat menu left behind: not over meeb's lists
+        pcall(U.game_windows_vis, CHATW, 0); pcall(U.game_windows_cursor, CHATW, 0); chat_hidden = true;
+    elseif (chat_hidden and not ids['chatctrl']) then
+        chat_back();   -- (closed: its bytes back for the next time it opens)
+    end
     pcall(U.help_bar, 'cmd', true);          -- and the top help bar with the hidden menu's help
     M.free = false;
     draw(true);
@@ -1199,6 +1214,7 @@ end
 -- Unload or switched off while open: give the game its windows back.
 function M.restore()
     if (was_open) then pcall(U.game_windows_vis, HIDE, 1); pcall(U.game_windows_cursor, HIDE, 1); was_open = false; end
+    chat_back();
     pcall(U.help_bar, 'cmd', false);
 end
 
