@@ -812,6 +812,7 @@ end, true));
 
 ashita.events.register('unload', 'thud_unload', function ()
     pcall(hidegame.restore);
+    pcall(plates.restore);   -- the enemies' own names show again
     pcall(cmdmenu.restore);  -- the game's command menu shows again
     pcall(equipwin.restore); -- the game's Equipment menu shows again
     pcall(statwin.restore);  -- and its status page
@@ -980,6 +981,7 @@ ashita.events.register('d3d_present', 'meebui_plates_draw', guard('Nameplates', 
     fontpick.pop(fp);
     if (not ok) then error(err, 0); end
 end));
+ashita.events.register('d3d_beginscene', 'meebui_plates_scene', function () if (plates.on()) then pcall(plates.scene); end end);
 ashita.events.register('d3d_present', 'thud_bar_draw',  guard('Target bar', function ()
     pcall(require('modules/ui').prehide, cfg.bar ~= nil and cfg.bar.menu_prehide == true);   -- (game menus hidden before they draw)
     local fp = bar.text_begin(); -- Target bar > Target > Text: its size and colours
@@ -1177,7 +1179,7 @@ local HELP = {
     '/meebui actbar game|ja|party|target|focus   (alpha) one of its parts on/off',
     '/meebui plates                  (alpha) nameplates over enemies: HP, debuffs, buffs, action (on/off)',
     '/meebui plates target|engaged|all   on your target, on enemies fighting your group, or on every enemy near you',
-    '/meebui plates up 5 | down 5 | under | above | cost   move them, or see what they cost per frame',
+    '/meebui plates up 5 | down 5 | under | above | name | cost   move them, whose name shows, or what they cost',
     '/meebui modeframes              target bar: a frame colour per mode (pick, Switch Target, focus) (on/off)',
     '/meebui tradeframe [native]     meeb frame and title round the game\'s trade window (native: round Trust Ascension, Merits...)',
     '/meebui look [next|prev|<preset>] colour preset (no word = show current)',

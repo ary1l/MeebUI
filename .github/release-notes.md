@@ -26,9 +26,9 @@
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.
 
 **Nameplates over enemies** (off by default, first test version)
-- `/mui plates`: a small bar at each enemy's name with its HP, its debuffs and buffs with their time left in rows of 4, and what it is casting or readying. Your target bar stays as it is.
+- `/mui plates`: each enemy's name, HP, debuffs and buffs with their time left in rows of 4, and what it is casting or readying, as one plate sized to how big the enemy looks. Your target bar stays as it is.
 - On your target and what is fighting your group, or `/mui plates target` / `/mui plates all`. Every part has its own tick in Settings > Target bar > Over enemies.
-- If the bar lies on the name: `/mui plates down 5` or `up 5`. It makes room for the bigger names of the Nameplate plugin.
+- The game's own name is hidden only for enemies that have a plate, with or without the Nameplate plugin. `/mui plates name` gives it back and puts the plate beside it. `/mui plates up 5` or `down 5` moves them.
 
 **Party list**
 - **Stack alliances** leaves no gaps: each alliance sits right above the list below it, and they close up as people join and leave or when your own row is hidden. Lists you moved by hand stay where they are; press Snap alliances above party to stack them.

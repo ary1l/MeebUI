@@ -2230,19 +2230,61 @@ end
 
 -- For modules/plates.lua: the same head point on screen. head_begin() reads the camera, once a frame: the viewport's
 -- width and height, or nil. head_at(ent, index): x, y in that viewport and the depth in yalms, or nil (behind the
--- camera, not drawn). cursor_h(): how high the target cursor stands over the point, 0 when off.
+-- camera). cursor_h(): how high the target cursor stands over the point, 0 when off.
 function M.head_begin()
     if (not update_matrices()) then return nil; end
     return tr.vw, tr.vh;
 end
-function M.head_at(ent, index)
-    local x, h, z = cursor_anchor(ent, index);
+-- How big it is (both read only): size_of(ent, index): the height of the box the game keeps round the model now, its
+-- width, and that box's height in the model's own data idle and fighting (yalms; nil what doesn't look right).
+-- The box: four top corners at actor + 0x958, 16 bytes apart (x, height, z). The model's own data: where head_offset
+-- reads its point, after the last point. Box now / box of the model = how big this one is next to its model.
+function M.size_of(ent, index)
+    local a = ent:GetActorPointer(index);
+    if (a == nil or a == 0) then return nil; end
+    local f, u16, u32 = ashita.memory.read_float, ashita.memory.read_uint16, ashita.memory.read_uint32;
+    local feet, top, cx, cz = f(a + OFF_POS + 4), 0, 0, 0;
+    for c = 0, 3 do
+        local o = a + 0x958 + c * 16;
+        top, cx, cz = top + f(o + 4) / 4, cx + f(o) / 4, cz + f(o + 8) / 4;
+    end
+    local h, w = feet - top, 0;
+    if (not (h > 0.2 and h < 40)) then return nil; end
+    for c = 0, 3 do
+        local o = a + 0x958 + c * 16;
+        w = w + math.sqrt((f(o) - cx) ^ 2 + (f(o + 8) - cz) ^ 2) / 4;
+    end
+    w = w * 1.414;   -- corner to middle -> side
+    if (not (w > 0.2 and w < 40)) then w = nil; end
+    local p = u32(a + 0x6B8);
+    if (p ~= 0) then p = u32(p + 0x0C); end
+    if (p ~= 0) then p = u32(p); end
+    if (p == 0) then return h, w; end
+    local bones = u16(p + 0x32);
+    if (bones == 0 or bones > 1024) then return h, w; end
+    local points = p + 0x30 + 0x04 + 0x1E * bones;
+    local n = u16(points);
+    if (n < 3 or n > 1024) then return h, w; end
+    local box = points + 0x04 + 0x1A * n;
+    local idle, fight = -f(box), -f(box + 24);
+    if (not (idle > 0.2 and idle < 60)) then idle = nil; end
+    if (not (fight > 0.2 and fight < 60)) then fight = nil; end
+    return h, w, idle, fight;
+end
+-- grown: the head point's height times this (1: as the target cursor has it). Fourth result: px a yalm takes there.
+function M.head_at(ent, index, grown)
+    if (not is_rendered(ent, index)) then return nil; end   -- (no actor: nothing to read)
+    local x, h, z = ring_position(ent, index);
     if (x == nil) then return nil; end
-    local sx, sy, _, rhw = project(x, h, z);
+    local dx, dh, dz = head_offset(ent, index);
+    if (dx == nil) then return nil; end
+    grown = grown or 1;
+    local sx, sy, _, rhw = project(x + dx * grown, h + dh * grown, z + dz * grown);
     if (sx == nil) then return nil; end
-    return sx - tr.vx, sy - tr.vy, 1 / (rhw * (tr.persp and tr.pk or 1));
+    return sx - tr.vx, sy - tr.vy, 1 / (rhw * (tr.persp and tr.pk or 1)), math.abs(DV.mp[5]) * tr.vh * 0.5 * rhw;
 end
 function M.cursor_h() return (cfg.cursor ~= false) and (CUR_H * 1.5 * (cfg.cursor_size or 1.0) + 4) or 0; end
+if (jit ~= nil and jit.off ~= nil) then jit.off(M.size_of); jit.off(M.head_at); end
 M.ui_blocks = ui_blocks_rings;
 
 -- Drawing in box px: bx, by the box's top left on screen, s the size.

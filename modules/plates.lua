@@ -1,13 +1,19 @@
 --[[
 * MeebUI: nameplates over enemies (alpha, off by default; /mui plates, Settings > Target bar > Over enemies).
-* A small plate at each enemy's name: its HP, its debuffs and buffs in short rows, and what it is casting or readying.
-* The target bar stays as it is.
+* A plate at each enemy's name: the name, its HP under it, its debuffs and buffs in short rows, and what it is casting
+* or readying. The target bar stays as it is.
 *
+* The name (name, on): meeb draws it, and the game's own is hidden for the enemies that have a plate, one by one: bit
+*   0x08 of Render.Flags2, as Ashita's noname addon does for you (XiPackets world/server/0x000E: "Hide the entity
+*   name"). Set only from clear, given back as soon as the plate is gone, and when plates are turned off, fail or
+*   MeebUI unloads. Everyone else's name stays the game's (or the Nameplate plugin's). An update from the server may
+*   clear the bit, so it is set again as each scene begins. Off: the plate goes under or above the game's own name.
 * Where: the head point the target cursor uses (ring.lua: the skeleton point the game puts the name on, through the
-*   camera the device holds). Nothing here writes to the game or hooks it.
-*   The name's height on screen: 11 px (the game's letters; about 11.4 on a 1080 high screen) times how close it is,
-*   12 / depth held between 0.6 and 3. With the Nameplate plugin loaded: its FontSizeInPx in place of the 11
-*   (config\nameplate\defaults.ini; its default is 22). Move up / down (lift) is there for what this gets wrong.
+*   camera the device holds) times how big this one is next to its model (ring.size_of).
+*   The game's name on screen, for a plate beside it: 11 px (about 11.4 on a 1080 high screen) times 12 / depth. With
+*   the Nameplate plugin loaded: its FontSizeInPx in place of the 11 (config\nameplate\defaults.ini; its default is 22).
+* Size (by_size, on): about as wide as the enemy looks on screen, between a smallest readable width and Bar width,
+*   which grows with the square root of a big enemy's width (2 yalms: as set).
 * What: HP from the entity; debuffs and buffs from modules/mobdebuff.lua (kept for every mob seen, the times are
 *   estimates); actions from modules/acts.lua (0x028, every actor).
 * Who (show): 'target'; 'engaged' = the target, mobs your party or alliance has claimed, and mobs that acted on one
@@ -51,8 +57,11 @@ M.defaults = T{
     rows     = 3,           -- rows at most; the rest is counted (+3)
     act      = true,        -- what it is casting or readying
     dist     = false,       -- distance beside the bar
-    side     = 'under',     -- the plate 'under' or 'above' the name
-    lift     = 0,           -- px up (+) or down (-)
+    name     = true,        -- meeb draws the name, the game's own is hidden for enemies with a plate
+    by_size  = true,        -- as big as the enemy looks
+    side     = 'under',     -- what goes 'under' or 'above' the name: icons and action, or (name off) the whole plate
+    up       = 0,           -- px up (+) or down (-), name on
+    lift     = 0,           -- px up (+) or down (-), name off
     width    = 96,          -- the bar's width, px at normal size
     size     = 100,         -- %
 };
@@ -72,12 +81,55 @@ local shown_n, cost = 0, { sum = 0, n = 0, worst = 0, avg = 0, top = 0, at = 0 }
 local fails, demo = 0, false;
 local plugin = { at = -100, font = nil };         -- the Nameplate plugin's letter height, nil: not loaded
 
-function M.set_cfg(t) cfg = t; rec = {}; end
 function M.on() return cfg ~= nil and cfg.on == true; end
 function M.want_debuffs() return M.on() and (cfg.debuffs ~= false or cfg.buffs ~= false); end
 function M.want_acts() return M.on() and cfg.act ~= false; end
 
 local function save() pcall(settings.save, 'plates'); end
+
+------------------------------------------------------------
+-- the game's own name, hidden for an enemy with a plate
+------------------------------------------------------------
+local NAME_BIT = 0x08;
+local owned, mark, tick = {}, {}, 0;    -- entity index -> server id whose bit is ours; -> the frame it last had a plate
+
+-- true when the name is meeb's to draw; false: the game hides this one's name by itself
+local function take_name(ent, i, sid)
+    local f = ent:GetRenderFlags2(i) or 0;
+    if (band(f, NAME_BIT) == 0) then
+        ent:SetRenderFlags2(i, bit.bor(f, NAME_BIT));
+        owned[i] = sid;
+    elseif (owned[i] == nil) then return false;
+    else owned[i] = sid; end   -- (the slot's next mob: still our bit)
+    mark[i] = tick;
+    return true;
+end
+-- back to the game: those without a plate this frame, or all
+local function release(all)
+    if (next(owned) == nil) then return; end
+    local ent = AshitaCore:GetMemoryManager():GetEntity();
+    for i in pairs(owned) do
+        if (all or mark[i] ~= tick) then
+            local f = ent:GetRenderFlags2(i) or 0;
+            if (band(f, NAME_BIT) ~= 0) then ent:SetRenderFlags2(i, band(f, bit.bnot(NAME_BIT))); end
+            owned[i], mark[i] = nil, nil;
+        end
+    end
+end
+function M.restore() pcall(release, true); end
+-- as a scene begins: an update since the last frame may have cleared the bit
+function M.scene()
+    if (next(owned) == nil) then return; end
+    local ent = AshitaCore:GetMemoryManager():GetEntity();
+    for i, sid in pairs(owned) do
+        if (ent:GetServerId(i) == sid) then
+            local f = ent:GetRenderFlags2(i) or 0;
+            if (band(f, NAME_BIT) == 0) then ent:SetRenderFlags2(i, bit.bor(f, NAME_BIT)); end
+        end
+    end
+end
+
+function M.set_cfg(t) M.restore(); cfg = t; rec = {}; end
 
 ------------------------------------------------------------
 -- who is fighting whom
@@ -98,7 +150,7 @@ end
 
 -- 0x028: a group member acting on something, or something acting on one, marks it as engaged. Zone (0x00A): all over.
 function M.packet_in(e)
-    if (e.id == 0x00A) then hit, rec, cand, ncand, sweep.i, sweep.n = {}, {}, {}, 0, 1, 0; return; end
+    if (e.id == 0x00A) then hit, rec, cand, ncand, sweep.i, sweep.n, owned = {}, {}, {}, 0, 1, 0, {}; return; end
     if (e.id ~= 0x028 or not M.on()) then return; end
     local a = parse_action(e);
     if (a == nil) then return; end
@@ -257,6 +309,36 @@ local function gather(r, now)
 end
 
 ------------------------------------------------------------
+-- how big it is, read 4 times a second and evened out (the box moves with what the model does)
+------------------------------------------------------------
+local function measure(r, ring, ent, i, now)
+    if (now - r.sized < 0.25 and now >= r.sized) then return; end
+    r.sized, r.name = now, ent:GetName(i) or '';
+    local h, w, idle, fight = ring.size_of(ent, i);
+    if (h == nil) then return; end
+    w = w or h * 0.5;
+    local own = (ent:GetStatus(i) == 1 and fight) or idle;
+    local g = (own ~= nil) and (h / own) or 1;
+    if (g < 0.25 or g > 6 or math.abs(g - 1) < 0.02) then g = 1; end
+    if (r.wide == nil) then r.wide, r.grown = w, g;
+    else r.wide, r.grown = r.wide + (w - r.wide) * 0.15, r.grown + (g - r.grown) * 0.15; end
+end
+
+-- the bar's width in px and the size of everything on it. ppy: px a yalm takes there
+local function plate_size(r, ppy, depth, base)
+    local set = theme.px(tonumber(cfg.width) or 96);
+    if (cfg.by_size == false or r.wide == nil) then
+        local k = base * max(0.7, min(1.1, 12 / max(depth, 1))) * (r.target and 1.15 or 1);
+        return floor(set * k + 0.5), k;
+    end
+    local top = set * max(0.8, min(1.7, sqrt(r.wide / 2)));
+    local w = min(top, max(theme.px(46), r.wide * ppy * 1.15));
+    if (r.target) then w = max(theme.px(64), w * 1.15); end
+    if (r.w == nil or math.abs(w - r.w) > r.w * 0.04) then r.w = w; end   -- (not a new size for every step of the camera)
+    return floor(r.w * base + 0.5), base * max(r.target and 0.78 or 0.62, min(1.3, r.w / set));
+end
+
+------------------------------------------------------------
 -- drawing one plate
 ------------------------------------------------------------
 local PANEL  = theme.u32(14, 12, 6, 165);
@@ -266,6 +348,8 @@ local UNSURE = theme.u32(255, 208, 64);
 local GREY   = theme.u32(200, 205, 215);
 local EDGE_T = theme.u32(255, 255, 255, 200);    -- round your target's bar
 local BUFF_C = theme.u32(90, 190, 255, 255);     -- a line over a buff, so it isn't read as a debuff
+-- the name: the target bar's colours (unclaimed, claimed by your group, by others)
+local FREE, OURS, OTHERS = theme.u32(247, 237, 140), theme.u32(255, 77, 77), theme.u32(212, 107, 212);
 local P1, P2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
 
 local pushed = false;   -- a font of ours is on ImGui's stack
@@ -288,14 +372,34 @@ local function doing(sid, now)
     return (e ~= nil and e.kind ~= 'ja') and e or nil;
 end
 
--- cx: the middle; y: the plate's edge at the name; dir 1 grows down from it, -1 up. k: size.
-local function draw_plate(dl, r, cx, y, dir, k, now)
-    local w = floor(theme.px(tonumber(cfg.width) or 96) * k + 0.5);
+-- icons in a row: fewer when they would get too small to read
+local function per_row(w)
+    local per = max(1, floor(tonumber(cfg.per_row) or 4));
+    while (per > 3 and (w - (per - 1) * 2) / per < theme.px(13)) do per = per - 1; end
+    return per;
+end
+local function name_m(k) return 0.95 * max(0.75, k); end
+
+-- cx: the middle; w: the bar's width; k: the size of the rest; dir 1 grows down from the name, -1 up.
+-- name: drawn at y with the bar under it, the rest from there or (dir -1) up from up. No name: all of it from y.
+local function draw_plate(dl, r, cx, y, dir, k, w, name, up, now)
     local x = floor(cx - w / 2 + 0.5);
+    local on = dir;
+    if (name ~= nil) then
+        dir = 1;
+        if (name ~= '') then
+            font(name_m(k));
+            local s = r.name;
+            theme.text_outlined(dl, floor(cx - (imgui.CalcTextSize(s) or 0) / 2 + 0.5), y, r.col, s);
+            y = y + floor(imgui.GetFontSize() + 0.5) + ((cfg.hp ~= false) and 3 or 1);
+            font_off();
+        end
+    end
     -- HP
     local bh = 0;
     if (cfg.hp ~= false) then
-        bh = max(5, floor(theme.px(cfg.pct ~= false and 11 or 8) * k + 0.5));
+        local pct = cfg.pct ~= false and (r.target or w >= theme.px(56));
+        bh = max(5, floor(theme.px(pct and 11 or 8) * k + 0.5));
         local top = (dir > 0) and y or (y - bh);
         theme.plate(dl, x - 2, top - 2, x + w + 2, top + bh + 2, PANEL, 'bar');
         theme.bar(dl, x, top, w, bh, r.hpp / 100, theme.HP_U32[r.hpp] or WHITE);
@@ -304,11 +408,11 @@ local function draw_plate(dl, r, cx, y, dir, k, now)
             DL.AddRect(dl, P1, P2, EDGE_T, 4, 0, 1);
         end
         local side = cfg.dist == true and ('%.1f'):format(r.dist) or nil;
-        if (cfg.pct ~= false or side ~= nil) then
+        if (pct or side ~= nil) then
             font(0.74 * max(0.85, k));
             local th = imgui.GetFontSize();
             local ty = top + floor((bh - th) / 2);
-            if (cfg.pct ~= false) then
+            if (pct) then
                 local s = r.hpp .. '%';
                 theme.text_outlined(dl, x + floor((w - (imgui.CalcTextSize(s) or 0)) / 2), ty, WHITE, s);
             end
@@ -317,6 +421,7 @@ local function draw_plate(dl, r, cx, y, dir, k, now)
         end
         y = y + dir * (bh + 5);
     end
+    if (name ~= nil and on < 0) then dir, y = -1, up; end
     -- what it is doing: right at the bar, the icons move along for it
     do
         local e = doing(r.sid, now);
@@ -330,7 +435,7 @@ local function draw_plate(dl, r, cx, y, dir, k, now)
                 local fh = max(2, theme.px(3));
                 local h = th + fh + 1;
                 local top = (dir > 0) and y or (y - h);
-                local s = fit(name, w * 1.6);
+                local s = fit(name, max(w, theme.px(80)) * 1.6);
                 local tw = imgui.CalcTextSize(s) or 0;
                 local col = (fl == 1) and WHITE or theme.u32(c[1], c[2], c[3]);
                 if (ta < 1) then col = theme.scale_alpha(col, ta); end
@@ -346,7 +451,7 @@ local function draw_plate(dl, r, cx, y, dir, k, now)
     -- debuffs, then buffs: rows of per_row, each row in the middle, growing away from the name
     local n = r.n;
     if (n > 0) then
-        local per = max(1, floor(tonumber(cfg.per_row) or 4));
+        local per = per_row(w);
         local room = per * max(1, floor(tonumber(cfg.rows) or 3));
         local more = 0;
         if (n > room) then more = n - (room - 1); n = room; end
@@ -357,7 +462,7 @@ local function draw_plate(dl, r, cx, y, dir, k, now)
         local txt = r.txt;
         if (cfg.times ~= false) then
             font(0.66 * max(0.9, k)); th = imgui.GetFontSize();
-            if ((imgui.CalcTextSize('8:88') or 0) <= cell + gap) then txt = r.long; end
+            if ((imgui.CalcTextSize('8:88') or 0) <= cell - 1) then txt = r.long; end
         end
         local rh = s + th + 2;
         for i = 1, n do
@@ -384,15 +489,16 @@ local function draw_plate(dl, r, cx, y, dir, k, now)
     end
 end
 
--- its height with what it shows now, for the check against windows
-local function height(r, k, fs, now)
-    local h = (cfg.hp ~= false) and theme.px(16) * k or 0;
+-- its height with what it shows now, for the check against windows: name and bar, then the rest
+local function height(r, k, w, fs, now, name)
+    local top, h = (cfg.hp ~= false) and theme.px(16) * k or 0, 0;
+    if (name) then top = top + fs * name_m(k) + 3; end
     if (doing(r.sid, now) ~= nil) then h = h + fs + theme.px(6); end
     if (r.n > 0) then
-        local rows = min(math.ceil(r.n / max(1, cfg.per_row or 4)), max(1, cfg.rows or 3));
+        local rows = min(math.ceil(r.n / per_row(w)), max(1, cfg.rows or 3));
         h = h + rows * (theme.px(20) * k + ((cfg.times ~= false) and fs * 0.66 or 0) + 2);
     end
-    return h;
+    return top, h;
 end
 
 ------------------------------------------------------------
@@ -442,29 +548,51 @@ local function frame(ring)
         local sid = ent:GetServerId(i) or 0;
         local hpp = ent:GetHPPercent(i) or 0;
         if (sid ~= 0 and hpp > 0 and is_mob(ent, i)) then
-            local sx, sy, depth = ring.head_at(ent, i);
+            local r = rec[i];
+            if (r == nil or r.sid ~= sid) then
+                r = { sid = sid, at = -10, sized = -10, n = 0, id = {}, txt = {}, long = {}, buff = {}, unsure = {}, name = ent:GetName(i) or '' };
+                rec[i] = r;
+            end
+            r.seen, r.hpp, r.target = now, min(100, max(0, floor(hpp))), i == t1;
+            measure(r, ring, ent, i, now);
+            local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown);
             if (sx ~= nil and sx * fx > -60 and sx * fx < sw + 60 and sy * fy > -40 and sy * fy < sh + 40) then
-                local r = rec[i];
-                if (r == nil or r.sid ~= sid) then
-                    r = { sid = sid, at = -10, n = 0, id = {}, txt = {}, long = {}, buff = {}, unsure = {} };
-                    rec[i] = r;
-                end
-                r.seen, r.hpp, r.target = now, min(100, max(0, floor(hpp))), i == t1;
                 if (cfg.dist == true) then r.dist = sqrt(max(0, ent:GetDistance(i) or 0)); end
                 if (cfg.debuffs ~= false or cfg.buffs ~= false) then gather(r, now); else r.n = 0; end
 
-                local near = max(0.6, min(3, 12 / max(depth, 1)));
-                local k = base * max(0.7, min(1.1, near)) * (r.target and 1.15 or 1);
-                local cx, y = sx * fx, sy * fy - (tonumber(cfg.lift) or 0);
+                local w, k = plate_size(r, ppy * fx, depth, base);
+                local cx, y = sx * fx, sy * fy;
                 local dir = (cfg.side == 'above') and -1 or 1;
-                if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * near + 3;
-                else y = y - 4 - (r.target and ring.cursor_h() or 0); end
+                local join, up = cfg.name ~= false, nil;
+                if (join) then
+                    y = y + 3 - (tonumber(cfg.up) or 0);
+                    if (dir < 0) then   -- clear of the target cursor, which stands on the point as the model has it
+                        up = y - 3;
+                        if (r.target) then
+                            local _, cy = ring.head_at(ent, i, 1);
+                            if (cy ~= nil) then up = min(up, cy * fy - ring.cursor_h()); end
+                        end
+                        up = floor(up + 0.5);
+                    end
+                else
+                    y = y - (tonumber(cfg.lift) or 0);
+                    if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * max(0.15, min(3, 12 / max(depth, 1))) + 3;
+                    else y = y - 4 - (r.target and ring.cursor_h() or 0); end
+                end
                 y = floor(y + 0.5);
-                local h, hw = height(r, k, fs, now), theme.px(tonumber(cfg.width) or 96) * k / 2;
-                local y1, y2 = y, y + h;
-                if (dir < 0) then y1, y2 = y - h, y; end
-                if (not covered(cx - hw, y1, cx + hw, y2)) then
-                    draw_plate(dl, r, cx, y, dir, k, now);
+                local a, h = height(r, k, w, fs, now, join);
+                local y1, y2 = y, y + a + h;
+                if (dir < 0) then
+                    if (join) then y1, y2 = up - h, y + a; else y1, y2 = y - a - h, y; end
+                end
+                if (not covered(cx - w / 2, y1, cx + w / 2, y2)) then
+                    local name = nil;
+                    if (join) then
+                        name = take_name(ent, i, sid) and r.name or '';
+                        local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
+                        r.col = (cl == 0) and FREE or (group_low[cl] and OURS or OTHERS);
+                    end
+                    draw_plate(dl, r, cx, y, dir, k, w, name, up, now);
                     shown_n = shown_n + 1;
                 end
             end
@@ -476,9 +604,10 @@ end
 function M.render(ring)
     if (not M.on()) then shown_n = 0; return; end
     local t0 = clock.now();
-    shown_n = 0;
+    shown_n, tick = 0, tick + 1;
     local ok, err = pcall(frame, ring);
     font_off();
+    if (ok) then release(false); end   -- the game's own name again where there is no plate now
     local ms = (clock.now() - t0) * 1000;
     cost.sum, cost.n, cost.worst = cost.sum + ms, cost.n + 1, max(cost.worst, ms);
     if (t0 - cost.at >= 2 or t0 < cost.at) then
@@ -486,7 +615,7 @@ function M.render(ring)
     end
     if (ok) then fails = 0; return; end
     fails = fails + 1;
-    if (fails >= 3) then error(err, 0); end
+    if (fails >= 3) then M.restore(); error(err, 0); end
 end
 
 ------------------------------------------------------------
@@ -496,42 +625,62 @@ function M.cost_line()
     return ('Nameplates: %d shown, %.2f ms a frame (longest %.2f in the last 2 seconds).'):format(shown_n, cost.avg, cost.top);
 end
 
+-- what was read for the target, to send when a plate sits wrong
+function M.probe()
+    local tg = AshitaCore:GetMemoryManager():GetTarget();
+    local i = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;
+    local ent, ring = AshitaCore:GetMemoryManager():GetEntity(), require('modules/ring');
+    if (i == 0 or not is_mob(ent, i) or ring.head_begin() == nil) then return 'Nameplates: target an enemy first.'; end
+    local r = rec[i] or {};
+    local h, w, idle, fight = ring.size_of(ent, i);
+    local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown);
+    local _, cy = ring.head_at(ent, i, 1);
+    local function n(v) return (v ~= nil) and ('%.2f'):format(v) or '?'; end
+    return ('Nameplates probe: %s box %s x %s, model %s / %s, size %s, depth %s, px a yalm %s, point %s (%s), bar %s, name flags %X%s.'):format(
+        ent:GetName(i) or '?', n(h), n(w), n(idle), n(fight), n(r.grown), n(depth), n(ppy), n(sy), n(cy), n(r.w),
+        ent:GetRenderFlags2(i) or 0, (owned[i] ~= nil) and ' (hidden by MeebUI)' or '');
+end
+
 local SHOW = { target = 'your target only', engaged = 'your target and enemies fighting your group', all = 'every enemy in range' };
 local PARTS = { hp = { 'hp', 'HP bar' }, percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
-    times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' } };
+    times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, name = { 'name', 'meeb draws the name' },
+    bysize = { 'by_size', 'Size by enemy' } };
 
--- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | hp|percent|debuffs|buffs|times|action|distance | cost | demo]
+-- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | name|bysize|hp|percent|debuffs|buffs|times|action|distance | cost | probe | demo]
 function M.command(a, b)
     if (cfg == nil) then return nil; end
     if (a == nil or a == 'on' or a == 'off') then
         if (a == nil) then cfg.on = not cfg.on; else cfg.on = (a == 'on'); end
         save();
-        if (not cfg.on) then return 'Nameplates off.'; end
+        if (not cfg.on) then M.restore(); return 'Nameplates off.'; end
         read_plugin(os.clock(), true);
-        return ('Nameplates on (alpha, untested): %s. On the name? /mui plates down 5 or up 5. More in Settings > Target bar > Over enemies.')
+        return ('Nameplates on (alpha, untested): %s. Too high or low? /mui plates down 5 or up 5. More in Settings > Target bar > Over enemies.')
             :format(SHOW[cfg.show] or SHOW.engaged);
     elseif (SHOW[a] ~= nil) then
         cfg.show = a; save();
         return 'Nameplates on ' .. SHOW[a] .. (cfg.on and '.' or '. They are off: /mui plates');
     elseif (a == 'up' or a == 'down') then
         local n = tonumber(b) or 5;
-        cfg.lift = max(-200, min(200, (tonumber(cfg.lift) or 0) + ((a == 'up') and n or -n)));
+        local key = (cfg.name ~= false) and 'up' or 'lift';
+        cfg[key] = max(-200, min(200, (tonumber(cfg[key]) or 0) + ((a == 'up') and n or -n)));
         save();
-        return ('Nameplates moved %s. Now %+d px.'):format(a, cfg.lift);
+        return ('Nameplates moved %s. Now %+d px.'):format(a, cfg[key]);
     elseif (a == 'under' or a == 'above') then
         cfg.side = a; save();
-        return 'Nameplates ' .. a .. ' the name.';
+        return ((cfg.name ~= false) and 'Icons and actions ' or 'Nameplates ') .. a .. ' the name.';
     elseif (PARTS[a] ~= nil) then
         local p = PARTS[a];
         cfg[p[1]] = not cfg[p[1]]; save();
         return ('Nameplates: %s %s.'):format(p[2], cfg[p[1]] and 'on' or 'off');
     elseif (a == 'cost') then
         return M.cost_line() .. ((plugin.font ~= nil) and (' Nameplate plugin: letters %d px.'):format(plugin.font) or ' Nameplate plugin: not loaded.');
+    elseif (a == 'probe') then
+        return M.probe();
     elseif (a == 'demo') then
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | hp | percent | debuffs | buffs | times | action | distance | cost | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | hp | percent | debuffs | buffs | times | action | distance | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -548,18 +697,20 @@ local SIDE_ITEMS = { { 'under', 'Under the name' }, { 'above', 'Above the name' 
 
 local function page()
     if (cfg == nil) then return; end
-    W.section('Nameplates over enemies (alpha)', 'HP, debuffs, buffs and actions at each enemy\'s name, beside the target bar. Untested in game.');
+    W.section('Nameplates over enemies (alpha)', 'Name, HP, debuffs, buffs and actions over each enemy, beside the target bar.');
     local v = { cfg.on == true };
-    if (imgui.Checkbox('Nameplates over enemies##plates_on', v)) then cfg.on = v[1]; read_plugin(os.clock(), true); save(); end
+    if (imgui.Checkbox('Nameplates over enemies##plates_on', v)) then cfg.on = v[1]; if (not cfg.on) then M.restore(); end read_plugin(os.clock(), true); save(); end
     W.hover('Off by default. /mui plates');
     local x = imgui.GetFontSize() * 6;
     local p = W.choice_row('Show on', SHOW_ITEMS, cfg.show, 'plates_show', x);
     W.hover('Fighting you: your target, enemies your party or alliance claimed, and any that hit one of you or were hit in the last 20 seconds.');
     if (p ~= nil) then cfg.show = p; save(); end
-    p = W.choice_row('Place', SIDE_ITEMS, cfg.side, 'plates_side', x);
+    check('meeb draws the name##plates_name', 'name');
+    W.hover('The game\'s own name is hidden for enemies that have a plate, everyone else keeps theirs. Off: the plate goes beside the game\'s name.');
+    p = W.choice_row((cfg.name ~= false) and 'Icons go' or 'Place', SIDE_ITEMS, cfg.side, 'plates_side', x);
     if (p ~= nil) then cfg.side = p; save(); end
-    num('Move up or down##plates_lift', 'lift', -200, 200);
-    W.hover('Pixels. More: higher. Use it if the bar lies on the name.');
+    num('Move up or down##plates_lift', (cfg.name ~= false) and 'up' or 'lift', -200, 200);
+    W.hover('Pixels. More: higher.');
 
     W.section('On the nameplate');
     check('HP bar##plates_hp', 'hp');
@@ -580,6 +731,8 @@ local function page()
 
     W.section('Nameplate size and number');
     num('Size %##plates_size', 'size', 50, 200, { step = 5 });
+    check('Size by enemy##plates_bysize', 'by_size');
+    W.hover('A plate about as wide as the enemy looks: small ones far away get a small plate, big ones a wider one. Off: all the same.');
     num('Bar width##plates_width', 'width', 50, 240, { step = 2 });
     num('At most##plates_max', 'max', 1, 30);
     W.hover('Nearest first. Your target always has one.');

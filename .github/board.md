@@ -750,3 +750,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Gone: offchat.lua, snap.entry_box, itemwin's beside_bank. goomchat.lua: an expanded window goes back to its size while the game asks for a number under it.
 - meebui.lua: the command function is at LuaJIT's 60 upvalues now. A new `/mui` word that names one more local there keeps MeebUI from loading; use require('modules/x') in the branch (as 'room').
 - Not tried in game.
+
+## 12-27 20:05Z meebsuite channel thread: nameplates, second version (name, bar and icons as one plate, sized to the enemy), not tried in game
+- plates.lua hides the game's own name for enemies that have a plate: bit 0x08 of Render.Flags2, set only from clear, given back when the plate goes, on off, on three bad frames and on unload (plates.restore). Leave that bit alone elsewhere.
+- ring.lua: M.head_at takes a size and also gives px per yalm; new M.size_of (the box round a model, read only). meebui.lua: one line in unload, one d3d_beginscene handler. Both given back.
