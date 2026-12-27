@@ -134,6 +134,9 @@ M.defaults = T{
     input_win = 'auto',    -- the window the typing bar sits in: 'auto' = the lowest one, '1'-'4' = that window
     text_edge = 'off',     -- 'off' | 'shadow' (dark copy 1 px down-right) | 'outline' (dark copies round it); dev 12-19
     glyphs    = true,      -- battle log lines: an action glyph in place of the mark (needs Send chat to meebChat only)
+    alert_name = false,    -- word alerts: a line someone says with your character's name in it lights up
+    alert_words = T{ },    -- and with any of these words
+    alert_col = T{ 255, 200, 60, 60 },   -- the light behind it: colour and opacity
     x = 20, y = 520, w = 620, h = 300,
     x2 = 660, y2 = 520, w2 = 460, h2 = 300,   -- window 2 (shown while a tab is in it)
     x3 = 20, y3 = 380, w3 = 460, h3 = 120,    -- windows 3 and 4 the same
@@ -525,6 +528,49 @@ function M.paint(l)
     l.key = nil;
 end
 
+-- Word alerts (dev 12-27): a line someone says with your name or a word you picked in it gets a light behind it (l.lit,
+-- draw_body). Told once, as the line comes, and again for every line when the setting changes. Only what people say, not
+-- battle, system or NPC lines, never your own lines, and not the sender's name. Whole words, capitals don't matter, a
+-- plural s or 's counts too ("earring" finds earrings, not "ring").
+M.SAID = { say = true, shout = true, tell = true, party = true, ls1 = true, ls2 = true, unity = true, emote = true };
+-- who says it (nil: can't tell) and what, both in small letters: '<Name> ..', '(Name) ..', 'Name>> ..', 'Name[Area]: ..',
+-- 'Name : ..', '[1]<Name> ..', Hivemind's '[Char][LS1] Name: ..'; an emote is 'Name waves ..'
+function M.who_what(ch, plain)
+    local t = plain:gsub('^%s*%[%d%d?:%d%d:?%d?%d?%]%s*', ''):lower();
+    while (t:find('^%[[^%]]*%]%s*%S')) do t = t:gsub('^%[[^%]]*%]%s*', ''); end
+    for _, pat in ipairs({ '^<(%a+)>%s*(.*)$', '^%((%a+)%)%s*(.*)$', '^(%a+)%s*>>%s*(.*)$', '^(%a+)%s*%[[^%]]*%]%s*:%s*(.*)$', '^(%a+)%s*:%s*(.*)$' }) do
+        local who, what = t:match(pat);
+        if (who ~= nil) then return who, what; end
+    end
+    if (ch == 'emote') then
+        local who, what = t:match('^(%a+)(.*)$');
+        if (who ~= nil) then return who, what; end
+    end
+    return nil, t;
+end
+function M.has_word(t, word)
+    local a, b = t:find(word, 1, true);
+    while (a ~= nil) do
+        if (not t:sub(a - 1, a - 1):find('%w') or a == 1) then
+            local after = t:sub(b + 1);
+            if (not after:find('^%w') or after:find('^s%f[%W]')) then return true; end
+        end
+        a, b = t:find(word, a + 1, true);
+    end
+    return false;
+end
+function M.alert_line(l)
+    l.lit = nil;
+    if (cfg == nil or l.mine or not M.SAID[l.ch] or (cfg.alert_name ~= true and #cfg.alert_words == 0)) then return; end
+    local okn, me = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberName(0); end);
+    me = (okn and type(me) == 'string' and me ~= '') and me:lower() or nil;
+    local who, what = M.who_what(l.ch, l.plain or '');
+    if (who ~= nil and who == me) then return; end
+    if (cfg.alert_name == true and me ~= nil and M.has_word(what, me)) then l.lit = true; return; end
+    for _, w in ipairs(cfg.alert_words) do if (M.has_word(what, w:lower())) then l.lit = true; return; end end
+end
+function M.alert_all() for _, l in pairs(lines) do M.alert_line(l); end end
+
 local function norm(t) return (t or ''):gsub('%s+', ''); end
 local function push(ch, p, plain, via, g, mode, raw, to)
     -- NPC talk reaches the log twice: as NPC (mode 150 / 151) and again in another mode; the second copy (any
@@ -563,6 +609,7 @@ local function push(ch, p, plain, via, g, mode, raw, to)
         end
         M.paint(l);
     end
+    if (M.SAID[ch]) then M.alert_line(lines[last]); end
     local keep = (cfg and cfg.keep) or 1000;
     while (last - first + 1 > keep) do lines[first] = nil; first = first + 1; end
     last_add = os.clock();
@@ -914,6 +961,10 @@ function M.set_cfg(s)
     if (type(cfg.colors) ~= 'table') then cfg.colors = T{ }; end
     if (type(cfg.glyph_col) ~= 'table') then cfg.glyph_col = T{ }; end
     if (type(cfg.line_col) ~= 'table') then cfg.line_col = T{ }; end
+    if (type(cfg.alert_words) ~= 'table') then cfg.alert_words = T{ }; end
+    for k = #cfg.alert_words, 1, -1 do
+        if (type(cfg.alert_words[k]) ~= 'string' or not cfg.alert_words[k]:find('%S')) then table.remove(cfg.alert_words, k); end
+    end
     if (type(cfg.line_col.wear) == 'table') then   -- (Dev 1970 had one colour for every wear-off line: now all three)
         local w = cfg.line_col.wear;
         for _, k in ipairs({ 'wear_self', 'wear_party', 'wear_enemy' }) do
@@ -1415,6 +1466,11 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 local top = by - l.h;
                 local ops = l.ops;
                 local ox = x;
+                if (l.lit) then   -- word alert: a light behind the line
+                    local ac = (type(cfg.alert_col) == 'table') and cfg.alert_col or M.defaults.alert_col;
+                    V1[1], V1[2], V2[1], V2[2] = x, top - theme.px(1), x + w, by - theme.px(1);
+                    DL.AddRectFilled(dl, V1, V2, A(theme.u32(ac[1], ac[2], ac[3], ac[4])), 0);
+                end
                 if (l.ts ~= nil) then
                     V1[1], V1[2] = ox, top;
                     edge_text(dl, nil, fs, ox, top, A(DIM), l.ts);
@@ -1739,6 +1795,16 @@ local function chat_menu(wn, big)
     if (ws.scroll > 0 and imgui.MenuItem('Jump to newest')) then ws.scroll = 0; end
     if (imgui.MenuItem('Save this tab\'s log')) then save_tab(wn); end
     imgui.Separator();
+    if (imgui.MenuItem((cfg.alert_name == true) and 'Stop lighting up my name' or 'Light up lines with my name')) then
+        cfg.alert_name = cfg.alert_name ~= true;
+        M.alert_all();
+        pcall(settings.save, 'goomchat');
+    end
+    if (imgui.MenuItem('Light up other words...') and M.on_open) then
+        local g = package.loaded['modules/gui'];
+        if (type(g) == 'table') then g.gc_page, g.page = 2, nil; end   -- Settings > meebChat > Tabs, Word alerts
+        M.on_open();
+    end
     if (imgui.MenuItem('meebChat settings') and M.on_open) then M.on_open(); end
     imgui.EndPopup();
 end
@@ -2507,7 +2573,7 @@ local function rgba_pick(label, key, tip)
     end
     if (W.released(changed)) then save(); end
     imgui.SameLine();
-    imgui.Text(label);
+    imgui.Text((label:gsub('##.*$', '')));
     W.hover(tip);
 end
 local function look_section()
@@ -2907,6 +2973,40 @@ function M.page_tabs()
     if (W.confirm('Reset tabs', 'gc_reset')) then
         cfg.tabs, cfg.tab, cfg.tab2, cfg.tab3, cfg.tab4, tab_name, seen = M.defaults.tabs:copy(true), 1, 0, 0, 0, { }, { };
         save();
+    end
+
+    W.section('Word alerts', 'A line lights up in every tab when someone says your name or a word you pick, in say, shout, '
+        .. 'yell, tell, party, linkshells, Unity or an emote. Your own lines don\'t. Lines already in the chat change too.');
+    local v = { cfg.alert_name == true };
+    if (imgui.Checkbox('Light up lines with my character\'s name##gc_alname', v)) then cfg.alert_name = v[1]; M.alert_all(); save(); end
+    W.hover('A line where someone else says this character\'s name. Also: right-click a chat window.');
+    M.word_buf = M.word_buf or { '' };
+    imgui.SetNextItemWidth(fs * 14);
+    local go = imgui.InputTextWithHint('##gc_alword', 'another word, like an item', M.word_buf, 64, ImGuiInputTextFlags_EnterReturnsTrue);
+    W.hover('Whole words; capitals don\'t matter. Several at once: put commas between them.');
+    imgui.SameLine();
+    if (imgui.Button('Add word##gc_aladd') or go) then
+        for word in M.word_buf[1]:gmatch('[^,]+') do
+            word = word:gsub('^%s+', ''):gsub('%s+$', '');
+            local have = word == '';
+            for _, w in ipairs(cfg.alert_words) do if (w:lower() == word:lower()) then have = true; end end
+            if (not have) then cfg.alert_words[#cfg.alert_words + 1] = word; end
+        end
+        M.word_buf[1] = '';
+        M.alert_all();
+        save();
+    end
+    local drop, used, room = nil, 0, imgui.GetContentRegionAvail() or 600;
+    for k, w in ipairs(cfg.alert_words) do
+        local bw = tw(w .. '  x') + theme.px(16);
+        if (used > 0 and used + bw < room) then imgui.SameLine(); else used = 0; end
+        used = used + bw + theme.px(8);
+        if (imgui.SmallButton(w .. '  x##gc_alw' .. k)) then drop = k; end
+        W.hover('Click to take it off the list.');
+    end
+    if (drop ~= nil) then table.remove(cfg.alert_words, drop); M.alert_all(); save(); end
+    if (cfg.alert_name == true or #cfg.alert_words > 0) then
+        rgba_pick('Colour of the light##gc_alcol', 'alert_col', 'The light behind the line: colour and opacity.');
     end
 end
 -- pg: 1 Window, 2 Tabs, 3 the Colours tab's top (gui.lua draws the battle log tabs 3-5)

@@ -664,3 +664,4 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 17:50Z meebsuite channel thread: takes goomchat.lua, then small parts of gui.lua (GC_TABS) and guifind.lua (its goomchat row)
 - meebChat, in three pushes: how many new lines wait below while scrolled up (tells marked), search in a chat window, lines that light up on your name or picked words. Off by default where it changes the look.
 - gui.lua / guifind.lua only for the word alerts' settings, last push. Say here if you have either open.
+- 18:20Z done, goomchat.lua given back; gui.lua and guifind.lua were not touched after all: Word alerts sit under Settings > meebChat > Tabs (M.page_tabs). Dev 2063 count, Dev 2064 Find (ws.find; Escape closes it first), then word alerts (cfg alert_name, alert_words, alert_col; off by default). rgba_pick no longer shows its ## id after the label.
