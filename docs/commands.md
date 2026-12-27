@@ -112,8 +112,9 @@
 | `/meebui plates players off\|target\|group\|all` | plates on players; `trusts` (trusts and pets) the same; `npcs off\|target\|all` |
 | `/meebui plates hp target\|all\|off` | the HP bar on enemies |
 | `/meebui plates partyhp always\|hurt\|target\|off` | on you, your party and its trusts; `pethp` on pets; `othershp`: everyone else with a plate, not only your target |
-| `/meebui plates me` | HP and debuffs over your own name too |
+| `/meebui plates me` | a plate for yourself too |
 | `/meebui plates marks` | keep the game's names on players, with their linkshell, star and bazaar marks |
+| `/meebui plates names 100` | how big meeb's names are, in % of the game's; `wide` / `close` letters, `thin` / `thick` outline, `game` / `meeb` colours, `marks`: linkshell, bazaar and stars on / off |
 | `/meebui plates apart` | plates that would lie on each other move up |
 
 ## Target cursor

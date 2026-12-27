@@ -774,3 +774,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   guifind.lua finds a shared function's options on the page SRC names for it. No key, default or command changed. New page id 'chars' (Your characters: Copy settings and Starter, from the foot of the Look tab). G.go is not used any more, kept.
 - W.lock_all_box draws Lock all beside the greyed box (snap.lock_all). The target bar shows its samples on a Timers page too while your rows are on it (gui.bar_preview).
 - Menus session, yours to take or leave: in gu_menus, Panel opacity's and Border's hover texts name the Look tab, and four boxes there are now also where their part is: lift_menus and menu_room (meebChat > Window), pool_hide_native and ctimer_on (Odyssey, Sortie, Pool), mode_frames (Target bar > Layout).
+
+## 12-27 21:30Z meebsuite channel thread: meeb's names on the nameplates
+- New modules/platename.lua (letters, marks). meebui.lua: the Nameplates packet row also gets 0x00D and 0x037. Given back.
