@@ -89,9 +89,10 @@ local BLACK = theme.u32(0, 0, 0);
 local OUT = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
 local P, A1, A2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
 local face, kept = nil, 0;
-local function widths()
+-- px: the text size now, where the caller knows it (each look at it is a call)
+local function widths(px)
     if (theme.face ~= face or kept > 4000) then wide, face, kept = {}, theme.face, 0; end
-    local px = floor(imgui.GetFontSize() + 0.5);
+    px = floor((px or imgui.GetFontSize()) + 0.5);
     local t = wide[px];
     if (t == nil) then t = {}; wide[px] = t; end
     return t;
@@ -105,9 +106,9 @@ local function space(cfg, s, px)
     if (cfg.letters == 'close' or s:find('[\128-\255]')) then return 0; end
     return max(1, floor(px * 0.07 + 0.5));
 end
-local function length(s, sp)
-    if (sp == 0) then return letters(widths(), s); end
-    local t, w = widths(), 0;
+local function length(s, sp, px)
+    if (sp == 0) then return letters(widths(px), s); end
+    local t, w = widths(px), 0;
     for i = 1, #s do w = w + letters(t, s:sub(i, i)); end
     return w + sp * (#s - 1);
 end
@@ -119,22 +120,26 @@ local function mark(cfg, m, px)
     if (kind == nil) then return nil; end
     return nicon.get(kind, max(theme.px(13), px * 1.2), m.rgb);
 end
-function N.width(cfg, s, strong, m)
-    local ic = mark(cfg, m, imgui.GetFontSize());
-    return (ic and ic.w + 1 or 0) + N.letters(cfg, s, strong);
+function N.width(cfg, s, strong, m, px)
+    px = px or imgui.GetFontSize();
+    local ic = mark(cfg, m, px);
+    return (ic and ic.w + 1 or 0) + N.letters(cfg, s, strong, px);
 end
 -- the height of it all as a share of the text size
 function N.tall(cfg, m) return (cfg.stars == true and m ~= nil and m.stars) and 2.1 or 1; end
-function N.letters(cfg, s, strong) return length(s, (strong ~= nil and strong < 1) and 0 or space(cfg, s, imgui.GetFontSize())); end
+function N.letters(cfg, s, strong, px)
+    px = px or imgui.GetFontSize();
+    return length(s, (strong ~= nil and strong < 1) and 0 or space(cfg, s, px), px);
+end
 
 -- s with its line's bottom at y, in the current font; strong: 0..1, nil 1. Returns the top of it.
-function N.draw(dl, cfg, cx, y, col, s, strong, m)
-    local px = imgui.GetFontSize();
+function N.draw(dl, cfg, cx, y, col, s, strong, m, px)
+    px = px or imgui.GetFontSize();
     local faint = strong ~= nil and strong < 1;
     local sp = faint and 0 or space(cfg, s, px);   -- (a faint one: one text in place of a letter at a time, a tenth of the calls)
     local ic = mark(cfg, m, px);
     local side = ic and ic.w + 1 or 0;
-    local x, top = floor(cx - (length(s, sp) + side) / 2 + 0.5), y - floor(px + 0.5);
+    local x, top = floor(cx - (length(s, sp, px) + side) / 2 + 0.5), y - floor(px + 0.5);
     if (ic) then
         local y0 = floor(top + px * 0.52 - ic.h / 2 + 0.5);
         A1[1], A1[2], A2[1], A2[2] = x, y0, x + ic.w, y0 + ic.h;
@@ -143,7 +148,7 @@ function N.draw(dl, cfg, cx, y, col, s, strong, m)
     end
     local black = BLACK;
     if (faint) then black, col = theme.scale_alpha(BLACK, strong), theme.scale_alpha(col, strong); end
-    local t, n = widths(), (cfg.outline == 'thin' or px < 14) and 0 or 4;   -- (small ones: thin, thick would fill the letters)
+    local t, n = widths(px), (cfg.outline == 'thin' or px < 14) and 0 or 4;   -- (small ones: thin, thick would fill the letters)
     for pass = 1, 5 do
         local o = OUT[pass + n];
         local c, ox, oy = black, 0, 0;

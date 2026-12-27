@@ -3284,7 +3284,7 @@ end
 -- true while your target's nameplate is in view (then the panel can go: bar_offplate)
 function C.plate_shows(data)
     if C.plates == nil then C.plates = require('modules/plates') end
-    return data ~= nil and data.sid ~= nil and C.plates.shows(data.sid)
+    return data ~= nil and data.sid ~= nil and C.plates.shows(data.sid, data.hpp == 0)
 end
 function C.act_place(q, s, under, group)
     local h = C.act_pop_h() + DEBUFF_GAP

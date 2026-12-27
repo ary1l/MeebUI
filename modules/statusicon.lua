@@ -30,4 +30,7 @@ function M.get(id)
     return e;
 end
 
+-- made already (a new one takes a moment)
+function M.have(id) return icons[id] ~= nil; end
+
 return M;

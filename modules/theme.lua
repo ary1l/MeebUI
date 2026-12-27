@@ -483,7 +483,8 @@ end
 -- The style is read once and the font once a frame: each GetStyle / GetFont call hands back a new Lua object
 -- (sol2 userdata), and hotbar slots push several times a frame.
 local font_f, font_c = -1, nil;
-function T.font_push(m)
+-- (now: the size it is at, where the caller knows it)
+function T.font_push(m, now)
     if (m == nil or m == 1.0) then return false; end
     if (font_size_ok == nil) then
         local st = imgui.GetStyle();
@@ -496,7 +497,7 @@ function T.font_push(m)
         if (f == nil or f ~= font_f or font_c == nil) then font_f, font_c = f or -1, imgui.GetFont(); end
         face = font_c;
     end
-    imgui.PushFont(face, math.max(6, floor(imgui.GetFontSize() * m + 0.5)));
+    imgui.PushFont(face, math.max(6, floor((now or imgui.GetFontSize()) * m + 0.5)));
     return true;
 end
 -- The small time under an icon: m times the current size, but in a picked font (T.face) smaller when '59m' would be wider
