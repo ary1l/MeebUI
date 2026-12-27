@@ -153,7 +153,7 @@ local function inv_room(t, incoming)
     local max = inv:GetContainerCountMax(0) or 0;
     if (max <= 0) then return; end
     local used, room = 0, {};
-    for slot = 1, max - 1 do   -- (a bag's size counts its hidden slot 0: itemwin.lua bag_rows)
+    for slot = 1, max do   -- (80 for a full-size Inventory, the game's own 80 / 80; an item can sit at slot 80: dev 12-19, 12-24, itemwin.lua)
         local it = inv:GetContainerItem(0, slot);
         if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
             used = used + 1;
@@ -162,8 +162,8 @@ local function inv_room(t, incoming)
             if (sz > 1) then room[it.Id] = math.max(room[it.Id] or 0, sz - (it.Count or 0)); end
         end
     end
-    local free = math.max(0, max - 1 - used);
-    t[#t + 1] = { 'Inventory', ('%d/%d'):format(used, max - 1), (free == 0) and 'full' or (free .. ' free'), head = true };
+    local free = math.max(0, max - used);
+    t[#t + 1] = { 'Inventory', ('%d/%d'):format(used, max), (free == 0) and 'full' or (free .. ' free'), head = true };
     if (incoming == nil) then return; end
     local need = 0;
     for _, s in ipairs(incoming) do

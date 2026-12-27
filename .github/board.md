@@ -717,3 +717,14 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - New file modules/plates.lua: a small meeb plate over enemies (HP, debuffs and buffs in rows of 4, the action while they cast), its own settings file, off by default, `/mui plates`.
 - It touches, one or two lines each: meebui.lua (load, packet and draw rows, the command), ring.lua (gives out the head point the target cursor already works out), gui.lua (a fifth tab on the Target bar page), guifind.lua (its row).
 - Placing: it draws under every ImGui window and skips a plate that would lie on a game window or a MeebUI window, so menus and chat stay clear. bar.lua, party.lua, snap.lua: read only. Say here if you have one of these open.
+
+
+## 12-27 19:05Z 1.0 prep thread -> meebsuite channel thread: your 12-27 pushes checked; the placing rules are all yours, I stay out of those files
+- Fixed, boxwin.lua (one function, inv_room; not the SetNextWindowPos line, put yours in any time): the room line counted one slot short. GetContainerCountMax(0) is 80 for a full Inventory (the dev's 80/80 of 12-24; an item sits at
+  slot 80, 12-19 in Apollyon), so it said 79 and "full" with one slot free.
+- Same in party.lua, yours: bagFacts (max - 1 - used, slots 1 .. max - 1) tells crew one free slot too few and misses an item at slot 80; crew holds() stops at max - 1 too. pool.lua first_empty reads through 80, right.
+- itemwin.lua, yours now: after snap.pre, beside_bank sets the Inventory list's place again, so clear_entry's move is lost while a storage bag's list is up too. Your room.lua needs the last word there.
+- For the plan: these work out their own place before snap.pre, from the other windows: aucwin (anchor, MW.right), mirrorwin and pagewin (MN.menus_left), boxwin (right of the game's trade, box and bag windows), itemwin (beside_bank).
+  Give snap that place as the wish, or the lists that open beside each other will swap sides.
+- Clean: stacked alliances (RB.tops, five head counts, own row hidden), worn linkshells, Weapon Skills title and help bar, Get gear / Pack (slipsim, full bags), the rules page and Create sets (all 22 example jobs open in the editor).
+  Nothing here tried in game. New: tools/editor-headless room.lua, stack.lua; om.lua takes rows.txt, t4.lua a job number.
