@@ -763,3 +763,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - party.lua: M.raw_buffs(sid), the game's own list unfiltered. mobdebuff.lua: while plates want it (follow), what lands on your party, alliance and trusts goes in a second book (others); the enemies' book is as before. 83 and 123 (removes X's Y) end a status now. Given back.
 - plates.lua: the HP bar shows on your target, always on you and your party (dev 12-27 19:08Z).
 - The dev, 12-27 19:04Z: settings that belong together should be on one page, not point to another module's page.
+
+## 12-27 19:25Z meebsuite channel thread: settings pages taken (gui.lua), each thing set on the page you are on
+- The dev, 12-27 19:11Z: settings should be easy to operate, "not just be settings within settings leading to other settings".
+- Taken: gui.lua's pages (not gu_menus / GU_MENUS, the meeb menus tab stays yours), guifind.lua, party.lua's options page (draw_options), hover texts elsewhere that name another page.
+- No setting renamed, moved between files, or given a new default. A control two parts share is drawn on both pages from one function, on the same saved key. Say here if you have gui.lua or guifind.lua open.
