@@ -401,15 +401,15 @@ end
 local function plate_size(r, ppy, depth, base)
     local set = theme.px(tonumber(cfg.width) or 96);
     if (cfg.by_size == false or r.wide == nil) then
-        local k = base * max(0.7, min(1.1, 12 / max(depth, 1))) * (r.target and 1.15 or 1);
+        local k = base * max(0.7, min(1.1, 12 / max(depth, 1))) * (r.big and 1.15 or 1);
         return floor(set * k + 0.5), k;
     end
     local top = set * max(0.8, min(1.4, sqrt(r.wide / 2)));
     -- (0.7: the box is wider than what shows of the model. Seen 12-27: 110 px of box, 78 px of enemy)
     local w = min(top, max(theme.px(46), r.wide * ppy * 0.7));
-    if (r.target) then w = max(theme.px(64), w * 1.15); end
+    if (r.big) then w = max(theme.px(64), w * 1.15); end
     if (r.w == nil or math.abs(w - r.w) > r.w * 0.04) then r.w = w; end   -- (not a new size for every step of the camera)
-    return floor(r.w * base + 0.5), base * max(r.target and 0.75 or 0.62, min(1.3, r.w / set));
+    return floor(r.w * base + 0.5), base * max(r.big and 0.75 or 0.62, min(1.3, r.w / set));
 end
 
 ------------------------------------------------------------
@@ -475,7 +475,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, now)
     -- HP
     local bh = 0;
     if (bar_on(r)) then
-        local pct = cfg.pct ~= false and (r.target or w >= theme.px(56));
+        local pct = cfg.pct ~= false and (r.big or w >= theme.px(56));
         bh = max(5, floor(theme.px(pct and 11 or 8) * k + 0.5));
         local top = (dir > 0) and y or (y - bh);
         theme.plate(dl, x - 2, top - 2, x + w + 2, top + bh + 2, PANEL, 'bar');
@@ -670,6 +670,7 @@ local function frame(ring)
                 rec[i] = r;
             end
             r.seen, r.hpp, r.target, r.kind = now, min(100, max(0, floor(ent:GetHPPercent(i) or 0))), i == t1, kind;
+            r.big = r.target or in_party[sid] == true;   -- you and your party: as full as the target's
             measure(r, ring, ent, i, now);
             local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown);
             if (sx ~= nil and sx * fx > -60 and sx * fx < sw + 60 and sy * fy > -40 and sy * fy < sh + 40) then
@@ -679,8 +680,10 @@ local function frame(ring)
                 local w, k = plate_size(r, ppy * fx, depth, base);
                 local cx, y = sx * fx, sy * fy;
                 local keep = join and kind == 'pc' and (cfg.marks == true or i == self_i);
+                -- how big the name is there: the plugin's never outgrow its font size (seen 12-27: 13 px capitals at 7 and 10 yalms)
+                local lk = max(0.15, min((plugin.font ~= nil) and 1 or 3, 12 / max(depth, 1)));
                 if (keep) then   -- over the game's name and its stars (about a letter high)
-                    y = y - letters * 1.2 * max(0.15, min(3, 12 / max(depth, 1))) - (tonumber(cfg.up) or 0);
+                    y = y - letters * 1.4 * lk - (tonumber(cfg.up) or 0);
                 elseif (join) then
                     y = y + 3;
                     -- clear of the head where the point lies close over it, at most a little (some models' boxes are far off)
@@ -689,7 +692,7 @@ local function frame(ring)
                     y = y - (tonumber(cfg.up) or 0);
                 else
                     y = y - (tonumber(cfg.lift) or 0);
-                    if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * max(0.15, min(3, 12 / max(depth, 1))) + 3;
+                    if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * lk + 3;
                     else y = y - 4 - (r.target and ring.cursor_h() or 0); end
                 end
                 local a, h = height(r, k, w, fs, now, join and not keep);
