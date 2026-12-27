@@ -217,22 +217,35 @@ local function over(m, soft)
     return nil;
 end
 
--- Your own plate: full size, under the others of your group whose plates it touches, in the middle of them, so it is always in the same spot
--- (the dev, 12-27: not to be looked for in the pile). It moves there and back slowly
+-- Your own plate: full size, under all of your group that stands with you, in the middle of them, so it is always in the same spot (the dev,
+-- 12-27: not to be looked for in the pile). Who stands with you: near on the screen, not only who touches your plate, or one in front of you
+-- keeps a plate below yours. It moves there and back slowly
 function own_spot(Q, n, m, soft, room, ease)
-    local me, p = nil, nil;
-    for k = 1, m do if (at[line[k]].own) then me, p = at[line[k]], cl[k]; end end
+    local me, was = nil, 0;
+    for k = 1, m do if (at[line[k]].own) then me, was = at[line[k]], k; end end
     if (me == nil) then return; end
     local low, x, c, r = me.y, me.x, 1, me.r;
     for k = 1, m do
         local q = at[line[k]];
-        if (q ~= me and cl[k] == p and not q.spare and not q.fix) then low, x, c = max(low, q.y), x + q.x, c + 1; end
+        if (q ~= me and not q.spare and not q.fix) then
+            local f = q.r.with_me and 1.3 or 1;
+            q.r.with_me = abs(q.x - me.x) < (q.half + me.half) * f and abs(q.y - me.y) < room * 1.8 * f;
+            if (q.r.with_me) then low, x, c = max(low, q.y), x + q.x, c + 1; end
+        end
     end
-    local down, side = min(room, low - me.y), max(-me.half, min(me.half, x / c - me.x));
+    local down, side = low - me.y, max(-me.half, min(me.half, x / c - me.x));
     if (r.seen_crowd == nil or r.own_y == nil) then r.own_y, r.own_x = down, side;
     else r.own_y, r.own_x = r.own_y + (down - r.own_y) * ease, r.own_x + (side - r.own_x) * ease; end
-    if (c == 1 and math.abs(r.own_y) < 0.5 and math.abs(r.own_x) < 0.5) then return; end
+    if (c == 1 and abs(r.own_y) < 0.5 and abs(r.own_x) < 0.5) then return; end
     me.y, me.px = me.y + r.own_y, me.x + r.own_x;
+    -- its new place in the line, before everyone who isn't lower, or those in front would lift it over them
+    local i = line[was];
+    for k = was, 2, -1 do
+        local q = at[line[k - 1]];
+        if (q.spare and q.y > me.y) then break; end
+        if (not q.spare and not q.r.with_me and q.y > me.y) then break; end
+        line[k], line[k - 1] = line[k - 1], i;
+    end
     solve(m, soft, room);
 end
 

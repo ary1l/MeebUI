@@ -831,3 +831,4 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - A target whose name the game hides (chests) has meeb's; M.shows only when something of the plate is drawn.
 - platecrowd.lua warm: made up crowds at load, so LuaJIT compiles it then and not in the first pull.
 - plates.lua hov: the pointer over an icon (ui.mouse_x, BeginTooltip, no window takes the mouse). icon_px: 16 px at least, yours fixed; BAD: the order of people's debuffs. platecrowd.lua: your group hangs under the target's plate when yours would lie on it (LOW).
+- plates.lua: hov.show draws the hover box itself (hoverbox.lua's fill and border, foreground list); names past the limit and names on the target's plate leave out luopans and NPCs. platecrowd.lua own_spot: yours goes under everyone of your group near it, also those in front.

@@ -137,7 +137,7 @@ end
 local turns = { icons = 0, size = 0, new = 0, ink = 0, fresh = 0 };
 local ready;                -- (below, at the fonts)
 -- the icon the pointer is on (its name, time and a bigger picture)
-local hov = { x = 0, y = 0, moved = -10, near = false, now = 0, r = nil, k = 0, seen = -10, id = 0, size = { 0, 0 }, at = { 0, 0 }, pivot = { 0, 1 } };
+local hov = { x = 0, y = 0, moved = -10, near = false, now = 0, r = nil, k = 0, seen = -10, names = {}, ix = 0, iy = 0, is = 0, ax = 0, ay = 0, on = nil, kid = 0 };
 -- how bad it is to have, worst first: doom, petrified, asleep, charmed, terror, stunned, paralyzed, silenced, amnesia, mute, curse, plague,
 -- bound, slowed, heavy, weak, blind, disease, poison. The rest after them
 local BAD = {}; for k, id in ipairs({ 15, 7, 18, 2, 19, 193, 14, 17, 28, 10, 4, 6, 16, 29, 9, 20, 30, 31, 11, 13, 12, 1, 5, 8, 3 }) do BAD[id] = k; end
@@ -333,7 +333,7 @@ local function step_sweep(ent, now)
             local d = ent:GetDistance(i) or 9999;
             if (d <= 2500 and bare.m < 60) then bare.m = bare.m + 1; bare.new[bare.m] = i; end
             local want = wanted(ent, i, kind, now) and not no_luopan(ent, i, kind);
-            if (d <= far and (want or (d <= NEAR and view.at_i ~= nil and cfg.name ~= false and i ~= self_i))) then
+            if (d <= far and (want or (d <= NEAR and view.at_i ~= nil and cfg.name ~= false and i ~= self_i and kind ~= 'npc' and not luopan(ent, i)))) then
                 s.n = s.n + 1;
                 local c = s.list[s.n];
                 if (c == nil) then c = {}; s.list[s.n] = c; end
@@ -743,7 +743,7 @@ local function icon_at(dl, r, i, more, ix, iy, s, th, over, txt)
         words_at(dl, ix + floor((s - wide(t)) / 2), iy + floor((s - cur) / 2), WHITE, t);
         return;
     end
-    if (hov.near and math.abs(ix + s / 2 - hov.x) < s / 2 + 5 and math.abs(iy + s / 2 - hov.y) < s / 2 + 5) then hov.r, hov.k, hov.seen = r, i, hov.now; end
+    if (hov.near and math.abs(ix + s / 2 - hov.x) < s / 2 + 5 and math.abs(iy + s / 2 - hov.y) < s / 2 + 5) then hov.r, hov.k, hov.seen, hov.ix, hov.iy, hov.is = r, i, hov.now, ix, iy, s; end
     local id, ic = r.id[i], nil;
     if (sicon.have(id)) then ic = sicon.get(id); elseif (turns.new < 1) then turns.new = 1; ic = sicon.get(id); end   -- (one new picture a frame)
     local t = (s >= 14) and 2 or 1;
@@ -1339,7 +1339,7 @@ function mini.choose(ent, t1)
     -- the target first, then your party, none of them counted, then up to the limit of the others (nearer)
     local n, cap = 0, max(1, floor(tonumber(cfg.max) or 18));
     local tk = (t1 ~= 0 and t1 <= MAX_INDEX) and kind_of(ent, t1) or nil;
-    if (tk ~= nil and not off(tk, t1) and alive(ent, t1, tk) and not no_luopan(ent, t1, tk)) then n, cap = 1, cap + 1; order[1] = t1; end
+    if (tk ~= nil and not off(tk, t1) and alive(ent, t1, tk)) then n, cap = 1, cap + 1; order[1] = t1; end
     view.at_i = (n == 1) and t1 or nil;
     mini.n = 0;
     for c = 1, ncand do
@@ -1348,7 +1348,7 @@ function mini.choose(ent, t1)
             if (p == 0) then cap = cap + 1; end
             if (p < 6 and n < cap) then n = n + 1; order[n] = i;
             elseif (cfg.name == false or mini.n >= mini.MOST) then break;
-            elseif (p < 6 or view.at_i ~= nil) then mini.n = mini.n + 1; mini[mini.n] = (p < 6) and i or -i; end
+            elseif ((p < 6 or view.at_i ~= nil) and (p > 5 or not luopan(ent, i))) then mini.n = mini.n + 1; mini[mini.n] = (p < 6) and i or -i; end
         end
     end
     return n, tk;
@@ -1591,27 +1591,45 @@ function hov.show()
         if (kind == 'exact' or kind == 'same' or kind == 'learned') then left = s; end
         if (kind == 'same' or kind == 'learned') then line = 'about '; end
     end
-    local text;
+    local text = 'time unknown';
     if (left and left >= 0) then
         left = floor(max(0, left));
-        text = (line or '') .. ((left >= 3600) and ('%d:%02d:%02d'):format(left / 3600, left % 3600 / 60, left % 60) or ('%d:%02d'):format(left / 60, left % 60)) .. ' left' .. ((r.kind == 'mob') and ' (estimate)' or '');
-    elseif (left and r.asleep) then text = 'Still asleep, how long is not known';
-    else text = 'Time left not known'; end
-    hov.at[1], hov.at[2] = hov.x + theme.px(10), hov.y - theme.px(8);
-    imgui.SetNextWindowPos(hov.at, ImGuiCond_Always, hov.pivot);
-    imgui.BeginTooltip();
-    local ic = sicon.get(id);
-    if (ic ~= nil) then
-        hov.size[1], hov.size[2] = theme.px(44), theme.px(44);
-        imgui.Image(ic.ptr, hov.size);
-        imgui.SameLine();
+        text = ((line or r.kind == 'mob') and '~' or '') .. ((left >= 3600) and ('%d:%02d:%02d'):format(left / 3600, left % 3600 / 60, left % 60) or ('%d:%02d'):format(left / 60, left % 60));
+    elseif (left and r.asleep) then text = 'still asleep';
+    elseif (r.i == self_i) then text = 'no timer'; end
+    -- one line in the look of the party list's hover box (hoverbox.lua): its fill and border, the picture at its own 32 px, so it stays sharp
+    local name = hov.names[id];
+    if (name == nil) then
+        name = AshitaCore:GetResourceManager():GetString('buffs.names', id) or ('Status ' .. id);
+        name = name:gsub("(%a)([%w']*)", function (a, b) local w = (a .. b):upper(); return (w == 'HP' or w == 'MP' or w == 'TP') and w or (a:upper() .. b); end);
+        hov.names[id] = name;
     end
-    imgui.BeginGroup();
-    imgui.Text(AshitaCore:GetResourceManager():GetString('buffs.names', id) or ('Status ' .. id));
-    imgui.TextDisabled(text);
-    imgui.TextDisabled((r.buff[k] and 'Buff on ' or 'Debuff on ') .. r.name);
-    imgui.EndGroup();
-    imgui.EndTooltip();
+    local dl, pad, pic = imgui.GetForegroundDrawList(), max(4, theme.px(4)), 32;
+    local nw = wide(name);
+    local w, h = pad * 7 + pic + nw + wide(text), pic + pad * 2;
+    -- over the icon, never on it; it stays put while the plate only trembles
+    if (hov.on ~= r or hov.kid ~= id or math.abs(hov.ix - hov.ax) > 8 or math.abs(hov.iy - hov.ay) > 8) then hov.on, hov.kid, hov.ax, hov.ay = r, id, hov.ix, hov.iy; end
+    local ds = imgui.GetIO().DisplaySize;
+    local x, y = max(2, min(floor(hov.ax - 2), ds.x - w - 2)), floor(hov.ay - h - 11);
+    if (y < 2 or (r.i == self_i and hov.ay + hov.is + 26 + h < ds.y)) then y = floor(hov.ay + hov.is + 24); end   -- (yours: under it, over it are your party's names)
+    local okL, ML = pcall(require, 'modules/menulook');
+    local round = min(((theme.panel_fx.cmd ~= false) and theme.panel_round or 4) * max(1, theme.ui_scale), h / 2);
+    P1[1], P1[2], P2[1], P2[2] = x, y, x + w, y + h;
+    DL.AddRectFilled(dl, P1, P2, okL and ML.bg() or theme.u32(14, 12, 6, 204), round);
+    if (theme.menu_border ~= nil) then
+        local bw = theme.panel_border_w or 1;
+        local e = (bw - 1) / 2;
+        P1[1], P1[2], P2[1], P2[2] = x + e, y + e, x + w - e, y + h - e;
+        DL.AddRect(dl, P1, P2, theme.menu_border, round, 0, bw);
+    end
+    local ic = sicon.get(id);
+    P1[1], P1[2], P2[1], P2[2] = x + pad, y + pad, x + pad + pic, y + pad + pic;
+    if (ic ~= nil) then DL.AddImage(dl, ic.ptr, P1, P2, UV0, UV1, 0xFFFFFFFF); end
+    P1[1], P1[2], P2[1], P2[2] = x + pad - 1, y + pad - 1, x + pad + pic + 1, y + pad + pic + 1;
+    DL.AddRect(dl, P1, P2, r.buff[k] and GOOD_C or BAD_C, 2, 0, 1);
+    local ty = y + floor((h - cur) / 2);
+    theme.text_outlined(dl, x + pad * 3 + pic, ty, WHITE, name);
+    theme.text_outlined(dl, x + pad * 5 + pic + nw, ty, (left and left >= 0 and left <= 10) and UNSURE or GREY, text);
 end
 
 function M.slow_line()
