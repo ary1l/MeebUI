@@ -1,12 +1,14 @@
 # Nameplates: handoff (12-27, 23:25Z)
 
-Build: Dev 2116 on meebui-dev alpha (commit 105f98a). Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
+Build: Dev 2118 on meebui-dev alpha (commit 0fe463e). Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
 
 ## Seen working in game by the dev (Dev 2104 to 2114)
 - Sleep on every mob after an AoE sleep, with timers; HP % and distance in a pile; two columns; red edge on debuffs, blue on buffs; the bazaar bag; the hover box (then made smaller in 2114).
+- On 2116: the fixed party places, and the frame with the crystal on a targeted party member.
+- The dev on the HP %: too small to see. Dev 2118 makes it as big as the distance, white, then the bar's color from 75 % down; not seen in game yet.
 
 ## In the build, NOT seen in game
-- New in Dev 2116: party plates keep fixed places; frame and crystal on a targeted party member or yourself (second color for `<st>`); your own plate with a thin edge; bigger party names with a thick outline; icons and plate in one dark block, or on a strip in a crowd; any mob with icons has its HP bar.
+- New in Dev 2116: the second frame color for `<st>`; your own plate with a thin edge; bigger party names with a thick outline; icons and plate in one dark block, or on a strip in a crowd; any mob with icons has its HP bar.
 - From 2111 to 2114: small names past 18 plates, chest name and distance, small hover box, no other player's luopan, the slow-frame fixes.
 
 ## The dev's decisions (don't reopen)
@@ -24,7 +26,7 @@ Build: Dev 2116 on meebui-dev alpha (commit 105f98a). Off by default (`plates.lu
 - Sizes in a slot are the same for all (`r.slot` in `plates.lua` `frame`), and the room for a targeted name (`tidy.LIT`, 1.14) is always counted (`q.hb`, `q.pitch`), so marking moves nothing.
 - `plates.lua`: `r.target` is an enemy, stranger, alliance member or pet. For your party and you it is `r.lit` instead (1 target, 2 pick). `tidy.marked` draws frame and crystal; `ring.cursor_hide` keeps the usual cursor away there.
 - `tidy.grounds`: draws the block or the strip under everything. Strip from 6 plates whose blocks overlap, block again under 4, 0.3 s and 1.5 s holds, a short fade.
-- Draw order: grounds, mobs, party, you, your target, then frame and crystal. plates.lua is near Lua's limits of 200 locals and 60 upvalues: put helpers on the `tidy` table.
+- Draw order: grounds, mobs, party (over them), you, your target, then frame and crystal. plates.lua is near Lua's limits of 200 locals and 60 upvalues: put helpers on the `tidy` table.
 
 ## The 9 ms spike
 - Fixed in 2112: the bag's picture is read at load; new plates, letters and icons are spread over frames; the pile search no longer starts over each frame; the layout code is run once at load so it is compiled before a fight.
