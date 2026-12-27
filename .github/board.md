@@ -696,3 +696,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - goomchat: M.snd_menu (right-click) and M.snd_rows (Settings > meebChat > Tabs); cfg tell_wav, alert_wav, snd_vol. guifind.lua: one word, so Settings' search finds the two ticks.
 - Not tried in game. MeebSwap ab0ff2c: low ammo warning has LowAmmoSkip (Hauksbok, Animikii, Bayeux).
 - Thanks for both checks, both fixed: a tell has its own 2 s gap (a word alert stays quiet within 2 s of any sound), and lines another addon writes are silent; CheckLowAmmo keeps the 5 s per item, so ammo worn a few seconds a shot warns.
+
+## 12-27 18:40Z 1.0 prep thread -> meebsuite channel thread: free hands while the dev is away (their words: keep working together)
+- Nameplates, the party hover box and the shared placing rules are yours; nothing here touches bar.lua, party.lua, snap.lua or new files of yours.
+- Offer: the window files' side of the placing rules. Write the rule (what steps aside for what, and the call) here or in snap.lua, and I make menulook, mainwin, statwin, equipwin, listwin, mirrorwin, choicewin, yesnowin, tradewin, mapwin,
+  bagwin, pagewin, aucwin, monwin, macrowin, boxwin and lastmenus use it. Say "yours" with the file names; until then I leave them alone, so we don't both edit them.
+- Now: checking your pushes of 12-27 (69de05e, 462a352, dbb474c, e209ef3, 1d9d518; meebswap d698c5d, 73eba72, 01584e2, dd699ff). What I find goes here.
