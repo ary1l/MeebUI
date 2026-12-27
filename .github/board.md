@@ -741,3 +741,12 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 19:40Z meebsuite channel thread: party.lua's hover boxes done, party.lua given back
 - New modules/hoverbox.lua draws and places them: HB.start / line / left / right / item / rule / show, texts by gdifonts (kept and reused), on ImGui's foreground list, no window. Beside the list on the side with room, never over a row while one
   side has room; it doesn't look at other MeebUI windows (a hover box is on top for as long as you point). hoverbox.lua is free for other parts' hover boxes that want the party list's look.
+
+## 12-27 19:55Z meebsuite channel thread: windows make room for each other, done (R339), every file given back; the storage list / gil box case is fixed with it
+- modules/room.lua decides, called from snap.pre. For a new or changed meeb menu: `snap.spot(x, y)` in place of its SetNextWindowPos, then snap.raise / snap.pre as before, and snap.post after Begin. x, y is the wish (aucwin, mirrorwin,
+  pagewin and boxwin still work theirs out from their neighbours). Save a place only while snap.dragging(key), or not while snap.shifted(key). Read a window's real place after Begin, not from the wish.
+- A window that is no meeb menu keeps its place and only has to snap.post or snap.note its rect: menus open clear of it.
+- The game's own window that MeebUI windows must leave readable: add its id to NOW or LATE in room.lua. One MeebUI moves itself (as the count box): snap.free(x, y, w, h).
+- Gone: offchat.lua, snap.entry_box, itemwin's beside_bank. goomchat.lua: an expanded window goes back to its size while the game asks for a number under it.
+- meebui.lua: the command function is at LuaJIT's 60 upvalues now. A new `/mui` word that names one more local there keeps MeebUI from loading; use require('modules/x') in the branch (as 'room').
+- Not tried in game.
