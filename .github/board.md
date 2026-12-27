@@ -620,3 +620,12 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ### 12-27 02:20Z 1.0 prep thread: mainwin.lua, itemwin.lua: the game's help bar is hidden while a moogle's meeb menus or a storage bag's meeb list are up (dev's yes), given back
 - U.help_bar owners 'moogle' and 'bank'. The Delivery Box window itself stays the game's, with its help. The list with the keys says "Enter: move to <the other list>" instead (dest_line). Not tried in game.
+
+## 12-27 03:35Z meebsuite channel thread: snap.lua S.pre (shared), the game's number entry is never under a meeb menu (dev: AH bid typed blind, real gil)
+- Dev's window list at the bid: 'moneyctr' 130,240 to 496,296 (visible) with 'money' 16,240 to 128,296; aucwin's list (far taller than the game's
+  'auclist') covered it.
+- S.pre now ends with clear_entry(id): while 'moneyctr', 'stringdl', 'keypad3 ' or 'passinpu' is open and visible (with 'money' beside it), a meeb menu
+  window (theme.menu_w, i.e. drawn under menu_guard) whose last rect covers that box is set, for that time only, right of the box, else below, else left;
+  back when the box closes. Not while dragging, nothing saved, saved spots untouched. HUD windows (hotbar, party, chat...) are left alone: some save where
+  they sit when moved. S.pre's old body is S.pre_spot. Covers every meeb menu over any of those boxes (AH bid / sell, trade gil, delivery gil, bazaar).
+- Not known: the window a shop's quantity or a stack's drop / move count uses. If it isn't one of those four, it isn't covered yet.

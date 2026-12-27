@@ -380,7 +380,68 @@ end
 
 -- before Begin: while this window is dragged, put it where its snapped part goes; attached (follow: it may be),
 -- on the edge it is attached to. True when it set the place.
+-- The game's number entry (gil to bid, sell or trade: 'moneyctr', with its Current Gil 'money' beside it; text and
+-- keypad entry too) must never sit under a meeb window (dev 12-27: an Auction House bid typed blind under meeb's list,
+-- real gil). While one is up, a window whose last rect covers it is moved clear for that time only (right of it, else
+-- below, else left), and goes back when the box closes. Nothing is saved.
+local ENTRY = { ['moneyctr'] = true, ['stringdl'] = true, ['keypad3 '] = true, ['passinpu'] = true };
+local MONEY = { ['money   '] = true };
+local eout, ent, ent_at = {}, nil, -1;
+local moved_off = {};   -- id -> { x, y } window position used while the box is up
+local function entry_box()
+    local now = os.clock();
+    if (now - ent_at < 0.03) then return ent; end
+    ent_at, ent = now, nil;
+    local U = package.loaded['modules/ui'];
+    local ds = imgui.GetIO().DisplaySize;
+    if (U == nil or U.game_windows == nil or ds == nil or ds.x <= 0) then return nil; end
+    local ok, n = pcall(U.game_windows, ENTRY, eout, false, false);
+    if (not ok or (n or 0) == 0) then return nil; end
+    local l, t, r, b = 1, 1, 0, 0;
+    local function add(m)
+        for i = 0, m - 1 do
+            l, t = math.min(l, eout[i * 5 + 2]), math.min(t, eout[i * 5 + 3]);
+            r, b = math.max(r, eout[i * 5 + 4]), math.max(b, eout[i * 5 + 5]);
+        end
+    end
+    add(n);
+    local okm, nm = pcall(U.game_windows, MONEY, eout, false, false);
+    if (okm and (nm or 0) > 0) then add(nm); end
+    if (r <= l or b <= t) then return nil; end
+    ent = { l * ds.x - 4, t * ds.y - 4, r * ds.x + 4, b * ds.y + 4 };
+    return ent;
+end
+S.entry_box = entry_box;
+local function clear_entry(id)
+    -- meeb menus only (theme.menu_w: inside meebui.lua's menu_guard): HUD windows that save where they sit when moved
+    -- (an unlocked hotbar, the party lists in setup) are left alone
+    if (not theme.menu_w) then return; end
+    local e = entry_box();
+    if (e == nil) then moved_off[id] = nil; return; end
+    local r = rects[id];
+    if (r == nil or drag ~= nil) then return; end
+    local m = moved_off[id];
+    if (m == nil) then
+        local x, y = r.x, r.y;
+        if (x >= e[3] or x + r.w <= e[1] or y >= e[4] or y + r.h <= e[2]) then return; end   -- clear of it
+        local ds = imgui.GetIO().DisplaySize;
+        local gap = 8;
+        if (e[3] + gap + r.w <= ds.x) then x = e[3] + gap;
+        elseif (e[4] + gap + r.h <= ds.y) then y = e[4] + gap;
+        elseif (e[1] - gap - r.w >= 0) then x = e[1] - gap - r.w;
+        else return; end
+        m = { x + (r.dx or 0), y + (r.dy or 0) };
+        moved_off[id] = m;
+    end
+    imgui.SetNextWindowPos(m, ImGuiCond_Always);
+end
+
 function S.pre(id, can_follow, up, left)
+    local res = S.pre_spot(id, can_follow, up, left);
+    pcall(clear_entry, id);
+    return res;
+end
+function S.pre_spot(id, can_follow, up, left)
     if (can_follow) then
         local f = follow[id];
         if (f == nil) then f = { }; follow[id] = f; end

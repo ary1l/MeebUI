@@ -92,6 +92,7 @@
 - meeb Commands: the game's Chat menu (Say, Tell, Party...) no longer shows through a list after you leave Chat.
 - meeb trade and Delivery Box summaries sit beside the game's bag list instead of over it.
 - meeb Inventory opens beside a storage bag's list instead of over it, and the moogle's panels clear both. Only the list you are in has the solid row. The game's help bar is hidden there; the list itself says where Enter moves the item.
+- meeb menus move out of the way while the game's gil or number entry box is up (an Auction House bid was typed under meeb's list).
 
 ## MeebUI 0.99.21
 
