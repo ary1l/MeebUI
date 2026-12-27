@@ -666,6 +666,7 @@ end
 -- 16,240 to 128,296) opens under meeb's lists, where it can't be seen or used. While it is open it is moved under
 -- the lowest meeb list drawn this moment, at their left edge, with the game's own move (once per placement).
 local drawn = {};          -- key -> { x, y, w, h, clock } of meeb's lists as drawn
+M.drawn = drawn;           -- (boxwin.lua places its panels right of them)
 local count_set = {};      -- win -> 'x,y' we moved it to
 local count_home = {};     -- win -> { x, y }: its own place before the first move (put back when no meeb list shows)
 local function place_count()
@@ -775,6 +776,18 @@ local function draw(id, rows, title, row, rect)
         end
         a.t = now;
         ex, ey = a.x, a.y;
+        -- Inventory beside a bag's list that is up too (dev 12-27, a moogle's Mog Safe: meeb's lists are wider than the
+        -- game's, so Inventory at the game's place covered half the Safe's rows and its description): right of it, the
+        -- same top; left of it when the screen has no room on the right; kept on screen
+        local b = drawn.bankl;
+        if (key == 'items' and b ~= nil and now - b[5] < 0.25) then
+            local iw = (drawn.items ~= nil and drawn.items[3]) or theme.px(280);
+            local gap = theme.px(8);
+            if (b[1] + b[3] + gap + iw <= d.x) then ex = b[1] + b[3] + gap;
+            elseif (b[1] - gap - iw >= 0) then ex = b[1] - gap - iw;
+            else ex = math.max(0, d.x - iw); end
+            ey = b[2];
+        end
     end
     local w = theme.px(280);
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);

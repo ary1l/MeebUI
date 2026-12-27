@@ -607,3 +607,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   isn't what refused casts on 12-18.
 - Still the game's if a check fails: tutorials with the same number of topics (two have 11) when neither window names its record; Alter Ego Points > Skills when its own words don't read.
 - Checks: tools/editor-headless last.lua, pg.lua; look/last.lua draws them. Not tried in game.
+
+## 12-27 02:05Z meebsuite channel thread: itemwin.lua draw() placing + boxwin.lua find() (dev's shot: meeb Inventory over meeb Mog Safe), given back
+- Both meeb lists were placed at the game's windows' spots, but meeb's are wider than the game's, so Inventory covered half of the Safe's rows and its
+  description. With no saved spot, Inventory now goes right of a bag's list that is up (same top), left of it if the screen has no room, kept on screen.
+  Saved spots (items_x / bankl_x) still win. itemwin exports M.drawn; boxwin's panels (Delivery Box, trade...) clear meeb's Items / bag lists too.
+- Other pairs: shop Buy and Sell show one list (no Inventory beside); trade keeps the game's list (TRADE_WINS); Delivery Box handled through boxwin.

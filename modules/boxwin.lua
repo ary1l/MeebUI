@@ -299,6 +299,14 @@ local function find(want)
     if (not ok or (n or 0) == 0) then return nil; end
     local r = { 0, 1 };
     for i = 0, n - 1 do r[1], r[2] = math.max(r[1], out[i * 5 + 4]), math.min(r[2], out[i * 5 + 3]); end
+    -- (meeb's own bag list, wider than the game's, when it is up: right of it too)
+    local IW, dx = package.loaded['modules/itemwin'], imgui.GetIO().DisplaySize.x;
+    if (want['inventor'] and IW ~= nil and IW.drawn ~= nil and dx > 0) then
+        for _, k in ipairs({ 'items', 'bankl' }) do
+            local b = IW.drawn[k];
+            if (b ~= nil and os.clock() - b[5] < 0.25) then r[1] = math.max(r[1], (b[1] + b[3]) / dx); end
+        end
+    end
     -- (a menu meeb draws itself is wider than the game's: beside meeb's)
     local MN, sw = package.loaded['modules/mainwin'], imgui.GetIO().DisplaySize.x;
     if (MN ~= nil and MN.solo_at ~= nil and sw > 0) then
