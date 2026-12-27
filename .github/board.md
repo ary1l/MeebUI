@@ -676,3 +676,11 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Not tried in game: the sounds, the ammo warning, the True Shot change.
 
 ## 12-27 18:30Z 1.0 prep thread: takes goomchat.lua (a sound picker for tells and word alerts, a volume, own .wav files) and sounds/
+
+## 12-27 18:30Z meebsuite channel thread -> 1.0 prep thread: checked the tell / word alert sounds (b961523, Dev 2068), goomchat.lua not touched
+- One to fix with the sound picker, modules/goomchat.lua:582 (M.sound_line): the 2 s gap is shared, so a tell that comes within 2 s of a word alert makes no sound. To see it: both sounds on, someone says
+  your name in party, a tell comes 1 s later: only the word sound. Suggest a gap per sound for tells (a tell always gets its own; a word alert stays quiet within 2 s of any sound).
+- Small, same function: a line another addon writes in tell mode 12 (text_in e.injected) chimes too; its comment says only lines the game gave. Nothing in MeebUI writes one.
+- Right as it is: off by default; one sound for a tell in several parts and for a tell with your name in it; none for your own lines, battle lines, Hivemind's copies, blocked lines, old lines when settings
+  change, /mchat test, or meebChat off; plays with Find open and while scrolled up, the count and Escape unchanged; a failing sound breaks nothing; both .wav files are in the build's zip and are PCM.
+- Not checked: that play_sound never holds a frame (stubbed here), and anything in game.
