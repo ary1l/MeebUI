@@ -1,5 +1,14 @@
 ## MeebUI next
 
+The short version:
+- **Settings are tidier**: every page looks the same, the common options come first, and your own bars, buffs and recasts have a page called You. Your settings stay as they are.
+- **Hotbars are easier**: right-click a slot to move a bar, set it up or turn it off, and a window for your palettes.
+- **One font for every window**, if you want another.
+- **meebChat**: search, word alerts, sounds, chat logs as text files, and it starts again by itself if it ever stops.
+- Off until you turn them on: Nameplates (a first test version, `/mui plates`), meebChat and meeb menus.
+
+Everything:
+
 **New**
 - **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game. While a bar is empty the game keeps its keys, so your Ctrl and Alt macros still work until you put the first action on it.
 - Any hotbar or crossbar: right-click a slot to move and resize it, open its settings or turn it off. Settings > Hotbars now starts with your bars, each with an on/off tick. Or type `/mui hb off` and `/mui hb on`.
