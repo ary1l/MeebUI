@@ -20,6 +20,7 @@
       Distance squared ................ Ashita 'distance' addon; XIUI partylist
       <stpt> cursor / t / st .......... XIUI libs/target.lua; Ashita libs/ffxi/targets.lua
       icon override 623 -> 62 ......... XIUI libs/texturemanager.lua
+      hover boxes ..................... modules/hoverbox.lua (drawing and place), drawCrewTip / drawBuffTip here (what they say)
       buff timers (hover) ............. modules/bufftimers.lua (statustimers, XiPackets 0x0063 / 0x0076 / 0x0028)
       20.8' Cure range, 50' target .... FFXIclopedia "Distance"
 ]]--
@@ -732,9 +733,9 @@ local function fmtTime(s)
     return ('%d:%02d:%02d'):fmt(floor(s / 3600), floor(s / 60) % 60, s % 60);
 end
 
-local COL = { title = { 1, 0.85, 0.4, 1 }, dim = { 0.55, 0.55, 0.58, 1 }, soon = { 1, 0.8, 0, 1 }, cd = { 0.9, 0.9, 0.92, 1 },
-              ready = { 0.35, 0.85, 0.45, 1 }, mode = { 0.62, 0.78, 1, 1 } };
-local function jobF4(id) return (S.jobColors and theme.JOB_F4[jobName(id)]) or COL.title; end
+-- the hover boxes' colours (ARGB, as the list's texts). spell: a recast that isn't an ability
+local COL = { title = 0xFFFFD966, dim = 0xFFA0A0A8, spell = 0xFFB4B8C4, soon = 0xFFFFCC00, cd = 0xFFF0F0F4,
+              ready = 0xFF59E070, mode = 0xFF9EC7FF, rule = 0x50FFFFFF };
 
 -- A crew box's MeebSwap modes (modules/meebswap.lua; none without MeebSwap): the weapon mode ('+' when a Main / Sub /
 -- Range / Ammo pick changed), then each mode changed since the job loaded and each toggle turned on, in MeebSwap's bar
@@ -774,107 +775,77 @@ local function gsModes(name)
     return t[1], t[2];
 end
 
--- The hover tips in the meeb menus' look (dev 12-17: "more transparency ... like other meebmenus, and perhaps frames"):
--- their plate colour at the Look page's menu opacity (menu_op, default 80 %) and their border (menu_border).
-D.tip = { bg = { 0, 0, 0, 0 }, bd = { 0, 0, 0, 0 } }; -- (in D: the file is at Lua's 200-local limit)
-function D.tip.f4(c, t)
-    t[1], t[2], t[3], t[4] = bit.band(c, 0xFF) / 255, bit.band(bit.rshift(c, 8), 0xFF) / 255,
-        bit.band(bit.rshift(c, 16), 0xFF) / 255, bit.band(bit.rshift(c, 24), 0xFF) / 255;
-end
--- solid: the crew recast tip (dev 12-18: "frame the hover recast timers ... double the opacity ... so it can be read"):
--- twice the menu opacity (60 % -> 100 %) and always framed, even with the meeb menus' border off.
-function D.tip.push(solid)
-    local okL, ML = pcall(require, 'modules/menulook');
-    if (okL) then D.tip.f4(ML.bg(), D.tip.bg); else D.tip.bg[1], D.tip.bg[2], D.tip.bg[3], D.tip.bg[4] = 0.055, 0.047, 0.024, 0.6; end
-    if (solid) then D.tip.bg[4] = math.min(1, D.tip.bg[4] * 2); end
-    imgui.PushStyleColor(ImGuiCol_PopupBg, D.tip.bg);
-    local bc = theme.menu_border;
-    if (bc == nil and solid) then bc = theme.u32(77, 191, 204, 255); end   -- PANEL_BORDER_DEF's colour
-    D.tip.n = 1;
-    if (bc ~= nil and ImGuiStyleVar_PopupBorderSize ~= nil) then
-        D.tip.f4(bc, D.tip.bd);
-        imgui.PushStyleColor(ImGuiCol_Border, D.tip.bd);
-        imgui.PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1);
-        D.tip.n, D.tip.v = 2, true;
-    else D.tip.v = false; end
-end
-function D.tip.pop()
-    imgui.PopStyleColor(D.tip.n);
-    if (D.tip.v) then imgui.PopStyleVar(1); end
-end
+-- The hover boxes (modules/hoverbox.lua draws and places them): i / b: the row's and the icon's place in F's hits.
+local HB = require('modules/hoverbox');
+local F = nil; -- the renderer's state (initRenderer)
+local function boxScale() return S.party.scale * theme.ui_scale; end
 
-local function drawCrewTip(e, now)
+-- A member: name and jobs, a line, weapon, modes, then what is cooling down (soonest first, abilities before spells).
+local function drawCrewTip(e, now, i)
     local age = now - e.t;
-    D.tip.push(true);
-    imgui.BeginTooltip();
-    imgui.TextColored(COL.title, e.name .. '  ');
-    imgui.SameLine(0, 0); imgui.TextColored(jobF4(e.mj), jobName(e.mj));
-    imgui.SameLine(0, 0); imgui.TextColored(COL.dim, '/');
-    imgui.SameLine(0, 0); imgui.TextColored(jobF4(e.sj), jobName(e.sj));
+    HB.start(boxScale(), true);
+    HB.line();
+    HB.left(e.name, 12, P.ctxt);
+    local mj, sj = jobName(e.mj), jobName(e.sj);
+    if (mj ~= '') then HB.right(mj, 10, jobArgb(e.mj, COL.title)); end
+    HB.right('/', 10, COL.dim);
+    if (sj ~= '') then HB.right(sj, 10, jobArgb(e.sj, COL.title)); end
+    HB.rule((mj ~= '') and (0x90000000 + jobArgb(e.mj, COL.title) % 0x1000000) or COL.rule);
     local wpn, modes = e.gsWpn, e.gsModes; -- set on the setup preview row
     if (wpn == nil and modes == nil) then wpn, modes = gsModes(e.name); end
-    if (wpn ~= nil) then imgui.TextColored(COL.cd, wpn); end
-    if (modes ~= nil) then
-        if (wpn ~= nil) then imgui.SameLine(); end
-        imgui.TextColored(COL.mode, modes);
-    end
-    if (age > 5) then imgui.TextColored(COL.dim, ('no data for %ds'):fmt(floor(age))); end
+    if (wpn ~= nil) then HB.line(); HB.left(wpn, 10, COL.cd); end
+    if (modes ~= nil) then HB.line(); HB.left(modes, 10, COL.mode); end
+    if (age > 5) then HB.line(); HB.left(('no data for %ds'):fmt(floor(age)), 10, COL.dim, e.name .. 'age'); end
     local shown = 0;
-    if (imgui.BeginTable('goomui_crew', 2, ImGuiTableFlags_SizingFixedFit)) then
-        for i = 1, #e.list do
-            local it = e.list[i];
-            local rem = it.s - age;
-            if (rem > 0) then
-                shown = shown + 1;
-                imgui.TableNextRow();
-                imgui.TableNextColumn();
-                imgui.TextColored((it.k == 'A') and COL.cd or COL.dim, it.n);
-                imgui.TableNextColumn();
-                local whole = floor(rem + 0.5);
-                if (it.fs ~= whole) then it.fs, it.ft = whole, fmtTime(rem); end
-                imgui.TextColored((rem <= 10) and COL.soon or COL.cd, it.ft);
-            end
+    for k = 1, #e.list do
+        local it = e.list[k];
+        local rem = it.s - age;
+        if (rem > 0) then
+            shown = shown + 1;
+            if (shown == 1 and (wpn ~= nil or modes ~= nil or age > 5)) then HB.rule(COL.rule); end
+            local whole = floor(rem + 0.5);
+            if (it.fs ~= whole) then it.fs, it.ft = whole, fmtTime(rem); end
+            HB.item(it.n, (it.k == 'A') and COL.cd or COL.spell, it.ft, (rem <= 10) and COL.soon or COL.cd, e.name .. it.k .. it.n, 10);
         end
-        imgui.EndTable();
     end
-    if (shown == 0) then imgui.TextColored(COL.ready, 'All ready'); end
-    imgui.EndTooltip();
-    D.tip.pop();
+    if (shown == 0) then HB.line(); HB.left('All ready', 10, COL.ready); end
+    HB.show(F, i, nil, e.name);
 end
 
--- Buff icon tip, as statustimers' (HealsCodes): 'Name (#id)', then time left. '~' = estimate.
-local function drawBuffTip(id, sid, k, now)
-    D.tip.push();
-    imgui.BeginTooltip();
-    imgui.Text(('%s (#%d)'):fmt(resMgr:GetString('buffs.names', id) or '?', id));
+-- Buff icon box, as statustimers' (HealsCodes): 'Name (#id)', then time left. '~' = estimate.
+local function drawBuffTip(id, sid, k, now, b, i)
+    local key = 'buff' .. sid .. ':' .. id .. ':' .. k;
+    HB.start(boxScale(), false);
+    HB.line();
+    HB.left(resMgr:GetString('buffs.names', id) or '?', 10, P.ctxt);
+    HB.left(' (#' .. id .. ')', 10, COL.dim);
+    local function say2(text, col, live) HB.line(); HB.left(text, 10, col, live and key or nil); end
     if (setup) then
-        imgui.TextColored(COL.dim, 'preview');
+        say2('preview', COL.dim);
     else
         local s, kind, x = BT.info(sid, id, k, now);
         if (kind == 'exact') then
-            imgui.TextColored((s <= 10) and COL.soon or COL.cd, fmtTime(s) .. ' left');
+            say2(fmtTime(s) .. ' left', (s <= 10) and COL.soon or COL.cd, true);
         elseif (kind == 'same') then
-            imgui.TextColored(COL.title, '~' .. fmtTime(s) .. ' left');
-            imgui.TextColored(COL.dim, 'estimate: same cast as ' .. tostring(x));
+            say2('~' .. fmtTime(s) .. ' left', COL.title, true);
+            say2('estimate: same cast as ' .. tostring(x), COL.dim);
         elseif (kind == 'learned') then
-            imgui.TextColored(COL.title, (s > 0) and ('~' .. fmtTime(s) .. ' left') or 'should have worn off');
-            imgui.TextColored(COL.dim, 'estimate: lasts ' .. fmtTime(x) .. ' (seen on crew)');
+            say2((s > 0) and ('~' .. fmtTime(s) .. ' left') or 'should have worn off', COL.title, true);
+            say2('estimate: lasts ' .. fmtTime(x) .. ' (seen on crew)', COL.dim);
         elseif (kind == 'notimer') then
-            imgui.TextColored(COL.dim, 'no timer');
+            say2('no timer', COL.dim);
         elseif (kind == 'since') then
-            imgui.TextColored(COL.dim, 'gained ' .. fmtTime(s) .. ' ago, length unknown');
+            say2('gained ' .. fmtTime(s) .. ' ago, length unknown', COL.dim, true);
         else
-            imgui.TextColored(COL.dim, 'time unknown (had it before tracking)');
+            say2('time unknown (had it before tracking)', COL.dim);
         end
     end
-    imgui.EndTooltip();
-    D.tip.pop();
+    HB.show(F, i, b, key);
 end
 
 -------------------------------------------------------------------------------
 -- renderer: sprite (bars/icons/borders) then ManualRender Ashita fonts
 -------------------------------------------------------------------------------
-local F = nil;
 -- renderer limits
 --   iconMax:   icon cache soft cap: past it, icons unused for iconIdle drawn passes are released
 --   iconIdle:  fullTick passes (~10 s at 50 ms); passes, not time, so hiding the list ages nothing
@@ -1424,6 +1395,7 @@ end
 
 local function destroyRenderer()
     if (F == nil) then return; end
+    HB.release();
     for i = 1, #F.texts do releaseText(F.texts[i]); end
     iconsClear();
     if (F.white ~= nil) then F.white:Release(); end
@@ -2206,27 +2178,38 @@ local function drawFrame()
     draw();
 end
 
+RB.HBC = { size = function (px) return gdiH(fsz(px, boxScale())); end }; -- the hover boxes' texts (modules/hoverbox.lua)
 local function hoverTip()
     if (F == nil) then return; end
+    HB.tick();
     local mx, my = ui.mouse_x, ui.mouse_y;
+    local c = RB.HBC;
+    c.gdi, c.font, c.px = (not gdiFailed) and gdi or nil, S.font, RB.HBC.size;
+    HB.set(c);
     if (buffTipsOn()) then
         for i = 1, F.nBuf do
             local x, y, bs = F.BX[i], F.BY[i], F.BS[i];
             if (mx >= x and mx < x + bs and my >= y and my < y + bs) then
-                drawBuffTip(F.BI[i], F.BM[i], F.BK[i], ashita.time.get_tick64() / 1000);
+                local on = nil; -- the row it belongs to (the party's are the first hits)
+                for k = 1, F.nHit do
+                    if (y + bs / 2 >= F.HY[k] and y + bs / 2 < F.HY[k] + F.HH[k]) then on = k; break; end
+                end
+                drawBuffTip(F.BI[i], F.BM[i], F.BK[i], ashita.time.get_tick64() / 1000, i, on);
                 return;
             end
         end
     end
-    if (not hoverOn()) then return; end
-    for i = 1, F.nHit do
-        local x, y = F.HX[i], F.HY[i];
-        if (mx >= x and mx < x + F.HW[i] and my >= y and my < y + F.HH[i]) then
-            local e = crew.data[F.HN[i]];
-            if (e ~= nil) then drawCrewTip(e, ashita.time.get_tick64() / 1000); end
-            return;
+    if (hoverOn()) then
+        for i = 1, F.nHit do
+            local x, y = F.HX[i], F.HY[i];
+            if (mx >= x and mx < x + F.HW[i] and my >= y and my < y + F.HH[i]) then
+                local e = crew.data[F.HN[i]];
+                if (e ~= nil) then drawCrewTip(e, ashita.time.get_tick64() / 1000, i); return; end
+                break;
+            end
         end
     end
+    HB.stop();
 end
 
 -- Click to target (Party list > Show): over an in-zone member's row an invisible ImGui button takes the left click

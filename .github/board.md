@@ -737,3 +737,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   A new window that should cover plates needs nothing if it calls snap.post or snap.cover. None show in events, with the interface hidden, or with the map or the big log open.
 - ring.lua gives M.head_begin, M.head_at, M.cursor_h and M.ui_blocks (its own code, only handed out). mobdebuff and acts are read while plates want them, also with the target bar's debuffs or the action bars off.
 - meebui.lua, gui.lua, guifind.lua, ring.lua: given back. plates.lua stays with this thread.
+
+## 12-27 19:40Z meebsuite channel thread: party.lua's hover boxes done, party.lua given back
+- New modules/hoverbox.lua draws and places them: HB.start / line / left / right / item / rule / show, texts by gdifonts (kept and reused), on ImGui's foreground list, no window. Beside the list on the side with room, never over a row while one
+  side has room; it doesn't look at other MeebUI windows (a hover box is on top for as long as you point). hoverbox.lua is free for other parts' hover boxes that want the party list's look.
