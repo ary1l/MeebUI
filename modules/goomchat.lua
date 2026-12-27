@@ -815,9 +815,9 @@ ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
         want_back, e.blocked = true, true;
         return;
     end
-    -- a log the arrows left scrolled up, its keys gone since (a game menu or the chat line opened): Escape with nothing
-    -- open brings it to the newest line too. The game gets this Escape as well.
-    if (e.key == 0x01 and e.down and M.key_scrolled and on and not chat_open() and plus_kept()) then want_back = true; end
+    -- a log scrolled up any other way (the wheel, dev 12-27; the arrows, their keys gone since): Escape with no game menu
+    -- and no chat line open brings it to the newest line too. The game gets this Escape as well (a target let go).
+    if (e.key == 0x01 and e.down and M.scrolled and on and not chat_open() and plus_kept()) then want_back = true; end
     if ((e.key == 0x1C or e.key == 0x9C) and e.down) then
         npc_go();   -- Enter / numpad Enter: the game goes on
         pcall(chat_menu_pick);   -- a mode picked in the game's Chat menu
@@ -2162,9 +2162,9 @@ function M.render()
         local b, k = false, false;
         for _, w in ipairs(WIN) do
             if (w.big) then b = true; end
-            if (w.scroll == 0 and w.kscroll == nil) then w.by_keys = nil; elseif (w.by_keys) then k = true; end
+            if (w.scroll > 0 or w.kscroll ~= nil) then k = true; end
         end
-        any_big, M.key_scrolled = b, k;
+        any_big, M.scrolled = b, k;
     end
     if (log_focus or want_expand or want_back or want_scroll ~= nil) then   -- numpad + then Enter / Escape (key_data above)
         if (log_focus_wn == nil or WIN[log_focus_wn] == nil) then   -- (the expanded window first, else the typing bar's)
@@ -2182,14 +2182,13 @@ function M.render()
         local ws = log_focus_wn and WIN[log_focus_wn] or nil;
         if (ws ~= nil and want_expand) then ws.big = not ws.big; ws.kbig = ws.big or nil; last_add = os.clock(); end
         if (want_back) then   -- Escape: every expanded window back, every log at its newest line (dev 12-27)
-            for _, w in ipairs(WIN) do w.big, w.scroll, w.kscroll, w.by_keys = false, 0, nil, nil; end
+            for _, w in ipairs(WIN) do w.big, w.scroll, w.kscroll = false, 0, nil; end
             want_scroll = nil;   -- (an arrow pressed in the same frame)
         end
         if (want_scroll ~= nil and ws ~= nil and ws.r == nil) then ws = M.big_win() or ws; end   -- (another one expanded over it)
         if (ws ~= nil and want_scroll ~= nil) then   -- (applied in the line walk, where the top is known)
             local pg = math.max(1, #(ws.vis or {}) - 1);
             ws.kscroll = (want_scroll == 'up') and pg or ((want_scroll == 'down') and -pg or want_scroll);
-            ws.by_keys = true;
             last_add = os.clock();
         end
         want_expand, want_back, want_next, want_scroll = false, false, false, nil;

@@ -657,3 +657,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 17:35Z meebsuite channel thread: takes goomchat.lua (dev: Escape after numpad + leaves the log scrolled up)
 - Done and given back. Escape set every window back to its size but never its scroll. Now it also puts every log at the newest line; a log the arrows left scrolled (keys lost to
   a menu or the chat line) goes there on the next Escape with nothing open, which the game gets too. Wheel-only scrolling is unchanged. Not tried in game.
+
+## 12-27 17:30Z meebsuite channel thread: goomchat.lua again (dev: "Do the wheel too"), given back
+- Escape with no game menu and no chat line open brings any scrolled log to its newest line, the wheel's too; not blocked, so the game's own Escape still happens.
