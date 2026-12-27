@@ -192,15 +192,20 @@ end
 -- number box is hovered: its own tip (range, default) shows instead.
 local box_hot = false;
 -- A window's own Lock position box while Lock all (Settings > Home) is on: shown ticked and greyed, since the window
--- is locked whatever its own box says. Returns true when it drew that (the caller skips its own box).
+-- is locked whatever its own box says, and Lock all itself beside it, to untick right there. Returns true when it drew
+-- that (the caller skips its own box).
 function W.lock_all_box(label)
     if (not require('modules/snap').held()) then return false; end
     imgui.BeginDisabled();
     imgui.Checkbox(label, { true });
     imgui.EndDisabled();
     if (imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 128)) then
-        imgui.SetTooltip('Locked by Lock all on Home. Untick Lock all there to move this one again.');
+        imgui.SetTooltip('Lock all is on: every window stays put. Untick it to move this one again.');
     end
+    local S = require('modules/snap');
+    imgui.SameLine();
+    local v = { true };
+    if (imgui.Checkbox('Lock all##' .. label, v)) then S.lock_all(v[1]); end
     return true;
 end
 

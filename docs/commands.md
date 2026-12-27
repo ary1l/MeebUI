@@ -21,7 +21,7 @@
 | `/meebui look set <preset> <shape> <texture> <frame on\|off> <panel> <opacity>` | all at once (what *Apply look to all characters* sends) |
 | `/meebui scale <0.5-3>` | UI scale: text and sizes of every MeebUI window (small / high-DPI screens) |
 | `/meebui font` | which fonts are picked; `/meebui font reset` puts every window back to the default font (reloads MeebUI), `reset all` meebChat's and the target bar's own too. Pick one: Settings > Look & game UI > Look > Font |
-| `/meebui applyall` | this character's settings (all but Hotbars) to every character; boxes logged in reload (MultiSend). Some characters or parts only: Look > Copy settings |
+| `/meebui applyall` | this character's settings (all but Hotbars) to every character; boxes logged in reload (MultiSend). Some characters or parts only: Settings > Your characters |
 | `/meebui starter` | the starter settings in use (file, the screen it was saved on, the scale on this screen) |
 | `/meebui starter save` | save this character's settings as the starter: `config/addons/meebui/starter.lua` ([details](settings.md#starter-settings)) |
 | `/meebui starter apply` | put the starter on this character (old files kept in its `backup` folder) |

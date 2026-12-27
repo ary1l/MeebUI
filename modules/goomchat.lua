@@ -2607,7 +2607,7 @@ local function rgba_pick(label, key, tip)
 end
 local function look_section()
     W.section('Look', 'meebChat\'s own background and frame in place of the theme\'s panel.');
-    check('Own background and frame##gc_lookown', 'look_own', 'Off: the theme\'s panel (Settings > Look), as the '
+    check('Own background and frame##gc_lookown', 'look_own', 'Off: the same panel as the '
         .. 'other MeebUI windows.');
     if (cfg.look_own) then
         rgba_pick('Background##gc_bg', 'bg', 'Colour and opacity (the bar under the colours in the picker).');
@@ -2699,6 +2699,13 @@ function M.page_window()
     if (imgui.Checkbox('Dock AAEV at the bottom of the chat log##gc_dockaaev', vb)) then cfg.dock_aaev = vb[1]; save(); end
     W.hover('AAEV\'s chat strip sits inside the bottom of meebChat\'s lowest window, and the lines stop above it, so it '
         .. 'never covers a line or jumps between windows. Off: it sits just under that window.');
+    local g = package.loaded['modules/gui'];
+    if (g ~= nil and g.SH ~= nil and g.alpha == true) then   -- (also under meeb menus > More options)
+        g.SH.tick('bar', 'gc', 'lift_menus', 'Lift game menus above meebChat', 'A game menu or prompt in the lower half of the screen '
+            .. 'that meebChat covers (NPC choices, shop prompts, spell lists...) moves up to just above meebChat, and goes back when it closes. /mui lift');
+        g.SH.tick('bar', 'gc', 'menu_room', 'meeb menus make room for meebChat', 'A meeb menu that would open over meebChat, another menu, '
+            .. 'your bars or the game\'s gil box is drawn at the nearest clear place instead. Where you put it stays saved. /mui room');
+    end
     check('Action glyphs##gc_glyphs', 'glyphs', 'Battle log lines start with a small picture of the action: blade '
         .. 'swing, crit, miss, bow, weapon skill, nuke, spell, heal, ability, buff, debuff, resist, skillchain, burst, '
         .. 'defeat, start of a cast or enemy move, drain. Needs "Send chat to meebChat only".');

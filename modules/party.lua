@@ -2578,9 +2578,9 @@ end
 
 -- Font: a dropdown of the installed fonts, with a filter box at its top.
 RB.fontQ = { '' };
-function RB.fontPicker()
+function RB.fontPicker(label)
     local fs = imgui.GetFontSize();
-    W.row_label('Font', fs * 12);
+    W.row_label(label or 'Font', fs * 12);
     imgui.SetNextItemWidth(fs * 14);
     if (imgui.BeginCombo('##pl_font', S.font or 'Arial')) then
         if (imgui.IsWindowAppearing()) then RB.fontQ[1] = ''; imgui.SetKeyboardFocusHere(); end
@@ -2598,8 +2598,9 @@ function RB.fontPicker()
         end
         imgui.EndCombo();
     end
-    W.hover('The party list\'s font: your installed fonts. Type in the box at the top of the list to filter it.');
+    W.hover('The party list\'s font, on this character: your installed fonts. Type in the box at the top of the list to filter it.');
 end
+function M.font_row(label) RB.fontPicker(label); end   -- (Look > Font draws it too)
 
 -- Low-fi on every other character on this PC (their settings.lua in config/addons/meebui/<Name>_<id>/), off here;
 -- logged-in boxes reload via /mss (Multisend). Characters without a party list file yet are left as they are.
@@ -2888,7 +2889,7 @@ function M.draw_options()
         .. 'Off: alliance 2 sits left of alliance 1.');
     RB.rowEnd();
 
-    W.section('Size', 'On top of the Look page UI scale.');
+    W.section('Size', 'On top of MeebUI\'s own UI scale.');
     sliderF('Party scale##pl_s0', S.party, 'scale', 0.5, 2.5);
     sliderF('Alliance 1 scale##pl_s1', S.alliance1, 'scale', 0.5, 2.5);
     sliderF('Alliance 2 scale##pl_s2', S.alliance2, 'scale', 0.5, 2.5);
@@ -2897,7 +2898,7 @@ function M.draw_options()
     RB.fontPicker();
     W.colour_opt(S, 'Text colour', 'txtCol', 'pl_txc', RB.row(), 'White (default)', RB.white, settings.save);
     W.hover('Names, jobs (Job colours off), HP over 75 % and TP under 1000. Leader names keep their colours. '
-        .. 'Theme: white, or one of the preset\'s swatch (Look page). Own: any colour. Low-fi: names only.');
+        .. 'Theme: white, or one of your colour preset\'s. Own: any colour. Low-fi: names only.');
     RB.rowEnd();
     W.colour_opt(S, 'Low HP colour', 'lowHpCol', 'pl_lhc', RB.row(), 'Red (default)', RB.red, settings.save);
     W.hover('The HP number at 25 % or less (yellow and orange in between stay). Not in low-fi.');
@@ -2912,6 +2913,14 @@ function M.draw_options()
     check('Cutscene / map##pl_hc', 'hideCutscene');
     W.hover('Hidden during cutscenes and while the map is open.');
     RB.rowEnd();
+    local GUI = package.loaded['modules/gui'];   -- what other parts have to do with this list is set here too (GUI.SH)
+    local SH = (GUI ~= nil) and GUI.SH or nil;
+    if (SH ~= nil) then
+        W.row_label('Hide the game\'s', RB.row());
+        RB.flow('Party list'); SH.hide('pl', 'hide_game_party', 'Party list');
+        RB.flow('Alliance lists'); SH.hide('pl', 'hide_game_alliance', 'Alliance lists');
+        RB.rowEnd();
+    end
     W.row_label('Show', RB.row());
     check('Distance##pl_sd', 'showDist');
     W.hover('Distance to each member. Members past the cast range below dim.');
@@ -2931,8 +2940,8 @@ function M.draw_options()
     W.hover('The TP bar pulses for 3, 4 or 5 s as TP reaches 1000, 2000 or 3000; the TP number keeps a colour per '
         .. '1000. Not in low-fi.');
     check('Fixed size (6 rows)##pl_fr', 'fixedRows');
-    W.hover('The list panel (Look page > Panels) stays 6 rows tall however many are in the party. Stacked alliances '
-        .. 'keep room for 6 too.');
+    W.hover('The panel behind the list, when it has one, stays 6 rows tall however many are in the party. Stacked '
+        .. 'alliances keep room for 6 too.');
     RB.rowEnd();
     if (S.tpFlash) then
         check('Red flash when TP is spent##pl_tsf', 'tpSpentFlash');
@@ -2940,7 +2949,7 @@ function M.draw_options()
             .. '(a weapon skill, or TP lost).');
         RB.rowEnd();
         W.colour_opt(S, 'TP flash colour', 'tpFlashCol', 'pl_tfc', RB.row(), 'White (default)', RB.white, settings.save);
-        W.hover('The TP bar\'s pulse. Theme: white, or one of the colour preset\'s swatch (Look page), following the '
+        W.hover('The TP bar\'s pulse. Theme: white, or one of your colour preset\'s, following the '
             .. 'preset. Own: any colour.');
         RB.rowEnd();
     end
@@ -2948,14 +2957,21 @@ function M.draw_options()
     W.hover(("Distance is green up to this, yellow to %d', grey beyond. With Distance on, members past it dim. "
         .. "Most spells: 21.8' (varies with target size)."):fmt(S.targetRange));
 
-    check('Hide your own row##pl_hs', 'hideSelf');
-    W.hover('Leave yourself out of the party list (shown again while setting it up). The self bar can show you '
-        .. 'instead, with your buffs, debuffs and recasts: Target bar > You & focus.');
-    local GUI = package.loaded['modules/gui'];
-    if (GUI ~= nil and GUI.go ~= nil) then
-        imgui.SameLine(0, imgui.GetFontSize());
-        if (imgui.SmallButton('Self bar >##pl_goself')) then GUI.go('bar', 'bar_page', 4); end
-        W.hover('Target bar > You & focus: the self bar, and where your buffs, debuffs and recasts show.');
+    if (SH ~= nil) then
+        W.row_label('Yourself', RB.row());
+        check('Hide your own row##pl_hs', 'hideSelf');
+        W.hover('Leave yourself out of the party list (shown again while setting it up).');
+        RB.flow('Self bar'); SH.tick('bar', 'pl', 'selfbar_on', 'Self bar', 'You like a party list row, by the target bar: name, job, HP / MP / TP, '
+            .. 'with your buffs, debuffs and recasts under it.');
+        RB.rowEnd();
+        W.row_label('Members\' actions', RB.row());
+        RB.flow('Show'); SH.tick('bar', 'pl', 'actbar_party', 'Show', 'A member\'s action in its colour with a thin fill, while they cast, use an '
+            .. 'item or a weapon skill.');
+        RB.flow('Pop-up under the name'); SH.tick('bar', 'pl', 'actbar_party_below', 'Pop-up under the name', 'On: a small pop-up over the top of their '
+            .. 'HP row. Off: on the name line, beside the name. Low-fi alliance rows always use beside.');
+        RB.rowEnd();
+    else
+        check('Hide your own row##pl_hs', 'hideSelf');
     end
 
     W.section('Buffs');

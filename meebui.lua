@@ -985,7 +985,7 @@ ashita.events.register('d3d_beginscene', 'meebui_plates_scene', function () if (
 ashita.events.register('d3d_present', 'thud_bar_draw',  guard('Target bar', function ()
     pcall(require('modules/ui').prehide, cfg.bar ~= nil and cfg.bar.menu_prehide == true);   -- (game menus hidden before they draw)
     local fp = bar.text_begin(); -- Target bar > Target > Text: its size and colours
-    bar.render(gui.open[1] and (gui.page == 'bar' or gui.page == 'content'), gui.page == 'content');
+    bar.render(gui.bar_preview(), gui.page == 'content');
     bar.text_end(fp);
 end));
 ashita.events.register('d3d_present', 'thud_pool_draw', guard('Treasure pool window', function ()

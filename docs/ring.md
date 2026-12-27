@@ -20,7 +20,7 @@ Rings on the ground under your target and sub-target: facing arrow, runes, rear 
 ## Target cursor
 
 A marker over your target's head, drawn over everything (Cursor page or `/meebui cursor ...`). Unload customtarget: this does
-its job. To hide the game's own target arrow: Party list page > *Game UI* > *Hide the game's target frame*.
+its job. To hide the game's own target arrow: Rings page > *Cursor* > *Hide the game's target frame and arrow*.
 
 - **Styles:** *Gem* (light border, dark ring, lit facets; default), *Flat* (smooth centre), *Hollow* (outline only)
   and *Crystal* (a twelve-faced crystal seen a little from above, a glint on top; it turns; *Spin* off holds it still).

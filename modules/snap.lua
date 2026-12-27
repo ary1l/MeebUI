@@ -145,6 +145,7 @@ function S.raise(id)
     if (S.front_ok()) then imgui.SetNextWindowFocus(); end
 end
 function S.held() return cfg ~= nil and cfg.lock_all == true and not S.all; end
+function S.lock_all(on) if (cfg ~= nil) then cfg.lock_all = (on == true); settings.save('bar'); end end   -- (W.lock_all_box)
 local function links()
     if (cfg == nil) then return nil; end
     if (type(cfg.snap_links) ~= 'table') then cfg.snap_links = { }; end

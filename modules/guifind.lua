@@ -16,7 +16,11 @@ local SRC = {
         page_aaev = { 'aaev' }, page_timers = { 'timers' }, page_chat = { 'chat' },
         tab_tm_buffs = { 'timers', 1 }, tab_tm_debuffs = { 'timers', 2 }, tab_tm_recasts = { 'timers', 3 },
         rc_spells = { 'timers', 3 }, tab_tb_panels = { 'bar', 1 }, tab_tb_target = { 'bar', 2 },
-        tab_tb_debuffs = { 'bar', 3 }, tab_tb_mobinfo = { 'bar', 2 }, tab_tb_position = { 'bar', 1 }, tab_tb_you = { 'bar', 4 }, you_detach = { 'bar', 4 }, you_where = { 'bar', 4 } } },
+        tab_tb_debuffs = { 'bar', 3 }, tab_tb_mobinfo = { 'bar', 2 }, tab_tb_position = { 'bar', 1 }, tab_tb_you = { 'bar', 4 }, you_detach = { 'bar', 4 }, you_where = { 'bar', 4 },
+        -- controls two pages share (gui.lua SH): found on the page that always shows them
+        row_icons = { 'bar', 3, 'Mob debuffs' }, hide_me = { 'bar', 1, 'Panels' }, lock = { 'bar', 1, 'Position and size' },
+        sheol = { 'bar', 2, 'Mob info' }, your_rows = { 'bar', 4 }, frame_cols = { 'bar', 4, 'On the target bar' }, chatlog = { 'chat', 1, 'Battle log' },
+        page_chars = { 'chars' } } },
     { 'goomchat.lua', { page_window = { 'goomchat', 1 }, look_section = { 'goomchat', 1 }, page_tabs = { 'goomchat', 2 }, page_colours = { 'goomchat', 5 } } },
     { 'party.lua', { draw_options = { 'party' }, filter_picker = { 'party' }, fontPicker = { 'party', nil, 'Size' } } },
     { 'hbpage.lua', { page = { 'hotbar' }, page_bars = { 'hotbar' }, page_bar = { 'hotbar' }, page_look = { 'hotbar' }, page_all_chars = { 'hotbar' } } },
@@ -39,7 +43,10 @@ local SRC = {
 local CALLS = { 'W%.section', 'W%.row_label', 'W%.choice_row', 'W%.choice', 'imgui%.Checkbox', 'imgui%.SliderFloat',
     'imgui%.SliderInt', 'imgui%.Button', 'imgui%.RadioButton', 'imgui%.BeginCombo', 'imgui%.Combo', 'imgui%.InputInt',
     'imgui%.ColorEdit4', 'imgui%.ColorEdit3', 'check', 'slider', 'int_slider', 'float_slider', 'cursor_colour', 'edit_int', 'cfg_check_pair', 'cfg_check',
-    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number', 'num', 'rgba_pick', 'M%.snd_rows', 'row', 'pick', 'CF%.setting', 'FP%.setting' };
+    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number', 'num', 'rgba_pick', 'M%.snd_rows', 'row', 'pick', 'CF%.setting', 'FP%.setting',
+    'W%.colour_opt', 'frame_col', 'SH%.tick', 'SH%.hide' };
+-- which text of the call is the label, where it isn't the first (SH.tick('bar', id, key, label ...))
+local LABEL_AT = { ['SH%.tick'] = 4, ['SH%.hide'] = 3 };
 
 local idx = nil; -- { { label, low, page, sub, section } }
 
@@ -104,12 +111,13 @@ local function scan(path, map)
                     local lit = literals(line, e + 1);
                     -- check(c, 'alias', 'Label' ...): the label is the second text
                     local skip = (c == 'check' or c == 'slider') and line:find('^%s*[%w_]+, \'', e + 1) ~= nil;
-                    local t = clean(lit[skip and 2 or 1]);
+                    local at_n = LABEL_AT[c] or (skip and 2 or 1);
+                    local t = clean(lit[at_n]);
                     if (t ~= nil) then
                         if (c == 'W%.section') then section = t; end
                         -- the rest of the line's texts (an alias like 'compass') are searched too
                         local more = {};
-                        for k = (skip and 3 or 2), #lit do more[#more + 1] = lit[k]; end
+                        for k = at_n + 1, #lit do more[#more + 1] = lit[k]; end
                         idx[#idx + 1] = { t, t:lower(), at[1], at[2], section, table.concat(more, ' '):lower() };
                         tip = idx[#idx];
                     end

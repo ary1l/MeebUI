@@ -78,7 +78,7 @@ in either mode.
 Hover is opt-in (Performance > Low-fi *Allow hover*); crew recasts are still sent.
 
 *Set low-fi on my other characters* (Performance, click twice) turns low-fi on for every other character on this PC
-and off on this one; logged-in boxes switch at once through Multisend (`/mss`). Copy settings (Look tab) leaves each
+and off on this one; logged-in boxes switch at once through Multisend (`/mss`). Copy settings (Your characters page) leaves each
 character's low-fi as it is, so copying the party list from your main keeps your boxes low-fi.
 
 ## Crew recast hover

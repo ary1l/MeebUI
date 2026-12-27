@@ -61,7 +61,7 @@ local default_cfg = T{
     debuff_panel_mig = false, -- (set once: older saves moved from Theme to Panel colour)
     debuff_times  = true,    -- debuff rows: each icon's time in small text under it
     debuff_inline = true,    -- the mob's debuffs on its name line, after the name (own row only when they don't fit)
-    debuff_self_frame = true, -- your debuff row on the target bar: a frame round it in the debuff colour (Timers > Debuffs)
+    debuff_self_frame = true, -- your debuff row on the target bar: a frame round it in the debuff colour (its box's Colour)
     debuff_self_col = false, -- your debuff row colour: false = the theme's grey (zero), else { r, g, b } 0-1
     -- Target > Text: text size (% of MeebUI's; Ashita 4.3+), Text / Warning colours (theme.opt_rgb: <key>_on own,
     -- <key>_sw a preset swatch; unset: the built-in), M.text_look
@@ -3755,7 +3755,7 @@ end
 function M.focus(arg)
     local F = C.F
     if cfg.focus_on ~= true then
-        return 'Focus target is off: turn it on in Settings > Target bar > Panels > Focus target.'
+        return 'Focus target is off: turn it on in Settings > Target bar > You & focus.'
     end
     local entity, targ = mgr.entity, mgr.targ
     if not entity then return 'No target data yet.' end

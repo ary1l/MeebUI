@@ -209,7 +209,7 @@ local function page_look()
     imgui.TextDisabled('Text');
     local tx = imgui.CalcTextSize('Can\'t pay') + imgui.GetFontSize() * 2;
     W.colour_opt(S, 'Text', 'hb_tcol', 'hb_tc', tx, 'White (default)', P.rgb_txt, save);
-    W.hover('Names, badges and costs. Theme: white, or one of the preset\'s swatch (Look page). Own: any colour.');
+    W.hover('Names, badges and costs. Theme: white, or one of your colour preset\'s. Own: any colour.');
     W.colour_opt(S, 'Key', 'hb_kcol', 'hb_kc', tx, 'Light grey (default)', P.rgb_key, save);
     W.hover('The key on each slot, and the name of a slot you can\'t use now.');
     W.colour_opt(S, 'Recast', 'hb_rcol', 'hb_rc', tx, 'Yellow (default)', P.rgb_rc, save);
@@ -240,7 +240,7 @@ local function page_all_chars()
         if (nbox > 0 and imgui.Button(((hb_all_actions[1] and 'Copy hotbars and actions to %d character(s)' or 'Copy hotbar layout to %d character(s)') .. '##hb_all'):fmt(nbox))) then hb_confirm_all = true; end
         W.hover('Bars (size, place, rows, columns, scale, keys, crossbar) and the Look options above go to the ticked '
             .. 'characters\' folders in config/addons/meebui/. Their actions and macros stay their own. Logged-in boxes '
-            .. 'pick it up within 2 s. The ticks are shared with Settings > All characters.');
+            .. 'pick it up within 2 s.');
     else
         imgui.TextColored({ 1.0, 0.75, 0.3, 1.0 }, (hb_all_actions[1] and 'Replace the bars, actions and macros of %d character(s) with these?'
             or 'Replace the bars of %d character(s) with these?'):fmt(nbox));
