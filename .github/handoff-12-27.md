@@ -14,14 +14,14 @@ No real names or character names in commits, docs or notes.
 
 ## Where things stand
 
-- MeebUI alpha: Dev 2115 (28e6420). MeebSwap alpha: Dev 1357 (8c60e05). Public: 0.99.21 for both.
+- MeebUI alpha: Dev 2117 (code: 105f98a, Dev 2116). MeebSwap alpha: Dev 1357 (8c60e05). Public: 0.99.21 for both.
 - Dev is the same commit as public main in both repos, and alpha is ahead of it, so the release is a fast-forward.
 
 ## Changed today (12-27)
 
 MeebUI
-- Nameplates (off by default): plates.lua, platecrowd.lua, platename.lua, nameicon.lua. Details: handoff/nameplates-handoff-12-27.md
-  (the nameplates thread writes it) and the board's entries of 20:05Z to 22:10Z.
+- Nameplates (off by default, and tonight's build ships them off): plates.lua, platecrowd.lua, platename.lua, nameicon.lua, ring.lua.
+  All of it, with what is open and how to test: .github/nameplates-handoff.md.
 - Settings pages (28e6420): widgets.lua (W.section is a card, W.col, W.more), gui.lua (page 'timers' is now You, 4 tabs;
   Target bar's 4th tab is Focus; you_key: which reset owns the self bar), guifind.lua, plates.lua page() and page_more(),
   snap.lua S.behind, small column edits in party, goomchat, hbpage, chatpage, aaev, vanish, autojoin, tourist, hivemind.
@@ -38,7 +38,8 @@ MeebSwap
    change or a click: G.front, G.had_focus). Not drawn outside the game: ZoneLines, Job Change, Shorthand, meebChat > Colours.
 2. widgets.lua: card heights are last frame's, W.fold depth, the style colour pushed in W.cards and popped in W.cards_end.
 3. snap.lua S.behind / S.behind_end: a clip rect pushed must always be popped, also when drawing in between fails.
-4. plates.lua / platecrowd.lua: a slow frame over 9 ms was seen in game, the cause isn't confirmed. /mui plates cost shows the slowest.
+4. plates.lua / platecrowd.lua, newest (105f98a, never seen in game): the fixed places of party plates (C.block, JOIN / LEAVE), the
+   frame and crystal on a targeted member (tidy.marked), the dark block or strip behind icons (tidy.grounds). Also: a slow frame over 9 ms was seen in game, the cause isn't confirmed. /mui plates cost shows the slowest.
 5. meebui.lua 0x00D and 0x037 handling for the mastered stars, with nameplates on.
 6. gcmoogle.lua: the 'tidy' step after Pack, and a run cut short by zoning.
 
@@ -46,7 +47,7 @@ MeebSwap
 
 - Seen: nameplates in Apollyon (AoE sleep on every mob with timers, HP % and distance in piles, two columns, red and blue edges),
   the set editor fixes of 12-23, the solid selected row in meeb menus, meeb's own cursor, chat search (H doesn't heal).
-- Not tried: the settings pages, chat logs, meebChat starting again, windows keeping off each other, /meeb gear's Wardrobe move,
+- Not tried: fixed places for party plates, the target frame and the bigger party names, the settings pages, chat logs, meebChat starting again, windows keeping off each other, /meeb gear's Wardrobe move,
   low ammo, sounds, and most meeb menus.
 
 ## Decided by the dev
@@ -58,7 +59,10 @@ MeebSwap
 
 ## Tonight's release
 
-handoff/release-tonight-steps.md: 0.99.22 for both, with the risk list and the five checks to do in game first.
+0.99.22 for both, from alpha. The dev has the steps. Before it goes out: fixes only, nothing new. Risks, all outside-the-game checks only:
+- Ship: settings pages, party hover box, the hotbar start box and tags, Get gear and Pack's bag moves, faster swaps.
+- Ship, off until turned on: nameplates, chat logs, sounds, low ammo, meeb menus, meebChat, fonts, burst gear mid-cast, bar as a tab.
+- If a check fails in game: hold back that addon. A fix after release goes out as 0.99.23.
 
 ## Must-pass tests for 1.0.0
 
@@ -66,5 +70,4 @@ The 12 at the top of .github/test-list-1.0.md. Add new tests there with the next
 
 ## Files
 
-Free: everything of the settings change. plates.lua, platecrowd.lua, platename.lua, nameicon.lua: the nameplates thread, until its
-handoff says otherwise. Claim on the board before you edit, pull before each push.
+Free: everything, the settings files and all nameplates files. Claim on the board before you edit, pull before each push.
