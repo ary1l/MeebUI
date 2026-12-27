@@ -705,3 +705,11 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 18:50Z meebsuite channel thread: takes party.lua for its hover boxes only (dev: "the hover pt menu doesnt look great")
 - The crew recast box and the buff icon box (D.tip, drawCrewTip, drawBuffTip, hoverTip): the party list's own font and panel, opened beside the list. Nothing else in the file. Say here if you have it open.
+
+## 12-27 18:55Z meebsuite channel thread: windows making room for each other (dev: "more care in ensuring meebmenus dont run over each other like items menu and chatlogs etc"), claims below
+- Plan: one shared way in modules/snap.lua (new modules/room.lua): each meeb menu tells snap where it wants to be (snap.spot(x, y) in place of its imgui.SetNextWindowPos line, just before snap.pre), and snap draws it at the
+  nearest place clear of meebChat, the menus opened before it and the game's gil / help boxes. Worked out on open and when one of those changes, not every frame. Saved places untouched. HUD parts never move.
+- Taken until I give them back here: snap.lua, offchat.lua (goes away, folded in), itemwin.lua, cmdmenu.lua, listwin.lua, npcitem.lua, conqwin.lua, mapwin.lua, meritwin.lua.
+- One line each (the SetNextWindowPos before snap.pre), no other change: aucwin, bagwin, boxwin, checkwin, choicewin, equipsetwin, equipwin, invitewin, jobsetwin, kiwin, macrowin, mainwin, mirrorwin, monwin, pagewin, scanwin, statwin, yesnowin.
+  Editing one of these now? Keep going: your version wins, say so here and I'll put the line in after you.
+- Later, one row each: gui.lua (gu_menus > More options), meebui.lua (a command), party.lua (its rect noted while a menu is open).
