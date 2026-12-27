@@ -83,20 +83,22 @@ end
 ------------------------------------------------------------
 -- the letters
 ------------------------------------------------------------
-local wide = {};   -- font, size -> letter -> its width
+local wide = {};   -- size -> letter or text -> its width
 local BLACK = theme.u32(0, 0, 0);
 -- thin: the four sides; thick: the four corners, which cover the sides too (all eight cost near twice as much and look the same)
 local OUT = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
 local P, A1, A2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
+local face, kept = nil, 0;
 local function widths()
-    local key = tostring(theme.face) .. floor(imgui.GetFontSize() + 0.5);
-    local t = wide[key];
-    if (t == nil) then t = {}; wide[key] = t; end
+    if (theme.face ~= face or kept > 4000) then wide, face, kept = {}, theme.face, 0; end
+    local px = floor(imgui.GetFontSize() + 0.5);
+    local t = wide[px];
+    if (t == nil) then t = {}; wide[px] = t; end
     return t;
 end
 local function letters(t, c)
     local v = t[c];
-    if (v == nil) then v = (imgui.CalcTextSize(c)) or 0; t[c] = v; end
+    if (v == nil) then v = (imgui.CalcTextSize(c)) or 0; t[c] = v; kept = kept + 1; end
     return v;
 end
 local function space(cfg, s, px)
@@ -104,7 +106,7 @@ local function space(cfg, s, px)
     return max(1, floor(px * 0.07 + 0.5));
 end
 local function length(s, sp)
-    if (sp == 0) then return imgui.CalcTextSize(s) or 0; end
+    if (sp == 0) then return letters(widths(), s); end
     local t, w = widths(), 0;
     for i = 1, #s do w = w + letters(t, s:sub(i, i)); end
     return w + sp * (#s - 1);

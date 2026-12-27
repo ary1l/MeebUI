@@ -18,7 +18,8 @@ local max, min, abs = math.max, math.min, math.abs;
 local ROOM  = 58;        -- px at normal size: the most a plate rises
 local HOLD  = 0.6;       -- seconds a plate stays slim after the last touch
 local COLS_ON, COLS_OFF = 0.70, 0.90;     -- squeezed to less than this: two columns; back to one over that
-local DEEP_ON, DEEP_OFF = 3.5, 2.5;       -- or this many plates high over the first one (five on a spot), whatever their size; back to one under that
+local DEEP_ON, DEEP_OFF = 3.5, 2.5;       -- or this many on top of the first one, each touching the next (five in all), however little they rise for it:
+                                          -- a party that stands in a line away from you too; back to one under that
 local BACK_ON, BACK_OFF = 0.55, 0.72;     -- the same for leaving out
 local OURS_ON, OURS_OFF = 0.78, 0.90;     -- and in a pile with someone of your group in it: their names stay clear
 local line = {};         -- entity indexes, front (lowest on screen) first
@@ -26,7 +27,7 @@ local at = {};           -- entity index -> its q this frame
 local cl = {};           -- position in line -> its pile (the first one's position)
 local L, B = {}, {};     -- position -> how far up; how much of that only takes it over your target's plate
 local LIM, G = {}, {};   -- pile -> the plate that squeezes it most; whether one of your group is in it
-local D = {};            -- pile -> how many plates high it is over its first
+local D, H = {}, {};     -- pile -> how many are on top of its first; position -> how many it stands on
 local S, SR = {}, {};    -- pile -> squeeze
 
 -- 0..1: how much of a side-by-side overlap counts: a little at the side is fine, and it comes on slowly. Not an icon on or under someone else's
@@ -94,6 +95,11 @@ local function sort_line(Q, n, slack)
     return m;
 end
 
+local function join(k, j)
+    local from, to = cl[k], cl[j];
+    if (from ~= to) then for q = 1, k do if (cl[q] == from) then cl[q] = to; end end end
+end
+
 -- L and the piles for the plates' places px; S: pile -> squeeze (1: none)
 local function solve(m, soft, room)
     -- your target's plate stays where it is and full size. Who stands behind it goes over it, and so does who stands so close in front that not
@@ -102,7 +108,7 @@ local function solve(m, soft, room)
     for k = 1, m do if (at[line[k]].fix) then t = at[line[k]]; end end
     for k = 1, m do
         local a = at[line[k]];
-        cl[k], L[k], B[k] = k, 0, 0;
+        cl[k], L[k], B[k], H[k] = k, 0, 0, 0;
         if (t ~= nil and not a.fix and not a.gone) then
             local c, r = meets(a, t, soft), a.r;
             local free = a.y - a.up - t.y - t.down;
@@ -116,12 +122,11 @@ local function solve(m, soft, room)
                 local c = (b.gone or b.fix) and 0 or meets(a, b, soft);
                 if (c > 0) then
                     local need = (a.y + a.down - (b.y - L[j] - b.up)) * c;
+                    -- (in columns already: near is enough, or one step back would undo them)
+                    if (c > 0.5 and a.spare == b.spare and need > (a.r.cols and -0.7 * a.up or 0)) then H[k] = max(H[k], H[j] + 1); if (need <= 0) then join(k, j); end end
                     if (need > 0) then
                         L[k] = max(L[k], need);
-                        if (need > 1) then
-                            local from, to = cl[k], cl[j];
-                            if (from ~= to) then for q = 1, k do if (cl[q] == from) then cl[q] = to; end end end
-                        end
+                        if (need > 1) then join(k, j); end
                     end
                 end
             end
@@ -132,10 +137,11 @@ local function solve(m, soft, room)
     -- (rows of icons over or under some of them: room for those too, in two columns half of it)
     for k = 1, m do local a = at[line[k]]; if (not a.gone and a.row > 0) then SR[cl[k]] = min(room * 1.6, SR[cl[k]] + a.row * (a.cols and 0.5 or 1)); end end
     for k = 1, m do local a = at[line[k]]; if (not a.gone) then SR[cl[k]] = max(SR[cl[k]], a.up * 1.4); end end
+    for k = 1, m do D[cl[k]] = max(D[cl[k]], H[k]); end
     for k = 1, m do
         local a, p = at[line[k]], cl[k];
         if (L[k] > 0) then
-            if (L[k] - B[k] > 0) then local s = SR[p] / (L[k] - B[k]); if (s < S[p]) then S[p], LIM[p] = s, k; end D[p] = max(D[p], (L[k] - B[k]) / max(1, a.up + a.down)); end
+            if (L[k] - B[k] > 0) then local s = SR[p] / (L[k] - B[k]); if (s < S[p]) then S[p], LIM[p] = s, k; end end
             for j = 1, m do   -- not up into the target's plate, as long as there is some room under it
                 local t = at[line[j]];
                 if (t.fix and t.y < a.y and B[k] == 0 and meets(a, t, soft) > 0.5) then

@@ -824,3 +824,4 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - plates.lua icon_px: icons follow the name's size; icons_fit: over or under a plate in a crowd they step beside it when another plate is there.
 - platecrowd.lua: five or more deep is always two columns (it hung on how far they rose, so on their size); plates go over the target's plate instead of into it.
 - plates.lua nearer: the party's plates are outside the limit (max); then enemies fighting you, alliance, others. platecrowd.lua pick_wing: icons go left when a neighbour is on the right; enemies are left out one by one from the one that rises most.
+- plates.lua: red edge (party list's debuffBg) on debuffs, blue on buffs; fonts stay pushed until another size is needed (font / font_end), text widths kept (wide), numbers drawn as a pass of their own; platecrowd.lua: columns go by how many touch each other, not how far they rise.

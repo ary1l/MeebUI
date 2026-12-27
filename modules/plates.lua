@@ -108,7 +108,7 @@ M.defaults = T{
 };
 
 local cfg = nil;
-local SWEEP, MAX_INDEX = 300, 0x8FF;
+local SWEEP, MAX_INDEX = 200, 0x8FF;
 local ENGAGED_S = 20;
 local floor, max, min, sqrt, band = math.floor, math.max, math.min, math.sqrt, bit.band;
 
@@ -441,12 +441,14 @@ local function long_text(s)
     return t;
 end
 -- a buff on a mob: not in debuffs.lua and not a step's daze (386-400, 448-452)
-local function is_buff(id) return not IS_DEBUFF[id] and not ((id >= 386 and id <= 400) or (id >= 448 and id <= 452)); end
+-- nor one that only an enemy has, from one of you: the samba dazes, Sepulcher to Dragon Breaker, Intervene, Odyllic Subterfuge, Rayke (mobdebuff_data.lua)
+local ON_ENEMY = { [378] = true, [379] = true, [380] = true, [463] = true, [464] = true, [465] = true, [466] = true, [496] = true, [509] = true, [571] = true };
+local function is_buff(id) return not IS_DEBUFF[id] and not ON_ENEMY[id] and not ((id >= 386 and id <= 400) or (id >= 448 and id <= 452)); end
 
 local DEMO_IDS = { { 13, 4, 134, 5, 6, 12, 194, 192, 33, 40 }, { 272, 95, 44, 178, 61, 130, 88, 32, 140, 900 } };
 local LISTS = { 'id', 'txt', 'long', 'buff', 'unsure' };
 local function gather(r, now)
-    if (now - r.at < 0.25 and now >= r.at) then return; end
+    if (now - r.at < 0.21 + (r.i % 9) * 0.01 and now >= r.at) then return; end   -- (not all of them in the same frame)
     r.at, r.n, r.timed, r.asleep = now, 0, false, false;
     local ids, times, unsure;
     local mob = r.kind == 'mob';
@@ -486,7 +488,7 @@ end
 -- how big it is, read 4 times a second and evened out (the box moves with what the model does)
 ------------------------------------------------------------
 local function measure(r, ring, ent, i, now)
-    if (now - r.sized < 0.25 and now >= r.sized) then return; end
+    if (now - r.sized < 0.3 - (r.i % 11) * 0.01 and now >= r.sized) then return; end
     r.sized, r.name = now, ent:GetName(i) or '';
     local h, w, idle, fight = ring.size_of(ent, i);
     if (h == nil) then return; end
@@ -525,7 +527,9 @@ local SURE   = theme.u32(240, 242, 248);
 local UNSURE = theme.u32(255, 208, 64);
 local GREY   = theme.u32(200, 205, 215);
 local EDGE_T = theme.u32(255, 255, 255, 200);    -- round your target's bar
-local BUFF_C = theme.u32(90, 190, 255, 255);     -- a line over a buff, so it isn't read as a debuff
+-- a debuff's edge, the party list's red, and a buff's, blue: what it is, not what its icon looks like (Burn to Drown all show a blue HP)
+local BAD_C, GOOD_C = theme.u32(255, 40, 40), theme.u32(70, 170, 255);
+local APART = 4;        -- between debuffs and buffs in one row
 -- the name: the target bar's colours (unclaimed, claimed by your group, by others)
 local PARTY, ALLY, PLAYER, NPC = theme.u32(69, 199, 255), theme.u32(158, 227, 255), theme.u32(204, 230, 255), theme.u32(140, 227, 133);
 local FREE, OURS, OTHERS = theme.u32(247, 237, 140), theme.u32(255, 77, 77), theme.u32(212, 107, 212);
@@ -554,12 +558,42 @@ local function bar_at(dl, x, y, w, h, frac, col)
     if (fw >= 1) then theme.frect(dl, x, y, x + fw, y + h, theme.scale_alpha(col, A), 2); end
 end
 
-local pushed = false;   -- a font of ours is on ImGui's stack
-local function font(m) pushed = theme.font_push(m); end
-local function font_off() if (pushed) then pushed = false; theme.font_pop(true); end end
+-- the size a text pushed at m has
+local function px_of(fs, m) return (m == 1) and fs or max(6, floor(fs * m + 0.5)); end
+-- Text sizes. Each push and each measured text is a call into ImGui, so the size stays on until another is asked for, and widths are kept
+local pushed = false;      -- a font of ours is on ImGui's stack
+local FS, cur = 15, 15;    -- the size without it, the size now
+local function font_end() if (pushed) then pushed = false; theme.font_pop(true); end cur = FS; end
+local function font(m)
+    local px = px_of(FS, m);
+    if (px == cur) then return; end
+    font_end();
+    if (px ~= FS) then pushed = theme.font_push(m); if (pushed) then cur = px; end end
+end
+local widths, kept, face = {}, 0, nil;   -- size -> text -> its width
+local function wide(s)   -- at the size now
+    local t = widths[cur];
+    if (t == nil) then t = {}; widths[cur] = t; end
+    local w = t[s];
+    if (w == nil) then w = imgui.CalcTextSize(s) or 0; t[s] = w; kept = kept + 1; end
+    return w;
+end
+local function frame_fonts()
+    font_end();
+    FS = imgui.GetFontSize(); cur = FS;
+    if (theme.face ~= face or kept > 4000) then widths, kept, face = {}, 0, theme.face; end
+end
+local PCT, YALMS = {}, {};
+for i = 0, 100 do PCT[i] = i .. '%'; end
+local function yalms(d)
+    local k = floor((d or 0) * 10 + 0.5);
+    local t = YALMS[k];
+    if (t == nil) then t = ('%.1f'):format(k / 10); YALMS[k] = t; end
+    return t;
+end
 
 local function fit(s, w)
-    if ((imgui.CalcTextSize(s) or 0) <= w) then return s; end
+    if (wide(s) <= w) then return s; end
     local n = #s;
     while (n > 1 and (imgui.CalcTextSize(s:sub(1, n) .. '..') or 0) > w) do n = n - 1; end
     return s:sub(1, n) .. '..';
@@ -591,8 +625,6 @@ local function beside(r, e)
     return r.act_by;
 end
 
--- the size a text pushed at m has
-local function px_of(fs, m) return (m == 1) and fs or max(6, floor(fs * m + 0.5)); end
 -- an icon's size: with meeb's names no bigger than fits their letters, so small names get small icons, but never too small to read. A faded
 -- plate is smaller, its icons aren't
 local function icon_px(r, k, fs, slim)
@@ -632,16 +664,21 @@ end
 local function icon_at(dl, r, i, more, ix, iy, s, th, over, txt)
     if (more ~= nil) then
         local t = '+' .. more;
-        words_at(dl, ix + floor((s - (imgui.CalcTextSize(t) or 0)) / 2), iy + floor((s - imgui.GetFontSize()) / 2), WHITE, t);
+        words_at(dl, ix + floor((s - wide(t)) / 2), iy + floor((s - cur) / 2), WHITE, t);
         return;
     end
     local ic = icon(r.id[i]);
-    P1[1], P1[2], P2[1], P2[2] = ix, iy, ix + s, iy + s;
-    if (ic ~= nil) then DL.AddImage(dl, ic.ptr, P1, P2, UV0, UV1, 0xFFFFFF + floor(255 * A + 0.5) * 0x1000000); end
-    if (r.buff[i]) then theme.frect(dl, ix, iy, ix + s, iy + 2, (A < 1) and theme.scale_alpha(BUFF_C, A) or BUFF_C); end
+    local t = (s >= 14) and 2 or 1;
+    if (ic ~= nil) then
+        P1[1], P1[2], P2[1], P2[2] = ix + t - 1, iy + t - 1, ix + s - t + 1, iy + s - t + 1;
+        DL.AddImage(dl, ic.ptr, P1, P2, UV0, UV1, 0xFFFFFF + floor(255 * A + 0.5) * 0x1000000);
+    end
+    local edge = r.buff[i] and GOOD_C or BAD_C;
+    P1[1], P1[2], P2[1], P2[2] = ix - 1, iy - 1, ix + s + 1, iy + s + 1;
+    DL.AddRect(dl, P1, P2, (A < 1) and theme.scale_alpha(edge, A) or edge, 2, 0, t);
     if (th > 0) then
         local t = txt[i];
-        words_at(dl, ix + floor((s - (imgui.CalcTextSize(t) or 0)) / 2), iy + s - over, r.unsure[i] and UNSURE or SURE, t);
+        words_at(dl, ix + floor((s - wide(t)) / 2), iy + s - over, r.unsure[i] and UNSURE or SURE, t);
     end
 end
 
@@ -654,10 +691,11 @@ local function wing(r, k, fs, slim)
     local s = icon_px(r, k, fs, slim);
     local th = (cfg.times ~= false and r.timed) and px_of(fs, 0.66 * max(0.9, k)) or 0;
     local cell = s;
-    if (th > 0) then cell = max(s, math.ceil((imgui.CalcTextSize(r.target and '8:88' or '59m') or 0) * th / fs)); end
+    if (th > 0) then font(1); cell = max(s, math.ceil(wide(r.target and '8:88' or '59m') * th / fs)); end
     local over = slim and floor(th * 0.35) or 0;
     local rh = s + th - over + 1;
-    return n, more, per, s, cell + 2, th, rh, over, min(n, per) * (cell + 2), math.ceil(n / per) * rh;
+    local both = r.buff[1] == false and r.buff[n] == true;   -- (debuffs, a little room, buffs)
+    return n, more, per, s, cell + 3, th, rh, over, min(n, per) * (cell + 3) + (both and APART or 0), math.ceil(n / per) * rh;
 end
 local function besides() return cfg.icons ~= 'above' and cfg.icons ~= 'under'; end
 
@@ -669,34 +707,34 @@ local function beside_bar(r, w, k, fs, slim)
     if (not (p or d) or not bar_on(r)) then return 0, 0, 0, 1; end
     local m = max(slim and 0.66 * max(0.9, k) or 0.74 * max(0.85, k), 9 / fs);
     local f = px_of(fs, m) / fs;
-    local pw = p and (imgui.CalcTextSize('100%') or 0) * f or 0;
-    local dw = d and (imgui.CalcTextSize('88.8') or 0) * f or 0;
+    font(1);
+    local pw = p and wide('100%') * f or 0;
+    local dw = d and wide('88.8') * f or 0;
     return pw + dw + ((p and d) and 4 or 0), pw, dw, m;
 end
 -- side: 1 right of x, -1 left of it (the % next to the bar on both)
 local function draw_beside(r, x, mid, side, pw, dw, m)
     font(m);
-    local ty = floor(mid - imgui.GetFontSize() / 2 + 0.5);
+    local ty = floor(mid - cur / 2 + 0.5);
     if (pw > 0) then
-        local t = r.hpp .. '%';
-        words_at(BDL, floor((side > 0) and x or (x - (imgui.CalcTextSize(t) or 0))), ty, WHITE, t);
+        local t = PCT[r.hpp];
+        words_at(BDL, floor((side > 0) and x or (x - wide(t))), ty, WHITE, t);
         x = x + side * (pw + 4);
     end
     if (dw > 0) then
-        local t = ('%.1f'):format(r.dist or 0);
-        words_at(BDL, floor((side > 0) and x or (x - (imgui.CalcTextSize(t) or 0))), ty, GREY, t);
+        local t = yalms(r.dist);
+        words_at(BDL, floor((side > 0) and x or (x - wide(t))), ty, GREY, t);
     end
-    font_off();
 end
 
 -- cx: the middle; w: the bar's width; k: the size of the rest; dir 1 grows down from the name, -1 up.
 -- name: y is the bar's bottom, the name stands on the bar and the rest goes on from there (dir -1) or under the bar.
--- No name: all of it from y. slim: 0..1, a thin bar, no %, one row of icons. part 1: bars and icons, 2: words, nil: both.
+-- No name: all of it from y. slim: 0..1, a thin bar, no %, one row of icons. part 1: bars and icons, 2: name and action, 3: numbers, nil: all.
 -- Returns its top.
 local function draw_plate(dl, q, dir, name, now, slim, part)
     local r, cx, y, k, w = q.r, q.cx, q.at, q.k, q.w;
-    local x, fs = floor(cx - w / 2 + 0.5), imgui.GetFontSize();
-    local boxes, words = part ~= 2, part ~= 1;
+    local x, fs = floor(cx - w / 2 + 0.5), FS;
+    local boxes, words, nums = part == nil or part == 1, part == nil or part == 2, part == nil or part == 3;
     A = strength(r);
     local on, foot = dir, y;
     if (name ~= nil) then dir = -1; end
@@ -714,23 +752,23 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                 P1[1], P1[2], P2[1], P2[2] = x - 3, top - 3, x + w + 3, top + bh + 3;
                 DL.AddRect(dl, P1, P2, EDGE_T, 4, 0, 1);
             end
-            if (slim < 0.3) then
-                if (pct) then
-                    font(0.74 * max(0.85, k));
-                    local s = r.hpp .. '%';
-                    words_at(dl, x + floor((w - (imgui.CalcTextSize(s) or 0)) / 2), top + floor((bh - imgui.GetFontSize()) / 2), WHITE, s);
-                    font_off();
-                end
-                local wide, pw, dw, m = beside_bar(r, w, k, fs, false);
-                if (wide > 0) then draw_beside(r, x + w + 6, top + bh / 2, 1, pw, dw, m); end
+        end
+        if (nums and slim < 0.3 and not q.nobar) then
+            local mid = (dir > 0) and y + bh / 2 or y - bh / 2;
+            if (pct) then
+                font(0.74 * max(0.85, k));
+                local s = PCT[r.hpp];
+                words_at(dl, x + floor((w - wide(s)) / 2), floor(mid - cur / 2), WHITE, s);
             end
+            local room, pw, dw, m = beside_bar(r, w, k, fs, false);
+            if (room > 0) then draw_beside(r, x + w + 6, mid, 1, pw, dw, m); end
         end
         -- slim: beside name and bar, on the outer side in two columns, after its debuffs: those stand right at the name they belong to
-        if (words and slim > 0.5 and not q.nobar and not q.notext) then
-            local wide, pw, dw, m = beside_bar(r, w, k, fs, true);
+        if (nums and slim > 0.5 and not q.nobar and not q.notext) then
+            local room, pw, dw, m = beside_bar(r, w, k, fs, true);
             local side = ((r.side or r.wing) == -1) and -1 or 1;
             local mid = (name == nil) and ((dir > 0) and y + bh / 2 or y - bh / 2) or (y - (bh + 2 + px_of(fs, r.nm)) / 2);
-            if (wide > 0) then draw_beside(r, cx + side * (q.half + 3 + q.iw - q.tw), mid, side, pw, dw, m); end
+            if (room > 0) then draw_beside(r, cx + side * (q.half + 3 + q.iw - q.tw), mid, side, pw, dw, m); end
         end
         y = y + dir * (bh + ((slim > 0.5) and 3 or 5));
     end
@@ -741,7 +779,6 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
             if (words) then
                 font(r.nm);
                 pname.draw(dl, cfg, cx, y + 1, r.col, name, A, r.marks);
-                font_off();
             end
             y = y + 1 - floor(px_of(fs, r.nm) * pname.tall(cfg, r.marks)) + ((slim > 0.5) and 0 or -3);
         end
@@ -762,7 +799,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                     local c = (e.state == 'stop') and acts.COL.stop or (acts.COL[e.kind] or acts.COL.ws);
                     font(0.82 * max(0.85, k));
                     local s = fit(text, max(w, theme.px(80)) * 1.6);
-                    local tw = imgui.CalcTextSize(s) or 0;
+                    local tw = wide(s);
                     local tx, top, bx, bw = floor(cx - tw / 2), (dir > 0) and y or (y - h), x, w;
                     if (by) then
                         local far = floor((by < 0) and q.hl or q.hr) + 4;
@@ -775,7 +812,6 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                     if (ta > 0.6) then words_at(dl, tx, top, col, s);
                     else P1[1], P1[2] = tx, top; DL.AddText(dl, P1, (A < 1) and theme.scale_alpha(col, A) or col, s); end
                     if (e.state == 'go') then bar_at(dl, bx, top + th + 1, bw, fh, acts.frac(e, now), col); end
-                    font_off();
                 end
                 if (not by) then
                     y = y + dir * (h + 3);
@@ -795,13 +831,13 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         local x0 = left and floor(cx - q.half - 2 - far - ww) or floor(cx + q.half + 4 + far);
         if (boxes) then
             A = icon_strength(r);
-            if (th > 0) then font(0.66 * max(0.9, k)); end
+            font((th > 0) and 0.66 * max(0.9, k) or 1);
             for i = 1, n do
                 local row, col = floor((i - 1) / per), (i - 1) % per;
                 local at = x0 + (left and (min(n - row * per, per) - 1 - col + max(0, per - (n - row * per)) * ((n > per) and 1 or 0)) or col) * cell;
+                if (r.buff[i] and r.buff[row * per + 1] == false) then at = at + (left and 0 or APART); elseif (left and r.buff[min(n, (row + 1) * per)]) then at = at + APART; end
                 icon_at(dl, r, i, (more > 0 and i == n) and more or nil, floor(at + (cell - s) / 2), low + 2 - (row + 1) * rh, s, th, over, r.target and r.long or r.txt);
             end
-            font_off();
         end
         peak = min(peak, low + 2 - hh);
     -- or rows of per_row, each row in the middle, growing away from the name
@@ -821,8 +857,8 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
             local txt = r.txt;
             if (th > 0) then
                 font(0.66 * max(0.9, k));
-                if ((imgui.CalcTextSize('8:88') or 0) <= cell - 1) then txt = r.long; end
-            end
+                if (wide('8:88') <= cell - 1) then txt = r.long; end
+            else font(1); end
             for i = 1, n do
                 local row, col = floor((i - 1) / per), (i - 1) % per;
                 local inrow = min(per, n - row * per);
@@ -831,7 +867,6 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                 local iy = (dir > 0) and (y + row * rh) or (y - (row + 1) * rh);
                 icon_at(dl, r, i, (more > 0 and i == n) and more or nil, ix, iy, s, th, 1, txt);
             end
-            font_off();
         end
     end
     return min(peak, foot);
@@ -989,7 +1024,8 @@ local function sides_for(n, fs, now)
             if (e ~= nil and (r.act_t ~= e.t0 or r.act_by)) then
                 local th, _, h = act_px(fs, q.k);
                 local text = acts.label(e) or '';
-                local w = min((imgui.CalcTextSize(text) or 0) * th / fs, max(q.w, theme.px(80)) * 1.6);
+                font(1);
+                local w = min(wide(text) * th / fs, max(q.w, theme.px(80)) * 1.6);
                 if (r.act_t ~= e.t0) then
                     r.act_t, r.act_by = e.t0, nil;
                     if (q.slim > 0.5) then
@@ -1034,6 +1070,7 @@ end
 -- a frame
 ------------------------------------------------------------
 -- the np plates in place[], where they were put
+local PARTS_IN = { 1, 3, 2 };
 local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh)
     local dl = imgui.GetBackgroundDrawList();
     if (dl == nil) then return; end
@@ -1068,8 +1105,9 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh)
             shown_n = shown_n + 1;
         end
     end
-    -- all bars, then all names, each time enemies and strangers, your group, you; then your target's plate, whole
-    for part = 1, 2 do
+    -- all bars, then all numbers, then all names, each time enemies and strangers, your group, you; then your target's plate, whole
+    for step = 1, 3 do
+        local part = PARTS_IN[step];
         for who = 1, 3 do
             for o = np, 1, -1 do
                 local q = place[o];
@@ -1091,6 +1129,7 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh)
             if (cy ~= nil) then ring.cursor_room(q.i, cy - (peak - 2) / fy); end
         end
     end
+    font_end();
 end
 
 local function frame(ring)
@@ -1130,7 +1169,8 @@ local function frame(ring)
     local fx, fy = sw / vw, sh / vh;
     read_cuts(now, sw, sh);
     read_plugin(now);
-    local fs = imgui.GetFontSize();
+    frame_fonts();
+    local fs = FS;
     local letters = plugin.font or (11.4 * sh / 1080);
     local base = max(0.5, min(2, (tonumber(cfg.size) or 100) / 100));
 
@@ -1232,16 +1272,16 @@ local function frame(ring)
                 q.nobar, q.notext, q.aside = false, false, false;
                 -- name and bar alone, slim; what the icons add over or under them
                 q.core, q.row = sa, (r.n > 0 and not besides() and not r.target) and icon_px(r, k, fs, true) + 3 or 0;
-                local wide = beside_bar(r, w, k, fs, false);
+                local room = beside_bar(r, w, k, fs, false);
                 q.half1, q.iw1 = half, 0;   -- (full size, for whether it would touch another)
                 if (r.n > 0 and besides()) then
                     local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, false);
                     q.iw1 = ww + 4;
-                    if (wide > 0) then q.half1 = max(half, w / 2 + 6 + wide); end   -- (between bar and icons)
+                    if (room > 0) then q.half1 = max(half, w / 2 + 6 + room); end   -- (between bar and icons)
                 end
                 if ((r.slim or 0) > 0.5 and not r.target) then
-                    wide = beside_bar(r, w, k, fs, true);
-                    if (wide > 0) then q.tw = wide + 3; q.iw = q.tw; end
+                    room = beside_bar(r, w, k, fs, true);
+                    if (room > 0) then q.tw = room + 3; q.iw = q.tw; end
                     if (r.n > 0 and besides()) then
                         local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, true);
                         q.iw = q.iw + ww + 4;
@@ -1271,7 +1311,7 @@ function M.render(ring)
     mobdebuff.follow = cfg.debuffs ~= false and (cfg.players ~= 'off' or cfg.pals ~= 'off');
     ring.cursor_room(nil);
     local ok, err = pcall(frame, ring);
-    font_off();
+    font_end();
     if (ok) then release(false); end   -- the game's own name again where there is no plate now
     local ms = (clock.now() - t0) * 1000;
     cost.sum, cost.n, cost.worst = cost.sum + ms, cost.n + 1, max(cost.worst, ms);
