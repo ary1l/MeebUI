@@ -762,6 +762,22 @@ local function click_step(id, rows, row)   -- each frame the list is drawn
 end
 local anchor = {};   -- key -> { x, y, t }: a list's place, latched when it opened (no saved place)
 local wardrobe_target = nil;   -- { full } while a wardrobe's list is open beside Inventory (this frame)
+-- A storage bag's list and Inventory's are open together at a moogle, and their places can overlap (the game's own, or
+-- saved ones): both are see-through, so neither could be read (dev 12-27 shot). Inventory's goes beside the bag's then,
+-- right of it, or left with no room there. Only where it is drawn: its saved place stays. bank_now: the bag's list as
+-- drawn this frame (bank comes first in IDS); keys_in: the list with the keys, the other one's lit row is dimmed.
+local bank_now, keys_in = nil, nil;
+local function beside_bank(x, y, dw)
+    local b, me = bank_now, drawn.items;
+    if (b == nil) then return nil; end
+    local w = (me ~= nil) and me[3] or b[3];
+    local h = (me ~= nil) and me[4] or b[4];
+    if (x >= b[1] + b[3] or x + w <= b[1] or y >= b[2] + b[4] or y + h <= b[2]) then return nil; end
+    local gap = theme.px(8);
+    local right, left = b[1] + b[3] + gap, b[1] - gap - w;
+    if (right + w <= dw or left < 0) then return math.max(0, math.min(right, dw - w)); end
+    return left;
+end
 local function draw(id, rows, title, row, rect)
     local d = imgui.GetIO().DisplaySize;
     local key = SHOP[id] and 'shopl' or ((id == 'bank    ') and 'bankl' or 'items');
@@ -793,6 +809,12 @@ local function draw(id, rows, title, row, rect)
     imgui.SetNextWindowPos({ ex, ey }, ImGuiCond_Always);
     snap.raise(key);
     snap.pre(key, true);
+    if (key == 'items' and bank_now ~= nil and not snap.dragging()) then
+        local ax, ay = snap.attached_at(key);
+        local bx = beside_bank(ax or ex, ay or ey, d.x);
+        if (bx ~= nil) then imgui.SetNextWindowPos({ bx, ay or ey }, ImGuiCond_Always); end
+    end
+    local dim = (id == 'inventor' and keys_in == 'bank    ') or (id == 'bank    ' and keys_in == 'inventor');
     local fp = theme.font_push((tonumber(cfg.items_fs) or 100) / 100);
     if (imgui.Begin('##meebui_' .. key, P_OPEN, FLAGS)) then
         snap.post(key, snap.all);
@@ -806,6 +828,7 @@ local function draw(id, rows, title, row, rect)
         end
         local ww, wh = imgui.GetWindowSize();
         drawn[key] = { wx, wy, ww, wh, os.clock() };
+        if (key == 'bankl') then bank_now = drawn[key]; end
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
         if (SHOP[id] and title == 'Shop') then ML.title(('%s  (%d)   %s gil'):format(title, #rows, gil()));
         elseif (rows.empty) then
@@ -848,7 +871,7 @@ local function draw(id, rows, title, row, rect)
             -- a click picks the row in the game's Items window, as Enter on it (ui.lua game_pick: rows on the page
             -- showing only); a shop's rows don't: buying stays on the game's own keys
             ML.sel_push();
-            ML.lit(on, false, w);
+            ML.lit(on, dim, w);
             local iw = ML.icon(nil, res);
             if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL);   -- Temporary Items in orange, as the game
             elseif (e.stuck ~= nil or block ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
@@ -963,6 +986,9 @@ function M.render()
 end
 
 render_lists = function ()
+    bank_now = nil;
+    local okk, kf = pcall(U.focus_id);
+    keys_in = okk and kf or nil;
     local okbo, nbo = pcall(U.game_windows, BANK_OUT, bank_out, false, true);
     -- the bag list just closed: its pick goes (a /wardrobeN typed while it was closed is kept until its list opens)
     if (okbo and nbo == 0 and bank_seen) then bank_pick = nil; end
