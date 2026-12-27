@@ -535,6 +535,7 @@ end
 ------------------------------------------------------------
 -- how big it is, read 4 times a second and evened out (the box moves with what the model does)
 ------------------------------------------------------------
+turns.mid = {};
 local function measure(r, ring, ent, i, now)
     if (now - r.sized < 0.3 - (r.i % 11) * 0.01 and now >= r.sized) then return; end
     if (r.sized > 0 and turns.size >= 2 and now - r.sized < 0.8 and now >= r.sized) then return; end
@@ -547,8 +548,20 @@ local function measure(r, ring, ent, i, now)
     local own = (ent:GetStatus(i) == 1 and fight) or idle;
     local g = (own ~= nil) and (h / own) or 1;
     if (g < 0.25 or g > 6 or math.abs(g - 1) < 0.02) then g = 1; end
-    if (r.wide == nil) then r.wide, r.grown = w, g;
-    else r.wide, r.grown = r.wide + (w - r.wide) * 0.15, r.grown + (g - r.grown) * 0.15; end
+    -- The box is round the model as it moves: every swing changes it, and the plate went up and down with that (the dev, 12-27: "bars ... dance
+    -- around"). So the middle one of the last looks counts, and only when it is clearly another size
+    local seen = r.boxes;
+    if (seen == nil) then seen = { n = 0 }; r.boxes = seen; end
+    seen.n = seen.n + 1;
+    seen[(seen.n - 1) % 9 + 1] = g;
+    local c = min(seen.n, 9);
+    local MID = turns.mid;
+    for k = 1, c do MID[k] = seen[k]; end
+    for k = c + 1, 9 do MID[k] = nil; end
+    table.sort(MID);
+    local mid = MID[floor((c + 1) / 2)];
+    if (r.grown == nil) then r.grown = g; elseif (math.abs(mid - r.grown) > ((c < 9) and 0.04 or 0.1)) then r.grown = r.grown + (mid - r.grown) * 0.5; end
+    if (r.wide == nil or math.abs(w - r.wide) > r.wide * 0.25) then r.wide = (r.wide == nil) and w or r.wide + (w - r.wide) * 0.15; end
     -- how high it reaches standing (1.18: the box is lower than what shows, seen 12-27: a Wight 1.7 of 2.0)
     r.tall = (idle ~= nil) and idle * r.grown * 1.18 or nil;
 end
@@ -558,6 +571,11 @@ local OWN = 1.2;   -- your own plate: that much bigger than your party's
 local function plate_size(r, ppy, depth, base)
     local set = theme.px(tonumber(cfg.width) or 96);
     if (r.i == self_i) then return floor(set * 0.82 * base + 0.5), 0.82 * base; end   -- (yours: one size, however far the camera is)
+    -- small names: every enemy the same plate, whatever its size and how far off, your target a little bigger (the dev, 12-27: "3 diff mob style")
+    if (cfg.look == 'small' and r.kind == 'mob') then
+        local k = r.target and 0.9 or 0.75;
+        return floor(set * (r.target and 0.9 or 0.72) * base + 0.5), k * base;
+    end
     if (cfg.by_size == false or r.wide == nil) then
         local k = base * max(0.7, min(1.1, 12 / max(depth, 1))) * (r.big and 1.15 or 1);
         return floor(set * k + 0.5), k;
@@ -873,7 +891,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
             end
             local room, pw, dw, m, md = beside_bar(r, w, k, fs, false);
             local sh = 0;
-            if (tie and r.i ~= self_i and r.side ~= -1) then local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, false); sh = max(w / 2, q.nw) - w / 2 + ww + 5; end   -- (after the icons)
+            if (tie and r.n > 0 and r.i ~= self_i and r.side ~= -1) then local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, false); sh = max(w / 2, q.nw) - w / 2 + ww + 5; end   -- (after the icons)
             if (room > 0) then draw_beside(r, x + w + 6 + sh, mid, 1, pw, dw, m, md, part); end
         end
         -- slim: beside name and bar, on the outer side in two columns, after its debuffs: those stand right at the name they belong to
@@ -1092,7 +1110,7 @@ function tidy.numbers_fit(n, now)
                     on = on + share(x1, y - q.core * 0.75, x1 + q.tw, y - q.core * 0.1, ox - h1, oy - o.core, ox + h2, oy + 2);
                 end
             end
-local want = on > (r.crossed and 0.03 or 0.12) or (q.spare and tidy.how.busy == true);
+local want = on > (r.crossed and 0.03 or 0.12) or (q.spare and r.lane ~= nil and tidy.how.busy == true);
             q.notext = tidy.steady(r, 'crossed', want, now, want and 0.1 or 1.5) and not (r.slot or (r.hpp < LOW and in_party[r.sid]));   -- (a place of its own: always)
         end
     end
@@ -1183,7 +1201,7 @@ local GROUND, STRIP, LINE = theme.u32(10, 10, 22, 125), theme.u32(14, 12, 6, 200
 function tidy.block(q)
     local r, cx, y, slim = q.r, q.cx, q.at, q.r.target and 0 or q.slim;
     local _, ww, hh, rh = nil, -5, 0, 0;
-    if (r.tie) then _, _, _, _, _, _, rh, _, ww, hh = wing(r, q.k, FS, slim > 0.5); end
+    if (r.tie and r.n > 0) then _, _, _, _, _, _, rh, _, ww, hh = wing(r, q.k, FS, slim > 0.5); end
     local more, own = max(0, rh - 2 - q.blkh) / 2, r.i == self_i;
     local over = max(0, hh - 2 - more - q.blkh);   -- (rows of icons over the name's top)
     if (own) then more = max(0, hh + 2 - q.blkh); end
@@ -1230,7 +1248,7 @@ function tidy.grounds(dl, n, now, dt)
                 P1[1], P1[2], P2[1], P2[2] = q.g1, q.g2, q.g3, q.g4;
                 DL.AddRectFilled(dl, P1, P2, theme.scale_alpha(r.lit and tidy.DEEP or GROUND, a * (1 - s)), 5);
             end
-            if (s > 0) then
+            if (s > 0 and r.n > 0) then
                 local x1, x2, y = q.cx - q.w / 2, q.g3, q.at;   -- (from past the bar's end, which stays plain to see)
                 local u1, u2 = q.cx + q.w / 2 + 5, x2;
                 local h = max(4, theme.px(4));
@@ -1579,7 +1597,7 @@ local function frame(ring)
                 if (cfg.debuffs ~= false or cfg.buffs ~= false) then gather(r, now); else r.n = 0; end
 
                 local w, k = plate_size(r, ppy * fx, depth, base);
-                local small = 1 - SMALLER * r.fade;
+                local small = (cfg.look == 'small') and 1 or 1 - SMALLER * r.fade;
                 if (i == self_i) then small = OWN; elseif (r.slot) then w, k = floor(theme.px(tonumber(cfg.width) or 96) * 0.72 * base + 0.5), 0.75 * base; end   -- (over yours, all alike)
                 w, k = floor(w * small + 0.5), k * small;
                 local cx, y = sx * fx, sy * fy;
@@ -1625,7 +1643,7 @@ local function frame(ring)
                 local q = place[np];
                 if (q == nil) then q = {}; place[np] = q; end
                 -- up from y and down from it, full size and slim
-                r.tie = join and r.n > 0 and besides();   -- (its icons and its name and bar are one block)
+                r.tie = join and besides() and (r.n > 0 or (kind == 'mob' and bar_on(r)));   -- (its icons and its name and bar are one block; every enemy with a bar has it)
                 local a, h, sa, sh, below = height(r, k, w, fs, now, join and not keep and r.mute ~= true);
                 if (join and dir > 0) then q.up_full, q.up_slim, q.down = a, sa, h + (sh - h) * (r.slim or 0);
                 elseif (dir > 0) then q.up_full, q.up_slim, q.down = 0, 0, a + h;
@@ -1670,6 +1688,7 @@ local function frame(ring)
                 q.icons = q.iw - q.tw;
                 q.own = i == self_i and not r.target;
                 q.fix, q.spare = r.target, not r.target and i ~= self_i and not in_party[sid] and group_pet[i] ~= true;
+                q.thin = join and kind == 'mob' and not r.target;   -- (the thin bar, touched or not: one look for all)
                 q.drop = q.spare and not r.asleep and r.lit == nil;
                 if (r.at_tick ~= tick - 1) then r.seen_crowd = nil; end   -- (new, or back: where it belongs at once)
                 r.at_tick = tick;

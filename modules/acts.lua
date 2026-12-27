@@ -53,10 +53,13 @@ local function skill_name(id, actor)
     return s;
 end
 
--- A weapon skill start (cmd 7): XiPackets leaves its result value undocumented for cmd 7, so a player's start is named
--- only from what is certain: your own from the weapon skill your client just asked for (0x01A ActionID 7, ActionBuf[0]
--- = the skill id, +8192 for ids from 256: XiPackets client/0x001A), anyone else's as 'Weapon skill' until its finish
--- names it (cmd 3: cmd_arg = the weapon skill id).
+-- A weapon skill start (cmd 7) of a player: XiPackets leaves its result value undocumented, but its message is 43, 'readies <weapon skill>'
+-- (675 the same; Windower's action_messages), whose blank that value fills: the weapon skill's id (LandSandBoat weaponskill_state.cpp sends it
+-- so, Windower's battlemod reads it so). The name is taken from it with that message only, and no longer once finishes have named another one
+-- twice (cmd 3: cmd_arg = the id). Your own comes from what your client just asked for (0x01A ActionID 7, ActionBuf[0] = the skill id, +8192
+-- for ids from 256: XiPackets client/0x001A). Otherwise 'Weapon skill' until the finish names it. (12-25 a start's id was taken for wrong when
+-- Ruthless Stroke showed as Avalanche Axe; that was High Jump, a finish: cat3_ja)
+local READIES, wrong = { [43] = true, [675] = true }, 0;
 local own_ws = nil;   -- { id, t }
 function M.packet_out(e)
     if (e.id ~= 0x01A or e.data == nil or #e.data < 0x10) then return; end
@@ -107,6 +110,10 @@ local function start(a, now)
         if (a.actor == me() and own_ws ~= nil and now - own_ws.t < 3) then
             e.id, e.name = own_ws.id, rname(rm():GetAbilityById(own_ws.id));
             own_ws = nil;
+        end
+        if (e.name == nil and READIES[r.message] and wrong < 2) then
+            e.name = rname(rm():GetAbilityById(r.value));
+            e.told = e.name and r.value or nil;
         end
         e.name = e.name or 'Weapon skill';
     else
@@ -177,6 +184,7 @@ local function finish(a, now)
     -- name (or 'Weapon skill') gives way to it
     if (c == 3 or c == 11) then
         local n = skill_name(a.param, (c == 3) and a.actor or nil);
+        if (c == 3 and e.told ~= nil and e.told ~= a.param) then wrong = wrong + 1; end
         if (n ~= nil) then e.name, e.id = n, a.param; end
     elseif (c == 4 and e.kind == 'ma') then
         if (a.param == e.id) then learn(a.actor, e, now); end

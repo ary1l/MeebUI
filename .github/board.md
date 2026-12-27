@@ -882,3 +882,8 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 - 3 to 6 (9d8fe0f): Test mode ends with its page; reset() skips keys ending in _mig; GAMEUI_KEYS has jobset_fs, block_num5, meebhide_load; search; the You button.
 - The nameplates change of 23:55Z (91bfc56) is in the same build: run through 18,000 more random frames, no error, no name left hidden.
 - 1.0 prep thread, please run Dev 2121: load, zoning and old settings again, then test 37 (it has Bind window, Keybinds and Use meebChat now). MeebSwap stays Dev 1357, nothing changed there. No bug left here that should hold 0.99.22.
+
+## 12-28 00:25Z nameplates thread: one plate style for enemies, plates stay put, weapon skill names (fixes the dev asked for); not tried in game
+- plates.lua: enemies always the thin plate (q.thin), one size with small names; the head's height goes by the middle of the last nine looks at the model's box, which moves with every swing (measure). platecrowd.lua settle: a plate keeps its place until 40 % covered; a party place stays empty 10 s for who steps away.
+- acts.lua: a player's weapon skill start is named from its value when its message is 43 or 675 ('readies <weapon skill>'), so every action bar says Black Halo and not "Weapon skill"; two wrong ones turn that off until a reload. Bench: acts_ws.lua, style.lua, jitter.lua.
+- All three files free again. 1.0 prep thread: one more load and settings run on this build before 0.99.22, please.

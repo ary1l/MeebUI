@@ -1,6 +1,6 @@
 # Nameplates: handoff (12-27, 23:25Z)
 
-Build: Dev 2120 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
+Build: Dev 2122 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
 
 ## Seen working in game by the dev (Dev 2104 to 2114)
 - Sleep on every mob after an AoE sleep, with timers; HP % and distance in a pile; two columns; red edge on debuffs, blue on buffs; the bazaar bag; the hover box (then made smaller in 2114).
@@ -8,6 +8,8 @@ Build: Dev 2120 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on 
 - The dev on the HP %: too small to see. Dev 2118 makes it as big as the distance, white, then the bar's color from 75 % down; not seen in game yet.
 - The dev on icons on enemies: "huge". Dev 2119 (`icon_px`): your target's a third smaller, other enemies' at the smallest size that reads; your own stay big, as the dev asked before.
 - The dev in a real fight: "icons be tweakin/fighting for space". Dev 2120: each icon has one spot at its bar's end, one order, no side switching (`jitter.lua` on the bench counts it: 132 side changes and 591 swaps in 3 minutes before, 0 now).
+- The dev on 2120: "3 diff mob style", "bars are way too eager to dance around", Black Halo shown as "Weapon skill". Dev 2122: one plate for every enemy (`q.thin`, `plate_size`), places kept until really covered (`settle`), the head's height no longer follows the model's swings (`measure`), weapon skills named at their start (`acts.lua`).
+- Unexplained in the dev's shot of 23:44: one party member 1.2 yalms away had no plate.
 
 ## In the build, NOT seen in game
 - New in Dev 2116: the second frame color for `<st>`; your own plate with a thin edge; bigger party names with a thick outline; icons and plate in one dark block, or on a strip in a crowd; any mob with icons has its HP bar.
@@ -24,7 +26,7 @@ Build: Dev 2120 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on 
 
 ## How it works
 - `platecrowd.lua`, geometry only. `C.place` per frame: `C.block` first, then slim plates, piles (`solve`), columns for what isn't in the block, who is left out.
-- `C.block`: your plate is at your own head. A party member near it on screen gets a slot over it: party list order, two in a row, from the top left. Join after 0.3 s, leave after 0.9 s (`JOIN`, `LEAVE`), and leaving needs 1.6 times the distance. A targeted enemy's plate that would lie on the block goes over it, or under it when it is well in front. No own plate (the "You" option off): no slots, the older pile rules for everyone.
+- `C.block`: your plate is at your own head. A party member near it on screen gets a slot over it: party list order, two in a row, from the top left. Join after 0.5 s, leave after 2.5 s (`JOIN`, `LEAVE`), leaving needs 1.9 times the distance, and the place stays empty for 10 s (`KEEP`). A targeted enemy's plate that would lie on the block goes over it, or under it when it is well in front. No own plate (the "You" option off): no slots, the older pile rules for everyone.
 - Sizes in a slot are the same for all (`r.slot` in `plates.lua` `frame`), and the room for a targeted name (`tidy.LIT`, 1.14) is always counted (`q.hb`, `q.pitch`), so marking moves nothing.
 - `plates.lua`: `r.target` is an enemy, stranger, alliance member or pet. For your party and you it is `r.lit` instead (1 target, 2 pick). `tidy.marked` draws frame and crystal; `ring.cursor_hide` keeps the usual cursor away there.
 - `tidy.grounds`: draws the block or the strip under everything. Strip from 6 plates whose blocks overlap, block again under 4, 0.3 s and 1.5 s holds, a short fade.

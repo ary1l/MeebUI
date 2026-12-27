@@ -190,8 +190,8 @@ end
 -- Your party's block. Yours is where your head is; who stands with you (near on the screen, whatever their plate touches) has a place over it: two
 -- columns, in party order, from the top left. Someone else gets or leaves a place only after a moment, so a step aside changes nothing. An
 -- enemy's plate that is your target goes over the block, or under it when it stands well in front of you
-local JOIN, LEAVE = 0.3, 0.9;   -- seconds
-local slots = {};
+local JOIN, LEAVE, KEEP = 0.5, 2.5, 10;   -- seconds; KEEP: how long somebody's place stays empty for them, so the others don't close up at every step (the dev, 12-27: "way too eager to dance around")
+local slots, pushed = {}, {};
 local function by_rank(a, b) return a.rank < b.rank; end
 function C.block(Q, n, now, ease, px)
     for k = #slots, 1, -1 do slots[k] = nil; end
@@ -208,12 +208,13 @@ function C.block(Q, n, now, ease, px)
         local q = Q[k];
         local r = q.r;
         if (q.rank ~= nil and not q.fix) then
-            local f = r.slot and 1.6 or 1;
+            local f = r.slot and 1.9 or 1;
             local want = abs(q.x - me.x) < (q.hb + me.hb) * f and abs(q.y - me.y) < near * f;
             if (r.seen_crowd == nil) then r.slot, r.slot_at = want or nil, now;
             elseif (want == (r.slot == true) or r.slot_at == nil or now < r.slot_at) then r.slot_at = now;
             elseif (now - r.slot_at > (want and JOIN or LEAVE)) then r.slot, r.slot_at = want or nil, now; end
-            if (r.slot) then slots[#slots + 1] = q; wide, pitch = max(wide, q.hb), max(pitch, q.pitch); end
+            if (r.slot) then r.slot_last = now; end
+            if (r.slot or (r.slot_last ~= nil and now - r.slot_last < KEEP and now >= r.slot_last)) then slots[#slots + 1] = q; wide, pitch = max(wide, q.hb), max(pitch, q.pitch); end
         else r.slot = nil; end
     end
     local c = #slots;
@@ -224,6 +225,7 @@ function C.block(Q, n, now, ease, px)
     local base, half = me.y - me.up_full - 4, (c > 1) and wide * 2 + mid or max(wide, me.hb);
     for j = 1, c do
         local q = slots[j];
+        if (q.r.slot) then
         local r, side, row = q.r, (c > 1) and ((j % 2 == 1) and -1 or 1) or nil, math.floor((j - 1) / 2);
         local dx, dy = side and side * (wide + mid) or 0, base - (rows - 1 - row) * pitch - me.y;
         if (r.seen_crowd == nil) then r.bx, r.by = dx, dy;
@@ -232,6 +234,7 @@ function C.block(Q, n, now, ease, px)
         if (abs(dx - r.bx) < 0.3 and abs(dy - r.by) < 0.3) then r.bx, r.by = dx, dy; end
         r.dx, r.lift = me.x + r.bx - q.x, q.y - me.y - r.by;
         r.side, r.lane, q.held, q.half = side, nil, true, wide;
+        end
     end
     for k = 1, n do local q = Q[k]; if (not q.held or q.own) then q.r.bx, q.r.side = nil, nil; end end
     if (t ~= nil) then
@@ -249,6 +252,28 @@ function C.block(Q, n, now, ease, px)
         r.clear, r.clear_at = r.clear + (to - r.clear) * ease, now;
         t.y = t.y - r.clear;
     end
+end
+
+-- Where a plate stands against its owner stays as it is until it is really covered, or could stand much nearer to its owner; then it goes once,
+-- and not again for a while. up, dx: where there would be room now. A little overlap is better than plates on the move
+local STAY, COVERED = 2.5, 0.4;
+local function settle(Q, m, k, q, up, dx, now, px)
+    local r = q.r;
+    if (r.goal == nil or r.seen_crowd == nil or r.goal_at == nil or now < r.goal_at) then r.goal, r.goal_dx, r.goal_at, r.bad_at = up, dx, now, nil; return; end
+    if (abs(up - r.goal) + abs(dx - r.goal_dx) < px(8)) then r.bad_at = nil; return; end
+    local x, y, on = q.x + r.goal_dx, q.y - r.goal, 0;
+    for j = 1, m do
+        local o = at[line[j]];
+        if (o ~= q and not o.gone and (j < k or o.held or o.fix)) then   -- (of two on each other only the one behind moves)
+            local ox, oy = o.x + ((o.held or o.fix) and (o.px - o.x) or o.r.dx or 0), o.y - ((o.held or o.fix) and 0 or o.r.lift or 0);
+            local w, h = min(x + q.half, ox + o.half) - max(x - q.half, ox - o.half), min(y, oy) - max(y - q.up, oy - o.up);
+            if (w > 0 and h > 0) then on = max(on, w * h / max(1, 2 * q.half * q.up)); end
+        end
+    end
+    local home = abs(r.goal) + abs(r.goal_dx) - abs(up) - abs(dx) > px(18);
+    if (on < COVERED and not home) then r.bad_at = nil; return; end
+    if (r.bad_at == nil or now < r.bad_at) then r.bad_at = now; end
+    if (now - r.bad_at > (home and 1.2 or 0.4) and now - r.goal_at > STAY) then r.goal, r.goal_dx, r.goal_at, r.bad_at = up, dx, now, nil; end
 end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' and numbers' beside that, icons, tw = the icons' and the numbers' part of it,
@@ -274,7 +299,7 @@ function C.place(Q, n, now, dt, px, still)
     for k = 1, n do
         local q = Q[k];
         local r = q.r;
-        local want = (not q.fix and not q.own and ((q.held or r.touch ~= nil and now - r.touch < HOLD and now >= r.touch))) and 1 or 0;
+        local want = (not q.fix and not q.own and ((q.held or q.thin or r.touch ~= nil and now - r.touch < HOLD and now >= r.touch))) and 1 or 0;
         r.slim = (r.seen_crowd == nil) and want or (r.slim + (want - r.slim) * quick);
         if (abs(want - r.slim) < 0.02) then r.slim = want; end
         q.up = q.up_full + (q.up_slim - q.up_full) * r.slim;
@@ -371,6 +396,7 @@ function C.place(Q, n, now, dt, px, still)
         if (worst ~= nil and (worst.r.seen_crowd == nil or now - again.since > 0.5)) then worst.gone, worst.r.out_at = true, now; solve(m, soft, room); end
     end
     local t, most = nil, px(FAST) * dt;
+    for k = #pushed, 1, -1 do pushed[k] = nil; end
     for k = 1, n do if (Q[k].fix) then t = Q[k]; end end
     for k = 1, m do
         local q = at[line[k]];
@@ -381,11 +407,27 @@ function C.place(Q, n, now, dt, px, still)
         elseif (q.fix) then r.back, r.seen_crowd = false, true; r.lift, r.dx = r.clear_at == now and r.clear or 0, (r.dx or 0) * (1 - ease); q.lift, q.dx, q.slim, q.back = 0, r.dx, r.slim, false;   -- (y has its lift: C.block)
         else
         local up, dx = B[k] + (L[k] - B[k]) * S[K[k]] - LOW[cl[k]], q.px - q.x;
+        settle(Q, m, k, q, up, dx, now, px);
+        up, dx = r.goal, r.goal_dx;
         if (t ~= nil and not q.gone and min(q.x + dx + q.hr, t.x + t.hr) - max(q.x + dx - q.hl, t.x - t.hl) > 3) then   -- never on your target's plate or its icons: over it, or under it
             local over, under = q.y + q.down - (t.y - t.up) + 2, q.y - q.up - (t.y + t.down) - 2;   -- (how far up to be over it; no further up than that to be under it)
             if (up < over and up > under) then
                 r.under = under > 0 and t.r.clear == 0 and up - under < (over - up) * (r.under and 1.5 or 0.8);
-                up = r.under and under or over;
+                if (r.under) then up = under;
+                else   -- (those over it a little over each other, four high at most; who has a step keeps it)
+                    local step = 0;
+                    for j = 1, #pushed do
+                        local o = pushed[j];
+                        if (min(q.x + dx + q.half, o.px_at + o.half) - max(q.x + dx - q.half, o.px_at - o.half) > q.half * 0.6) then step = max(step, o.r.step + 1); end
+                    end
+                    if (r.step == nil or r.step_at == nil or now - r.step_at > 6 or now < r.step_at) then
+                        step = min(step, 3);
+                        if (r.step ~= step) then r.step, r.step_at = step, now; end
+                    end
+                    q.px_at = q.x + dx;
+                    pushed[#pushed + 1] = q;
+                    up = over + r.step * q.up * 0.75;
+                end
             end
         end
         if (r.seen_crowd == nil or r.lift == nil or q.gone) then r.lift, r.dx = up, dx;
