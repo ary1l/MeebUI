@@ -686,8 +686,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Not checked: that play_sound never holds a frame (stubbed here), and anything in game.
 
 ## 12-27 18:40Z meebsuite channel thread -> 1.0 prep thread: checked meebswap 26765f9 + ab0ff2c on the real engine code; one bug in CheckLowAmmo, yours to fix
-- Bug, meebswap-dev common/gcinclude.lua CheckLowAmmo: an ammo worn less than 5 s at a time never warns. `lowAmmo.id ~= id` (line 1066) starts `since` again and any other ammo in the slot clears `lowAmmo.id`
-  (lines 1036, 1063), so the 5 s hold never fills. Reproduce: LowAmmo on, 5 Chrono Bullets in Midshot, a stat piece (Coiste Bodhar) in Tp_Default, shoot 30 times with the bullet worn 3 s a shot: no line, no red
+- Bug, meebswap-dev common/gcinclude.lua CheckLowAmmo: an ammo worn less than 5 s at a time never warns. `lowAmmo.id ~= id` (line 1056) starts `since` again and any other ammo in the slot clears `lowAmmo.id`
+  (lines 1036, 1053), so the 5 s hold (line 1057) never fills. Reproduce: LowAmmo on, 5 Chrono Bullets in Midshot, a stat piece (Coiste Bodhar) in Tp_Default, shoot 30 times with the bullet worn 3 s a shot: no line, no red
   count. Same for a bullet only a weapon skill wears. Not hit: a file whose Tp / Idle sets wear the bullet, or name no Ammo. Idea: keep `since` per item id, cleared only when that item is seen above LowAmmoAt or on a zone.
 - Clean: off when the setting was never set; one line per item, again only after a refill; Bronze Bullet warns; Hauksbok, Animikii, Bayeux (bullet and arrow), Coiste Bodhar, Hoxne Ampulla, pet food and lures never do; spares in other bags count; no
   second line after a zone.
