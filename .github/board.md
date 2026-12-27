@@ -802,3 +802,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - room.lua, askwin.lua: menus also stay clear of meeb's own number / text box, which sits on the game's.
 - hoverbox.lua: without gdifonts, pointing from one member to another stopped the box with an error (no `seen` on ImGui texts).
 - New tools/editor-headless/roomsim.lua (seed, screens; V=1 lists overlaps). Tests 9, 12 and 22 cover all of this in game.
+
+## 12-27 20:40Z nameplates thread: crowds, target stands out, icons beside the name, luopans, party casts, target bar only without a plate; not tried in game
+- plates.lua, new platecrowd.lua (where plates go: geometry only), platename.lua. acts.lua: a player's spell takes as long as their last cast of it (took); read by every action bar. bar.lua: new key bar_offplate (off), M.render's
+  main_data is a local after the sample line, nil while plates.shows(sid). gui.lua SH.offplate, guifind.lua one name. acts, bar, gui, guifind given back.
+- New defaults (saved old ones move over once, `rev`): HP bar on every enemy fighting the group, icons beside the name.
+- Next here: one choice for whose names show, fonts, linkshell and bazaar marks, stars.

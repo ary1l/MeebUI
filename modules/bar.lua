@@ -133,6 +133,7 @@ local default_cfg = T{
     show_sheol    = true,    -- Odyssey resistance row (Nostos / Agon mobs) after the Absorb-TP row (modules/sheol.lua)
     stack         = 'auto',  -- extra panels (pet, sub-target, cast, JA, menu): 'up' above the target panel, 'down'
                              -- under it, 'auto' up unless they would not all fit above the bar
+    bar_offplate  = false,   -- target panel only while your target's nameplate (modules/plates.lua) isn't in view
     single_bar    = false,   -- only the target panel: no pet / sub-target / cast / JA / menu panels
     -- Detached extra panels: each at its own place (<k>_x / <k>_y, set when first detached; dragged with its own
     -- handle while unlocked), out of the stack. <k>_w: own width, 0 = the target bar's width.
@@ -3280,6 +3281,11 @@ end
 -- the action strip (C.act_pop), a slot of its own over the whole stack, or under everything below the panel (under:
 -- that place's top; Strip below the bar, or no room above). Returns its top. Move windows: its place counts as part
 -- of the stack, so the frame goes round it and the name sits over it, not on it (dev 12-24 shot).
+-- true while your target's nameplate is in view (then the panel can go: bar_offplate)
+function C.plate_shows(data)
+    if C.plates == nil then C.plates = require('modules/plates') end
+    return data ~= nil and data.sid ~= nil and C.plates.shows(data.sid)
+end
 function C.act_place(q, s, under, group)
     local h = C.act_pop_h() + DEBUFF_GAP
     local ay = under
@@ -4176,6 +4182,10 @@ function M.render(preview, odyssey)
     -- Test mode: the sample mob in place of the target, and sample debuffs on your row
     local test = M.testing(preview)
     if test or (preview and main_data == nil) then main_data = preview_mob(odyssey, test) end
+    -- Its nameplate shows your target (bar_offplate): no target panel, only its skillchain window, in the panel's place.
+    -- (a local from here on: main_data itself is kept between reads)
+    local on_plate = cfg.bar_offplate == true and not C.prev and C.plate_shows(main_data) and main_data or nil
+    local main_data = (on_plate == nil) and main_data or nil
 
     -- Panels stack from pos_y: the target panel at pos_y, the extra panels (pet, sub-target, cast, JA, menu) above it
     -- ('up') or under it ('down'). 'auto' stacks down when the tallest stack would not fit above the bar, so a bar near
@@ -4291,6 +4301,17 @@ function M.render(preview, odyssey)
         s.h, s.low = rcache.h_main, rcache.h_below
         C.rows(s, main_data, force_blue, below or down, prop, step, left, ab.fold_s, ab.fold_ws)
         y, rcache.h_below = s.y, s.low
+    end
+
+    if on_plate and on_plate.is_mob and cfg.show_sc ~= false then
+        local prop, step, left = mobmarks.sc(on_plate.sid)
+        if prop then
+            local s = C.TS
+            local sh = rcache[s.h_sc] or 0
+            local sy = down and top0 or (top0 + rcache.h_main - sh)
+            rcache[s.h_sc] = draw_sc_panel(s.sc, px, sy, bw, prop, step, left) or sh
+            if not down then y = sy - DEBUFF_GAP end
+        end
     end
 
     -- Your debuffs: above or below the target panel (self_up), past the mob's row when it is on the same side, a

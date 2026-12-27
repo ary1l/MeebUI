@@ -18,6 +18,7 @@ N.COL = { you = theme.u32(255, 255, 255), party = theme.u32(200, 255, 255), pc =
 ------------------------------------------------------------
 local wide = {};   -- font, size -> letter -> its width
 local BLACK = theme.u32(0, 0, 0);
+-- thin: the four sides; thick: the four corners, which cover the sides too (all eight cost near twice as much and look the same)
 local OUT = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } };
 local P = { 0, 0 };
 local function widths()
@@ -42,17 +43,21 @@ local function length(s, sp)
     return w + sp * (#s - 1);
 end
 -- the width at the current font
-function N.width(cfg, s) return length(s, space(cfg, s, imgui.GetFontSize())); end
+function N.width(cfg, s, strong) return length(s, (strong ~= nil and strong < 1) and 0 or space(cfg, s, imgui.GetFontSize())); end
 
--- s with its line's bottom at y, in the current font. Returns the top of it.
-function N.draw(dl, cfg, cx, y, col, s)
+-- s with its line's bottom at y, in the current font; strong: 0..1, nil 1. Returns the top of it.
+function N.draw(dl, cfg, cx, y, col, s, strong)
     local px = imgui.GetFontSize();
-    local sp = space(cfg, s, px);
+    local faint = strong ~= nil and strong < 1;
+    local sp = faint and 0 or space(cfg, s, px);   -- (a faint one: one text in place of a letter at a time, a tenth of the calls)
     local x, top = floor(cx - length(s, sp) / 2 + 0.5), y - floor(px + 0.5);
-    local t, n = widths(), (cfg.outline == 'thin' or px < 14) and 4 or 8;   -- (small ones: thin, thick would fill the letters)
-    for pass = 1, n + 1 do
-        local o = OUT[pass];
-        local c, ox, oy = (pass <= n) and BLACK or col, (pass <= n) and o[1] or 0, (pass <= n) and o[2] or 0;
+    local black = BLACK;
+    if (faint) then black, col = theme.scale_alpha(BLACK, strong), theme.scale_alpha(col, strong); end
+    local t, n = widths(), (cfg.outline == 'thin' or px < 14) and 0 or 4;   -- (small ones: thin, thick would fill the letters)
+    for pass = 1, 5 do
+        local o = OUT[pass + n];
+        local c, ox, oy = black, 0, 0;
+        if (pass == 5) then c = col; else ox, oy = o[1], o[2]; end
         if (sp == 0) then P[1], P[2] = x + ox, top + oy; DL.AddText(dl, P, c, s);
         else
             local at = x;

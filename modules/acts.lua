@@ -14,7 +14,8 @@
 * resource of that id), from 256 a monster skill ('monsters.abilities' at id - 256). Bars marks message 78 (too far)
 * as failed; that is the only message read here.
 * Cast length: the spell's or item's base CastTime (quarter seconds, as modules/bar.lua and hbui.lua read it). Fast
-* Cast and the like are not seen, so another actor's bar can run slow; its finish packet ends it either way. A weapon
+* Cast and the like are not in the packet, so the first cast's bar can run slow; its finish packet ends it either way, and
+* the time it took is the length of that player's next cast of that spell (took). A weapon
 * skill or monster skill start has no length: its bar runs until its finish.
 * Untested in game.
 --]]
@@ -76,6 +77,19 @@ local function first(a)
     return t, t and t.results[1] or nil;
 end
 
+-- how long a player's spell took the last time, start to finish: key actor * 1024 + spell id (ids are below 1024)
+local took, ntook = {}, 0;
+local function learn(actor, e, now)
+    if (e.kind ~= 'ma' or e.base == nil or actor <= 0 or actor >= 0x01000000) then return; end
+    local s, k = now - e.t0, actor * 1024 + e.id;
+    if (s < 0.2 or s > e.base * 1.5 + 1) then return; end   -- (lost packets, a finish of something else)
+    if (took[k] == nil) then
+        if (ntook >= 300) then took, ntook = {}, 0; end
+        ntook = ntook + 1;
+    end
+    took[k] = s;
+end
+
 local function start(a, now)
     local t, r = first(a);
     if (r == nil) then return; end
@@ -83,7 +97,8 @@ local function start(a, now)
     if (a.category == 8) then
         local s = rm():GetSpellById(r.value);
         e.kind, e.name = 'ma', rname(s);
-        e.len = (s ~= nil and s.CastTime ~= nil and s.CastTime > 0) and s.CastTime / 4 or nil;
+        e.base = (s ~= nil and s.CastTime ~= nil and s.CastTime > 0) and s.CastTime / 4 or nil;
+        e.len = e.base and (took[a.actor * 1024 + r.value] or e.base) or nil;
     elseif (a.category == 9) then
         local it = rm():GetItemById(r.value);
         e.kind, e.name = 'item', rname(it);
@@ -164,6 +179,7 @@ local function finish(a, now)
         local n = skill_name(a.param, (c == 3) and a.actor or nil);
         if (n ~= nil) then e.name, e.id = n, a.param; end
     elseif (c == 4 and e.kind == 'ma') then
+        if (a.param == e.id) then learn(a.actor, e, now); end
         local n = rname(rm():GetSpellById(a.param));
         if (n ~= nil) then e.name, e.id = n, a.param; end
     end

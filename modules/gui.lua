@@ -157,6 +157,10 @@ local HIDE_TIP = {
     hide_game_compass = 'The game\'s compass. Unload hudbegone, UIBegone or FancyCompass if you use this.',
     hide_game_clock = 'Sends the game\'s own /clock off (switched off: /clock on). Stays hidden after MeebUI unloads.',
 };
+function SH.offplate(id)
+    SH.tick('bar', id, 'bar_offplate', 'Target bar only when the nameplate is out of view', 'Off screen, behind you or out of nameplate range. '
+        .. 'While the nameplate shows, only the skillchain window stays in the target bar\'s place.');
+end
 function SH.hide(id, key, label) SH.tick('bar', id, key, label, HIDE_TIP[key]); end
 -- the mob's and your rows' icons on the target bar: one size for both
 function SH.row_icons(c)
@@ -218,6 +222,7 @@ local BAR_TABS = { 'Layout', 'Target', 'Mob debuffs', 'You & focus' };
 -- too narrow)
 local function tab_tb_panels(c, bar)
     W.section('Panels');
+    if (G.plates ~= nil and G.plates.on()) then SH.offplate('tb'); end
     check(c, 'bar', 'Single bar', 'single_bar');
     W.hover('Only the target panel: no pet, sub-target, cast, JA or menu panel.');
     if (c.single_bar == true) then return; end

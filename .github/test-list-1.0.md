@@ -35,7 +35,7 @@ MeebSwap
 20. App > Hotbars: pick another palette, delete a test one, put it back.
 
 MeebUI
-21. Nameplates (/mui plates, off by default): bars and icons sit over the right enemies and don't cover menus.
+21. Nameplates (/mui plates, off by default): stack the party on one enemy. Every party name reads, no plate climbs away, each debuff sits beside its owner's name, your target stands out from others of its name, and none covers a menu.
 22. Party list: point at a member and at a buff: the box opens beside the list. Alliances stack with no gap.
 23. Trade summary and Delivery Box: the Inventory line matches the game's count.
 24. Moogle: the Mog Safe and Inventory lists sit side by side, and the hint under the list says where Enter moves the item.
