@@ -145,6 +145,38 @@ end
 local SOLD = { [0x0A] = true, [0x0C] = true, [0x0F] = true, [0x12] = true, [0x14] = true, [0x15] = true };
 local BACK = { [0x0B] = true, [0x0D] = true, [0x0E] = true, [0x11] = true, [0x13] = true, [0x16] = true };
 
+-- Inventory's room, for screens where items come in (dev 12-27: the trade summary didn't say how much room was left).
+-- incoming: { { id, n }, ... }. A stack takes a slot unless an Inventory stack of that item has room for all of it
+-- (resource StackSize; that much is certain); gil takes none. Items you give aren't counted as freeing a slot.
+local function inv_room(t, incoming)
+    local inv, rm = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager();
+    local max = inv:GetContainerCountMax(0) or 0;
+    if (max <= 0) then return; end
+    local used, room = 0, {};
+    for slot = 1, max - 1 do   -- (a bag's size counts its hidden slot 0: itemwin.lua bag_rows)
+        local it = inv:GetContainerItem(0, slot);
+        if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535) then
+            used = used + 1;
+            local r = rm:GetItemById(it.Id);
+            local sz = (r ~= nil and r.StackSize) or 1;
+            if (sz > 1) then room[it.Id] = math.max(room[it.Id] or 0, sz - (it.Count or 0)); end
+        end
+    end
+    local free = math.max(0, max - 1 - used);
+    t[#t + 1] = { 'Inventory', ('%d/%d'):format(used, max - 1), (free == 0) and 'full' or (free .. ' free'), head = true };
+    if (incoming == nil) then return; end
+    local need = 0;
+    for _, s in ipairs(incoming) do
+        if (s.id ~= 65535) then
+            if ((room[s.id] or 0) >= s.n) then room[s.id] = room[s.id] - s.n; else need = need + 1; end
+        end
+    end
+    if (need > 0) then
+        t[#t + 1] = { (need > free) and ('Needs %d free slots, you have %d'):format(need, free) or ('Takes %d slot%s'):format(need, (need == 1) and '' or 's'),
+            '', big = (need > free) };
+    end
+end
+
 local function rows_box(b)
     local t = {};
     for i = 0, 7 do
@@ -156,6 +188,7 @@ local function rows_box(b)
                 (b == 2) and ((s.stat == 1 or s.stat == 5) and 'not sent' or (s.stat == 3 and 'sent' or nil)) or nil };
         end
     end
+    if (b == 1) then pcall(inv_room, t, nil); end   -- (taking items out of the box)
     return t;
 end
 local function rows_sale()
@@ -184,6 +217,9 @@ local function rows_trade()
         end
         if (not any) then t[#t + 1] = { 'nothing yet', '', dim = true }; end
     end
+    local inc = {};
+    for _, s in pairs(theirs) do inc[#inc + 1] = s; end
+    pcall(inv_room, t, inc);
     return t;
 end
 local function rows_guild()

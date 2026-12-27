@@ -634,3 +634,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - 0x0E0 LinkshellNum is 1 = linkshell 1, 2 = linkshell 2 in game (LandSandBoat s2c/0x0e0_group_comlink.cpp and charutils send 1 / 2); the handler took
   XiPackets' 0 / 1, so No.1's shell read as "No.2" and No.2's packet (2) was dropped ("on" only). Now LSW[n - 1]. Only reader is mirrorwin (link5 rows,
   ls_worn header). meebChat's LS1 / LS2 tags come from chat modes, not this. Set as No.1 / No.2 (link13) press the game's own buttons: unchanged.
+- 05:50Z boxwin.lua again (dev: the trade summary didn't show Inventory room), given back: inv_room() adds "Inventory used/size, n free" under Trade and
+  under the Delivery Box (box 1), and in a trade "Takes n slots" / "Needs n free slots, you have m" (a stack counts as joining an Inventory stack only
+  when that stack has room for all of it; what you give isn't counted as freeing room). Dev's shot: trade summary right of the bag list, test 29 passed.
