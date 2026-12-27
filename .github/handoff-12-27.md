@@ -59,7 +59,8 @@ MeebSwap
 
 ## Tonight's release
 
-0.99.22 for both, from alpha. The dev has the steps. Before it goes out: fixes only, nothing new. Risks, all outside-the-game checks only:
+0.99.22 for both, from alpha. The dev has the steps. Before it goes out: fixes only, nothing new. Loading, zoning, old saved settings and
+every settings page were run outside the game next to 0.99.21: no new error (shared folder: handoff/tools/look/boot3.sh). Not seen in game:
 - Ship: settings pages, party hover box, the hotbar start box and tags, Get gear and Pack's bag moves, faster swaps.
 - Ship, off until turned on: nameplates, chat logs, sounds, low ammo, meeb menus, meebChat, fonts, burst gear mid-cast, bar as a tab.
 - If a check fails in game: hold back that addon. A fix after release goes out as 0.99.23.
