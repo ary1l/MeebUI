@@ -655,3 +655,5 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - bar.lua menu panel: a weapon skill under 1000 TP shows no "Ready" (recast text blank, last_recast_str_sec -1 so Ready comes back at 1000).
 
 ## 12-27 17:35Z meebsuite channel thread: takes goomchat.lua (dev: Escape after numpad + leaves the log scrolled up)
+- Done and given back. Escape set every window back to its size but never its scroll. Now it also puts every log at the newest line; a log the arrows left scrolled (keys lost to
+  a menu or the chat line) goes there on the next Escape with nothing open, which the game gets too. Wheel-only scrolling is unchanged. Not tried in game.
