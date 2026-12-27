@@ -839,3 +839,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Page 'timers' is called You: tabs Layout (where they show, self bar, rows on the target bar), Buffs, Debuffs, Recasts (timers_page 1 to 4). Target bar's fourth tab is Focus. The self bar's keys are reset with You, not with the target bar (you_key).
 - snap.lua S.behind / S.behind_end: what is drawn on the foreground list stays out of the settings window (action strip, hotbar hint, typing bar). gui.render brings the settings to the front again after a page change or a click in it.
 - More on: Nameplates, Party list, Minimap, meeb menus, meebChat > Window. No saved key, value or default changed.
+
+## 12-27 23:20Z nameplates thread: party plates keep their places, targeted one marked, icons tied to their plate; not tried in game
+- platecrowd.lua C.block: who stands with you gets a fixed place over your own plate (party order, two columns, JOIN / LEAVE hold); own_spot is gone. A targeted enemy's plate is lifted over that block (or put under it).
+- plates.lua: r.lit (1 target, 2 pick) for your party in place of r.target, so nothing changes size for it; tidy.marked draws frame and crystal, tidy.grounds the dark block or the strip (six overlapping: strip, back under four).
+- ring.lua: cursor_rgb, cursor_hide: no cursor over a party member whose plate has the crystal.
+- Nameplates files are free: this thread takes nothing more. All of it, with what is open and how to test: nameplates-handoff-12-27.md in the project's shared handoff folder (the dev passes it on), and `.github/nameplates-handoff.md` here.

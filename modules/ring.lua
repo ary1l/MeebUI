@@ -2295,6 +2295,12 @@ end
 local room_i, room_px = nil, 0;
 function M.cursor_room(index, px) room_i, room_px = index, math.max(0, px or 0); end
 function M.cursor_up(index) return (index == room_i) and room_px or 0; end
+-- cursor_hide(index, which): no cursor over that entity while this is called each frame (its nameplate has its own mark); which: 1 your
+-- target, 2 the one you are picking. cursor_rgb(sub): its colour, { r, g, b }, or nil for one that goes by who it is
+local hide_i, hide_at = { 0, 0 }, { -1, -1 };
+function M.cursor_hide(index, which) hide_i[which], hide_at[which] = index, os.clock(); end
+function M.cursor_hidden(index) local t = os.clock(); return (index == hide_i[1] and t - hide_at[1] < 0.1) or (index == hide_i[2] and t - hide_at[2] < 0.1); end
+function M.cursor_rgb(sub) return theme.P[sub and cfg.cursor_sub or cfg.cursor_color]; end
 function M.cursor_h() return (cfg.cursor ~= false) and (CUR_H * 1.5 * (cfg.cursor_size or 1.0) + 4) or 0; end
 if (jit ~= nil and jit.off ~= nil) then jit.off(M.size_of); jit.off(M.head_at); end
 M.ui_blocks = ui_blocks_rings;
@@ -2532,7 +2538,7 @@ end
 if (jit ~= nil and jit.off ~= nil) then jit.off(draw_crystal); end
 
 local function draw_cursor(index, key, raise)
-    if (index == nil or index == 0) then return; end
+    if (index == nil or index == 0 or M.cursor_hidden(index)) then return; end
     local x, h, z, gap = cursor_anchor(tr.ent, index);
     if (x == nil) then return; end
     local sx, sy = project(x, h, z);

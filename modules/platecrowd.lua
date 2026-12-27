@@ -8,7 +8,10 @@
 *   sides   five or more on one spot, or more than fit that way: two columns, left and right of it
 *   squeeze what still rises more than ROOM (or into your target's plate) is pressed together evenly and overlaps
 *   back    enemies and strangers behind a pile that can't be read any more are left out; your party never is
-* Your target's plate, enemy or friend, stays as it is and the others make room: over it, or under it where there is some. All moves are eased, and every choice has two thresholds,
+* Your party (block): the plates of those who stand with you have fixed places over yours, in party order, two in a row, and yours stays at your
+* own head. Nothing but coming, going or a new order moves them there, least of all what you target (the dev, 12-27: "changing my target bounces
+* around").
+* Your target's plate stays as it is, but clear of that block, and the others make room: over it, or under it where there is some. All moves are eased, and every choice has two thresholds,
 * so people walking about don't make plates hop.
 --]]
 
@@ -32,7 +35,6 @@ local S, SR = {}, {};    -- pile -> squeeze
 local OURS, K = 1000, {};    -- position -> its pile, for one of your group + OURS (S, SR, D and LIM have both)
 local M = {};               -- positions k * 64 + j (j in front of k) -> how much they meet, for solve
 local COUNT = { { 0, 0 }, { 0, 0 } };
-local own_spot;
 local LOW = {};          -- pile -> how far all of it goes down, where your target's plate leaves too little room over it
 
 -- 0..1: how much of a side-by-side overlap counts: a little at the side is fine, and it comes on slowly. Not an icon on or under someone else's
@@ -60,13 +62,13 @@ end
 local function pick_wing(Q, n, q, now)
     local r = q.r;
     local wide = (q.icons > 0) and q.icons or q.tw;   -- (no icons: its numbers)
-    if (q.fix or q.own or wide <= 0 or r.side ~= nil) then r.wing = nil; return; end
+    if (q.fix or q.held or wide <= 0 or r.side ~= nil) then r.wing = nil; return; end
     local x, y = q.x + (r.dx or 0), q.y - (r.lift or 0);
     local on = { 0, 0 };
     for k = 1, n do
         local o = Q[k];
         if (o ~= q and not o.r.back) then
-            local ox, oy = o.x + (o.r.dx or 0), o.y - (o.r.lift or 0);
+            local ox, oy = o.x + (o.r.dx or 0), o.y - ((o.held or o.fix) and 0 or o.r.lift or 0);
             local h = min(y + 6, oy + 4) - max(y - q.up - 4, oy - o.up);
             if (h > 0) then
                 for s = 1, 2 do
@@ -94,7 +96,7 @@ local function sort_line(Q, n, slack)
         local moved = false;
         for k = 1, m - 1 do
             local a, b = at[line[k]], at[line[k + 1]];
-            if (b.y + (b.own and slack + 1 or 0) > a.y + (a.own and slack + 1 or 0) + slack) then line[k], line[k + 1], moved = line[k + 1], line[k], true; end
+            if ((b.held and b.ky or b.y) > (a.held and a.ky or a.y) + slack) then line[k], line[k + 1], moved = line[k + 1], line[k], true; end
         end
         if (not moved) then break; end
     end
@@ -116,15 +118,14 @@ local function solve(m, soft, room)
     for k = 1, m do
         local a = at[line[k]];
         cl[k], L[k], B[k], H[k] = k, 0, 0, 0;
-        if (t ~= nil and not a.fix and not a.gone) then
+        if (t ~= nil and not a.fix and not a.held and not a.gone) then
             local c, r = meets(a, t, soft), a.r;
             local free = a.y - a.up - t.y - t.down;
             r.over = free < (r.over and 0.3 or 0) * a.up;
-            if (a.own) then r.over = a.y < t.y + (r.own_over and 8 or 0); r.own_over = r.over; end   -- (yours only when you are behind it: else your group hangs under it)
             local need = (a.y + a.down - (t.y - t.up) + 2) * c;
             if (c > 0 and r.over and need > 0 and a.y - a.up < t.y + t.down and need <= room * 1.5) then L[k], B[k] = need, need; end
         end
-        if (not a.fix and not a.gone) then
+        if (not a.fix and not a.held and not a.gone) then
             for j = 1, k - 1 do
                 local b = at[line[j]];
                 local c = (b.gone or b.fix) and 0 or meets(a, b, soft);
@@ -155,12 +156,6 @@ local function solve(m, soft, room)
     end
     for k = 1, m do local a = at[line[k]]; if (not a.gone) then SR[K[k]] = max(SR[K[k]], a.up * 1.4); end end
     for k = 1, m do D[K[k]] = max(D[K[k]], H[k]); end
-    if (t ~= nil) then
-        for k = 1, m do
-            local a = at[line[k]];
-            if (a.own and not a.r.over and meets(a, t, soft) > 0 and a.y > t.y - t.up) then LOW[cl[k]] = max(0, min(room, t.y + t.down + 3 - (a.y - a.up))); end
-        end
-    end
     for g = OURS, 0, -OURS do   -- your group first
         for k = 1, m do
             local a, p = at[line[k]], K[k];
@@ -217,45 +212,80 @@ local function over(m, soft)
     return nil;
 end
 
--- Your own plate: full size, under all of your group that stands with you, in the middle of them, so it is always in the same spot (the dev,
--- 12-27: not to be looked for in the pile). Who stands with you: near on the screen, not only who touches your plate, or one in front of you
--- keeps a plate below yours. It moves there and back slowly
-function own_spot(Q, n, m, soft, room, ease)
-    local me, was = nil, 0;
-    for k = 1, m do if (at[line[k]].own) then me, was = at[line[k]], k; end end
-    if (me == nil) then return; end
-    local low, x, c, r = me.y, me.x, 1, me.r;
-    for k = 1, m do
-        local q = at[line[k]];
-        if (q ~= me and not q.spare and not q.fix) then
-            local f = q.r.with_me and 1.3 or 1;
-            q.r.with_me = abs(q.x - me.x) < (q.half + me.half) * f and abs(q.y - me.y) < room * 1.8 * f;
-            if (q.r.with_me) then low, x, c = max(low, q.y), x + q.x, c + 1; end
+-- Your party's block. Yours is where your head is; who stands with you (near on the screen, whatever their plate touches) has a place over it: two
+-- columns, in party order, from the top left. Someone else gets or leaves a place only after a moment, so a step aside changes nothing. An
+-- enemy's plate that is your target goes over the block, or under it when it stands well in front of you
+local JOIN, LEAVE = 0.3, 0.9;   -- seconds
+local slots = {};
+local function by_rank(a, b) return a.rank < b.rank; end
+function C.block(Q, n, now, ease, px)
+    for k = #slots, 1, -1 do slots[k] = nil; end
+    local me, t = nil, nil;
+    for k = 1, n do
+        local q = Q[k];
+        q.held = false;
+        if (q.own) then me = q; elseif (q.fix) then t = q; end
+    end
+    if (me == nil) then for k = 1, n do Q[k].r.slot = nil; end return; end
+    me.held = true;
+    local near, wide, pitch = px(ROOM) * 1.8, 0, 0;
+    for k = 1, n do
+        local q = Q[k];
+        local r = q.r;
+        if (q.rank ~= nil and not q.fix) then
+            local f = r.slot and 1.6 or 1;
+            local want = abs(q.x - me.x) < (q.hb + me.hb) * f and abs(q.y - me.y) < near * f;
+            if (r.seen_crowd == nil) then r.slot, r.slot_at = want or nil, now;
+            elseif (want == (r.slot == true) or r.slot_at == nil or now < r.slot_at) then r.slot_at = now;
+            elseif (now - r.slot_at > (want and JOIN or LEAVE)) then r.slot, r.slot_at = want or nil, now; end
+            if (r.slot) then slots[#slots + 1] = q; wide, pitch = max(wide, q.hb), max(pitch, q.pitch); end
+        else r.slot = nil; end
+    end
+    local c = #slots;
+    table.sort(slots, by_rank);
+    local rows, mid = math.ceil(c / 2), px(7);
+    local top = me.y - me.up_full - 3 - rows * pitch;
+    me.y = me.y + max(0, 4 - top);   -- (not off the top of the screen)
+    local base, half = me.y - me.up_full - 4, (c > 1) and wide * 2 + mid or max(wide, me.hb);
+    for j = 1, c do
+        local q = slots[j];
+        local r, side, row = q.r, (c > 1) and ((j % 2 == 1) and -1 or 1) or nil, math.floor((j - 1) / 2);
+        local dx, dy = side and side * (wide + mid) or 0, base - (rows - 1 - row) * pitch - me.y;
+        if (r.seen_crowd == nil) then r.bx, r.by = dx, dy;
+        elseif (r.bx == nil) then r.bx, r.by = q.x + (r.dx or 0) - me.x, q.y - (r.lift or 0) - me.y; end
+        r.bx, r.by = r.bx + (dx - r.bx) * ease, r.by + (dy - r.by) * ease;
+        if (abs(dx - r.bx) < 0.3 and abs(dy - r.by) < 0.3) then r.bx, r.by = dx, dy; end
+        r.dx, r.lift = me.x + r.bx - q.x, q.y - me.y - r.by;
+        r.side, r.wing, q.held, q.half = side, nil, true, wide;
+    end
+    for k = 1, n do local q = Q[k]; if (not q.held) then q.r.bx = nil; end end
+    if (t ~= nil) then
+        local r = t.r;
+        top = me.y - me.up_full - rows * pitch;
+        local to = 0;
+        if (min(me.x + half, t.x + t.half + t.iw) - max(me.x - half, t.x - t.half) > 2) then
+            local up, down = t.y + t.down + 4 - top, me.y + me.down + 4 - (t.y - t.up_full);
+            if (up > 0 and down > 0) then
+                r.below = down < up * (r.below and 0.5 or 0.35);
+                to = r.below and -down or up;
+            end
         end
+        if (r.clear == nil or r.clear_at == nil or now - r.clear_at > 0.2) then r.clear = (r.seen_crowd ~= nil) and r.lift or to; end
+        r.clear, r.clear_at = r.clear + (to - r.clear) * ease, now;
+        t.y = t.y - r.clear;
     end
-    local down, side = low - me.y, max(-me.half, min(me.half, x / c - me.x));
-    if (r.seen_crowd == nil or r.own_y == nil) then r.own_y, r.own_x = down, side;
-    else r.own_y, r.own_x = r.own_y + (down - r.own_y) * ease, r.own_x + (side - r.own_x) * ease; end
-    if (c == 1 and abs(r.own_y) < 0.5 and abs(r.own_x) < 0.5) then return; end
-    me.y, me.px = me.y + r.own_y, me.x + r.own_x;
-    -- its new place in the line, before everyone who isn't lower, or those in front would lift it over them
-    local i = line[was];
-    for k = was, 2, -1 do
-        local q = at[line[k - 1]];
-        if (q.spare and q.y > me.y) then break; end
-        if (not q.spare and not q.r.with_me and q.y > me.y) then break; end
-        line[k], line[k - 1] = line[k - 1], i;
-    end
-    solve(m, soft, room);
 end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' and numbers' beside that, icons, tw = the icons' and the numbers' part of it,
---   half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how far under y, fix = your target, own = yours, spare = an enemy or a stranger, drop = may be left out, row = how high its icons over or under it are }.
+--   half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how far under y, fix = your target, own = yours, spare = an enemy or a stranger, drop = may be left out, row = how high its icons over or under it are,
+--   rank = its place in your party's list, hb, pitch = half its width and its height as a place in the block has them (the same targeted or not) }.
 -- Sets r.pile (which pile it is in: an entity index), q.lift, q.dx (px up, px sideways), q.slim (0..1) and q.back. now, dt: seconds; px: theme.px; still: nothing moves
 function C.place(Q, n, now, dt, px, still)
     local soft, room = px(24), px(ROOM);
     local ease, quick = min(1, dt * 7), min(1, dt * 14);
-    for k = 1, n do local q = Q[k]; q.px, q.gone = q.x, (q.r.veil or 0) > 0.9; q.veiled = q.gone; if (q.drop and q.r.back and not still) then q.gone = true; end wings(q); end
+    for k = 1, n do local q = Q[k]; q.px, q.gone = q.x, (q.r.veil or 0) > 0.9; q.veiled = q.gone; if (q.drop and q.r.back and not still) then q.gone = true; end end
+    if (still) then for k = 1, n do Q[k].held, Q[k].r.slot = false, nil; end else C.block(Q, n, now, ease, px); end
+    for k = 1, n do wings(Q[k]); end
     -- who touches whom, full size, at their own places
     for k = 1, n do
         local a = Q[k];
@@ -269,11 +299,13 @@ function C.place(Q, n, now, dt, px, still)
     for k = 1, n do
         local q = Q[k];
         local r = q.r;
-        local want = (not q.fix and not q.own and r.touch ~= nil and now - r.touch < HOLD and now >= r.touch) and 1 or 0;
+        local want = (not q.fix and not q.own and ((q.held or r.touch ~= nil and now - r.touch < HOLD and now >= r.touch))) and 1 or 0;
         r.slim = (r.seen_crowd == nil) and want or (r.slim + (want - r.slim) * quick);
         if (abs(want - r.slim) < 0.02) then r.slim = want; end
         q.up = q.up_full + (q.up_slim - q.up_full) * r.slim;
+        if (q.held) then q.ky = 0; if (not q.own) then q.px, q.y = q.x + r.dx, q.y - r.lift; end end
     end
+    for k = 1, n do local q = Q[k]; if (q.own) then for j = 1, n do if (Q[j].held) then Q[j].ky = q.y; end end break; end end
     if (not still) then for k = 1, n do pick_wing(Q, n, Q[k], now); wings(Q[k]); end end
     if (still) then   -- (the names are the game's and stay: only slim)
         for k = 1, n do local q = Q[k]; q.r.side, q.r.wing, q.r.cols, q.r.seen_crowd = nil, nil, nil, true; wings(q); q.lift, q.dx, q.slim, q.back = 0, 0, q.r.slim, false; end
@@ -281,17 +313,16 @@ function C.place(Q, n, now, dt, px, still)
     end
     local m = sort_line(Q, n, px(7));
     solve(m, soft, room);
-    own_spot(Q, n, m, soft, room, ease);
     -- too many for one column: two
     local any = false;
     for k = 1, m do
         local q = at[line[k]];
         local s, d = S[K[k]], D[K[k]];
         q.r.pile = at[line[cl[k]]].i;
-        q.cols = not q.fix and not q.own and (s < (q.r.cols and COLS_OFF or COLS_ON) or d > (q.r.cols and DEEP_OFF or DEEP_ON));
+        q.cols = not q.fix and not q.held and (s < (q.r.cols and COLS_OFF or COLS_ON) or d > (q.r.cols and DEEP_OFF or DEEP_ON));
         q.r.cols = q.cols;
         any = any or q.cols;
-        if (not q.cols and q.r.side ~= nil) then q.r.side = nil; wings(q); end
+        if (not q.cols and not q.held and q.r.side ~= nil) then q.r.side = nil; wings(q); end
     end
     if (any) then
         for p = 1, m do
@@ -366,11 +397,15 @@ function C.place(Q, n, now, dt, px, still)
         local r = q.r;
         q.gone = q.gone and not q.veiled;   -- (a veiled one, plates.lua: out of the others' way, at its own place)
         r.back = q.gone;
-        local up, dx = B[k] + (L[k] - B[k]) * S[K[k]] - (q.fix and 0 or LOW[cl[k]]), q.px - q.x;
+        if (q.held) then r.back, r.seen_crowd = false, true; q.lift, q.dx, q.slim, q.back = 0, q.px - q.x, r.slim, false; if (q.own) then r.lift, r.dx = 0, 0; end
+        elseif (q.fix) then r.back, r.seen_crowd = false, true; r.lift, r.dx = r.clear_at == now and r.clear or 0, (r.dx or 0) * (1 - ease); q.lift, q.dx, q.slim, q.back = 0, r.dx, r.slim, false;   -- (y has its lift: C.block)
+        else
+        local up, dx = B[k] + (L[k] - B[k]) * S[K[k]] - LOW[cl[k]], q.px - q.x;
         if (r.seen_crowd == nil or r.lift == nil or q.gone) then r.lift, r.dx = up, dx;
         else r.lift, r.dx = r.lift + (up - r.lift) * ease, r.dx + (dx - r.dx) * ease; end
         r.seen_crowd = true;
         q.lift, q.dx, q.slim, q.back = r.lift, r.dx, r.slim, q.gone;
+        end
     end
 end
 
@@ -403,7 +438,7 @@ function C.warm()
     for _, n in ipairs({ 6, 14, 24 }) do
         for k = 1, n do
             Q[k] = { i = k, r = {}, x = rnd(600, 760), y = rnd(400, 460), half = rnd(35, 50), iw = 0, tw = 0, icons = 0, half1 = 50, iw1 = 0, up_full = 30, up_slim = 18, down = 0, row = 0,
-                fix = k == 2, own = k == 1, spare = k > 6, drop = k > 6 and k % 3 > 0 };
+                hb = 46, pitch = 26, rank = (k > 2 and k < 7) and k or nil, fix = k == 2, own = k == 1, spare = k > 6, drop = k > 6 and k % 3 > 0 };
             if (k % 2 == 0) then Q[k].icons, Q[k].iw, Q[k].iw1 = 18, 18, 18; end
         end
         for f = 1, 70 do

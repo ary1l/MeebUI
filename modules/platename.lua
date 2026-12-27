@@ -133,7 +133,7 @@ function N.letters(cfg, s, strong, px)
 end
 
 -- s with its line's bottom at y, in the current font; strong: 0..1, nil 1. Returns the top of it.
-function N.draw(dl, cfg, cx, y, col, s, strong, m, px)
+function N.draw(dl, cfg, cx, y, col, s, strong, m, px, bold)   -- (bold: the thick outline, whatever is set)
     px = px or imgui.GetFontSize();
     local faint = strong ~= nil and strong < 1;
     local sp = faint and 0 or space(cfg, s, px);   -- (a faint one: one text in place of a letter at a time, a tenth of the calls)
@@ -148,7 +148,7 @@ function N.draw(dl, cfg, cx, y, col, s, strong, m, px)
     end
     local black = BLACK;
     if (faint) then black, col = theme.scale_alpha(BLACK, strong), theme.scale_alpha(col, strong); end
-    local t, n = widths(px), (cfg.outline == 'thin' or px < 14) and 0 or 4;   -- (small ones: thin, thick would fill the letters)
+    local t, n = widths(px), (not bold and (cfg.outline == 'thin' or px < 14)) and 0 or 4;   -- (small ones: thin, thick would fill the letters)
     for pass = 1, 5 do
         local o = OUT[pass + n];
         local c, ox, oy = black, 0, 0;
