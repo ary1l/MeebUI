@@ -2718,18 +2718,19 @@ function G.render(cfg, bar, ring, aaev, party)
     imgui.SetNextWindowSizeConstraints({ fs * 30, fs * 18 }, { BIG, BIG });
     W.keep_on(G.place);
     -- A bar or sample that shows for the first time while this is open would land on top of it: to the front again, a few
-    -- frames after a page opens or a click in here (which had the focus already, so no key is taken from the game)
+    -- frames after a page opens or a click in here. Only while the focus is still in here: a sample never takes it, but a
+    -- window that a click in here opened does (Keybinds, the EXPERIMENTAL box), and that one stays in front.
     local at = G.page .. ':' .. (({ bar = G.bar_page, timers = G.timers_page, ring = G.ring_page, gameui = G.gu_page })[G.page] or '');
     if (at ~= G.front_at) then G.front_at, G.front = at, 3; end
-    if ((G.front or 0) > 0 and G.had_focus and snap.front_ok()) then imgui.SetNextWindowFocus(); G.front = G.front - 1; end
 
     local nc, nv = W.style_push();
     if (imgui.Begin('meebui##gui_main', G.open, ImGuiWindowFlags_NoCollapse)) then
         snap.cover('gui');   -- ground rings stay out of it (ring.lua LATE)
         W.keep_note(G.place);
         G.win_w, G.win_h = imgui.GetWindowSize();
-        G.had_focus = imgui.IsWindowFocused ~= nil and imgui.IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows or 3) == true;
-        if (G.had_focus and imgui.IsMouseReleased(0)) then G.front = 3; end
+        if (imgui.IsWindowFocused == nil or not imgui.IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows or 3)) then G.front = 0;
+        elseif (imgui.IsMouseReleased(0)) then G.front = 3;
+        elseif ((G.front or 0) > 0 and snap.front_ok()) then imgui.SetWindowFocus(); G.front = G.front - 1; end
         imgui.Text(char_label());
         W.hover('Saved per character, in config/addons/meebui/' .. char_folder() .. '/');
         -- Undo / Redo: the last 30 saved changes (party list and hotbars not included)
