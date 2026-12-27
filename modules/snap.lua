@@ -69,7 +69,6 @@ end
 S.note = note;
 
 function S.set_cfg(t) cfg = t; room.set_cfg(t); end
-S.room = room;
 
 -- Ground rings stay out of every MeebUI window (ring.lua LATE): snap parts (rects) and other windows (S.cover, after
 -- their Begin: settings, AAEV), noted within STALE.

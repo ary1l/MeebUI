@@ -1341,12 +1341,8 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
     elseif (sub == 'lift') then
         local m = menulift.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end
-    elseif (sub == 'room' and (ALPHA_BUILD or MEEB_MENUS) and cfg.bar ~= nil) then
-        local a = args[3] and args[3]:lower() or nil;
-        if (a == 'list') then snap.room.report(say); return; end
-        if (a == 'on' or a == 'off') then cfg.bar.menu_room = (a == 'on'); else cfg.bar.menu_room = (cfg.bar.menu_room == false); end
-        settings.save('bar');
-        say(cfg.bar.menu_room and 'meeb menus make room for meebChat and each other.' or 'meeb menus open where they are placed, even over meebChat or each other.');
+    elseif (sub == 'room') then
+        require('modules/room').command(args[3], say);   -- (required here: this function is at LuaJIT's 60 upvalues)
     elseif (sub == 'poolhide') then
         local m = poolhide.command();
         if (m ~= nil) then say(m); end

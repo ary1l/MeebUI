@@ -310,7 +310,17 @@ function M.over_game(x, y, w, h)
     return false;
 end
 
--- /mui room: each open menu, where it wants to be and where it is
+-- /mui room [on|off|list]
+function M.command(a, say)
+    if (cfg == nil) then return; end
+    a = a and a:lower() or nil;
+    if (a == 'list') then M.report(say); return; end
+    if (a == 'on' or a == 'off') then cfg.menu_room = (a == 'on'); else cfg.menu_room = (cfg.menu_room == false); end
+    pcall(require('settings').save, 'bar');
+    say(cfg.menu_room and 'meeb menus make room for meebChat and each other.'
+        or 'meeb menus open where they are placed, even over meebChat or each other.');
+end
+-- each open menu, where it wants to be and where it is
 function M.report(say)
     local now, any = os.clock(), false;
     for id, s in pairs(st) do
