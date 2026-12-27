@@ -32,6 +32,7 @@ local W_GAME, W_MENU, W_CHAT = 100, 10, 3;
 local STRIP = 'aaev_strip';     -- the battle log's one-line strip: a HUD part (modules/aaev.lua; also a rect while in the target bar)
 local st = {};                  -- id -> a menu's state: seq (order opened), t, n (frames), x, y (nil: at its own place)
 local hist = {};                -- id -> { w, h, ui }: the largest it was this session, so a menu that moved has room to grow
+local last = {};                -- id -> { hx, hy, x, y }: where it went when it last had to move, so it opens there again
 local gen, seq = 0, 0;          -- gen: something that must not be covered came, went, moved or changed size
 local floor, max, min, abs = math.floor, math.max, math.min, math.abs;
 
@@ -234,13 +235,20 @@ function M.pre(id, hx, hy)
         return nil;
     end
     local x, y, left = nil, nil, 1;
-    local g = hist[id];
+    local g, p = hist[id], last[id];
     if (hard > 0 and g ~= nil and g.ui == theme.ui_scale and (g.w > w or g.h > h)) then   -- with room for its largest, if there is any
         x, y, left = search(n, hx, hy, max(w, g.w), max(h, g.h), d.x, d.y);
     end
-    if (left > 0) then x, y = search(n, hx, hy, w, h, d.x, d.y); end
+    if (left > 0) then x, y, left = search(n, hx, hy, w, h, d.x, d.y); end
+    -- where it last went, when that is clear and about as near (a timer more or less doesn't move it between openings)
+    if (p ~= nil and abs(p.hx - hx) <= 8 and abs(p.hy - hy) <= 8 and p.x + w <= d.x and p.y + h <= d.y
+        and abs(p.x - hx) + abs(p.y - hy) <= abs(x - hx) + abs(y - hy) + theme.px(80)) then
+        local ph, ps = cover(n, p.x, p.y, w, h);
+        if (ph == 0 and ps == 0) then x, y, left = p.x, p.y, 0; end
+    end
     if (abs(x - hx) <= 1 and abs(y - hy) <= 1) then x, y = nil, nil; end
     s.x, s.y = x, y;
+    if (x ~= nil and left == 0) then last[id] = { hx = hx, hy = hy, x = x, y = y }; end
     return x, y;
 end
 -- after it was drawn (snap.lua S.post): its largest size this session
