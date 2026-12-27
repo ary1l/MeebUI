@@ -58,6 +58,7 @@ M.defaults = T{
     per_row  = 4,           -- icons in a row
     rows     = 3,           -- rows at most; the rest is counted (+3)
     act      = true,        -- what it is casting or readying
+    edge     = false,       -- a light border round your target's bar
     dist     = false,       -- distance beside the bar
     name     = true,        -- meeb draws the name, the game's own is hidden for enemies with a plate
     by_size  = true,        -- as big as the enemy looks
@@ -329,6 +330,8 @@ local function measure(r, ring, ent, i, now)
     if (g < 0.25 or g > 6 or math.abs(g - 1) < 0.02) then g = 1; end
     if (r.wide == nil) then r.wide, r.grown = w, g;
     else r.wide, r.grown = r.wide + (w - r.wide) * 0.15, r.grown + (g - r.grown) * 0.15; end
+    -- how high it reaches standing (1.18: the box is lower than what shows, seen 12-27: a Wight 1.7 of 2.0)
+    r.tall = (idle ~= nil) and idle * r.grown * 1.18 or nil;
 end
 
 -- the bar's width in px and the size of everything on it. ppy: px a yalm takes there
@@ -403,7 +406,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, now)
         local top = (dir > 0) and y or (y - bh);
         theme.plate(dl, x - 2, top - 2, x + w + 2, top + bh + 2, PANEL, 'bar');
         theme.bar(dl, x, top, w, bh, r.hpp / 100, theme.HP_U32[r.hpp] or WHITE);
-        if (r.target) then
+        if (r.target and cfg.edge == true) then
             P1[1], P1[2], P2[1], P2[2] = x - 3, top - 3, x + w + 3, top + bh + 3;
             DL.AddRect(dl, P1, P2, EDGE_T, 4, 0, 1);
         end
@@ -579,7 +582,11 @@ local function frame(ring)
                 local join = cfg.name ~= false;
                 local dir = ((join and cfg.icons or cfg.side) == 'under') and 1 or -1;
                 if (join) then
-                    y = y + 3 - (tonumber(cfg.up) or 0);
+                    y = y + 3;
+                    -- clear of the head where the point lies close over it, at most a little (some models' boxes are far off)
+                    local head = (r.tall ~= nil) and ring.top_at(ent, i, r.tall) or nil;
+                    if (head ~= nil) then y = max(y - theme.px(24), min(y, head * fy - theme.px(14))); end
+                    y = y - (tonumber(cfg.up) or 0);
                 else
                     y = y - (tonumber(cfg.lift) or 0);
                     if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * max(0.15, min(3, 12 / max(depth, 1))) + 3;
@@ -653,10 +660,10 @@ end
 
 local SHOW = { target = 'your target only', engaged = 'your target and enemies fighting your group', all = 'every enemy in range' };
 local PARTS = { hp = { 'hp', 'HP bar' }, percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
-    times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, name = { 'name', 'meeb draws the name' },
+    times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, border = { 'edge', 'Border round your target\'s bar' }, name = { 'name', 'meeb draws the name' },
     bysize = { 'by_size', 'Size by enemy' } };
 
--- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | name|bysize|hp|percent|debuffs|buffs|times|action|distance | cost | probe | demo]
+-- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | name|bysize|hp|percent|debuffs|buffs|times|action|distance|border | cost | probe | demo]
 function M.command(a, b)
     if (cfg == nil) then return nil; end
     if (a == nil or a == 'on' or a == 'off') then
@@ -690,7 +697,7 @@ function M.command(a, b)
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | hp | percent | debuffs | buffs | times | action | distance | cost | probe | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | hp | percent | debuffs | buffs | times | action | distance | border | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -728,6 +735,8 @@ local function page()
     check('HP %##plates_pct', 'pct');
     imgui.SameLine();
     check('Distance##plates_dist', 'dist');
+    imgui.SameLine();
+    check('Border on your target##plates_edge', 'edge');
     check('Debuffs##plates_debuffs', 'debuffs');
     imgui.SameLine();
     check('Buffs##plates_buffs', 'buffs');

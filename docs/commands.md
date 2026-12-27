@@ -43,7 +43,7 @@
 | `/meebui plates up 5` / `down 5` | move them, in pixels; `under` / `above`: which side of the name the icons go |
 | `/meebui plates name` | on: meeb draws the name and the game's own is hidden for enemies with a plate; off: the plate goes beside the game's name |
 | `/meebui plates bysize` | plates as big as each enemy looks, or all the same |
-| `/meebui plates hp\|percent\|debuffs\|buffs\|times\|action\|distance` | one part on / off |
+| `/meebui plates hp\|percent\|debuffs\|buffs\|times\|action\|distance\|border` | one part on / off |
 | `/meebui plates cost` | how many show and what they take per frame; `demo`: sample icons on every plate; `probe`: what was read for your target, to report a plate that sits wrong |
 | `/meebui tdebug` | (dev / alpha builds only) target / sub-target values per party row (for a missing `>` / highlight) |
 | `/meebui tinfo` | (dev / alpha builds only) what the target bar reads for your current target and sub-target (for a target it does not show) |

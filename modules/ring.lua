@@ -2283,6 +2283,14 @@ function M.head_at(ent, index, grown)
     if (sx == nil) then return nil; end
     return sx - tr.vx, sy - tr.vy, 1 / (rhw * (tr.persp and tr.pk or 1)), math.abs(DV.mp[5]) * tr.vh * 0.5 * rhw;
 end
+-- y of the point tall yalms over its feet, or nil
+function M.top_at(ent, index, tall)
+    if (not is_rendered(ent, index)) then return nil; end
+    local x, h, z = ring_position(ent, index);
+    if (x == nil) then return nil; end
+    local _, sy = project(x, h - tall, z);
+    return sy and (sy - tr.vy) or nil;
+end
 -- cursor_room(index, px): the cursor over that entity stands px higher (a plate under it); nil: none.
 local room_i, room_px = nil, 0;
 function M.cursor_room(index, px) room_i, room_px = index, math.max(0, px or 0); end
