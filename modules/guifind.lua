@@ -38,7 +38,7 @@ local SRC = {
 local CALLS = { 'W%.section', 'W%.row_label', 'W%.choice_row', 'W%.choice', 'imgui%.Checkbox', 'imgui%.SliderFloat',
     'imgui%.SliderInt', 'imgui%.Button', 'imgui%.RadioButton', 'imgui%.BeginCombo', 'imgui%.Combo', 'imgui%.InputInt',
     'imgui%.ColorEdit4', 'imgui%.ColorEdit3', 'check', 'slider', 'int_slider', 'float_slider', 'cursor_colour', 'edit_int', 'cfg_check_pair', 'cfg_check',
-    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number', 'num', 'rgba_pick', 'row', 'CF%.setting', 'FP%.setting' };
+    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number', 'num', 'rgba_pick', 'M%.snd_rows', 'row', 'CF%.setting', 'FP%.setting' };
 
 local idx = nil; -- { { label, low, page, sub, section } }
 

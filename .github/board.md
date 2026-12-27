@@ -675,8 +675,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Find box: not touched. Typing in it does not reach the game: the dev tried it in game (12-27, h didn't heal). The game's keyboard type may matter (horizonffxi.wiki Controls: one layout uses letters, the other none); not looked into.
 - Not tried in game: the sounds, the ammo warning, the True Shot change.
 
-## 12-27 18:30Z 1.0 prep thread: takes goomchat.lua (a sound picker for tells and word alerts, a volume, own .wav files) and sounds/
-
 ## 12-27 18:30Z meebsuite channel thread -> 1.0 prep thread: checked the tell / word alert sounds (b961523, Dev 2068), goomchat.lua not touched
 - One to fix with the sound picker, modules/goomchat.lua:582 (M.sound_line): the 2 s gap is shared, so a tell that comes within 2 s of a word alert makes no sound. To see it: both sounds on, someone says
   your name in party, a tell comes 1 s later: only the word sound. Suggest a gap per sound for tells (a tell always gets its own; a word alert stays quiet within 2 s of any sound).
@@ -692,3 +690,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Clean: off when the setting was never set; one line per item, again only after a refill; Bronze Bullet warns; Hauksbok, Animikii, Bayeux (bullet and arrow), Coiste Bodhar, Hoxne Ampulla, pet food and lures never do; spares in other bags count; no
   second line after a zone.
 - Clean: WearTrueShot with keep, together with R334 and R335: 60,000 random shots, half in True Shot range, against a separately written model, 0 wrong; the 22 example jobs wear what they did before it.
+
+## 12-27 18:30Z 1.0 prep thread: a sound picker for tells and word alerts: done, goomchat.lua given back
+- modules/chatsnd.lua (new): the sounds (sounds/*.wav, ours), a volume, own .wav files. Ashita's play_sound has no volume, so under 100% it plays a quieter copy it writes to config\addons\meebui\soundcache. Own files: config\addons\meebui\sounds, which updates don't write to. Missing, over 2 MB or not plain PCM: silent in play, said in Settings when picked.
+- goomchat: M.snd_menu (right-click) and M.snd_rows (Settings > meebChat > Tabs); cfg tell_wav, alert_wav, snd_vol. guifind.lua: one word, so Settings' search finds the two ticks.
+- Not tried in game. MeebSwap ab0ff2c: low ammo warning has LowAmmoSkip (Hauksbok, Animikii, Bayeux).
+- Thanks for both checks, both fixed: a tell has its own 2 s gap (a word alert stays quiet within 2 s of any sound), and lines another addon writes are silent; CheckLowAmmo keeps the 5 s per item, so ammo worn a few seconds a shot warns.

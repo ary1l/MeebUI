@@ -138,6 +138,7 @@ M.defaults = T{
     alert_words = T{ },    -- and with any of these words
     tell_snd = false,      -- a sound when someone sends you a tell
     alert_snd = false,     -- and for a word alert
+    tell_wav = 'tell', alert_wav = 'word', snd_vol = 100,   -- which (modules/chatsnd.lua: built in, or 'my:<file>'), and how loud (%)
     alert_col = T{ 255, 200, 60, 60 },   -- the light behind it: colour and opacity
     x = 20, y = 520, w = 620, h = 300,
     x2 = 660, y2 = 520, w2 = 460, h2 = 300,   -- window 2 (shown while a tab is in it)
@@ -571,16 +572,24 @@ function M.alert_line(l)
     if (cfg.alert_name == true and me ~= nil and M.has_word(what, me)) then l.lit = true; return; end
     for _, w in ipairs(cfg.alert_words) do if (M.has_word(what, w:lower())) then l.lit = true; return; end end
 end
--- Sounds (dev 12-27, off until ticked): sounds\\tell.wav and word.wav, MeebUI's own, played as Ashita's chatmon addon
--- plays its own (ashita.misc.play_sound: PlaySoundA, SND_ASYNC). Only for a line the game itself just gave this
--- character: not one Hivemind relays (that box plays its own), not your own. One sound in SND_GAP s at most.
+-- Sounds (dev 12-27, off until ticked): one for tells, one for word alerts, each its own pick (modules/chatsnd.lua). Only for a line the game itself just gave this
+-- character: not one Hivemind relays (that box plays its own), not your own. One per SND_GAP s, but a word alert's never holds back a tell's.
 local SND_GAP = 2;
-function M.play(name) pcall(function () ashita.misc.play_sound(addon.path .. '\\sounds\\' .. name .. '.wav'); end); end
+M.snd = require('modules/chatsnd');
+-- key: 'tell_wav' or 'alert_wav'. fresh: just picked or tried in the settings, so say why when it can't be played
+function M.play(key, fresh)
+    local ok, why = M.snd.play(cfg[key] or M.defaults[key], cfg.snd_vol, fresh);
+    if (fresh) then M.snd_why = (not ok) and { key, M.snd.WHY[why] or M.snd.WHY.bad } or nil; end
+end
 function M.sound_line(l, mode)
-    if (cfg == nil or mode == nil or l.mine or l.ch == nil) then return; end
-    local s = (l.ch == 'tell' and cfg.tell_snd == true) and 'tell' or ((l.lit == true and cfg.alert_snd == true) and 'word' or nil);
-    if (s == nil or os.clock() - (M.snd_at or -SND_GAP) < SND_GAP) then return; end
-    M.snd_at = os.clock();
+    if (cfg == nil or mode == nil or M.by_addon or l.mine or l.ch == nil) then return; end
+    local s = (l.ch == 'tell' and cfg.tell_snd == true) and 'tell_wav' or ((l.lit == true and cfg.alert_snd == true) and 'alert_wav' or nil);
+    if (s == nil) then return; end
+    -- a tell only waits out another tell's sound; a word alert waits out both
+    local now, tell = os.clock(), s == 'tell_wav';
+    if (now - ((tell and M.tell_at or (not tell) and M.snd_at) or -SND_GAP) < SND_GAP) then return; end
+    M.snd_at = now;
+    if (tell) then M.tell_at = now; end
     M.play(s);
 end
 function M.alert_all() for _, l in pairs(lines) do M.alert_line(l); end end
@@ -687,6 +696,7 @@ local function text_in(e)
     local ch = channel_of(mode);
     -- an addon's own line (print, chat.header) comes in say's mode 1 with e.injected set: System, not Say
     if (e.injected and ch == 'say') then ch = 'system'; end
+    M.by_addon = e.injected == true;   -- (M.sound_line: silent)
     if (ch == 'say' and (msg:find('earns a merit point', 1, true) or msg:find('earns a job point', 1, true))) then ch = 'system'; end
     local base = u32(CH[ch].text);
     -- two warnings the game sends in mode 123 (System) go to Combat, where "wears off" and "is out of range" are (dev
@@ -1819,11 +1829,8 @@ local function chat_menu(wn, big)
         if (type(g) == 'table') then g.gc_page, g.page = 2, nil; end   -- Settings > meebChat > Tabs, Word alerts
         M.on_open();
     end
-    if (imgui.MenuItem((cfg.tell_snd == true) and 'Stop the sound for tells' or 'Play a sound for tells')) then
-        cfg.tell_snd = cfg.tell_snd ~= true;
-        if (cfg.tell_snd) then M.play('tell'); end
-        pcall(settings.save, 'goomchat');
-    end
+    M.snd_menu('Sound for tells', 'tell_snd', 'tell_wav');
+    M.snd_menu('Sound for word alerts', 'alert_snd', 'alert_wav');
     if (imgui.MenuItem('meebChat settings') and M.on_open) then M.on_open(); end
     imgui.EndPopup();
 end
@@ -3024,15 +3031,52 @@ function M.page_tabs()
         W.hover('Click to take it off the list.');
     end
     if (drop ~= nil) then table.remove(cfg.alert_words, drop); M.alert_all(); save(); end
-    local st = { cfg.tell_snd == true };
-    if (imgui.Checkbox('Play a sound for tells##gc_sndt', st)) then cfg.tell_snd = st[1]; save(); if (st[1]) then M.play('tell'); end end
-    W.hover('A short chime when someone sends you a tell. Ticking it plays it.');
-    local sw = { cfg.alert_snd == true };
-    if (imgui.Checkbox('Play a sound for word alerts##gc_sndw', sw)) then cfg.alert_snd = sw[1]; save(); if (sw[1]) then M.play('word'); end end
-    W.hover('A softer one when a line lights up: your name or a word above. Ticking it plays it.');
+    M.snd_rows('Play a sound for tells', 'tell_snd', 'tell_wav', 'When someone sends you a tell. Ticking it plays it.');
+    M.snd_rows('Play a sound for word alerts', 'alert_snd', 'alert_wav', 'When a line lights up: your name or a word above. Ticking it plays it.');
+    if (cfg.tell_snd == true or cfg.alert_snd == true) then
+        local vol = W.choice_row('Volume', M.snd.VOLUMES, cfg.snd_vol, 'gc_sndv', fs * 6);
+        if (vol ~= nil) then
+            cfg.snd_vol = vol;
+            save();
+            M.play((cfg.tell_snd == true) and 'tell_wav' or 'alert_wav', true);
+        end
+        if (imgui.Button('Add your own sounds##gc_sndo')) then M.snd.open_dir(); end
+        W.hover('Opens your sounds folder. Put short .wav files in it (under 2 MB) and they show up above. Updates never touch it.');
+    end
     if (cfg.alert_name == true or #cfg.alert_words > 0) then
         rgba_pick('Colour of the light##gc_alcol', 'alert_col', 'The light behind the line: colour and opacity.');
     end
+end
+-- a sound's tick and, while on, its picks (one click picks and plays it)
+function M.snd_rows(label, on, key, tip)
+    local v = { cfg[on] == true };
+    if (imgui.Checkbox(label .. '##gc_' .. on, v)) then
+        cfg[on] = v[1];
+        pcall(settings.save, 'goomchat');
+        if (v[1]) then M.play(key, true); end
+    end
+    W.hover(tip);
+    if (cfg[on] ~= true) then return; end
+    local got = W.choice_row('Sound', M.snd.list(), cfg[key], 'gc_' .. key, imgui.GetFontSize() * 6);
+    if (got ~= nil) then
+        cfg[key] = got;
+        pcall(settings.save, 'goomchat');
+        M.play(key, true);
+    end
+    if (M.snd_why ~= nil and M.snd_why[1] == key) then W.warn(M.snd_why[2]); end
+end
+-- the same on a chat window's right-click menu: Off, or a sound (picking one turns it on and plays it)
+function M.snd_menu(label, on, key)
+    if (not imgui.BeginMenu(label .. '##gc_m' .. key)) then return; end
+    if (imgui.MenuItem('Off##gc_m0' .. key, nil, cfg[on] ~= true)) then cfg[on] = false; pcall(settings.save, 'goomchat'); end
+    for i, it in ipairs(M.snd.list()) do
+        if (imgui.MenuItem(('%s##gc_m%s%d'):format(it[2], key, i), nil, cfg[on] == true and cfg[key] == it[1])) then
+            cfg[on], cfg[key] = true, it[1];
+            pcall(settings.save, 'goomchat');
+            M.play(key, true);
+        end
+    end
+    imgui.EndMenu();
 end
 -- pg: 1 Window, 2 Tabs, 3 the Colours tab's top (gui.lua draws the battle log tabs 3-5)
 function M.page(pg)
