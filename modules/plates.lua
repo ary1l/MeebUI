@@ -1760,33 +1760,23 @@ local COL_ITEMS = { { 'game', 'The game\'s' }, { 'meeb', 'meeb\'s' } };
 local BAR_ITEMS = { { 'always', 'Always' }, { 'hurt', 'When hurt' }, { 'target', 'Target' }, { 'off', 'Off' } };
 local MOB_BAR_ITEMS = { { 'target', 'Target' }, { 'engaged', 'Fighting you' }, { 'all', 'Every plate' }, { 'off', 'Off' } };
 local function pick(label, items, key, id, tip)
-    local p = W.choice_row(label, items, cfg[key], id, imgui.GetFontSize() * 9);
+    local p = W.choice_row(label, items, cfg[key], id, W.col());
     if (tip ~= nil) then W.hover(tip); end
     if (p ~= nil) then cfg[key] = p; save(); end
 end
-local function page()
-    if (cfg == nil) then return; end
-    W.section('Nameplates', 'Name, HP and debuffs over enemies, players, trusts and NPCs, beside the target bar.');
-    local v = { cfg.on == true };
-    if (imgui.Checkbox('Nameplates##plates_on', v)) then cfg.on = v[1]; if (not cfg.on) then M.restore(); end read_plugin(os.clock(), true); save(); end
-    W.hover('Off by default. /mui plates');
-
+-- the page's rarely changed options, under More
+local function page_more(names)
     W.section('Enemies');
     pick('Show on', SHOW_ITEMS, 'show', 'plates_show', 'Fighting you: your target, enemies your party or alliance claimed, and any that hit one of you or were hit in the last 20 seconds.');
-    pick('HP bar', MOB_BAR_ITEMS, 'mob_bar', 'plates_mobbar', 'Your target always has one, unless this is Off.');
     check('Fade the others##plates_fade', 'fade');
     W.hover('With an enemy targeted, the other enemies\' plates are smaller and half as bright, but for one that is casting.');
-    imgui.SameLine();
     check('Buffs##plates_buffs', 'buffs');
-    imgui.SameLine();
     check('Border on your target##plates_edge', 'edge');
     check('Action bar while it casts or readies a skill##plates_act', 'act');
-
     require('modules/gui').SH.offplate('np');
 
     W.section('Party and players');
     pick('Players', KIND_ITEMS, 'players', 'plates_pc', 'Your group: party and alliance.');
-    pick('Party HP bar', BAR_ITEMS, 'pc_bar', 'plates_pcbar', 'You, your party and its trusts. Always: at 100 % too.');
     check('HP bar on everyone else too##plates_barall', 'bar_all');
     W.hover('Alliance, other players and their trusts. Off: only on your target.');
     check('On yourself too##plates_me', 'you');
@@ -1796,18 +1786,16 @@ local function page()
     W.section('Trusts, pets and NPCs');
     pick('Trusts, pets', KIND_ITEMS, 'pals', 'plates_pal');
     pick('Pet HP bar', BAR_ITEMS, 'pet_bar', 'plates_petbar', 'Your group\'s pets. A luopan\'s always shows, unless this is Off.');
+    pick('NPCs', NPC_ITEMS, 'npcs', 'plates_npc', 'Name and debuffs, no HP bar.');
     check('Other players\' luopans too##plates_luopans', 'luopans');
     W.hover('Your own has a plate on GEO, with its HP.');
-    pick('NPCs', NPC_ITEMS, 'npcs', 'plates_npc', 'Name and debuffs, no HP bar.');
 
     W.section('On every plate');
     check('HP %##plates_pct', 'pct');
     W.hover('On the bar, or beside it where the bar is thin or small.');
-    imgui.SameLine();
     check('Distance##plates_dist', 'dist');
     check('Debuffs##plates_debuffs', 'debuffs');
     W.hover('Your party\'s come from the game. On everyone else, only those seen to land near you.');
-    imgui.SameLine();
     check('Time left##plates_times', 'times');
     W.hover('Estimates. Yellow: it may have been resisted. The game gives no times for your party\'s.');
     num('Icons in a row##plates_row', 'per_row', 1, 8);
@@ -1815,53 +1803,68 @@ local function page()
     W.hover('What doesn\'t fit is counted, like +3.');
 
     W.section('Names');
-    local whose = W.choice_row('Whose names', WHOSE_ITEMS, (cfg.name ~= false) and 'meeb' or 'game', 'plates_whose', imgui.GetFontSize() * 9);
+    local whose = W.choice_row('Whose names', WHOSE_ITEMS, names and 'meeb' or 'game', 'plates_whose', W.col());
     W.hover('meeb\'s: drawn with the plate, the game\'s hidden for those that have one. The game\'s: its own names, or the Nameplate plugin\'s, with meeb\'s bar, icons and casts at them. '
         .. 'In a crowd only meeb\'s names can make room.');
     if (whose ~= nil) then cfg.name = whose == 'meeb'; if (not cfg.name) then M.restore(); end save(); end
-    check('Stars of a mastered job##plates_stars', 'stars');
-    W.hover('The three stars over a player whose job is mastered. Off: the game\'s names lose them too, each with that player\'s next update.');
-    if (cfg.name ~= false) then
-        check('Bazaar##plates_bazaar', 'bazaar');
-        W.hover('The game\'s bag before the name of a player with a bazaar. After a reload it shows with that player\'s next update.');
-        imgui.SameLine();
-        check('Linkshell##plates_shell', 'linkshell');
-        W.hover('The game\'s pearl in the linkshell\'s colour. With both, a bazaar shows its bag, as in the game.');
-        local lk = W.choice_row('Look', LOOK_ITEMS, cfg.look, 'plates_look', imgui.GetFontSize() * 9);
-        W.hover('Sets the choices below in one go.');
-        if (lk ~= nil) then set_look(lk); end
+    if (names) then
         num('Name size %##plates_nsize', 'name_size', 50, 200, { step = 5 });
         pick('Letters', WIDE_ITEMS, 'letters', 'plates_letters');
         pick('Outline', LINE_ITEMS, 'outline', 'plates_outline');
         pick('Name colours', COL_ITEMS, 'name_col', 'plates_ncol');
     end
     require('modules/fontpick').setting('Font', 'plates', theme.px(13), 'The nameplates\' text. No pick: the target bar\'s font.');
+    if (names) then
+        check('Linkshell##plates_shell', 'linkshell');
+        W.hover('The game\'s pearl in the linkshell\'s colour. With both, a bazaar shows its bag, as in the game.');
+    end
+    check('Stars of a mastered job##plates_stars', 'stars');
+    W.hover('The three stars over a player whose job is mastered. Off: the game\'s names lose them too, each with that player\'s next update.');
 
     W.section('Place and size');
-    local side = (cfg.name ~= false) and 'icons' or 'side';
-    if (cfg.name ~= false) then pick('Icons go', ICON_ITEMS, side, 'plates_side'); else pick('Bar goes', SIDE_ITEMS, side, 'plates_side'); end
-    num('Move up or down##plates_lift', (cfg.name ~= false) and 'up' or 'lift', -200, 200);
+    num('Move up or down##plates_lift', names and 'up' or 'lift', -200, 200);
     W.hover('Pixels. More: higher.');
-    check('Tidy up crowds##plates_apart', 'apart');
-    W.hover('Plates that touch get a thin bar and move a little off each other, so every name can be read. Your target\'s stays as it is.');
-    check('Size by how big they look##plates_bysize', 'by_size');
-    W.hover('Small ones far away get a small plate, big ones a wider one. Off: all the same.');
-    num('Size %##plates_size', 'size', 50, 200, { step = 5 });
     num('Bar width##plates_width', 'width', 50, 240, { step = 2 });
     num('At most##plates_max', 'max', 1, 30);
     W.hover('Your target and your party always have one and your party doesn\'t count. Then enemies fighting you, your alliance, other enemies and the rest, nearest first.');
     num('Range##plates_range', 'range', 5, 50);
     W.hover('Yalms.');
+    check('Tidy up crowds##plates_apart', 'apart');
+    W.hover('Plates that touch get a thin bar and move a little off each other, so every name can be read. Your target\'s stays as it is.');
+    check('Size by how big they look##plates_bysize', 'by_size');
+    W.hover('Small ones far away get a small plate, big ones a wider one. Off: all the same.');
+    if (cfg.on) then
+        imgui.TextDisabled(M.cost_line());
+        local was = M.slow_line();
+        if (was ~= nil) then W.warn(was, true); end
+    end
+end
+local function page()
+    if (cfg == nil) then return; end
+    local names = cfg.name ~= false;
+    W.section('Nameplates', 'Name, HP and debuffs over enemies, players, trusts and NPCs, beside the target bar.');
+    local v = { cfg.on == true };
+    if (imgui.Checkbox('Use nameplates##plates_on', v)) then cfg.on = v[1]; if (not cfg.on) then M.restore(); end read_plugin(os.clock(), true); save(); end
+    W.hover('Off by default. /mui plates');
+    if (names) then
+        local lk = W.choice_row('Look', LOOK_ITEMS, cfg.look, 'plates_look', W.col());
+        W.hover('Sets the size, letters, outline and colours of the names (More > Names) in one go.');
+        if (lk ~= nil) then set_look(lk); end
+    end
+    num('Size %##plates_size', 'size', 50, 200, { step = 5 });
+    if (names) then pick('Icons go', ICON_ITEMS, 'icons', 'plates_side'); else pick('Bar goes', SIDE_ITEMS, 'side', 'plates_side'); end
+    pick('Enemy HP bar', MOB_BAR_ITEMS, 'mob_bar', 'plates_mobbar', 'Your target always has one, unless this is Off.');
+    pick('Party HP bar', BAR_ITEMS, 'pc_bar', 'plates_pcbar', 'You, your party and its trusts. Always: at 100 % too.');
+    if (names) then
+        check('Bazaar##plates_bazaar', 'bazaar');
+        W.hover('The game\'s bag before the name of a player with a bazaar. After a reload it shows with that player\'s next update.');
+    end
+    if (W.more('plates')) then page_more(names); end
 
     W.section('Reset');
     if (W.confirm('Reset nameplates', 'plates_reset')) then
         for k, d in pairs(M.defaults) do if (k ~= 'on' and k ~= 'rev') then cfg[k] = d; end end
         save();
-    end
-    if (cfg.on) then
-        imgui.TextDisabled(M.cost_line());
-        local was = M.slow_line();
-        if (was ~= nil) then imgui.PushTextWrapPos(0); imgui.TextDisabled(was); imgui.PopTextWrapPos(); end
     end
 end
 M.page = page;

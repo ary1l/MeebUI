@@ -417,7 +417,7 @@ function TR.page()
         W.hover(dir .. '\\. Your own pictures: ' .. dir .. '\\custom\\<zone id>.png (or jpg, bmp, tga, dds).');
     end
     local pick = W.choice_row('Size', { { 'large', 'Large (1024 x 582)' }, { 'small', 'Small (512 x 300)' } },
-        cfg.small and 'small' or 'large', 'tr_size', fs * 4);
+        cfg.small and 'small' or 'large', 'tr_size', W.col());
     if (pick ~= nil) then cfg.small = (pick == 'small'); settings.save('tourist'); end
     toggle('Fade in##tr_fadein', 'fadein', 'The picture fades in instead of showing at once. It always fades out.');
     toggle('Same picture every time##tr_static', 'static', 'Always the default picture (' .. cfg.static_file

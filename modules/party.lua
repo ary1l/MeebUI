@@ -2463,7 +2463,7 @@ local function filtered(id) return S.filters[id] == true or S.filters[tostring(i
 local function filter_picker()
     local fs = imgui.GetFontSize();
     local pick = W.choice_row('Show', { { 'all', 'All but hidden' }, { 'only', 'Only ticked' } },
-        S.whitelist and 'only' or 'all', 'pl_wl', imgui.CalcTextSize('Show') + fs * 2);
+        S.whitelist and 'only' or 'all', 'pl_wl', W.col());
     if (pick ~= nil) then S.whitelist = (pick == 'only'); rederiveAll(); settings.save(); end
     W.hover('All but hidden: tick a buff or debuff to hide it. Only ticked: only ticked ones show.');
     imgui.PushItemWidth(fs * 12);
@@ -2873,6 +2873,33 @@ function M.buff_left(sid, id, k)
     return nil;
 end
 
+-- that page's rarely changed options, under More
+function M.draw_more()
+    W.section('Crew', 'Other MeebUI boxes on this PC (localhost UDP). /meebui crew = link status.');
+    W.row_label('Recasts', RB.row());
+    check('Share mine##pl_cs', 'crewShare');
+    W.hover('Send this character\'s recasts to your other boxes.');
+    check('Show theirs on hover##pl_ch', 'crewHover');
+    W.hover('Hover a box\'s row: its recasts.');
+    RB.rowEnd();
+
+    W.section('Performance');
+    W.row_label('Low-fi', RB.row());
+    RB.flow('On');
+    local lf = { S.lowfi == true };
+    if (imgui.Checkbox('On##pl_lowfi', lf)) then M.set_lowfi(lf[1]); end
+    W.hover('This character: text only (no bars), slower poll, no distance, no hover / receive (still sends crew data).');
+    check('Allow hover##pl_lh', 'lofiHover');
+    W.hover('Opt-in: needs the receive socket.');
+    RB.rowEnd();
+    imgui.SetCursorPosX(imgui.GetFontSize() * 12);
+    if (W.confirm('Set low-fi on my other characters', 'pl_lfo')) then RB.lowfiOthers(); end
+    W.hover('Low-fi on for every other character on this PC, off on this one. Logged-in boxes switch now (Multisend); '
+        .. 'Copy settings leaves each character\'s low-fi as it is.');
+    sliderI('Update ms##pl_ums', S, 'updateMs', 16, 250);
+    sliderI('Low-fi update ms##pl_lms', S, 'lofiMs', 100, 1000);
+end
+
 -- The settings window's Party list page.
 function M.draw_options()
     W.section('Position', '/meebui setup does the same as Move lists.');
@@ -3001,29 +3028,7 @@ function M.draw_options()
     filter_picker();
     RB.prioPicker();
 
-    W.section('Crew', 'Other MeebUI boxes on this PC (localhost UDP). /meebui crew = link status.');
-    W.row_label('Recasts', RB.row());
-    check('Share mine##pl_cs', 'crewShare');
-    W.hover('Send this character\'s recasts to your other boxes.');
-    check('Show theirs on hover##pl_ch', 'crewHover');
-    W.hover('Hover a box\'s row: its recasts.');
-    RB.rowEnd();
-
-    W.section('Performance');
-    W.row_label('Low-fi', RB.row());
-    RB.flow('On');
-    local lf = { S.lowfi == true };
-    if (imgui.Checkbox('On##pl_lowfi', lf)) then M.set_lowfi(lf[1]); end
-    W.hover('This character: text only (no bars), slower poll, no distance, no hover / receive (still sends crew data).');
-    check('Allow hover##pl_lh', 'lofiHover');
-    W.hover('Opt-in: needs the receive socket.');
-    RB.rowEnd();
-    imgui.SetCursorPosX(imgui.GetFontSize() * 12);
-    if (W.confirm('Set low-fi on my other characters', 'pl_lfo')) then RB.lowfiOthers(); end
-    W.hover('Low-fi on for every other character on this PC, off on this one. Logged-in boxes switch now (Multisend); '
-        .. 'Copy settings leaves each character\'s low-fi as it is.');
-    sliderI('Update ms##pl_ums', S, 'updateMs', 16, 250);
-    sliderI('Low-fi update ms##pl_lms', S, 'lofiMs', 100, 1000);
+    if (W.more('party')) then M.draw_more(); end
 end
 
 -- Where a widget can sit between the party list and the alliance lists above it (the treasure pool summary), in

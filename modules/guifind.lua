@@ -14,21 +14,21 @@ local SRC = {
         page_bar = { 'bar' }, page_content = { 'content' }, page_ring = { 'ring' }, page_cursor = { 'cursor' },
         page_geo = { 'geo' }, page_look = { 'gameui', 1 }, page_party = { 'party' }, gu_hide = { 'gameui', 2 }, gu_clock = { 'gameui', 3 }, gu_menus = { 'gameui', 4 }, page_map = { 'map' },
         page_aaev = { 'aaev' }, page_timers = { 'timers' }, page_chat = { 'chat' },
-        tab_tm_buffs = { 'timers', 1 }, tab_tm_debuffs = { 'timers', 2 }, tab_tm_recasts = { 'timers', 3 },
-        rc_spells = { 'timers', 3 }, tab_tb_panels = { 'bar', 1 }, tab_tb_target = { 'bar', 2 },
-        tab_tb_debuffs = { 'bar', 3 }, tab_tb_mobinfo = { 'bar', 2 }, tab_tb_position = { 'bar', 1 }, tab_tb_you = { 'bar', 4 }, you_detach = { 'bar', 4 }, you_where = { 'bar', 4 },
+        tab_you = { 'timers', 1 }, you_where = { 'timers', 1 }, tab_tm_buffs = { 'timers', 2 }, tab_tm_debuffs = { 'timers', 3 }, tab_tm_recasts = { 'timers', 4 },
+        rc_spells = { 'timers', 4 }, tab_tb_panels = { 'bar', 1 }, tab_tb_target = { 'bar', 2 },
+        tab_tb_debuffs = { 'bar', 3 }, tab_tb_mobinfo = { 'bar', 2 }, tab_tb_position = { 'bar', 1 }, tab_tb_focus = { 'bar', 4 }, you_detach = { 'timers', 1, 'Self bar' },
         -- controls two pages share (gui.lua SH): found on the page that always shows them
         row_icons = { 'bar', 3, 'Mob debuffs' }, hide_me = { 'bar', 1, 'Panels' }, lock = { 'bar', 1, 'Position and size' },
-        sheol = { 'bar', 2, 'Mob info' }, your_rows = { 'bar', 4 }, frame_cols = { 'bar', 4, 'On the target bar' }, chatlog = { 'chat', 1, 'Battle log' },
+        sheol = { 'bar', 2, 'Mob info' }, your_rows = { 'timers', 1 }, frame_cols = { 'timers', 1, 'On the target bar' }, chatlog = { 'chat', 1, 'Battle log' },
         offplate = { 'plates', nil, 'Enemies' },
         page_chars = { 'chars' } } },
-    { 'goomchat.lua', { page_window = { 'goomchat', 1 }, look_section = { 'goomchat', 1 }, page_tabs = { 'goomchat', 2 }, log_rows = { 'goomchat', 1 }, page_colours = { 'goomchat', 5 } } },
-    { 'party.lua', { draw_options = { 'party' }, filter_picker = { 'party' }, fontPicker = { 'party', nil, 'Size' } } },
+    { 'goomchat.lua', { page_window = { 'goomchat', 1 }, page_window_more = { 'goomchat', 1 }, look_section = { 'goomchat', 1 }, page_tabs = { 'goomchat', 2 }, log_rows = { 'goomchat', 1 }, page_colours = { 'goomchat', 5 } } },
+    { 'party.lua', { draw_options = { 'party' }, draw_more = { 'party' }, filter_picker = { 'party' }, fontPicker = { 'party', nil, 'Size' } } },
     { 'hbpage.lua', { page = { 'hotbar' }, page_bars = { 'hotbar' }, page_bar = { 'hotbar' }, page_look = { 'hotbar' }, page_all_chars = { 'hotbar' } } },
     { 'aaev.lua', { tab_display = { 'aaev', 1 }, tab_layout = { 'aaev', 2 }, tab_stats = { 'aaev', 3 },
         tab_weaponskills = { 'aaev', 3 }, tab_effects = { 'aaev', 3 }, tab_pet = { 'aaev', 4 } } },
     { 'chatpage.lua', { tab_messages = { 'chat', 1 }, tab_filters = { 'chat', 2 }, tab_colours = { 'chat', 3 }, schemes = { 'chat', 3 } } },
-    { 'plates.lua', { page = { 'plates' } } },
+    { 'plates.lua', { page = { 'plates' }, page_more = { 'plates' } } },
     { 'roe.lua', { page = { 'roe' } } },
     { 'vanish.lua', { page = { 'vanish' } } },
     { 'autojoin.lua', { page = { 'autojoin' } } },
@@ -48,6 +48,9 @@ local CALLS = { 'W%.section', 'W%.row_label', 'W%.choice_row', 'W%.choice', 'img
     'W%.colour_opt', 'frame_col', 'SH%.tick', 'SH%.hide' };
 -- which text of the call is the label, where it isn't the first (SH.tick('bar', id, key, label ...))
 local LABEL_AT = { ['SH%.tick'] = 4, ['SH%.hide'] = 3 };
+
+-- a page's older name, still found
+local ALSO = { timers = 'timers' };
 
 local idx = nil; -- { { label, low, page, sub, section } }
 
@@ -151,7 +154,7 @@ function F.find(q, max, page_name)
         return true;
     end
     for _, r in ipairs(idx) do
-        local place = r[2] .. ' ' .. (page_name(r[3], r[4]) or ''):lower() .. ' ' .. (r[5] or ''):lower();
+        local place = r[2] .. ' ' .. (page_name(r[3], r[4]) or ''):lower() .. ' ' .. (ALSO[r[3]] or '') .. ' ' .. (r[5] or ''):lower();
         local n = has(r[2]) and 1 or (has(place) and 2 or (has(place .. ' ' .. (r[6] or '')) and 3 or nil));
         if (n ~= nil) then by[n][#by[n] + 1] = r; end
     end

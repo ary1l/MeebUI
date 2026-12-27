@@ -2058,8 +2058,11 @@ local function draw_bar(b, now)
             local t = 'Right-click a slot: put an action on it, move this bar or turn it off.';
             local fs = imgui.GetFontSize();
             local tw = imgui.CalcTextSize(t) or 0;
-            rect(fl, x0 - 2, y0 - fs - 8, x0 + tw + 6, y0 - 3, C.band, 3);
-            theme.text_outlined(fl, x0 + 2, y0 - fs - 6, C.pick, t);
+            if (snap.behind(fl, x0 - 2, y0 - fs - 8, x0 + tw + 6, y0 - 3)) then   -- (not over the settings)
+                rect(fl, x0 - 2, y0 - fs - 8, x0 + tw + 6, y0 - 3, C.band, 3);
+                theme.text_outlined(fl, x0 + 2, y0 - fs - 6, C.pick, t);
+                snap.behind_end(fl);
+            end
         end
     end
     bar_end(b, open, fp);

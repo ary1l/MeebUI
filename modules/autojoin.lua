@@ -234,7 +234,7 @@ function A.page()
         W.hover('While it is loaded this does nothing, so an invite is never answered twice.');
     end
     local pick = W.choice_row('Anyone else', { { 'join', 'Join' }, { 'decline', 'Decline' }, { 'ask', 'Ask me' } },
-        cfg.mode, 'aj_mode', fs * 6);
+        cfg.mode, 'aj_mode', W.col());
     W.hover('Invites from anyone not on a list below. Ask me: the game\'s invite shows as usual.');
     if (pick ~= nil) then A.set_mode(pick); end
     W.section('People', 'Each name is on one list at most: putting it on another moves it.');

@@ -1983,8 +1983,7 @@ local POS_TIPS = {
     free = 'The full chart on its own: drag it while unlocked (Player chart below).',
 };
 local function tab_layout()
-    local pick = W.choice_row('Position', POS_ITEMS, settings.Position, 'aaev_pos',
-        imgui.CalcTextSize('Position') + imgui.GetFontSize());
+    local pick = W.choice_row('Position', POS_ITEMS, settings.Position, 'aaev_pos', W.col());
     if (POS_TIPS[settings.Position] ~= nil) then W.hover(POS_TIPS[settings.Position]); end
     if (pick ~= nil) then set_setting('Position', pick); end
     if (settings.Position == 'chat') then

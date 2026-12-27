@@ -75,7 +75,7 @@ local function tab_messages(s)
             end },
         }, 3, 'settings');
         local cur = m.commamode and 'comma' or (m.oxford and 'oxford' or 'and');
-        local k = W.choice_row('Lists', LIST_STYLE, cur, 'cl_list', fs * 4);
+        local k = W.choice_row('Lists', LIST_STYLE, cur, 'cl_list', W.col());
         if (k ~= nil and k ~= cur) then m.oxford, m.commamode = (k == 'oxford'), (k == 'comma'); cl.save('settings'); end
         W.hover('How several target names are joined.');
         imgui.Unindent(fs);
@@ -108,7 +108,7 @@ local function tab_messages(s)
 
     if (W.advanced('chatlog')) then
         local cur = s.lang.msg_text;
-        local k = W.choice_row('Language', LANGS, cur, 'cl_lang', fs * 6);
+        local k = W.choice_row('Language', LANGS, cur, 'cl_lang', W.col());
         if (k ~= nil and k ~= cur) then
             s.lang.msg_text = k;
             s.lang.object = (k == 'jp') and 2 or 1;

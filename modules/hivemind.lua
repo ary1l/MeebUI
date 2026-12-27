@@ -604,7 +604,7 @@ function H.page()
         W.section('Colours', 'Click a colour to change it. Show: a sample line in your chat log.');
         local cp = require('modules/chatpage');
         for _, k in ipairs(KINDS) do
-            W.row_label(k[2], fs * 7);
+            W.row_label(k[2], W.col());
             cp.colour_button('hm_' .. k[1], cfg.colour[k[1]], fs * 9, function (n)
                 cfg.colour[k[1]] = n;
                 settings.save('hivemind');

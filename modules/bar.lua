@@ -2089,6 +2089,7 @@ function C.act_pop(e, acts, sid, wx, wy, ww, wh, y_at)
     if slim then vp, tg, fh = theme.px(2), 0, 0 end
     local h = vp + fs + tg + fh + vp
     local y = y_at or ((cfg.actbar_pop_below == true) and (wy + wh + gap) or (wy - gap - h))
+    if not snap.behind(fdl, wx - 2, y - 2, wx + ww + 2, y + h + 2) then return end   -- (not over the settings)
     theme.plate(fdl, wx, y, wx + ww, y + h, C.PANEL_BG, 'bar', ta)
     if slim then
         theme.bar(fdl, wx + pad, y + vp, ww - 2 * pad, fs, acts.frac(e, os.clock()),
@@ -2137,6 +2138,7 @@ function C.act_pop(e, acts, sid, wx, wy, ww, wh, y_at)
         local sc = (e.state == 'stop' or e.miss) and theme.u32(255, 110, 110, math.floor(255 * ta)) or theme.u32(235, 235, 235, math.floor(255 * ta))
         theme.text_outlined(fdl, wx + ww - pad - rw, y + vp, sc, right)
     end
+    snap.behind_end(fdl)
 end
 
 -- the meeb action bar is on: the cast and ability panels stand aside (it shows the same)
@@ -3184,7 +3186,7 @@ local PREVIEW_DEBUFFS = { { 4, 95 }, { 13, 170 }, { 5, 60 }, { 6, 25 }, { 134, 9
 local preview_cache = nil
 -- Test mode (M.test: the Target bar > Debuffs tab's tick, off as soon as the Target bar page is left; also on while
 -- Move windows is): the sample mob in place of whatever is targeted, with eight debuffs, their count going up and
--- down every 1.5 s like the Timers page's test, so the row's wrap and the panels around it show.
+-- down every 1.5 s like the You page's test, so the row's wrap and the panels around it show.
 M.test = false
 local PREVIEW_TEST = { { 4, 95 }, { 13, 170 }, { 5, 60 }, { 6, 25 }, { 134, 9 }, { 3, 40 }, { 15, 30 }, { 12, 120 } }
 function M.testing(preview)
@@ -3761,7 +3763,7 @@ end
 function M.focus(arg)
     local F = C.F
     if cfg.focus_on ~= true then
-        return 'Focus target is off: turn it on in Settings > Target bar > You & focus.'
+        return 'Focus target is off: turn it on in Settings > Target bar > Focus.'
     end
     local entity, targ = mgr.entity, mgr.targ
     if not entity then return 'No target data yet.' end

@@ -81,6 +81,24 @@ function S.cover(id)
     if (r == nil) then r = { }; covers[id] = r; end
     r.x, r.y, r.w, r.h, r.at = x, y, w, h, os.clock();
 end
+-- What is drawn on the foreground list (over every window) stays out of the settings window: S.behind(dl, x1, y1, x2, y2)
+-- before drawing it, S.behind_end(dl) after. The part beside the settings still shows; false: nothing of it would.
+local BA, BB, clipped = { 0, 0 }, { 0, 0 }, false;
+function S.behind(dl, x1, y1, x2, y2)
+    clipped = false;
+    local c = covers['gui'];
+    if (c == nil or os.clock() - c.at > STALE or x1 >= c.x + c.w or x2 <= c.x or y1 >= c.y + c.h or y2 <= c.y) then return true; end
+    local w, h = x2 - x1, y2 - y1;
+    local l, r, t, b = (c.x - x1) * h, (x2 - c.x - c.w) * h, (c.y - y1) * w, (y2 - c.y - c.h) * w;
+    local m = math.max(l, r, t, b);   -- the biggest strip left clear of it
+    if (m <= 0 or not (DL.PushClipRect and DL.PopClipRect)) then return false; end
+    BA[1], BA[2], BB[1], BB[2] = x1, y1, x2, y2;
+    if (m == l) then BB[1] = c.x; elseif (m == r) then BA[1] = c.x + c.w; elseif (m == t) then BB[2] = c.y; else BA[2] = c.y + c.h; end
+    DL.PushClipRect(dl, BA, BB, true);
+    clipped = true;
+    return true;
+end
+function S.behind_end(dl) if (clipped) then DL.PopClipRect(dl); clipped = false; end end
 -- Move windows' sample boxes with no saved place (meeb Choices / Yes-No, dev 12-24: the Choose sample covered the Confirm
 -- one, both over the settings window): the free spot nearest x, y, on a grid of the box's own size, clear of the
 -- settings window (cover 'gui') and of the windows named in avoid (ids). Size: the box's last rect, else w, h.

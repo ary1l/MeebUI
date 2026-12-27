@@ -183,7 +183,7 @@ local function page_look()
         .. 'leaves the controller to the game meanwhile. Shown while this window is open.');
 
     imgui.Dummy({ 0, imgui.GetFontSize() * 0.3 });
-    local x = math.max(imgui.CalcTextSize('Labels'), imgui.CalcTextSize('Recast'), imgui.CalcTextSize('Hide when idle')) + imgui.GetFontSize() * 2;
+    local x = W.col();
     local pick = W.choice_row('Labels', { { 'goomui', 'MeebUI text' }, { 'hover', 'On hover' }, { 'none', 'None' },
         { 'pack', 'Icon\'s own' } }, S.labels, 'hb_labels', x);
     W.hover('MeebUI text: the name on a strip over the bottom of the icon; one too long for the slot is in smaller text, '
@@ -207,7 +207,7 @@ local function page_look()
     -- Text: sizes (% of the built-in) and colours, every bar (hotbar.lua H.text_look); Theme keeps the built-in
     imgui.Dummy({ 0, imgui.GetFontSize() * 0.3 });
     imgui.TextDisabled('Text');
-    local tx = imgui.CalcTextSize('Can\'t pay') + imgui.GetFontSize() * 2;
+    local tx = W.col();
     W.colour_opt(S, 'Text', 'hb_tcol', 'hb_tc', tx, 'White (default)', P.rgb_txt, save);
     W.hover('Names, badges and costs. Theme: white, or one of your colour preset\'s. Own: any colour.');
     W.colour_opt(S, 'Key', 'hb_kcol', 'hb_kc', tx, 'Light grey (default)', P.rgb_key, save);

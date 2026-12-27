@@ -46,7 +46,7 @@ name, timers over the icons, so the bar is shorter; when they don't fit there th
 - Times are estimates. **`?`** means it was inferred from a hit (an added effect, Weapon Bash, a stun WS).
 - Only what happens near you is seen; reloading MeebUI forgets what was on.
 
-**Your debuffs** can sit on the target bar too (*You & focus* tab, or Timers > Debuffs > Show as: *On target bar*; the same options show in both places): their own
+**Your debuffs** can sit on the target bar too (Settings > *You* > Where they show, or its *Debuffs* tab > Show as: *On target bar*): their own
 row, above or below the target panel (*Your row*: *Below*, the default; *Auto*: the other side from the mob's row; on the
 same side, past the mob's; above with the panels stacking down and no room above: under it, after the mob's). It stays when nothing is targeted. Both rows are one
 line at the bar's width, icons only: past what fits, the icons get smaller; hover one for its name and time. *Timers under icons* (on by default) puts each one's time in small text under it. Each row has its
@@ -54,7 +54,7 @@ own colour (*Colour*): the mob's row matches its target panel by default (*Panel
 theme's (the mob's: HP 0, yours: its grey) or one you pick. Your row has a frame in the debuff colour (*Frame in the
 debuff colour*, on by default). Each of your icons has a frame in the debuff colour, like
 the party list's. *Test mode* on
-the *Mob debuffs* and *You & focus* tabs, or Move windows, shows a sample mob and sample debuffs on both rows.
+the *Mob debuffs* tab or the *You* page, or Move windows, shows a sample mob and sample debuffs on both rows.
 
 ## Mob info
 

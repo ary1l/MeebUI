@@ -2272,6 +2272,7 @@ local function input_bar(cm, fs)
     local pad = theme.px(6);
     local x0, by, w0, bh = bar_box[1], bar_box[2], bar_box[3], bar_box[4];
     local dl = imgui.GetForegroundDrawList();
+    if (not snap.behind(dl, x0 - 2, by - 2, x0 + w0 + 2, by + bh + 2)) then return; end   -- (not over the settings)
     theme.plate(dl, x0, by, x0 + w0, by + bh, theme.u32(32, 34, 36, 235), 'goomchat', (tonumber(cfg.alpha) or 100) / 100);
     local tx, inner = x0 + pad, w0 - pad * 2;
     -- the channel the line goes to, as the game's input line shows it: the typed /command's, else the chat mode
@@ -2307,6 +2308,7 @@ local function input_bar(cm, fs)
         DL.AddRectFilled(dl, { tx - shift + cx, by + pad }, { tx - shift + cx + theme.px(2), by + pad + fs }, base, 0);
     end
     if (clip) then DL.PopClipRect(dl); end
+    snap.behind_end(dl);
 end
 
 -- /mchat probe: for 60 s, print each game window that opens, once per id, with its box (fractions of the screen),
@@ -2716,54 +2718,16 @@ end
 M.TABS = { 'Window', 'Tabs', 'Battle log', 'Filters', 'Colours' };
 
 -- (each tab its own function: the settings search, modules/guifind.lua, tells tabs apart by function)
-function M.page_window()
-    W.section('meebChat', 'MeebUI\'s own chat window in place of the game\'s chat log. /mchat opens this page; /mchat on, off, show, '
-        .. 'hide; /mchat help lists the rest.');
-    W.warn('EXPERIMENTAL: off by default. Turning it on asks you to confirm once; /mchat off gives you the game\'s chat back.');
-    local v = { bar_cfg ~= nil and bar_cfg.goomchat_on == true };
-    if (imgui.Checkbox('Use meebChat##gc_on', v) and bar_cfg ~= nil) then
-        bar_cfg.goomchat_on = v[1];
-        M.set_bar(bar_cfg);
-        pcall(settings.save, 'bar');
-    end
-    W.hover('This character. Off: every line goes back to the game\'s chat log at once.');
-    if (cfg == nil) then return; end
-    if (on) then
-        imgui.SameLine();
-        if (imgui.SmallButton('Sample lines##gc_test')) then for _, s in ipairs(SAMPLES) do M.add(s[1], s[2]); end end
-    end
-
-    W.section('Window');
-    check('Send chat to meebChat only##gc_hide', 'hide_game', 'New lines go to meebChat and not to the game\'s log. '
-        .. 'NPC talk still reaches the game, which needs it for its dialog box.');
-    check('Hide the game\'s chat log##gc_hidewin', 'hide_window', 'Hides the game\'s chat log windows themselves, '
-        .. 'old lines included, and keeps numpad + (which opens the full log) from the game. Off, or meebChat off: they show again.');
-    local vb = { cfg.input_bar ~= false };
-    if (imgui.Checkbox('Typing bar##gc_inbar', vb)) then cfg.input_bar = vb[1]; save(); end
-    W.hover('While you type, a bar under meebChat shows the line in meebChat\'s look: the channel it goes to, '
-        .. 'auto-translate braces, the cursor. The game\'s own input line is hidden meanwhile. The game still does the '
-        .. 'typing and sending.');
-    if (cfg.input_bar ~= false) then
-        local items = { { 'auto', 'Lowest' } };
-        for wn = 1, #WIN do
-            local first = nil;
-            for _, tab in ipairs(cfg.tabs) do if (first == nil and win_of(tab) == wn) then first = tab.name; end end
-            if (first ~= nil) then items[#items + 1] = { tostring(wn), ('%d: %s'):format(wn, tostring(first)) }; end
-        end
-        local cur = tostring(cfg.input_win or 'auto');
-        local found = false;
-        for _, it in ipairs(items) do if (it[1] == cur) then found = true; end end
-        local pick = W.choice_row('Typing bar in', items, found and cur or 'auto', 'gc_inwin', imgui.GetFontSize() * 7);
-        W.hover('The window the typing bar sits in (by its number and first tab; Window > Place lists them). Lowest: the '
-            .. 'one nearest the screen bottom. A window with no tab left falls back to the lowest.');
-        if (pick ~= nil) then cfg.input_win = pick; save(); end
-    end
+-- the Window tab's rarely changed options, under More
+local function page_window_more()
+    W.section('Lines and windows');
+    local vb = { false };
     vb[1] = cfg.dock_aaev ~= false;
     if (imgui.Checkbox('Dock AAEV at the bottom of the chat log##gc_dockaaev', vb)) then cfg.dock_aaev = vb[1]; save(); end
     W.hover('AAEV\'s chat strip sits inside the bottom of meebChat\'s lowest window, and the lines stop above it, so it '
         .. 'never covers a line or jumps between windows. Off: it sits just under that window.');
     local g = package.loaded['modules/gui'];
-    if (g ~= nil and g.SH ~= nil and g.alpha == true) then   -- (also under meeb menus > More options)
+    if (g ~= nil and g.SH ~= nil and g.alpha == true) then   -- (also under meeb menus > More)
         g.SH.tick('bar', 'gc', 'lift_menus', 'Lift game menus above meebChat', 'A game menu or prompt in the lower half of the screen '
             .. 'that meebChat covers (NPC choices, shop prompts, spell lists...) moves up to just above meebChat, and goes back when it closes. /mui lift');
         g.SH.tick('bar', 'gc', 'menu_room', 'meeb menus make room for meebChat', 'A meeb menu that would open over meebChat, another menu, '
@@ -2781,36 +2745,10 @@ function M.page_window()
         save();
         for _, l in pairs(lines) do l.key = nil; end
     end);
-    local times = { { 'off', 'Off' }, { 'short', '10:42' }, { 'long', '10:42:31' } };
-    W.row_label('Time', imgui.GetFontSize() * 7);
-    for _, t in ipairs(times) do
-        if (W.choice(t[2], cfg.time == t[1], 'gc_t_' .. t[1])) then
-            cfg.time = t[1]; save();
-            for _, l in pairs(lines) do l.key = nil; end
-        end
-        imgui.SameLine();
-    end
-    imgui.NewLine();
-    local edges = { { 'off', 'Off' }, { 'shadow', 'Shadow' }, { 'outline', 'Outline' } };
-    local ep = W.choice_row('Text edge', edges, cfg.text_edge or 'off', 'gc_edge', imgui.GetFontSize() * 7);
-    W.hover('A dark shadow or outline round the lines\' text, easier to read over bright places.');
-    if (ep ~= nil) then cfg.text_edge = ep; save(); end
-    CF.setting('Font', 'chat', imgui.GetFontSize() * (tonumber(cfg.fs) or 100) / 100, 'The font of meebChat\'s lines, tabs and typing bar (its text size is below), for every character on this PC: '
-        .. 'any font installed in Windows. Point at one in the list to see it. Characters it doesn\'t have (Japanese, symbols) keep showing in the default one.');
-    num('Text size %##gc_fs', 'fs', 60, 200, 100, 'meebChat\'s font size, of MeebUI\'s text size.');
     num('Max lines##gc_maxl', 'max_lines', 0, 60, 0, 'Window height in lines. 0: the height you drag it to.');
     num('Expanded lines##gc_expl', 'expand_lines', 5, 120, 40, 'Lines shown while expanded (the arrow at the tabs\' right, or /mchat expand). Its bottom edge stays put.');
-    local modes = { { 'stay', 'Stay' }, { 'shrink', 'Shrink' }, { 'hide', 'Hide' } };
-    local pick = W.choice_row('When idle', modes, cfg.idle_mode or 'stay', 'gc_idle', imgui.GetFontSize() * 7);
-    W.hover('No new line for a while and the mouse off it. Shrink: down to Min lines, bottom edge kept, like the '
-        .. 'game\'s log. Hide: fades out. A new line or the mouse over it brings it back.');
-    if (pick ~= nil) then cfg.idle_mode = pick; save(); end
-    if ((cfg.idle_mode or 'stay') ~= 'stay') then
-        num('Idle after (s)##gc_idle', 'idle', 3, 600, 20, 'Seconds without a new line.');
-        if (cfg.idle_mode == 'shrink') then
-            num('Min lines##gc_minl', 'min_lines', 1, 20, 3, 'Lines shown while shrunk.');
-        end
-    end
+    num('Opacity %##gc_alpha', 'alpha', 20, 100, 100, 'The whole window.');
+    num('Lines kept##gc_keep', 'keep', 200, 5000, 1000, 'All tabs share them; the oldest go first.');
     -- typed place and size, for a window dragged somewhere it can't be grabbed back from: one row per window
     local vs = { cfg.same_w ~= false };
     if (imgui.Checkbox('Same width for every window##gc_samew', vs)) then
@@ -2877,13 +2815,80 @@ function M.page_window()
         imgui.TextDisabled('Lines: that window\'s height in lines (0: Max lines above). Dragging the windows does the same.');
         imgui.TreePop();
     end
-    look_section();
-    if (W.advanced('goomchat')) then
-        num('Opacity %##gc_alpha', 'alpha', 20, 100, 100, 'The whole window.');
-        num('Lines kept##gc_keep', 'keep', 200, 5000, 1000, 'All tabs share them; the oldest go first.');
-        W.advanced_end();
+end
+function M.page_window()
+    W.section('meebChat', 'MeebUI\'s own chat window in place of the game\'s chat log. /mchat opens this page; /mchat on, off, show, '
+        .. 'hide; /mchat help lists the rest.');
+    W.warn('EXPERIMENTAL: off by default. Turning it on asks you to confirm once; /mchat off gives you the game\'s chat back.');
+    local v = { bar_cfg ~= nil and bar_cfg.goomchat_on == true };
+    if (imgui.Checkbox('Use meebChat##gc_on', v) and bar_cfg ~= nil) then
+        bar_cfg.goomchat_on = v[1];
+        M.set_bar(bar_cfg);
+        pcall(settings.save, 'bar');
     end
+    W.hover('This character. Off: every line goes back to the game\'s chat log at once.');
+    if (cfg == nil) then return; end
+    if (on) then
+        imgui.SameLine();
+        if (imgui.SmallButton('Sample lines##gc_test')) then for _, s in ipairs(SAMPLES) do M.add(s[1], s[2]); end end
+    end
+
+    W.section('Window');
+    check('Send chat to meebChat only##gc_hide', 'hide_game', 'New lines go to meebChat and not to the game\'s log. '
+        .. 'NPC talk still reaches the game, which needs it for its dialog box.');
+    check('Hide the game\'s chat log##gc_hidewin', 'hide_window', 'Hides the game\'s chat log windows themselves, '
+        .. 'old lines included, and keeps numpad + (which opens the full log) from the game. Off, or meebChat off: they show again.');
+    local vb = { cfg.input_bar ~= false };
+    if (imgui.Checkbox('Typing bar##gc_inbar', vb)) then cfg.input_bar = vb[1]; save(); end
+    W.hover('While you type, a bar under meebChat shows the line in meebChat\'s look: the channel it goes to, '
+        .. 'auto-translate braces, the cursor. The game\'s own input line is hidden meanwhile. The game still does the '
+        .. 'typing and sending.');
+    if (cfg.input_bar ~= false) then
+        local items = { { 'auto', 'Lowest' } };
+        for wn = 1, #WIN do
+            local first = nil;
+            for _, tab in ipairs(cfg.tabs) do if (first == nil and win_of(tab) == wn) then first = tab.name; end end
+            if (first ~= nil) then items[#items + 1] = { tostring(wn), ('%d: %s'):format(wn, tostring(first)) }; end
+        end
+        local cur = tostring(cfg.input_win or 'auto');
+        local found = false;
+        for _, it in ipairs(items) do if (it[1] == cur) then found = true; end end
+        local pick = W.choice_row('Typing bar in', items, found and cur or 'auto', 'gc_inwin', W.col());
+        W.hover('The window the typing bar sits in (by its number and first tab; More > Place and size lists them). Lowest: the '
+            .. 'one nearest the screen bottom. A window with no tab left falls back to the lowest.');
+        if (pick ~= nil) then cfg.input_win = pick; save(); end
+    end
+    local times = { { 'off', 'Off' }, { 'short', '10:42' }, { 'long', '10:42:31' } };
+    W.row_label('Time', W.col());
+    for _, t in ipairs(times) do
+        if (W.choice(t[2], cfg.time == t[1], 'gc_t_' .. t[1])) then
+            cfg.time = t[1]; save();
+            for _, l in pairs(lines) do l.key = nil; end
+        end
+        imgui.SameLine();
+    end
+    imgui.NewLine();
+    local edges = { { 'off', 'Off' }, { 'shadow', 'Shadow' }, { 'outline', 'Outline' } };
+    local ep = W.choice_row('Text edge', edges, cfg.text_edge or 'off', 'gc_edge', W.col());
+    W.hover('A dark shadow or outline round the lines\' text, easier to read over bright places.');
+    if (ep ~= nil) then cfg.text_edge = ep; save(); end
+    CF.setting('Font', 'chat', imgui.GetFontSize() * (tonumber(cfg.fs) or 100) / 100, 'The font of meebChat\'s lines, tabs and typing bar (its text size is below), for every character on this PC: '
+        .. 'any font installed in Windows. Point at one in the list to see it. Characters it doesn\'t have (Japanese, symbols) keep showing in the default one.');
+    num('Text size %##gc_fs', 'fs', 60, 200, 100, 'meebChat\'s font size, of MeebUI\'s text size.');
+    local modes = { { 'stay', 'Stay' }, { 'shrink', 'Shrink' }, { 'hide', 'Hide' } };
+    local pick = W.choice_row('When idle', modes, cfg.idle_mode or 'stay', 'gc_idle', W.col());
+    W.hover('No new line for a while and the mouse off it. Shrink: down to Min lines, bottom edge kept, like the '
+        .. 'game\'s log. Hide: fades out. A new line or the mouse over it brings it back.');
+    if (pick ~= nil) then cfg.idle_mode = pick; save(); end
+    if ((cfg.idle_mode or 'stay') ~= 'stay') then
+        num('Idle after (s)##gc_idle', 'idle', 3, 600, 20, 'Seconds without a new line.');
+        if (cfg.idle_mode == 'shrink') then
+            num('Min lines##gc_minl', 'min_lines', 1, 20, 3, 'Lines shown while shrunk.');
+        end
+    end
+    look_section();
     M.log_rows(num);
+    if (W.more('goomchat')) then page_window_more(); end
     W.section('Share', 'meebChat\'s settings (tabs, colours, look, places) as a text to paste on another character or '
         .. 'send to a friend. Home > Share settings does all of MeebUI.');
     require('modules/setshare').ui('gc_share', 'goomchat');
@@ -3107,7 +3112,7 @@ function M.page_tabs()
     M.snd_rows('Play a sound for tells', 'tell_snd', 'tell_wav', 'When someone sends you a tell. Ticking it plays it.');
     M.snd_rows('Play a sound for word alerts', 'alert_snd', 'alert_wav', 'When a line lights up: your name or a word above. Ticking it plays it.');
     if (cfg.tell_snd == true or cfg.alert_snd == true) then
-        local vol = W.choice_row('Volume', M.snd.VOLUMES, cfg.snd_vol, 'gc_sndv', fs * 6);
+        local vol = W.choice_row('Volume', M.snd.VOLUMES, cfg.snd_vol, 'gc_sndv', W.col());
         if (vol ~= nil) then
             cfg.snd_vol = vol;
             save();
@@ -3157,7 +3162,7 @@ function M.snd_rows(label, on, key, tip)
     end
     W.hover(tip);
     if (cfg[on] ~= true) then return; end
-    local got = W.choice_row('Sound', M.snd.list(), cfg[key], 'gc_' .. key, imgui.GetFontSize() * 6);
+    local got = W.choice_row('Sound', M.snd.list(), cfg[key], 'gc_' .. key, W.col());
     if (got ~= nil) then
         cfg[key] = got;
         pcall(settings.save, 'goomchat');

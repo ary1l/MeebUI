@@ -111,35 +111,98 @@ end
 function W.accent() return colours().accent; end
 function W.nav_bg() return colours().nav_bg; end
 
--- Section title: accent text (optional hover tip) over a separator, a little space above.
+-- Section title: accent text (optional hover tip); on a settings page a card, elsewhere over a separator.
 -- settings search: the section to scroll to on its page (once) and to light up for 1.5 s
 local jump = { title = nil, till = 0 };
 function W.jump(title) jump.title, jump.till = title, os.clock() + 1.5; end
 
+-- Settings pages: each W.section is a card, a plate as Home's tiles have (its height is last frame's, by page and title).
+-- gui.lua turns it on for the page's body only (W.cards(key) .. W.cards_end()); other windows keep the plain titles.
+local CARD = { FRAME[1], FRAME[2], FRAME[3], 0.6 };
+local CARD_BOX = { 0.20, 0.22, 0.26, 1.0 };
+local card = { on = false, page = '', h = { }, seen = { }, depth = 0 };
+local function card_close()
+    local id = card.id;
+    if (id == nil) then return; end
+    local fs = imgui.GetFontSize();
+    imgui.Dummy({ 0, fs * 0.25 });
+    local _, y = imgui.GetCursorScreenPos();
+    card.h[id], card.id = y - card.y, nil;
+end
+function W.cards(page)
+    card.on, card.page, card.id, card.depth = true, page, nil, 0;
+    for k in pairs(card.seen) do card.seen[k] = nil; end
+    -- boxes a step lighter than the plate, so an unticked one shows (Home's tiles are drawn in that colour: not there)
+    if (page ~= 'home') then imgui.PushStyleColor(ImGuiCol_FrameBg, CARD_BOX); card.pushed = true; end
+end
+function W.cards_end()
+    if (card.on) then card_close(); end
+    if (card.pushed) then imgui.PopStyleColor(1); card.pushed = false; end
+    card.on = false;
+end
+local function card_open(title)
+    card_close();
+    local fs = imgui.GetFontSize();
+    imgui.Dummy({ 0, fs * 0.1 });
+    local n = (card.seen[title] or 0) + 1;   -- (two of one title on a page: one each)
+    card.seen[title] = n;
+    local x, y = imgui.GetCursorScreenPos();
+    card.id, card.y = ('%s/%s/%d'):format(card.page, title, n), y;
+    local h, dl = card.h[card.id], imgui.GetWindowDrawList();
+    if (h ~= nil and dl ~= nil and theme.DL.PushClipRect and theme.DL.PopClipRect) then
+        -- the body's edge is the text's edge: the plate goes a little past it, into the room gui.lua leaves
+        local pad = fs * 0.5;
+        local wx, wy = imgui.GetWindowPos();
+        local ww, wh = imgui.GetWindowSize();
+        local right = x + (imgui.GetContentRegionAvail() or 0);
+        local x1 = right + ((wx + ww - right > 4) and 1 or pad);   -- (a scroll bar takes the room on the right)
+        theme.DL.PushClipRect(dl, { wx - pad, wy }, { x1, wy + wh }, false);
+        theme.DL.AddRectFilled(dl, { wx - pad, y }, { x1, y + h }, imgui.GetColorU32(CARD), fs * 0.3);
+        theme.DL.PopClipRect(dl);
+    end
+    imgui.Dummy({ 0, fs * 0.05 });
+end
+
 function W.section(title, tip)
-    imgui.Dummy({ 0, imgui.GetFontSize() * 0.6 });
+    local plate = card.on and card.depth == 0;
+    if (plate) then card_open(title); else imgui.Dummy({ 0, imgui.GetFontSize() * 0.6 }); end
     local lit = (jump.title == title) and (os.clock() < jump.till);
     imgui.TextColored(lit and colours().accent or colours().head, title);
     if (lit and jump.till - os.clock() > 1.4) then imgui.SetScrollHereY(0.1); end
     if (tip ~= nil) then W.hover(tip); end
-    imgui.Separator();
+    if (not plate) then imgui.Separator(); end
     imgui.Dummy({ 0, imgui.GetFontSize() * 0.15 });
 end
 
--- 'Advanced' fold for options rarely changed: if (W.advanced(id)) then ... W.advanced_end(); end.
--- Opens on its own while a search jump is live (the option looked for may be inside).
-function W.advanced(id)
-    if (os.clock() < jump.till and imgui.SetNextItemOpen ~= nil) then imgui.SetNextItemOpen(true); end
-    return imgui.TreeNode('Advanced##adv_' .. id);
-end
-function W.advanced_end() imgui.TreePop(); end
--- A closed fold with its own label (gui.lua's meeb menus: Choose menus, More options), opened as W.advanced while a
--- search jump is live. if (W.fold(label, id)) then ... W.fold_end(); end
+-- The column a row's box or buttons start at, on every settings page (W.number's own)
+function W.col() return imgui.GetFontSize() * 12; end
+
+-- A closed fold with its own label: if (W.fold(label, id)) then ... W.fold_end(); end. It opens on its own while a
+-- search jump is live (the option looked for may be inside).
 function W.fold(label, id)
     if (os.clock() < jump.till and imgui.SetNextItemOpen ~= nil) then imgui.SetNextItemOpen(true); end
-    return imgui.TreeNode(label .. '##fold_' .. id);
+    local open = imgui.TreeNode(label .. '##fold_' .. id);
+    if (open) then card.depth = card.depth + 1; end
+    return open;
 end
-function W.fold_end() imgui.TreePop(); end
+function W.fold_end() card.depth = math.max(0, card.depth - 1); imgui.TreePop(); end
+-- The same, 'More', for the options of a section that are rarely changed
+function W.advanced(id) return W.fold('More', 'adv_' .. id); end
+W.advanced_end = W.fold_end;
+
+-- 'More' across the page, closed: the sections after it are the page's rarely changed ones. if (W.more(id)) then ... end
+function W.more(id)
+    if (card.on) then card_close(); end
+    local fs, a = imgui.GetFontSize(), colours().accent;
+    imgui.Dummy({ 0, fs * 0.1 });
+    if (os.clock() < jump.till and imgui.SetNextItemOpen ~= nil) then imgui.SetNextItemOpen(true); end
+    imgui.PushStyleColor(ImGuiCol_Header, { a[1], a[2], a[3], 0.18 });
+    imgui.PushStyleColor(ImGuiCol_HeaderHovered, { a[1], a[2], a[3], 0.28 });
+    imgui.PushStyleColor(ImGuiCol_HeaderActive, { a[1], a[2], a[3], 0.35 });
+    local open = imgui.CollapsingHeader('More##more_' .. id);
+    imgui.PopStyleColor(3);
+    return open;
+end
 
 -- A window kept inside the game screen: W.keep_on(st) before its Begin moves it back (and narrows it when wider than
 -- the screen) while the mouse is up; W.keep_note(st) inside it records where it is. st: the window's own table.

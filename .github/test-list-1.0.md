@@ -39,6 +39,7 @@ MeebUI
 22. Party list: point at a member and at a buff: the box opens beside the list. Alliances stack with no gap.
 23. Trade summary and Delivery Box: the Inventory line matches the game's count.
 24. Moogle: the Mog Safe and Inventory lists sit side by side, and the hint under the list says where Enter moves the item.
+37. Settings: open Nameplates, You and Target bar. The cards look right, More opens, the search box finds "recast" and goes to it, and no sample bar covers the window.
 
 meeb menus, one by one
 25. Auction House: categories, item list, Price History and Sales Status match the game's.

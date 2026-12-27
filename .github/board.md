@@ -832,3 +832,10 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - platecrowd.lua warm: made up crowds at load, so LuaJIT compiles it then and not in the first pull.
 - plates.lua hov: the pointer over an icon (ui.mouse_x, BeginTooltip, no window takes the mouse). icon_px: 16 px at least, yours fixed; BAD: the order of people's debuffs. platecrowd.lua: your group hangs under the target's plate when yours would lie on it (LOW).
 - plates.lua: hov.show draws the hover box itself (hoverbox.lua's fill and border, foreground list); names past the limit and names on the target's plate leave out luopans and NPCs. platecrowd.lua own_spot: yours goes under everyone of your group near it, also those in front.
+
+## 12-27 23:00Z 1.0 prep thread: settings pages tidied (dev: common options first, cards, every page alike), not tried in game. Everything given back
+- widgets.lua: W.section is a card on a settings page (W.cards / W.cards_end in gui.render); W.col() the one label column; W.more(id): 'More' across the page, the sections after it are the rarely changed ones; W.advanced is a W.fold named More. New options: use these, no x of your own.
+- plates.lua page(): the common options up top, page_more() the rest; cost and slow lines at its bottom. Only the page changed. Nameplates thread: it is yours again.
+- Page 'timers' is called You: tabs Layout (where they show, self bar, rows on the target bar), Buffs, Debuffs, Recasts (timers_page 1 to 4). Target bar's fourth tab is Focus. The self bar's keys are reset with You, not with the target bar (you_key).
+- snap.lua S.behind / S.behind_end: what is drawn on the foreground list stays out of the settings window (action strip, hotbar hint, typing bar). gui.render brings the settings to the front again after a page change or a click in it.
+- More on: Nameplates, Party list, Minimap, meeb menus, meebChat > Window. No saved key, value or default changed.

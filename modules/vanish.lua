@@ -401,7 +401,7 @@ function V.page()
         imgui.TextDisabled(paused and 'Paused' or ('Hiding %d now'):fmt(V.hidden_count()));
     end
     local pick = W.choice_row('Mode', { { 'vanish', 'Hide the blacklist' }, { 'vanishga', 'Show only the whitelist' } },
-        cfg.mode, 'van_mode', fs * 4);
+        cfg.mode, 'van_mode', W.col());
     W.hover('Hide the blacklist: Vanish mode. Show only the whitelist: Vanishga mode, which also draws your party and '
         .. 'alliance. /vanish cycle swaps them; to bind a key: /bind <key> /vanish cycle');
     if (pick ~= nil) then V.set_mode(pick); end
