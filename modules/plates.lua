@@ -707,10 +707,16 @@ end
 local READ = 16;         -- px: a status picture smaller than this can't be told apart (the dev, 12-27); with no room there are fewer, the worst first, and +N
 local function icon_px(r, k, fs, slim)
     if (r.i == self_i) then return max(20, theme.px(22)); end   -- (yours: as in the debuff box, however far the camera is)
+    local least = max(theme.px(13), READ);
+    if (r.kind == 'mob') then   -- (the dev, 12-27: "huge". Your target's: with its time no higher than its name and bar; the rest as small as reads)
+        if (not r.target) then return least; end
+        local th = (cfg.times ~= false and r.timed) and px_of(fs, turns.time(r, k)) or 0;
+        return max(least, floor(min(theme.px(13.5) * k, px_of(fs, r.nm or 1) + theme.px(11) * k + 5 - th) + 0.5));
+    end
     local f = 1 - SMALLER * (r.fade or 0);
     local s = theme.px(slim and 17 or 20) * k / f;
     if (cfg.name ~= false and r.nm ~= nil) then s = min(s, px_of(fs, r.nm) / f * (slim and 1.3 or 1.5)); end
-    return max(theme.px(13), READ, floor(s + 0.5));
+    return max(least, floor(s + 0.5));
 end
 -- icons in a row: fewer when they would get too small to read
 local function per_row(w)

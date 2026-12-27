@@ -852,3 +852,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 23:35Z nameplates thread: HP % on plates readable (a fix the dev asked for); not tried in game
 - plates.lua only: % as big as the distance, white with a thick outline, the bar's color from 75 % down; a party member with a fixed place always has it; party plates are drawn after all enemy plates.
 - Seen by the dev in game on 2116: the fixed party places and the frame with the crystal. plates.lua is free again.
+
+## 12-27 23:45Z nameplates thread: smaller icons on enemies (a fix the dev asked for); not tried in game
+- plates.lua icon_px only: your target's icons a third smaller, with their time no higher than its name and bar; other enemies' at the smallest size that reads (16 px). Yours and your party's as before. plates.lua is free again.
