@@ -79,7 +79,7 @@ M.defaults = T{
     linkshell = false,      -- the game's linkshell pearl there, in the shell's colour
     stars    = false,       -- the three stars over a player whose job is mastered; off: the game's names have none either
     apart    = true,        -- slim and off each other in a crowd
-    max      = 12,          -- at most this many plates (nearest first; the target always)
+    max      = 12,          -- at most this many plates, your party's not counted (nearer)
     range    = 30,          -- yalms
     pct      = true,        -- HP % on it
     debuffs  = true,
@@ -257,10 +257,11 @@ end
 ------------------------------------------------------------
 -- which mobs
 ------------------------------------------------------------
--- enemies first, then your group, always in the same order (boxes on one spot would swap places all the time)
+-- who gets a plate first: your party (0; always, also over the limit), enemies fighting you or casting (1), the alliance (2), other enemies (3),
+-- everyone else (4), nearest first. Your party always in the same order: boxes on one spot would swap places all the time
 local function nearer(a, b)
     if (a.p ~= b.p) then return a.p < b.p; end
-    if (a.p == 1) then return a.i < b.i; end
+    if (a.p == 0) then return a.i < b.i; end
     return a.d < b.d;
 end
 
@@ -313,7 +314,17 @@ local function step_sweep(ent, now)
                 s.n = s.n + 1;
                 local c = s.list[s.n];
                 if (c == nil) then c = {}; s.list[s.n] = c; end
-                c.i, c.d, c.p = i, d, (kind == 'mob') and 0 or ((group_i[i] or group_pet[i]) and 1 or 2);
+                -- (one that has a plate counts as a little nearer, so two at the limit don't take turns, each time with the other look of name)
+                local r = rec[i];
+                if (r ~= nil and r.at_tick ~= nil and tick - r.at_tick < 60) then d = d * 0.75; end
+                local sid = ent:GetServerId(i) or 0;
+                local p = 4;
+                if (i == self_i or in_party[sid] or group_pet[i]) then p = 0;
+                elseif (kind == 'mob') then
+                    local e = acts.state(sid, now);
+                    p = (engaged(ent, i, now) or (e ~= nil and e.state == 'go')) and 1 or 3;
+                elseif (group_i[i]) then p = 2; end
+                c.i, c.d, c.p = i, d, p;
             end
         end
     end
@@ -717,7 +728,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         -- slim: beside name and bar, on the outer side in two columns, after its debuffs: those stand right at the name they belong to
         if (words and slim > 0.5 and not q.nobar and not q.notext) then
             local wide, pw, dw, m = beside_bar(r, w, k, fs, true);
-            local side = (r.side == -1) and -1 or 1;
+            local side = ((r.side or r.wing) == -1) and -1 or 1;
             local mid = (name == nil) and ((dir > 0) and y + bh / 2 or y - bh / 2) or (y - (bh + 2 + px_of(fs, r.nm)) / 2);
             if (wide > 0) then draw_beside(r, cx + side * (q.half + 3 + q.iw - q.tw), mid, side, pw, dw, m); end
         end
@@ -780,13 +791,14 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
         n, more, per, s, cell, th, rh, over, ww, hh = wing(r, k, fs, slim > 0.5);
         local low = (name == nil and on > 0) and (foot + bh) or foot;   -- (the bar's bottom)
         local far = q.aside and q.tw or 0;
-        local x0 = (r.side == -1) and floor(cx - q.half - 2 - far - ww) or floor(cx + q.half + 4 + far);
+        local left = (r.side or r.wing) == -1;
+        local x0 = left and floor(cx - q.half - 2 - far - ww) or floor(cx + q.half + 4 + far);
         if (boxes) then
             A = icon_strength(r);
             if (th > 0) then font(0.66 * max(0.9, k)); end
             for i = 1, n do
                 local row, col = floor((i - 1) / per), (i - 1) % per;
-                local at = x0 + ((r.side == -1) and (min(n - row * per, per) - 1 - col + max(0, per - (n - row * per)) * ((n > per) and 1 or 0)) or col) * cell;
+                local at = x0 + (left and (min(n - row * per, per) - 1 - col + max(0, per - (n - row * per)) * ((n > per) and 1 or 0)) or col) * cell;
                 icon_at(dl, r, i, (more > 0 and i == n) and more or nil, floor(at + (cell - s) / 2), low + 2 - (row + 1) * rh, s, th, over, r.target and r.long or r.txt);
             end
             font_off();
@@ -852,8 +864,9 @@ local function box(q)
     return x - q.half, y - (q.up_full + (q.up_slim - q.up_full) * q.slim), x + q.half, y + q.down;
 end
 -- a choice kept for a moment, so nothing blinks: key's value changes only when `want` has differed for `wait` seconds
+local AT = { veiled = 'veiled_at', aside = 'aside_at', crossed = 'crossed_at', barred = 'barred_at', texted = 'texted_at' };
 local function steady(r, key, want, now, wait)
-    local at = key .. '_at';
+    local at = AT[key];
     if (r[key] == nil or r[at] == nil or now < r[at]) then r[key], r[at] = want, now;
     elseif (want == r[key]) then r[at] = now;
     elseif (now - r[at] > wait) then r[key], r[at] = want, now; end
@@ -903,8 +916,29 @@ local function icons_fit(n, now, fs)
         end
     end
 end
+-- % and distance beside a bar are left out while they'd lie on someone else's name or bar, but not of a party member in trouble
+local LOW = 50;
+local function numbers_fit(n, now)
+    for k = 1, n do
+        local q = place[k];
+        local r = q.r;
+        if (q.tw > 0 and q.slim > 0.5 and not r.target and not q.back) then
+            local x, y = q.x + q.dx, q.y - q.lift;
+            local x1 = ((r.side or r.wing) == -1) and (x - q.hl) or (x + q.hr - q.tw);
+            local on = 0;
+            for j = 1, n do
+                local o = place[j];
+                if (j ~= k and not o.back and (o.r.veil or 0) < 0.5) then
+                    local ox, oy = o.x + o.dx, o.y - o.lift;
+                    on = on + share(x1, y - q.core * 0.75, x1 + q.tw, y - q.core * 0.1, ox - o.half, oy - o.core, ox + o.half, oy + 2);
+                end
+            end
+            q.notext = steady(r, 'crossed', on > (r.crossed and 0.05 or 0.18), now, 0.25) and not (r.hpp < LOW and in_party[r.sid]);
+        end
+    end
+end
 -- the game's names can't make room, so in a pile there are fewer bars: a bar that would cross another bar or someone else's name is left
--- out, and its % and distance where only those would. Your target first, then you, your group, enemies, front to back
+-- out, and its % and distance where only those would. Your target first, then you and who in your party is low, your group, enemies, front to back
 local line = {};
 local function first(a, b)
     if (a.rank ~= b.rank) then return a.rank < b.rank; end
@@ -912,7 +946,7 @@ local function first(a, b)
     return a.i < b.i;
 end
 local function fewer(n, now, fs)
-    for k = 1, n do local q = place[k]; line[k] = q; q.rank = q.r.target and 0 or ((q.i == self_i) and 1 or (q.spare and 3 or 2)); end
+    for k = 1, n do local q = place[k]; line[k] = q; q.rank = q.r.target and 0 or ((q.i == self_i or (q.r.hpp < LOW and in_party[q.r.sid])) and 1 or (q.spare and 3 or 2)); end
     for k = #line, n + 1, -1 do line[k] = nil; end
     table.sort(line, first);
     for k = 1, n do
@@ -960,7 +994,7 @@ local function sides_for(n, fs, now)
                     r.act_t, r.act_by = e.t0, nil;
                     if (q.slim > 0.5) then
                         -- (two columns: on its outer side)
-                        local s = r.side or crowd.side(place, n, q, w, h, theme.px(4) + 3, 1);
+                        local s = r.side or crowd.side(place, n, q, w, h, theme.px(4) + 3, r.wing or 1);
                         if (s ~= 0) then r.act_by = s; end
                     end
                 else   -- (where it is, for the next one that starts)
@@ -1078,13 +1112,13 @@ local function frame(ring)
     local tg = mm:GetTarget();
     local t1 = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;
 
-    -- the target first, then the nearest
+    -- the target first, then your party, then up to the limit of the others (nearer)
     local n, cap = 0, max(1, floor(tonumber(cfg.max) or 12));
     local tk = (t1 ~= 0 and t1 <= MAX_INDEX) and kind_of(ent, t1) or nil;
     if (tk ~= nil and not off(tk, t1) and alive(ent, t1, tk) and not no_luopan(ent, t1, tk)) then n = 1; order[1] = t1; end
     for c = 1, ncand do
-        if (n >= cap) then break; end
         local i = cand[c].i;
+        if (cand[c].p == 0 and i ~= t1) then cap = cap + 1; elseif (n >= cap) then break; end
         if (i ~= t1) then n = n + 1; order[n] = i; end
     end
     if (n == 0) then return; end
@@ -1213,6 +1247,7 @@ local function frame(ring)
                         q.iw = q.iw + ww + 4;
                     end
                 else q.half, q.iw = q.half1, q.iw1; end
+                q.icons = q.iw - q.tw;
                 q.fix, q.spare = r.target, not r.target and i ~= self_i and not in_party[sid] and group_pet[i] ~= true;
                 q.drop = q.spare and not r.asleep;
                 if (r.at_tick ~= tick - 1) then r.seen_crowd = nil; end   -- (new, or back: where it belongs at once)
@@ -1222,8 +1257,8 @@ local function frame(ring)
     end
     if (cfg.apart ~= false) then
         crowd.place(place, np, now, dt, theme.px, not join); one_name(np); sides_for(np, fs, now);
-        if (join) then veil(np, now, dt); icons_fit(np, now, fs); else fewer(np, now, fs); end
-    else for o = 1, np do local q = place[o]; q.lift, q.dx, q.slim, q.back, q.r.slim, q.r.side, q.r.mute, q.r.veil, q.tw = 0, 0, 0, false, 0, nil, false, 0, 0; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
+        if (join) then veil(np, now, dt); icons_fit(np, now, fs); numbers_fit(np, now); else fewer(np, now, fs); end
+    else for o = 1, np do local q = place[o]; q.lift, q.dx, q.slim, q.back, q.r.slim, q.r.side, q.r.mute, q.r.veil, q.tw, q.r.wing = 0, 0, 0, false, 0, nil, false, 0, 0, nil; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
 
     draw_all(ent, np, dir, join, now, ring, fy, sw, sh);
 end
@@ -1463,7 +1498,7 @@ local function page()
     num('Size %##plates_size', 'size', 50, 200, { step = 5 });
     num('Bar width##plates_width', 'width', 50, 240, { step = 2 });
     num('At most##plates_max', 'max', 1, 30);
-    W.hover('Your target always has one, then enemies, then your group, then the rest, nearest first.');
+    W.hover('Your target and your party always have one and your party doesn\'t count. Then enemies fighting you, your alliance, other enemies and the rest, nearest first.');
     num('Range##plates_range', 'range', 5, 50);
     W.hover('Yalms.');
 

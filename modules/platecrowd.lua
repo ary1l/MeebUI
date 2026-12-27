@@ -20,23 +20,60 @@ local HOLD  = 0.6;       -- seconds a plate stays slim after the last touch
 local COLS_ON, COLS_OFF = 0.70, 0.90;     -- squeezed to less than this: two columns; back to one over that
 local DEEP_ON, DEEP_OFF = 3.5, 2.5;       -- or this many plates high over the first one (five on a spot), whatever their size; back to one under that
 local BACK_ON, BACK_OFF = 0.55, 0.72;     -- the same for leaving out
+local OURS_ON, OURS_OFF = 0.78, 0.90;     -- and in a pile with someone of your group in it: their names stay clear
 local line = {};         -- entity indexes, front (lowest on screen) first
 local at = {};           -- entity index -> its q this frame
 local cl = {};           -- position in line -> its pile (the first one's position)
 local L, B = {}, {};     -- position -> how far up; how much of that only takes it over your target's plate
+local LIM, G = {}, {};   -- pile -> the plate that squeezes it most; whether one of your group is in it
 local D = {};            -- pile -> how many plates high it is over its first
 local S, SR = {}, {};    -- pile -> squeeze
 
--- 0..1: how much of a side-by-side overlap counts: a little at the side is fine, and it comes on slowly
+-- 0..1: how much of a side-by-side overlap counts: a little at the side is fine, and it comes on slowly. Not an icon on or under someone else's
+-- name or bar, which would read as theirs (the dev, 12-27: a doom skull under the neighbour's bar)
 local function meets(a, b, soft)
     local w = min(a.px + a.hr, b.px + b.hr) - max(a.px - a.hl, b.px - b.hl) - soft * 0.4;
-    return (w <= 0) and 0 or min(1, w / soft);
+    local c = (w <= 0) and 0 or min(1, w / soft);
+    if (c < 1 and (a.icons > 0 or b.icons > 0)) then
+        w = max(min(a.px + a.ir, b.px + b.half) - max(a.px - a.il, b.px - b.half), min(b.px + b.ir, a.px + a.half) - max(b.px - b.il, a.px - a.half));
+        if (w > 1) then c = max(c, min(1, (w - 1) / (soft * 0.3))); end
+    end
+    return c;
 end
 
 -- how far it reaches left and right of its middle: its icons are on the right, in the left one of two columns on the left
 local function wings(q)
-    local left = q.r.side == -1;
+    local left = (q.r.side or q.r.wing) == -1;
     q.hl, q.hr = q.half + (left and q.iw or 0), q.half + (left and 0 or q.iw);
+    q.il, q.ir = q.half + (left and q.icons or 0), q.half + (left and 0 or q.icons);   -- (with its icons only)
+end
+
+-- which side its icons go when it isn't in a column: right, unless someone's name or bar is there and there is more room on the left. As they
+-- stood in the last frame; it changes only for a much better side, and not again at once
+local function pick_wing(Q, n, q, now)
+    local r = q.r;
+    local wide = (q.icons > 0) and q.icons or q.tw;   -- (no icons: its numbers)
+    if (q.fix or wide <= 0 or r.side ~= nil) then r.wing = nil; return; end
+    local x, y = q.x + (r.dx or 0), q.y - (r.lift or 0);
+    local on = { 0, 0 };
+    for k = 1, n do
+        local o = Q[k];
+        if (o ~= q and not o.r.back) then
+            local ox, oy = o.x + (o.r.dx or 0), o.y - (o.r.lift or 0);
+            local h = min(y + 6, oy + 4) - max(y - q.up - 4, oy - o.up);
+            if (h > 0) then
+                for s = 1, 2 do
+                    local x1 = (s == 1) and (x + q.half) or (x - q.half - wide);
+                    local w = min(x1 + wide, ox + o.half) - max(x1, ox - o.half);
+                    if (w > 0) then on[s] = on[s] + w * h; end
+                end
+            end
+        end
+    end
+    local at = (r.wing == -1) and 2 or 1;
+    if (on[at] > 12 and on[3 - at] < on[at] * 0.4 and (r.wing_at == nil or now - r.wing_at > 0.6 or now < r.wing_at)) then
+        r.wing, r.wing_at = (at == 1) and -1 or nil, now;
+    end
 end
 
 -- front to back; two change places only once one is `slack` px lower
@@ -90,26 +127,30 @@ local function solve(m, soft, room)
             end
         end
     end
-    for k = 1, m do S[k], SR[k], D[k] = 1, room, 0; end
+    for k = 1, m do S[k], SR[k], D[k], LIM[k], G[k] = 1, room, 0, nil, false; end
+    for k = 1, m do local a = at[line[k]]; if (not a.gone and not a.spare and not a.fix) then G[cl[k]] = true; end end
     -- (rows of icons over or under some of them: room for those too, in two columns half of it)
     for k = 1, m do local a = at[line[k]]; if (not a.gone and a.row > 0) then SR[cl[k]] = min(room * 1.6, SR[cl[k]] + a.row * (a.cols and 0.5 or 1)); end end
     for k = 1, m do local a = at[line[k]]; if (not a.gone) then SR[cl[k]] = max(SR[cl[k]], a.up * 1.4); end end
     for k = 1, m do
         local a, p = at[line[k]], cl[k];
         if (L[k] > 0) then
-            if (L[k] - B[k] > 0) then S[p] = min(S[p], SR[p] / (L[k] - B[k])); D[p] = max(D[p], (L[k] - B[k]) / max(1, a.up + a.down)); end
+            if (L[k] - B[k] > 0) then local s = SR[p] / (L[k] - B[k]); if (s < S[p]) then S[p], LIM[p] = s, k; end D[p] = max(D[p], (L[k] - B[k]) / max(1, a.up + a.down)); end
             for j = 1, m do   -- not up into the target's plate, as long as there is some room under it
                 local t = at[line[j]];
                 if (t.fix and t.y < a.y and B[k] == 0 and meets(a, t, soft) > 0.5) then
                     local free = a.y - a.up - t.y - t.down;
-                    if (free > 0) then S[p] = min(S[p], max(0.5, free / L[k])); end
+                    if (free > 0) then local s = max(0.5, free / L[k]); if (s < S[p]) then S[p], LIM[p] = s, k; end end
                 end
             end
         end
     end
 end
 
--- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' beside that,
+-- pressed together too much for q to stay in pile p
+local function tight(q, p) if (G[p]) then return S[p] < (q.r.back and OURS_OFF or OURS_ON); end return S[p] < (q.r.back and BACK_OFF or BACK_ON); end
+
+-- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' and numbers' beside that, icons, tw = the icons' and the numbers' part of it,
 --   half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how far under y, fix = your target, spare = an enemy or a stranger, drop = may be left out, row = how high its icons over or under it are }.
 -- Sets r.pile (which pile it is in: an entity index), q.lift, q.dx (px up, px sideways), q.slim (0..1) and q.back. now, dt: seconds; px: theme.px; still: nothing moves
 function C.place(Q, n, now, dt, px, still)
@@ -134,8 +175,9 @@ function C.place(Q, n, now, dt, px, still)
         if (abs(want - r.slim) < 0.02) then r.slim = want; end
         q.up = q.up_full + (q.up_slim - q.up_full) * r.slim;
     end
+    if (not still) then for k = 1, n do pick_wing(Q, n, Q[k], now); wings(Q[k]); end end
     if (still) then   -- (the names are the game's and stay: only slim)
-        for k = 1, n do local q = Q[k]; q.r.side, q.r.cols, q.r.seen_crowd = nil, nil, true; wings(q); q.lift, q.dx, q.slim, q.back = 0, 0, q.r.slim, false; end
+        for k = 1, n do local q = Q[k]; q.r.side, q.r.wing, q.r.cols, q.r.seen_crowd = nil, nil, nil, true; wings(q); q.lift, q.dx, q.slim, q.back = 0, 0, q.r.slim, false; end
         return;
     end
     local m = sort_line(Q, n, px(7));
@@ -197,10 +239,20 @@ function C.place(Q, n, now, dt, px, still)
     end
     -- still a pile: leave out from the back what may be left out
     for _ = 1, m do
+        -- the one that rises most in it, or, when that may not go, one it stands on
         local worst = nil;
-        for k = m, 1, -1 do
-            local q = at[line[k]];
-            if (q.drop and not q.gone and S[cl[k]] < (q.r.back and BACK_OFF or BACK_ON)) then worst = q; break; end
+        for p = 1, m do
+            local x = LIM[p];
+            if (x ~= nil and worst == nil) then
+                local q = at[line[x]];
+                if (q.drop and not q.gone) then if (tight(q, p)) then worst = q; end
+                else
+                    for k = x - 1, 1, -1 do
+                        local o = at[line[k]];
+                        if (o.drop and not o.gone and cl[k] == p and tight(o, p) and meets(q, o, soft) > 0) then worst = o; break; end
+                    end
+                end
+            end
         end
         if (worst == nil) then break; end
         worst.gone = true;

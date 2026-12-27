@@ -823,3 +823,4 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - plates keys: icons_ls is gone, bazaar (on) and linkshell (off) instead; rev 2 sets both once and puts lift back to 0.
 - plates.lua icon_px: icons follow the name's size; icons_fit: over or under a plate in a crowd they step beside it when another plate is there.
 - platecrowd.lua: five or more deep is always two columns (it hung on how far they rose, so on their size); plates go over the target's plate instead of into it.
+- plates.lua nearer: the party's plates are outside the limit (max); then enemies fighting you, alliance, others. platecrowd.lua pick_wing: icons go left when a neighbour is on the right; enemies are left out one by one from the one that rises most.
