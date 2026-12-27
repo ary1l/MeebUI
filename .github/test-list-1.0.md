@@ -1,0 +1,57 @@
+# 1.0 test list (12-27)
+
+The one list for both chats. First: app Home > Alpha builds > Update + reload all, on every character you use. Stop at a fail and say its number.
+meeb menus are off until you turn them on: Settings > Look & game UI > meeb menus. Tests 8 to 11 need them on.
+
+## Must pass (12)
+
+1. **BST:** Bestial Loyalty with a jug in your bags and none in the set: the jug goes on, the pet comes. Reward puts pet food on.
+2. **Number box:** meebChat on, talk to the Apollyon Furnace: at "Enter 0 to cancel" you see what you type.
+3. **Gear moves:** slips in Case, at a Porter Moogle, /meeb swap. Pieces end in your Wardrobes, anything left out is named, the slips go back to Case.
+4. **Supplies:** stacks of 12 and 10, Packer count 12, /meeb gear: 12 stay, the 10 is put away.
+5. **New character:** the welcome shows, and the box on the empty hotbar can move it, turn it off and put it back.
+6. **Your hotbars:** clear a slot, delete a test palette, bring both back, reload: everything is where it was.
+7. **Shooting (RNG or COR):** Barrage in True Shot range keeps the Barrage pieces on. /rset acc changes the rest.
+8. **Casting with <st>:** Haste from meeb Commands and from a macro: the target arrow opens. Escape out of menus ten times: no empty bar stays up top.
+9. **Gil:** start an Auction House bid and a trade: nothing covers the box you type gil in. Cancel both.
+10. **Two stacks of one item:** in meeb Items, the lit row's count is the stack Use acts on. In a trade or a shop's Sell list the game's own list may show.
+11. **Menu walk:** open each entry of the meeb main menu once. The rows match the game's, one click picks, right click goes back. Name any that shows the game's look.
+12. **An hour of party play on two characters:** no "Crash" or "off until reload" line in chat, and windows stay off each other.
+
+## If there is time
+
+meebChat
+13. Scroll up while lines come in: the button counts them ("3 new"), pink for a tell. A click goes to the newest.
+14. Find (magnifier or /mchat find words): only those lines. Escape brings all back.
+15. Word alerts (Settings > meebChat > Tabs): a line with your name lights up.
+16. Sounds: right-click the chat > Sound for tells, pick one, get a tell. At 25% volume it is clearly quieter.
+17. Hivemind, both characters updated: a relayed line shows once.
+
+MeebSwap
+18. Low ammo warning (Settings > Weapon skills): one line and a red count at 20 left, none for Hauksbok, Animikii or Bayeux.
+19. Set editor on RNG: the set list ends under the last set and doesn't grow. A save message sits by the Messages button.
+20. App > Hotbars: pick another palette, delete a test one, put it back.
+
+MeebUI
+21. Nameplates (/mui plates, off by default): bars and icons sit over the right enemies and don't cover menus.
+22. Party list: point at a member and at a buff: the box opens beside the list. Alliances stack with no gap.
+23. Trade summary and Delivery Box: the Inventory line matches the game's count.
+24. Moogle: the Mog Safe and Inventory lists sit side by side, and the hint under the list says where Enter moves the item.
+
+meeb menus, one by one
+25. Auction House: categories, item list, Price History and Sales Status match the game's.
+26. Synthesis, guild shop and normal shop: names, counts and prices are right.
+27. Set Blue Magic (/mui blu) and Automaton (/mui pup): set one, take one off, points match.
+28. Macros (/mui macros) and Equipment Sets (/mui equipsets): names match, a click wears the set.
+29. Search by name and level, then Narrow this search: the results narrow.
+30. Linkshell, Friend List, Emotes, /blacklist: the lists match the game's.
+31. Mog House: Storage, Gardening, Layout, Remodel and the exit door. In a rented room Layout and Remodel are grey.
+32. Status: Unity, Trust Ascension, Alter Ego Points. /primer: a topic shows its picture.
+33. Checking a player: gear, jobs and linkshell are right. Furnace: the item shows in a meeb box.
+34. Monstrosity: Species, Faculties and Naming open and match.
+
+## For the chats
+
+- A new test goes here under its part with the next free number; a passed one gets "passed (date)" at its end. Numbers are never used again for something else.
+- Steps in detail, by the 1.0 prep chat's old numbers: 1 = 1; 2 = 2, K; 3 = 3, 4, 48; 4 = 5; 5 = 6; 6 = 7; 7 = 54; 8 = 49; 9 = new (room.lua); 10 = 9; 11 = 15 to 46; 12 = 8, 10; 16 = 56, 58; 17 = 39; 18 = 55, 57; 19 = 47; 20 = 12; 23 = 59;
+  24 = 53; 25 = 17, 27, 38; 26 = 18, 25, 28; 27 = 15, 16; 28 = 20, 29, 45; 29 = 37, 40, 52; 30 = 36, 33, 38; 31 = 22, 26, 30, 31, 50; 32 = 41, 50, 51; 33 = 23, 24; 34 = 32, 34. The meebsuite channel chat's old 38, 39, 40 are 13, 14, 15.

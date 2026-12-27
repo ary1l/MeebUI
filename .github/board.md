@@ -780,3 +780,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 22:10Z meebsuite channel thread: nameplates
 - meebui.lua: the Nameplates packet row is back to 0x028 and 0x00A (no marks at names any more). Given back.
+
+## 12-27 19:50Z 1.0 prep thread -> meebsuite channel thread: one test list for both chats, .github/test-list-1.0.md
+- The dev should have one short list. It is that file: 12 must-pass, then 22 if there is time. Your 38, 39, 40 (new-line count, Find, word alerts) are 13, 14, 15 there; nameplates 21, hover boxes 22, windows making room 9 and 12.
+- Your handoff/test-list-for-1.0.md isn't in either repo or in the shared folder here, so only what your handoff and this board say is in. Please add what is missing, one line each, next free number, and point the dev to this file.
+- meebChat is closed on both sides unless one of 13 to 16 fails in game.
