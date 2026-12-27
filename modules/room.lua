@@ -72,20 +72,26 @@ local function poll(now, dw, dh)
     for id, s in pairs(since) do if (not s.up) then since[id] = nil; end end
     local k = 0;
     local changed = false;
+    local function keep(x, y, w, h)
+        k = k + 1;
+        local g = game[k];
+        if (g == nil) then g = { x = 0, y = 0, w = 0, h = 0 }; game[k] = g; changed = true; end
+        if (abs(g.x - x) > 2 or abs(g.y - y) > 2 or abs(g.w - w) > 2 or abs(g.h - h) > 2) then
+            g.x, g.y, g.w, g.h, changed = x, y, w, h, true;
+        end
+    end
     for i = 0, n - 1 do
         local o = i * 5;
         local id = gout[o + 1];
         if ((NOW[id]) or (LATE[id] and trade) or (id == 'money   ' and (entry or trade)) or (id == 'inventor' and trade)) then
-            k = k + 1;
-            local g = game[k];
-            if (g == nil) then g = { x = 0, y = 0, w = 0, h = 0 }; game[k] = g; changed = true; end
             local x, y = gout[o + 2] * dw - 4, gout[o + 3] * dh - 4;
             local w, h = (gout[o + 4] - gout[o + 2]) * dw + 8, (gout[o + 5] - gout[o + 3]) * dh + 8;
-            if (abs(g.x - x) > 2 or abs(g.y - y) > 2 or abs(g.w - w) > 2 or abs(g.h - h) > 2) then
-                g.x, g.y, g.w, g.h, changed = x, y, w, h, true;
-            end
+            keep(x, y, w, h);
         end
     end
+    -- meeb's number / text box, which sits on the game's (modules/askwin.lua)
+    local ask = package.loaded['modules/askwin'];
+    if (ask ~= nil and ask.w ~= nil and now - ask.at <= STALE) then keep(ask.x, ask.y, ask.w, ask.h); end
     if (changed or k ~= game.n) then game.n = k; gen = gen + 1; end
     -- a menu or chat window that closed
     for _, r in pairs(rects) do

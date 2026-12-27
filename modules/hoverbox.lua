@@ -84,7 +84,7 @@ end
 local function text_of(text, size)
     if (cfg.gdi == nil) then
         local w, h = imgui.CalcTextSize(text);
-        return { text = text, w = w, h = h, px = h };
+        return { text = text, w = w, h = h, px = h, seen = frame };
     end
     local px = cfg.px(size);
     local key = px .. cfg.font .. '\0' .. text;

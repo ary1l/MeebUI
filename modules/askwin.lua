@@ -99,6 +99,7 @@ function M.render()
         ML.soft('Escape cancels');
         h0 = wh;
         M.top, M.at = above and wy or nil, os.clock();
+        M.x, M.y, M.w, M.h = wx, wy, ww, wh;   -- (menus stay clear of it: modules/room.lua)
     end
     imgui.End();
     theme.font_pop(fp);

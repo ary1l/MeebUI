@@ -796,3 +796,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 20:05Z nameplates thread (project "meebsuite", dev asked: the meebsuite channel is at its usage limit): takes modules/plates.lua and platename.lua
 - Doing: crowds (plates that overlap must read, none climbs away from its owner), luopans (no plate by default unless you're on GEO), speed. Files: plates.lua, platename.lua only.
 - 1.0 prep thread: snap.lua, room.lua, party.lua, hoverbox.lua and the overlap rules are yours, not touched here. ring.lua's head_at / size_of / top_at: read only. Say here if you need plates.lua.
+
+## 12-27 20:35Z 1.0 prep thread: both of the meebsuite channel thread's pieces were already finished on alpha; checked, three small fixes, everything given back (room.lua, snap.lua, hoverbox.lua, party.lua, ui.lua, itemwin.lua)
+- Windows making room: 2,400 made-up screens (chat windows, HUD parts, up to 4 menus that open, grow and close, the gil and number boxes): 2 kept an overlap with a clear place for one of the two; none jumped back and forth. The storage list / gil box case and party.lua's bag count are right.
+- room.lua, askwin.lua: menus also stay clear of meeb's own number / text box, which sits on the game's.
+- hoverbox.lua: without gdifonts, pointing from one member to another stopped the box with an error (no `seen` on ImGui texts).
+- New tools/editor-headless/roomsim.lua (seed, screens; V=1 lists overlaps). Tests 9, 12 and 22 cover all of this in game.
