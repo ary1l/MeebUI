@@ -2863,6 +2863,8 @@ function M.member_buffs(sid)
     if (sid == mm:GetParty():GetMemberServerId(0)) then return selfShown; end
     return shownBuffs[sid];
 end
+-- the same as the game has them, unfiltered: { ids } or nil (modules/plates.lua)
+function M.raw_buffs(sid) return (sid == mm:GetParty():GetMemberServerId(0)) and selfRaw or rawBuffs[sid]; end
 -- seconds left on copy k of status id on sid (exact or learned), or nil (the party list's hover tip's source)
 function M.buff_left(sid, id, k)
     local s = BT.info(sid, id, k or 1, ashita.time.get_tick64() / 1000);

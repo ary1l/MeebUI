@@ -206,7 +206,7 @@ local reusableDebuffUncertain = {};
 -- Status-on = the server said the effect is on the target (no ?).
 -- 101 USES is only "entity uses", not a land — keep it out.
 local statusOnMes = {[127]=true, [160]=true, [164]=true, [166]=true, [186]=true, [194]=true, [203]=true, [205]=true, [230]=true, [236]=true, [266]=true, [267]=true, [268]=true, [269]=true, [237]=true, [271]=true, [272]=true, [277]=true, [278]=true, [279]=true, [280]=true, [319]=true, [320]=true, [375]=true, [412]=true, [645]=true, [754]=true, [755]=true, [804]=true};
-local statusOffMes = {[64]=true, [159]=true, [168]=true, [204]=true, [206]=true, [321]=true, [322]=true, [341]=true, [342]=true, [343]=true, [344]=true, [350]=true, [378]=true, [531]=true, [647]=true, [805]=true, [806]=true};
+local statusOffMes = {[64]=true, [83]=true, [123]=true, [159]=true, [168]=true, [204]=true, [206]=true, [321]=true, [322]=true, [341]=true, [342]=true, [343]=true, [344]=true, [350]=true, [378]=true, [531]=true, [647]=true, [805]=true, [806]=true};
 local deathMes = {[6]=true, [20]=true, [97]=true, [113]=true, [406]=true, [605]=true, [646]=true};
 local spellDamageMes = {[2]=true, [252]=true, [264]=true, [265]=true};
 -- Physical/ability hits (110 = bash/jump, 185 = WS). Not a per-ability list.
@@ -777,7 +777,10 @@ local function ApplyMessage(debuffs, action)
     for _, target in pairs(action.targets) do
         -- Only track effects landing on enemies. Buffs/rolls/songs on alliance
         -- members (or self) are not enemy debuffs and must not pollute this table.
-        if not IsAllianceActor(target.id) then
+        -- MeebUI: theirs go in a book of their own while something reads it (follow: modules/plates.lua).
+        local book = debuffs;
+        if IsAllianceActor(target.id) then book = debuffHandler.follow and debuffHandler.others or nil; end
+        if book ~= nil then
             for _, ability in pairs(target.results) do
 
                 local spell = PacketParamId(action.param);
@@ -788,11 +791,11 @@ local function ApplyMessage(debuffs, action)
                     additionalEffect = ability.proc.message
                 end
 
-                if (debuffs[target.id] == nil) then
-                    debuffs[target.id] = T{};
+                if (book[target.id] == nil) then
+                    book[target.id] = T{};
                 end
 
-                local targetDebuffs = debuffs[target.id];
+                local targetDebuffs = book[target.id];
                 local isJobAbility = jaOnlyMes[message];
                 local spellData = GetDurationData(action.category, spell, isJobAbility);
 
@@ -899,8 +902,8 @@ local function ApplyMessage(debuffs, action)
                 end
             end
         end
-        local td = debuffs[target.id];
-        if (td ~= nil and next(td) == nil) then debuffs[target.id] = nil; end
+        local td = book ~= nil and book[target.id] or nil;
+        if (td ~= nil and next(td) == nil) then book[target.id] = nil; end
     end
 end
 
@@ -957,12 +960,13 @@ local function points_packet(e)
 end
 
 function debuffHandler.clear()
-    debuffHandler.enemies = {};
+    debuffHandler.enemies, debuffHandler.others = {}, {};
     debuffHandler.pendingOnHit = T{};
 end
 
-debuffHandler.GetActiveDebuffs = function(serverId)
-    if (debuffHandler.enemies[serverId] == nil) then
+debuffHandler.GetActiveDebuffs = function(serverId, book)
+    book = book or debuffHandler.enemies;
+    if (book[serverId] == nil) then
         return nil
     end
 
@@ -976,7 +980,7 @@ debuffHandler.GetActiveDebuffs = function(serverId)
     end
 
     local currentTime = os.time();
-    for buffId, entry in pairs(debuffHandler.enemies[serverId]) do
+    for buffId, entry in pairs(book[serverId]) do
         local expiryTime = entry and entry.expiry;
         if expiryTime ~= nil and expiryTime > currentTime then
             count = count + 1;
@@ -987,7 +991,7 @@ debuffHandler.GetActiveDebuffs = function(serverId)
             end
         else
             -- Drop dead entries so a recycled server id can't inherit them.
-            debuffHandler.enemies[serverId][buffId] = nil;
+            book[serverId][buffId] = nil;
         end
     end
 
@@ -996,7 +1000,7 @@ debuffHandler.GetActiveDebuffs = function(serverId)
     end
 
     -- MeebUI: pairs() order is not stable; sort by first-landed order (insertion sort, a handful of entries).
-    local tracked = debuffHandler.enemies[serverId];
+    local tracked = book[serverId];
     for i = 2, count do
         local id, t = reusableDebuffIds[i], reusableDebuffTimes[i];
         local sq = tracked[id].seq or 0;
@@ -1031,6 +1035,7 @@ local function parse_message(d)
     };
 end
 
+debuffHandler.others = debuffHandler.others or {};   -- your party's, alliance's and trusts', only while follow is on
 function debuffHandler.packet_in(e)
     local id = e.id;
     if (id == 0x028) then
@@ -1038,7 +1043,9 @@ function debuffHandler.packet_in(e)
         local ok, a = pcall(parse_action, e);
         if (ok and a ~= nil) then ApplyMessage(debuffHandler.enemies, a); end
     elseif (id == 0x029) then
-        ClearMessage(debuffHandler.enemies, parse_message(e.data));
+        local m = parse_message(e.data);
+        ClearMessage(debuffHandler.enemies, m);
+        if (next(debuffHandler.others) ~= nil) then ClearMessage(debuffHandler.others, m); end
     elseif (id == 0x00A) then
         debuffHandler.clear();
     elseif (id == 0x08C or id == 0x08D) then

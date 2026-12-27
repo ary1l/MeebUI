@@ -469,7 +469,7 @@ local function adopt_map(s)
 end
 
 -- Every settings file this addon writes per character (settings = party list).
-local ALIASES = { 'bar', 'ring', 'aaev', 'settings', 'minimap', 'roe', 'vanish', 'autojoin', 'tourist', 'hivemind', 'zonelines', 'goomchat' };
+local ALIASES = { 'bar', 'ring', 'aaev', 'settings', 'minimap', 'roe', 'vanish', 'autojoin', 'tourist', 'hivemind', 'zonelines', 'goomchat', 'plates' };
 
 -- The battle log's files (<Name>_<id>/chatlog/*.lua) from one character folder to another (root: MeebUI's config).
 local function copy_chatlog(root, from, to)
@@ -976,7 +976,7 @@ end);
 ashita.events.register('d3d_present', 'thud_ring_draw', guard('Rings', function () ring.render(); end, true)); -- world-space, no ImGui text
 ashita.events.register('d3d_present', 'meebui_plates_draw', guard('Nameplates', function ()
     if (not plates.on()) then return; end
-    local fp = fontpick.push('bar', 1);   -- the target bar's font
+    local fp = fontpick.push('plates', 1);
     local ok, err = pcall(plates.render, ring);
     fontpick.pop(fp);
     if (not ok) then error(err, 0); end

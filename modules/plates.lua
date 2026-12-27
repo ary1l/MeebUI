@@ -1,5 +1,5 @@
 --[[
-* MeebUI: nameplates over enemies (alpha, off by default; /mui plates, Settings > Target bar > Over enemies).
+* MeebUI: nameplates over enemies (alpha, off by default; /mui plates, Settings > Nameplates).
 * A plate at each enemy's name: the name, its HP under it, its debuffs and buffs in short rows, and what it is casting
 * or readying. The target bar stays as it is.
 *
@@ -18,6 +18,11 @@
 *   which grows with the square root of a big enemy's width (2 yalms: as set).
 * What: HP from the entity; debuffs and buffs from modules/mobdebuff.lua (kept for every mob seen, the times are
 *   estimates); actions from modules/acts.lua (0x028, every actor).
+* Others: players, trusts and pets, and NPCs have plates of their own (players, pals, npcs), with debuffs and no buffs,
+*   and no HP bar on NPCs. Never you: the self bar has yours, and your name keeps its marks.
+*   What is known of their debuffs: your party's from the game's own list (0x076, no times); everyone else's (alliance,
+*   trusts, strangers) only from what was seen to land and wear off near you (mobdebuff.lua), as on enemies.
+* Plates that would lie on each other are pushed up apart (apart), your target's and the nearest first.
 * Who (show): 'target'; 'engaged' = the target, mobs your party or alliance has claimed, and mobs that acted on one
 *   of you or that one of you acted on in the last ENGAGED_S seconds; 'all' = every mob in range.
 * Under everything: drawn on ImGui's background list (below every ImGui window). The game's own windows are drawn
@@ -48,6 +53,14 @@ local M = {};
 M.defaults = T{
     on       = false,       -- the whole thing
     show     = 'engaged',   -- 'target' | 'engaged' | 'all'
+    players  = 'group',     -- 'off' | 'target' | 'group' (party and alliance) | 'all'
+    pals     = 'group',     -- trusts and pets: the same (group: your group's)
+    npcs     = 'target',    -- 'off' | 'target' | 'all'
+    pc_bar   = 'always',    -- the HP bar on players: 'always' | 'hurt' (below 100 %) | 'off'
+    pal_bar  = 'always',    -- on trusts and pets
+    me       = false,       -- HP and debuffs over your own name; the name stays the game's
+    marks    = false,       -- players keep the game's name (linkshell, stars, bazaar), HP and debuffs over it
+    apart    = true,        -- pushed up off each other
     max      = 12,          -- at most this many plates (nearest first; the target always)
     range    = 30,          -- yalms
     hp       = true,        -- HP bar
@@ -79,7 +92,9 @@ local cand, ncand = {}, 0;          -- the last whole sweep: { i, d } (d: yalms 
 local sweep = { i = 1, n = 0, list = {} };
 local rec = {};                     -- entity index -> what its plate shows
 local hit = {};                     -- mob server id -> os.clock() of the last action between it and your group
-local group, group_low, group_at = {}, {}, -10;   -- server ids of party and alliance; their low 16 bits (claim ids)
+local group, group_low, group_at = {}, {}, -10;   -- (group_i, group_pet: their entity indexes, their pets')
+local group_i, group_pet, in_party, self_i = {}, {}, {}, 0;
+   -- group: server ids of party and alliance; group_low: their low 16 bits (claim ids)
 local cut, ncut, cut_at = {}, 0, -10;             -- rects to keep clear, x1 y1 x2 y2 in px
 local shown_n, cost = 0, { sum = 0, n = 0, worst = 0, avg = 0, top = 0, at = 0 };
 local fails, demo = 0, false;
@@ -124,6 +139,7 @@ function M.restore()
     pcall(release, true);
     local ring = package.loaded['modules/ring'];
     if (ring ~= nil) then ring.cursor_room(nil); end
+    mobdebuff.follow, mobdebuff.others = false, {};
 end
 -- as a scene begins: an update since the last frame may have cleared the bit
 function M.scene()
@@ -147,11 +163,26 @@ local function read_group(now)
     group_at = now;
     for k in pairs(group) do group[k] = nil; end
     for k in pairs(group_low) do group_low[k] = nil; end
+    for k in pairs(group_i) do group_i[k] = nil; end
+    for k in pairs(group_pet) do group_pet[k] = nil; end
+    for k in pairs(in_party) do in_party[k] = nil; end
     local pt = AshitaCore:GetMemoryManager():GetParty();
+    local ent = AshitaCore:GetMemoryManager():GetEntity();
+    self_i = pt:GetMemberTargetIndex(0) or 0;
     for m = 0, 17 do
         if (pt:GetMemberIsActive(m) ~= 0) then
+            local at = pt:GetMemberTargetIndex(m) or 0;
+            if (at ~= 0 and at <= MAX_INDEX and ent:GetServerId(at) == pt:GetMemberServerId(m)) then
+                group_i[at] = true;
+                local pet, fellow = ent:GetPetTargetIndex(at) or 0, ent:GetFellowTargetIndex(at) or 0;
+                if (pet ~= 0) then group_pet[pet] = true; end
+                if (fellow ~= 0) then group_pet[fellow] = true; end
+            end
             local id = pt:GetMemberServerId(m);
-            if (id ~= nil and id ~= 0) then group[id], group_low[band(id, 0xFFFF)] = true, true; end
+            if (id ~= nil and id ~= 0) then
+                group[id], group_low[band(id, 0xFFFF)] = true, true;
+                if (m < 6) then in_party[id] = true; end
+            end
         end
     end
 end
@@ -173,38 +204,54 @@ end
 ------------------------------------------------------------
 -- which mobs
 ------------------------------------------------------------
-local function nearer(a, b) return a.d < b.d; end
-
-local function is_mob(ent, i)
-    local rf = ent:GetRenderFlags0(i) or 0;   -- 0x200 drawn, 0x4000 hidden (mobpick.lua, minimap.lua)
-    if (band(rf, 0x200) == 0 or band(rf, 0x4000) ~= 0) then return false; end
-    return band(ent:GetSpawnFlags(i) or 0, 0x10) ~= 0;
+-- enemies first, then your group, always in the same order (boxes on one spot would swap places all the time)
+local function nearer(a, b)
+    if (a.p ~= b.p) then return a.p < b.p; end
+    if (a.p == 1) then return a.i < b.i; end
+    return a.d < b.d;
 end
+
+-- 'mob', 'pc', 'pal' (a trust, or a pet of your group), 'npc'; nil: not drawn, or you
+local function kind_of(ent, i)
+    local rf = ent:GetRenderFlags0(i) or 0;   -- 0x200 drawn, 0x4000 hidden (mobpick.lua, minimap.lua)
+    if (band(rf, 0x200) == 0 or band(rf, 0x4000) ~= 0 or (i == self_i and cfg.me ~= true)) then return nil; end
+    local sf = ent:GetSpawnFlags(i) or 0;
+    if (band(sf, 0x01) ~= 0) then return 'pc'; end
+    if (group_pet[i] or (i >= 0x700 and (ent:GetTrustOwnerTargetIndex(i) or 0) ~= 0)) then return 'pal'; end
+    return (band(sf, 0x10) ~= 0) and 'mob' or 'npc';
+end
+local function alive(ent, i, kind) return kind == 'npc' or (ent:GetHPPercent(i) or 0) > 0; end
+-- has a plate when it isn't the target
+local function wanted(ent, i, kind, now)
+    if (kind == 'mob') then
+        if (cfg.show == 'all') then return true; elseif (cfg.show == 'target') then return false; end
+        local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
+        if (cl ~= 0 and group_low[cl]) then return true; end
+        local h = hit[ent:GetServerId(i) or 0];
+        return h ~= nil and now - h <= ENGAGED_S;
+    elseif (i == self_i) then return cfg.me == true;
+    elseif (kind == 'pc') then return cfg.players == 'all' or (cfg.players == 'group' and group_i[i] == true);
+    elseif (kind == 'pal') then
+        return cfg.pals == 'all' or (cfg.pals == 'group' and (group_pet[i] or group_i[i] or group_i[ent:GetTrustOwnerTargetIndex(i) or 0]) == true);
+    end
+    return cfg.npcs == 'all' and (ent:GetName(i) or '') ~= '' and (owned[i] ~= nil or band(ent:GetRenderFlags2(i) or 0, NAME_BIT) == 0);
+end
+local function off(kind, i) return i ~= self_i and ((kind == 'pc' and cfg.players == 'off') or (kind == 'pal' and cfg.pals == 'off') or (kind == 'npc' and cfg.npcs == 'off')); end
 
 -- One slice of the entity table a frame; a finished sweep becomes the list.
 local function step_sweep(ent, now)
     local far = (tonumber(cfg.range) or 30) ^ 2;
-    local s, all = sweep, cfg.show == 'all';
+    local s = sweep;
     local last = min(s.i + SWEEP - 1, MAX_INDEX);
     for i = s.i, last do
-        if (is_mob(ent, i) and (ent:GetHPPercent(i) or 0) > 0) then
+        local kind = kind_of(ent, i);
+        if (kind ~= nil and alive(ent, i, kind)) then
             local d = ent:GetDistance(i) or 9999;
-            if (d <= far) then
-                local take = all;
-                if (not take) then
-                    local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
-                    take = cl ~= 0 and group_low[cl] == true;
-                    if (not take) then
-                        local h = hit[ent:GetServerId(i) or 0];
-                        take = h ~= nil and now - h <= ENGAGED_S;
-                    end
-                end
-                if (take) then
-                    s.n = s.n + 1;
-                    local c = s.list[s.n];
-                    if (c == nil) then c = {}; s.list[s.n] = c; end
-                    c.i, c.d = i, d;
-                end
+            if (d <= far and wanted(ent, i, kind, now)) then
+                s.n = s.n + 1;
+                local c = s.list[s.n];
+                if (c == nil) then c = {}; s.list[s.n] = c; end
+                c.i, c.d, c.p = i, d, (kind == 'mob') and 0 or ((group_i[i] or group_pet[i]) and 1 or 2);
             end
         end
     end
@@ -300,16 +347,26 @@ local function gather(r, now)
     if (now - r.at < 0.25 and now >= r.at) then return; end
     r.at, r.n = now, 0;
     local ids, times, unsure;
-    if (demo) then ids, times = DEMO_IDS[1], DEMO_IDS[2]; else ids, times, unsure = mobdebuff.GetActiveDebuffs(r.sid); end
+    local mob = r.kind == 'mob';
+    if (demo) then ids, times = DEMO_IDS[1], DEMO_IDS[2];
+    elseif (mob or r.kind == 'npc') then ids, times, unsure = mobdebuff.GetActiveDebuffs(r.sid);
+    else
+        ids = require('modules/party').raw_buffs(r.sid);   -- your party; nil or empty: a trust, your pet, the alliance, a stranger
+        if (ids == nil or (r.kind == 'pal' and #ids == 0)) then
+            ids, times, unsure = mobdebuff.GetActiveDebuffs(r.sid, mobdebuff.others);
+            if (ids == nil) then ids, times, unsure = mobdebuff.GetActiveDebuffs(r.sid); end
+        end
+    end
     if (ids == nil) then return; end
-    for pass = 1, 2 do   -- debuffs, then buffs
+    for pass = 1, mob and 2 or 1 do   -- debuffs, then buffs
         for k = 1, #ids do
             local id = ids[k];
             local buff = is_buff(id);
             if (buff == (pass == 2) and ((buff and cfg.buffs ~= false) or (not buff and cfg.debuffs ~= false))) then
                 r.n = r.n + 1;
-                r.id[r.n], r.txt[r.n], r.buff[r.n] = id, time_text(times[k] or 0), buff;
-                r.long[r.n] = long_text(times[k] or 0);
+                local left = times ~= nil and times[k] or nil;   -- (none in the game's own list)
+                r.id[r.n], r.txt[r.n], r.buff[r.n] = id, left and time_text(left) or '', buff;
+                r.long[r.n] = left and long_text(left) or '';
                 r.unsure[r.n] = unsure ~= nil and unsure[id] == true;
             end
         end
@@ -325,6 +382,7 @@ local function measure(r, ring, ent, i, now)
     local h, w, idle, fight = ring.size_of(ent, i);
     if (h == nil) then return; end
     w = w or h * 0.5;
+    if (r.kind ~= 'mob' and ent:GetType(i) ~= 2) then idle, fight = nil, nil; end   -- (people: a body and gear, no box of its own)
     local own = (ent:GetStatus(i) == 1 and fight) or idle;
     local g = (own ~= nil) and (h / own) or 1;
     if (g < 0.25 or g > 6 or math.abs(g - 1) < 0.02) then g = 1; end
@@ -360,6 +418,7 @@ local GREY   = theme.u32(200, 205, 215);
 local EDGE_T = theme.u32(255, 255, 255, 200);    -- round your target's bar
 local BUFF_C = theme.u32(90, 190, 255, 255);     -- a line over a buff, so it isn't read as a debuff
 -- the name: the target bar's colours (unclaimed, claimed by your group, by others)
+local PARTY, ALLY, PLAYER, NPC = theme.u32(69, 199, 255), theme.u32(158, 227, 255), theme.u32(204, 230, 255), theme.u32(140, 227, 133);
 local FREE, OURS, OTHERS = theme.u32(247, 237, 140), theme.u32(255, 77, 77), theme.u32(212, 107, 212);
 local P1, P2, UV0, UV1 = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 1 };
 
@@ -376,8 +435,9 @@ end
 
 -- Spells, items and skills. Not abilities: a mob whose plain attacks come as one would say 'Attack' all fight (acts.lua).
 local DEMO_E = { kind = 'ma', name = 'Sample Spell IV', state = 'go', t0 = 0, len = 3 };
-local function doing(sid, now)
-    if (cfg.act == false) then return nil; end
+local function doing(r, now)
+    local sid = r.sid;
+    if (cfg.act == false or r.kind ~= 'mob') then return nil; end
     if (demo) then DEMO_E.t0 = now - (now % 3); return DEMO_E; end
     local e = acts.state(sid, now);
     return (e ~= nil and e.kind ~= 'ja') and e or nil;
@@ -388,6 +448,11 @@ local function per_row(w)
     local per = max(1, floor(tonumber(cfg.per_row) or 4));
     while (per > 3 and (w - (per - 1) * 2) / per < theme.px(13)) do per = per - 1; end
     return per;
+end
+local function bar_on(r)
+    if (r.kind == 'mob') then return cfg.hp ~= false; elseif (r.kind == 'npc') then return false; end
+    local v = (r.kind == 'pal') and cfg.pal_bar or cfg.pc_bar;
+    return v == 'always' or (v == 'hurt' and r.hpp < 100);
 end
 local function name_m(k) return 0.85 * max(0.8, k); end
 
@@ -400,7 +465,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, now)
     if (name ~= nil) then dir = -1; end
     -- HP
     local bh = 0;
-    if (cfg.hp ~= false) then
+    if (bar_on(r)) then
         local pct = cfg.pct ~= false and (r.target or w >= theme.px(56));
         bh = max(5, floor(theme.px(pct and 11 or 8) * k + 0.5));
         local top = (dir > 0) and y or (y - bh);
@@ -438,7 +503,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, now)
     end
     -- what it is doing: right at the bar, the icons move along for it
     do
-        local e = doing(r.sid, now);
+        local e = doing(r, now);
         if (e ~= nil) then
             local name, st = acts.label(e);
             local fl, ta = acts.tail(e, now);
@@ -508,9 +573,9 @@ end
 
 -- its height with what it shows now, for the check against windows: name and bar, then the rest
 local function height(r, k, w, fs, now, name)
-    local top, h = (cfg.hp ~= false) and theme.px(16) * k or 0, 0;
+    local top, h = bar_on(r) and theme.px(16) * k or 0, 0;
     if (name) then top = top + fs * name_m(k) + 3; end
-    if (doing(r.sid, now) ~= nil) then h = h + fs + theme.px(6); end
+    if (doing(r, now) ~= nil) then h = h + fs + theme.px(6); end
     if (r.n > 0) then
         local rows = min(math.ceil(r.n / per_row(w)), max(1, cfg.rows or 3));
         h = h + rows * (theme.px(20) * k + ((cfg.times ~= false) and fs * 0.66 or 0) + 2);
@@ -521,7 +586,22 @@ end
 ------------------------------------------------------------
 -- a frame
 ------------------------------------------------------------
-local order = {};
+local order, place, moved_at = {}, {}, 0;
+-- how far up a rect has to go to lie on none of the n placed ones; 0 when that is more than most
+local function clear_of(n, x1, y1, x2, y2, most)
+    local up, again = 0, true;
+    while (again) do
+        again = false;
+        for k = 1, n do
+            local q = place[k];
+            if (x1 < q.x2 and x2 > q.x1 and y1 - up < q.y2 + 2 and y2 - up > q.y1 - 2) then
+                up, again = y2 - q.y1 + 2.5, true;
+                if (up > most) then return 0; end
+            end
+        end
+    end
+    return up;
+end
 local function frame(ring)
     local mm = AshitaCore:GetMemoryManager();
     local player = mm:GetPlayer();
@@ -532,14 +612,17 @@ local function frame(ring)
     local now = os.clock();
     local ent = mm:GetEntity();
     read_group(now);
-    if (cfg.show ~= 'target') then step_sweep(ent, now); else ncand = 0; end
+    if (cfg.show ~= 'target' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.me == true) then
+        step_sweep(ent, now);
+    else ncand = 0; end
 
     local tg = mm:GetTarget();
     local t1 = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;
 
     -- the target first, then the nearest
     local n, cap = 0, max(1, floor(tonumber(cfg.max) or 12));
-    if (t1 ~= 0 and t1 <= MAX_INDEX and is_mob(ent, t1) and (ent:GetHPPercent(t1) or 0) > 0) then n = 1; order[1] = t1; end
+    local tk = (t1 ~= 0 and t1 <= MAX_INDEX) and kind_of(ent, t1) or nil;
+    if (tk ~= nil and not off(tk, t1) and alive(ent, t1, tk)) then n = 1; order[1] = t1; end
     for c = 1, ncand do
         if (n >= cap) then break; end
         local i = cand[c].i;
@@ -560,17 +643,24 @@ local function frame(ring)
     local letters = plugin.font or (11.4 * sh / 1080);
     local base = max(0.5, min(2, (tonumber(cfg.size) or 100) / 100));
 
-    for o = n, 1, -1 do   -- far to near, your target last: nearer ones on top
+    local join = cfg.name ~= false;
+    local dir = ((join and cfg.icons or cfg.side) == 'under') and 1 or -1;
+    local step = min(1, max(0, now - moved_at) * 10);   -- the pushing apart is eased
+    moved_at = now;
+    local np = 0;
+
+    -- where each goes: your target first, then enemies, then the rest, nearest first
+    for o = 1, n do
         local i = order[o];
         local sid = ent:GetServerId(i) or 0;
-        local hpp = ent:GetHPPercent(i) or 0;
-        if (sid ~= 0 and hpp > 0 and is_mob(ent, i)) then
+        local kind = kind_of(ent, i);
+        if (sid ~= 0 and kind ~= nil and alive(ent, i, kind)) then
             local r = rec[i];
             if (r == nil or r.sid ~= sid) then
-                r = { sid = sid, at = -10, sized = -10, n = 0, id = {}, txt = {}, long = {}, buff = {}, unsure = {}, name = ent:GetName(i) or '' };
+                r = { sid = sid, at = -10, sized = -10, n = 0, id = {}, txt = {}, long = {}, buff = {}, unsure = {}, name = ent:GetName(i) or '', push = 0 };
                 rec[i] = r;
             end
-            r.seen, r.hpp, r.target = now, min(100, max(0, floor(hpp))), i == t1;
+            r.seen, r.hpp, r.target, r.kind = now, min(100, max(0, floor(ent:GetHPPercent(i) or 0))), i == t1, kind;
             measure(r, ring, ent, i, now);
             local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown);
             if (sx ~= nil and sx * fx > -60 and sx * fx < sw + 60 and sy * fy > -40 and sy * fy < sh + 40) then
@@ -579,9 +669,10 @@ local function frame(ring)
 
                 local w, k = plate_size(r, ppy * fx, depth, base);
                 local cx, y = sx * fx, sy * fy;
-                local join = cfg.name ~= false;
-                local dir = ((join and cfg.icons or cfg.side) == 'under') and 1 or -1;
-                if (join) then
+                local keep = join and kind == 'pc' and (cfg.marks == true or i == self_i);
+                if (keep) then   -- over the game's name and its stars (about a letter high)
+                    y = y - letters * 1.2 * max(0.15, min(3, 12 / max(depth, 1))) - (tonumber(cfg.up) or 0);
+                elseif (join) then
                     y = y + 3;
                     -- clear of the head where the point lies close over it, at most a little (some models' boxes are far off)
                     local head = (r.tall ~= nil) and ring.top_at(ent, i, r.tall) or nil;
@@ -592,26 +683,48 @@ local function frame(ring)
                     if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * max(0.15, min(3, 12 / max(depth, 1))) + 3;
                     else y = y - 4 - (r.target and ring.cursor_h() or 0); end
                 end
-                y = floor(y + 0.5);
-                local a, h = height(r, k, w, fs, now, join);
+                local a, h = height(r, k, w, fs, now, join and not keep);
                 local y1, y2 = y, y + a + h;
                 if (join) then y1, y2 = y - a - ((dir < 0) and h or 0), y + ((dir > 0) and h or 0);
                 elseif (dir < 0) then y1, y2 = y - a - h, y; end
-                if (not covered(cx - w / 2, y1, cx + w / 2, y2)) then
-                    local name = nil;
-                    if (join) then
-                        name = take_name(ent, i, sid) and r.name or '';
-                        local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
-                        r.col = (cl == 0) and FREE or (group_low[cl] and OURS or OTHERS);
-                    end
-                    local peak = draw_plate(dl, r, cx, y, dir, k, w, name, now);
-                    if (join and r.target) then   -- the target cursor on top of it, from the next frame on
-                        local _, cy = ring.head_at(ent, i, 1);
-                        if (cy ~= nil) then ring.cursor_room(i, cy - (peak - 2) / fy); end
-                    end
-                    shown_n = shown_n + 1;
-                end
+                local half = w / 2;
+                if (join and not keep) then half = max(half, (imgui.CalcTextSize(r.name) or 0) * name_m(k) / 2); end
+                local want = 0;
+                if (cfg.apart ~= false) then want = clear_of(np, cx - half, y1, cx + half, y2, theme.px(180)); end
+                r.push = (r.at_tick == tick - 1) and (r.push + (want - r.push) * step) or want;
+                r.at_tick = tick;
+                np = np + 1;
+                local q = place[np];
+                if (q == nil) then q = {}; place[np] = q; end
+                q.keep = keep;
+                q.i, q.r, q.w, q.k, q.cx, q.y = i, r, w, k, cx, floor(y - r.push + 0.5);
+                q.x1, q.y1, q.x2, q.y2 = cx - half, y1 - want, cx + half, y2 - want;
+                q.out = covered(cx - w / 2, y1 - r.push, cx + w / 2, y2 - r.push);
             end
+        end
+    end
+
+    for o = np, 1, -1 do   -- your target last: nearer ones on top
+        local q = place[o];
+        local i, r = q.i, q.r;
+        if (not q.out) then
+            local name = nil;
+            if (q.keep) then name = '';
+            elseif (join) then
+                name = take_name(ent, i, r.sid) and r.name or '';
+                if (r.kind == 'mob') then
+                    local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
+                    r.col = (cl == 0) and FREE or (group_low[cl] and OURS or OTHERS);
+                elseif (r.kind == 'npc') then r.col = NPC;
+                elseif (r.kind == 'pal') then r.col = PARTY;
+                else r.col = in_party[r.sid] and PARTY or (group[r.sid] and ALLY or PLAYER); end
+            end
+            local peak = draw_plate(dl, r, q.cx, q.y, dir, q.k, q.w, name, now);
+            if (join and r.target) then   -- the target cursor on top of it, from the next frame on
+                local _, cy = ring.head_at(ent, i, 1);
+                if (cy ~= nil) then ring.cursor_room(i, cy - (peak - 2) / fy); end
+            end
+            shown_n = shown_n + 1;
         end
     end
 end
@@ -621,6 +734,7 @@ function M.render(ring)
     if (not M.on()) then shown_n = 0; return; end
     local t0 = clock.now();
     shown_n, tick = 0, tick + 1;
+    mobdebuff.follow = cfg.debuffs ~= false and (cfg.players ~= 'off' or cfg.pals ~= 'off');
     ring.cursor_room(nil);
     local ok, err = pcall(frame, ring);
     font_off();
@@ -647,23 +761,27 @@ function M.probe()
     local tg = AshitaCore:GetMemoryManager():GetTarget();
     local i = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;
     local ent, ring = AshitaCore:GetMemoryManager():GetEntity(), require('modules/ring');
-    if (i == 0 or not is_mob(ent, i) or ring.head_begin() == nil) then return 'Nameplates: target an enemy first.'; end
+    if (i == 0 or kind_of(ent, i) == nil or ring.head_begin() == nil) then return 'Nameplates: target something first, not yourself.'; end
     local r = rec[i] or {};
     local h, w, idle, fight = ring.size_of(ent, i);
     local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown);
     local _, cy = ring.head_at(ent, i, 1);
     local function n(v) return (v ~= nil) and ('%.2f'):format(v) or '?'; end
     return ('Nameplates probe: %s box %s x %s, model %s / %s, size %s, depth %s, px a yalm %s, point %s (%s), bar %s, name flags %X%s.'):format(
-        ent:GetName(i) or '?', n(h), n(w), n(idle), n(fight), n(r.grown), n(depth), n(ppy), n(sy), n(cy), n(r.w),
+        (ent:GetName(i) or '?') .. ' (' .. kind_of(ent, i) .. ')', n(h), n(w), n(idle), n(fight), n(r.grown), n(depth), n(ppy), n(sy), n(cy), n(r.w),
         ent:GetRenderFlags2(i) or 0, (owned[i] ~= nil) and ' (hidden by MeebUI)' or '');
 end
 
 local SHOW = { target = 'your target only', engaged = 'your target and enemies fighting your group', all = 'every enemy in range' };
+local KINDS = { players = { 'players', 'Players' }, trusts = { 'pals', 'Trusts and pets' }, pets = { 'pals', 'Trusts and pets' }, npcs = { 'npcs', 'NPCs' } };
+local KIND_SHOW = { off = 'no plates', target = 'only your target', group = 'your group\'s', all = 'all in range' };
 local PARTS = { hp = { 'hp', 'HP bar' }, percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
     times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, border = { 'edge', 'Border round your target\'s bar' }, name = { 'name', 'meeb draws the name' },
-    bysize = { 'by_size', 'Size by enemy' } };
+    bysize = { 'by_size', 'Size by enemy' },
+    apart = { 'apart', 'Pushed apart' }, me = { 'me', 'Over your own name' }, marks = { 'marks', 'The game\'s names on players' } };
 
--- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | name|bysize|hp|percent|debuffs|buffs|times|action|distance|border | cost | probe | demo]
+-- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | name|bysize|hp|percent|debuffs|buffs|times|action|distance|border|apart|me|marks |
+--   players|trusts|npcs off|target|group|all | partyhp|trusthp always|hurt|off | cost | probe | demo]
 function M.command(a, b)
     if (cfg == nil) then return nil; end
     if (a == nil or a == 'on' or a == 'off') then
@@ -671,7 +789,7 @@ function M.command(a, b)
         save();
         if (not cfg.on) then M.restore(); return 'Nameplates off.'; end
         read_plugin(os.clock(), true);
-        return ('Nameplates on (alpha, untested): %s. Too high or low? /mui plates down 5 or up 5. More in Settings > Target bar > Over enemies.')
+        return ('Nameplates on (alpha, untested): %s. Too high or low? /mui plates down 5 or up 5. More in Settings > Nameplates.')
             :format(SHOW[cfg.show] or SHOW.engaged);
     elseif (SHOW[a] ~= nil) then
         cfg.show = a; save();
@@ -685,6 +803,17 @@ function M.command(a, b)
     elseif (a == 'under' or a == 'above') then
         cfg[(cfg.name ~= false) and 'icons' or 'side'] = a; save();
         return ((cfg.name ~= false) and 'Icons and actions ' or 'Nameplates ') .. a .. ' the name.';
+    elseif (a == 'partyhp' or a == 'trusthp') then
+        local key, v = (a == 'partyhp') and 'pc_bar' or 'pal_bar', b and tostring(b):lower() or 'always';
+        if (v ~= 'always' and v ~= 'hurt' and v ~= 'off') then return '/mui plates ' .. a .. ' always | hurt | off'; end
+        cfg[key] = v; save();
+        return ('Nameplates: HP bar on %s %s.'):format((key == 'pc_bar') and 'players' or 'trusts and pets', (v == 'hurt') and 'only when hurt' or v);
+    elseif (KINDS[a] ~= nil) then
+        local p, v = KINDS[a], b and tostring(b):lower() or nil;
+        if (v == nil or v == 'on') then v = (v == nil and cfg[p[1]] ~= 'off') and 'off' or M.defaults[p[1]]; end
+        if (KIND_SHOW[v] == nil or (p[1] == 'npcs' and v == 'group')) then return '/mui plates ' .. a .. ' off | target' .. ((p[1] == 'npcs') and '' or ' | group') .. ' | all'; end
+        cfg[p[1]] = v; save();
+        return ('Nameplates: %s, %s.'):format(p[2], KIND_SHOW[v]);
     elseif (PARTS[a] ~= nil) then
         local p = PARTS[a];
         cfg[p[1]] = not cfg[p[1]]; save();
@@ -697,7 +826,7 @@ function M.command(a, b)
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | hp | percent | debuffs | buffs | times | action | distance | border | cost | probe | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | hp | percent | debuffs | buffs | times | action | distance | border | apart | players off/target/group/all | trusts (the same) | npcs off/target/all | partyhp, trusthp always/hurt/off | me | marks | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -710,53 +839,82 @@ local function num(label, key, lo, hi, o)
     if (n ~= nil) then cfg[key] = n; save(); end
 end
 local SHOW_ITEMS = { { 'target', 'Target' }, { 'engaged', 'Fighting you' }, { 'all', 'All nearby' } };
+local KIND_ITEMS = { { 'off', 'Off' }, { 'target', 'Target' }, { 'group', 'Your group' }, { 'all', 'All nearby' } };
+local NPC_ITEMS = { KIND_ITEMS[1], KIND_ITEMS[2], KIND_ITEMS[4] };
 local SIDE_ITEMS = { { 'under', 'Under the name' }, { 'above', 'Above the name' } };
 
+local BAR_ITEMS = { { 'always', 'Always' }, { 'hurt', 'When hurt' }, { 'off', 'Off' } };
+local function pick(label, items, key, id, tip)
+    local p = W.choice_row(label, items, cfg[key], id, imgui.GetFontSize() * 9);
+    if (tip ~= nil) then W.hover(tip); end
+    if (p ~= nil) then cfg[key] = p; save(); end
+end
 local function page()
     if (cfg == nil) then return; end
-    W.section('Nameplates over enemies (alpha)', 'Name, HP, debuffs, buffs and actions over each enemy, beside the target bar.');
+    W.section('Nameplates', 'Name, HP and debuffs over enemies, players, trusts and NPCs, beside the target bar.');
     local v = { cfg.on == true };
-    if (imgui.Checkbox('Nameplates over enemies##plates_on', v)) then cfg.on = v[1]; if (not cfg.on) then M.restore(); end read_plugin(os.clock(), true); save(); end
+    if (imgui.Checkbox('Nameplates##plates_on', v)) then cfg.on = v[1]; if (not cfg.on) then M.restore(); end read_plugin(os.clock(), true); save(); end
     W.hover('Off by default. /mui plates');
-    local x = imgui.GetFontSize() * 6;
-    local p = W.choice_row('Show on', SHOW_ITEMS, cfg.show, 'plates_show', x);
-    W.hover('Fighting you: your target, enemies your party or alliance claimed, and any that hit one of you or were hit in the last 20 seconds.');
-    if (p ~= nil) then cfg.show = p; save(); end
-    check('meeb draws the name##plates_name', 'name');
-    W.hover('The game\'s own name is hidden for enemies that have a plate, everyone else keeps theirs. Off: the plate goes beside the game\'s name.');
-    p = W.choice_row((cfg.name ~= false) and 'Icons go' or 'Place', SIDE_ITEMS, (cfg.name ~= false) and cfg.icons or cfg.side, 'plates_side', x);
-    if (p ~= nil) then cfg[(cfg.name ~= false) and 'icons' or 'side'] = p; save(); end
-    num('Move up or down##plates_lift', (cfg.name ~= false) and 'up' or 'lift', -200, 200);
-    W.hover('Pixels. More: higher.');
 
-    W.section('On the nameplate');
+    W.section('Enemies');
+    pick('Show on', SHOW_ITEMS, 'show', 'plates_show', 'Fighting you: your target, enemies your party or alliance claimed, and any that hit one of you or were hit in the last 20 seconds.');
     check('HP bar##plates_hp', 'hp');
-    imgui.SameLine();
-    check('HP %##plates_pct', 'pct');
-    imgui.SameLine();
-    check('Distance##plates_dist', 'dist');
-    imgui.SameLine();
-    check('Border on your target##plates_edge', 'edge');
-    check('Debuffs##plates_debuffs', 'debuffs');
     imgui.SameLine();
     check('Buffs##plates_buffs', 'buffs');
     imgui.SameLine();
-    check('Time left##plates_times', 'times');
-    W.hover('Estimates, as on the target bar. Yellow: the debuff may have been resisted.');
+    check('Border on your target##plates_edge', 'edge');
     check('Action bar while it casts or readies a skill##plates_act', 'act');
+
+    W.section('Party and players');
+    pick('Players', KIND_ITEMS, 'players', 'plates_pc', 'Your group: party and alliance.');
+    pick('Player HP bar', BAR_ITEMS, 'pc_bar', 'plates_pcbar', 'On party members and other players. Always: at 100 % too.');
+    check('On yourself too##plates_me', 'me');
+    W.hover('HP and debuffs over your own name, which stays as it is.');
+    check('Keep the game\'s names on players##plates_marks', 'marks');
+    W.hover('With their linkshell, star and bazaar marks. HP and debuffs go over the name.');
+
+    W.section('Trusts, pets and NPCs');
+    pick('Trusts, pets', KIND_ITEMS, 'pals', 'plates_pal');
+    pick('Trust, pet HP bar', BAR_ITEMS, 'pal_bar', 'plates_palbar', 'On trusts and pets.');
+    pick('NPCs', NPC_ITEMS, 'npcs', 'plates_npc', 'Name and debuffs, no HP bar.');
+
+    W.section('On every plate');
+    check('HP % on the bar##plates_pct', 'pct');
+    imgui.SameLine();
+    check('Distance##plates_dist', 'dist');
+    check('Debuffs##plates_debuffs', 'debuffs');
+    W.hover('Your party\'s come from the game. On everyone else, only those seen to land near you.');
+    imgui.SameLine();
+    check('Time left##plates_times', 'times');
+    W.hover('Estimates. Yellow: it may have been resisted. The game gives no times for your party\'s.');
     num('Icons in a row##plates_row', 'per_row', 1, 8);
     num('Rows##plates_rows', 'rows', 1, 6);
     W.hover('What doesn\'t fit is counted, like +3.');
 
-    W.section('Nameplate size and number');
+    W.section('Place and size');
+    check('meeb draws the name##plates_name', 'name');
+    W.hover('The game\'s own name is hidden for those that have a plate, everyone else keeps theirs. Off: the plate goes beside the game\'s name.');
+    local side = (cfg.name ~= false) and 'icons' or 'side';
+    pick((cfg.name ~= false) and 'Icons go' or 'Place', SIDE_ITEMS, side, 'plates_side');
+    num('Move up or down##plates_lift', (cfg.name ~= false) and 'up' or 'lift', -200, 200);
+    W.hover('Pixels. More: higher.');
+    check('Keep plates apart##plates_apart', 'apart');
+    W.hover('Plates that would lie on each other move up. Your target\'s and the nearest keep their place.');
+    check('Size by how big they look##plates_bysize', 'by_size');
+    W.hover('Small ones far away get a small plate, big ones a wider one. Off: all the same.');
     num('Size %##plates_size', 'size', 50, 200, { step = 5 });
-    check('Size by enemy##plates_bysize', 'by_size');
-    W.hover('A plate about as wide as the enemy looks: small ones far away get a small plate, big ones a wider one. Off: all the same.');
     num('Bar width##plates_width', 'width', 50, 240, { step = 2 });
     num('At most##plates_max', 'max', 1, 30);
-    W.hover('Nearest first. Your target always has one.');
+    W.hover('Your target always has one, then enemies, then your group, then the rest, nearest first.');
     num('Range##plates_range', 'range', 5, 50);
     W.hover('Yalms.');
+    require('modules/fontpick').setting('Font##plates_font', 'plates', theme.px(13), 'The nameplates\' text. No pick: the target bar\'s font.');
+
+    W.section('Reset');
+    if (W.confirm('Reset nameplates', 'plates_reset')) then
+        for k, d in pairs(M.defaults) do if (k ~= 'on') then cfg[k] = d; end end
+        save();
+    end
     if (cfg.on) then imgui.TextDisabled(M.cost_line()); end
 end
 M.page = page;

@@ -38,13 +38,6 @@
 | `/meebui clock lines` | meeb clock on one line or three |
 | `/meebui bt` | (dev / alpha builds only) buff timers: learned lengths, tracked gains per member (`?` = unknown, `*` = caster seen) |
 | `/meebui actbar` | (alpha, untested) meeb action bar: your spell, item, weapon skill or ability with its target, a fill and then done / damage / interrupted; hides the game's cast bar while on. `/meebui actbar game|ja|party|target|focus` turns one part on or off (the game's cast bar hidden, abilities shown, small bars on the party list, target bar, focus panel) |
-| `/meebui plates` | (alpha, untested) nameplates over enemies on / off: name, HP, debuffs, buffs and the action over each enemy, sized to it (also *Target bar* page > *Over enemies*) |
-| `/meebui plates target\|engaged\|all` | on your target only, on your target and enemies fighting your group, or on every enemy in range |
-| `/meebui plates up 5` / `down 5` | move them, in pixels; `under` / `above`: which side of the name the icons go |
-| `/meebui plates name` | on: meeb draws the name and the game's own is hidden for enemies with a plate; off: the plate goes beside the game's name |
-| `/meebui plates bysize` | plates as big as each enemy looks, or all the same |
-| `/meebui plates hp\|percent\|debuffs\|buffs\|times\|action\|distance\|border` | one part on / off |
-| `/meebui plates cost` | how many show and what they take per frame; `demo`: sample icons on every plate; `probe`: what was read for your target, to report a plate that sits wrong |
 | `/meebui tdebug` | (dev / alpha builds only) target / sub-target values per party row (for a missing `>` / highlight) |
 | `/meebui tinfo` | (dev / alpha builds only) what the target bar reads for your current target and sub-target (for a target it does not show) |
 
@@ -104,6 +97,23 @@
 | `/meebui ring range base <n>` \| `fill <n>` | range in yalms / fill strength |
 | `/meebui geo [on\|off\|buffs\|cure\|bubble\|clear]` | GEO bubble rings |
 | `/meebui geo radius\|cap\|scan\|slices <n>` | bubble radius, max rings, scan radius, slices |
+
+## Nameplates
+
+| Command | What it does |
+|---|---|
+| `/meebui plates` | (alpha, untested) nameplates over enemies on / off: name, HP, debuffs, buffs and the action over each enemy, sized to it (*Nameplates* page) |
+| `/meebui plates target\|engaged\|all` | on your target only, on your target and enemies fighting your group, or on every enemy in range |
+| `/meebui plates up 5` / `down 5` | move them, in pixels; `under` / `above`: which side of the name the icons go |
+| `/meebui plates name` | on: meeb draws the name and the game's own is hidden for enemies with a plate; off: the plate goes beside the game's name |
+| `/meebui plates bysize` | plates as big as each enemy looks, or all the same |
+| `/meebui plates hp\|percent\|debuffs\|buffs\|times\|action\|distance\|border` | one part on / off |
+| `/meebui plates cost` | how many show and what they take per frame; `demo`: sample icons on every plate; `probe`: what was read for your target, to report a plate that sits wrong |
+| `/meebui plates players off\|target\|group\|all` | plates on players; `trusts` (trusts and pets) the same; `npcs off\|target\|all` |
+| `/meebui plates partyhp always\|hurt\|off` | the HP bar on players; `trusthp` on trusts and pets |
+| `/meebui plates me` | HP and debuffs over your own name too |
+| `/meebui plates marks` | keep the game's names on players, with their linkshell, star and bazaar marks |
+| `/meebui plates apart` | plates that would lie on each other move up |
 
 ## Target cursor
 

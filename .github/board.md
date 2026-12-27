@@ -757,3 +757,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 20:20Z meebsuite channel thread: nameplates stand above the enemy now
 - ring.lua: M.cursor_room(index, px) raises the target cursor over one entity; plates.lua sets it each frame, nothing else needs to. Given back.
+
+## 12-27 21:10Z meebsuite channel thread: nameplates for players, trusts, pets and NPCs, and their own settings page
+- gui.lua: page 'plates' (Home tile, search, copy part); the Target bar's fifth tab is gone. fontpick.lua: slot 'plates', without a pick the target bar's font. meebui.lua ALIASES and setshare.lua: 'plates'. All given back.
+- party.lua: M.raw_buffs(sid), the game's own list unfiltered. mobdebuff.lua: while plates want it (follow), what lands on your party, alliance and trusts goes in a second book (others); the enemies' book is as before. 83 and 123 (removes X's Y) end a status now. Given back.
+- The dev, 12-27 19:04Z: settings that belong together should be on one page, not point to another module's page.

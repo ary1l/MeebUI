@@ -31,6 +31,7 @@ local COPY_PARTS = {
         .. 'Sortie radar, game UI hiding, UI scale.' },
     { 'settings', 'Party list##cp_party', { true }, 'settings.lua: the party list.' },
     { 'ring', 'Rings##cp_ring', { true }, 'ring.lua: rings, cursor, GEO.' },
+    { 'plates', 'Nameplates##cp_plates', { true }, 'plates.lua.' },
     { 'minimap', 'Minimap##cp_map', { true }, 'minimap.lua.' },
     { 'aaev', 'AAEV##cp_aaev', { true }, 'aaev.lua.' },
     { 'chatlog', 'Battle log##cp_chat', { true }, 'chatlog folder: the battle log\'s settings, filters and colours.' },
@@ -149,7 +150,7 @@ local SPLIT_ITEMS = { { 'pet', 'Own pet HP bar', 'show_pet' }, { 'sub', 'Sub-tar
 
 -- Target bar page: its tabs (the strip under the page's search box, like Timers)
 -- (dev 12-16: Panels + Position as Layout, Mob info under Target)
-local BAR_TABS = { 'Layout', 'Target', 'Debuffs', 'You & focus', 'Over enemies' };
+local BAR_TABS = { 'Layout', 'Target', 'Debuffs', 'You & focus' };
 
 -- Panels: a row per panel, Show and Detach; detached, its X / Y / Width boxes on that row (the next line if it is
 -- too narrow)
@@ -540,7 +541,6 @@ local function page_bar(c, bar)
     local i = G.bar_page;
     if (i == 2) then tab_tb_target(c, bar); tab_tb_mobinfo(c);
     elseif (i == 3) then tab_tb_debuffs(c, bar); elseif (i == 4) then tab_tb_you(c, bar);
-    elseif (i == 5 and G.plates ~= nil) then G.plates.page();   -- modules/plates.lua
     else G.bar_page = 1; tab_tb_panels(c, bar); tab_tb_position(c, bar); end
 end
 
@@ -1881,6 +1881,7 @@ local PAGES = {
     { 'gameui', 'Look & game UI' },
     { 'party',  'Party list' },
     { 'bar',    'Target bar' },
+    { 'plates', 'Nameplates' },   -- modules/plates.lua
     { 'hotbar', 'Hotbars' },
     { 'timers', 'Timers' },
     { 'ring',   'Rings' },   -- Rings, Cursor and GEO: one page in the list, three tabs (RING_TABS)
@@ -1903,7 +1904,7 @@ local PAGES = {
 };
 -- what each page is, one line (Home's tiles)
 local BLURB = {
-    gameui = 'Colours, font, meeb menus', party = 'Your party and alliance', bar = 'Target, cast, debuffs',
+    gameui = 'Colours, font, meeb menus', party = 'Your party and alliance', bar = 'Target, cast, debuffs', plates = 'Name, HP, debuffs overhead',
     hotbar = 'Macro and action bars', timers = 'Your buffs and recasts', ring = 'A ring under your target',
     cursor = 'A cursor over your target', geo = 'Rings for GEO bubbles', map = 'A map of the zone',
     content = 'Content helpers', aaev = 'Auto-attack chart', chat = 'Battle messages, filtered',
@@ -1917,6 +1918,7 @@ local ON = {
     timers = bar_on('timers_on'), chat = bar_on('chatlog_on'), roe = bar_on('roe_on'), vanish = bar_on('vanish_on'),
     autojoin = bar_on('autojoin_on'), tourist = bar_on('tourist_on'), hivemind = bar_on('hivemind_on'), goomchat = bar_on('goomchat_on'),
     zonelines = bar_on('zonelines_on'),
+    plates = function () return G.plates ~= nil and G.plates.on(); end,
     ring = function (c) return c.ring.enabled == true; end,
     cursor = function (c) return c.ring.cursor == true; end,
     geo = function (c) return c.ring.geo == true; end,
@@ -2041,13 +2043,13 @@ local CMD_SECT = {
     map = { 'Minimap' }, ring = { 'Rings and GEO' }, geo = { 'Rings and GEO' }, cursor = { 'Target cursor' },
     aaev = { 'AAEV' }, hotbar = { 'Hotbars' }, roe = { 'RoE' }, vanish = { 'Vanish' }, autojoin = { 'Autojoin' },
     tourist = { 'Tourist' }, hivemind = { 'Hivemind' }, goomchat = { 'meebChat', 'Battle log' },
-    zonelines = { 'ZoneLines' }, jobchange = { 'Job Change' },
+    zonelines = { 'ZoneLines' }, jobchange = { 'Job Change' }, plates = { 'Nameplates' },
 };
 local CMD_MAIN = {
     gameui = '/meebui look', party = '/meebui setup', content = '/meebui sortie', map = '/meebui map', ring = '/meebui ring',
     geo = '/meebui geo', cursor = '/meebui cursor', aaev = '/meebui aaev', hotbar = '/meebui hb lib', roe = '/roe',
     vanish = '/vanish', autojoin = '/autojoin', tourist = '/tourist', hivemind = '/hivemind', goomchat = '/mchat',
-    zonelines = '/zl', jobchange = '/jc',
+    zonelines = '/zl', jobchange = '/jc', plates = '/meebui plates',
 };
 local CMDS = nil;
 local function md_plain(t)
@@ -2615,6 +2617,7 @@ function G.render(cfg, bar, ring, aaev, party)
         elseif (p == 'cmds') then page_cmds();
         elseif (p == 'party') then page_party(party, bar_cfg);
         elseif (p == 'bar') then page_bar(bar_cfg, bar);
+        elseif (p == 'plates' and G.plates ~= nil) then G.plates.page();
         elseif (p == 'content') then page_content(bar_cfg, cfg.map);
         elseif (p == 'hotbar' and G.hotbar ~= nil) then G.hotbar.page();
         elseif (p == 'timers') then page_timers(bar_cfg, bar);

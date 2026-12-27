@@ -4,6 +4,7 @@
 *   chat ... meebChat                                         (Settings > meebChat > Window > Font)
 *   bar .... the target bar, its panels, the focus target, the self bar and the meeb action bar
 *                                                             (Settings > Target bar > Target > Font)
+*   plates . the nameplates                                   (Settings > Nameplates > Font); no pick: the target bar's
 * A part without a pick follows 'all'; its pick 'default' (PLAIN) is Ashita's font whatever 'all' is. The party list's
 * names and ZoneLines' labels are drawn by another library and have their own Font settings.
 *
@@ -43,11 +44,12 @@ local DL = theme.DL;
 
 local F = { base = nil };   -- base: Ashita's own font, this frame's (while a picked one is in use)
 local PLAIN = 'default';    -- a part's pick: Ashita's own font, whatever every window has
-local ORDER = { 'all', 'chat', 'bar' };
+local ORDER = { 'all', 'chat', 'bar', 'plates' };
 local SLOTS = {
     all  = { who = 'MeebUI', where = 'Settings > Look & game UI > Font', sample = 'Settings  Fire V 24,310  Hi-Potion x12  1m 45s' },
     chat = { who = 'meebChat', where = 'Settings > meebChat > Font', name = 'meebChat', sample = '10:42  Hello, Vana\'diel!  188 hit, Fire V 24,310' },
     bar  = { who = 'the target bar', where = 'Settings > Target bar > Target > Font', name = 'the target bar', sample = '18.6  74%  Apex Crab  Lv2  MB 3.6s  1m 45s' },
+    plates = { who = 'the nameplates', where = 'Settings > Nameplates > Font', name = 'the nameplates', sample = 'Apex Crab  74%  1:45' },
 };
 
 local BASE_ASC = 0.75;   -- Agave (Ashita's font): ascent / (ascent - descent) in its own hhea table (1536, -512)
@@ -245,8 +247,10 @@ for _, id in ipairs(ORDER) do
     end
 end
 -- the slot a part draws with: its own, else every window's; nil: Ashita's font
-local function eff(id)
+local eff;
+function eff(id)
     local z = SLOTS[id];
+    if (id == 'plates' and z.saved == nil) then return eff('bar'); end   -- (no pick of their own: the target bar's)
     if (z.plain) then return nil; end
     if (z.face ~= nil) then return z; end
     return (SLOTS.all.face ~= nil) and SLOTS.all or nil;
@@ -506,7 +510,7 @@ end
 -- preview is as big as the part's text
 local function setting(label, id, text_px, tip)
     local z, fs = SLOTS[id], imgui.GetFontSize();
-    local none = (id == 'all') and 'Default' or 'Same as everywhere';
+    local none = (id == 'all') and 'Default' or ((id == 'plates') and 'Same as the target bar' or 'Same as everywhere');
     W.row_label(label, fs * 12);
     if (not F.can) then
         imgui.TextDisabled('Default (another font needs Ashita 4.3 or newer)');

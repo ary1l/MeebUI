@@ -25,9 +25,9 @@
 - Move windows: the name of the target and focus bars sits above the action strip, not on it.
 - Move windows: the sample Choose and Yes/No boxes open clear of each other and of the settings window until you place them.
 
-**Nameplates over enemies** (off by default, first test version)
+**Nameplates** (off by default, first test version)
 - `/mui plates`: each enemy's name, HP, debuffs and buffs with their time left in rows of 4, and what it is casting or readying, as one plate just above the enemy, sized to how big it looks. The target cursor moves up over it. Your target bar stays as it is.
-- On your target and what is fighting your group, or `/mui plates target` / `/mui plates all`. Every part has its own tick in Settings > Target bar > Over enemies.
+- On your target and what is fighting your group, or `/mui plates target` / `/mui plates all`. Players, trusts, pets and NPCs get plates too, with debuffs only (no HP bar on NPCs), each with its own choice. All of it is on its own page: Settings > Nameplates.
 - The game's own name is hidden only for enemies that have a plate, with or without the Nameplate plugin. `/mui plates name` gives it back and puts the plate beside it. `/mui plates up 5` or `down 5` moves them.
 
 **Party list**
