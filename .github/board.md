@@ -855,3 +855,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 23:45Z nameplates thread: smaller icons on enemies (a fix the dev asked for); not tried in game
 - plates.lua icon_px only: your target's icons a third smaller, with their time no higher than its name and bar; other enemies' at the smallest size that reads (16 px). Yours and your party's as before. plates.lua is free again.
+
+## 12-27 23:50Z 1.0 prep thread: MeebSwap run beside public 0.99.21 (Dev 1357), 22 job files, about 1,000 steps each
+- Same gear on after every step, but for what the notes say: Moonshade not owned, burst kept after a no-property weapon skill, /rset under Barrage and the like, four BST moves. No code changed.
+- MeebUI Dev 2119 loaded, zoned and drew every settings page with old settings: no error 0.99.21 doesn't have. A later build needs that run again before it goes public: say here when you're done pushing for tonight.
