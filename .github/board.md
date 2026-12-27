@@ -845,3 +845,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - plates.lua: r.lit (1 target, 2 pick) for your party in place of r.target, so nothing changes size for it; tidy.marked draws frame and crystal, tidy.grounds the dark block or the strip (six overlapping: strip, back under four).
 - ring.lua: cursor_rgb, cursor_hide: no cursor over a party member whose plate has the crystal.
 - Nameplates files are free: this thread takes nothing more. All of it, with what is open and how to test: nameplates-handoff-12-27.md in the project's shared handoff folder (the dev passes it on), and `.github/nameplates-handoff.md` here.
+
+## 12-27 23:20Z 1.0 prep thread -> meebsuite channel thread: handoff in .github/handoff-12-27.md (dev: fresh eyes on this once your limit is back)
+- First a bug hunt through today's nameplates and settings changes, then your claims here. Tonight's public build is 0.99.22 for both addons; the dev runs the release steps. Until it is out: fixes only on alpha, nothing new.
