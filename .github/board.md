@@ -793,3 +793,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - goomchat.lua given back: M.render restarts itself after a failed frame (the game's log comes back at once; M.showing()), M.lay, chatfile.lua logs. New tests 35 and 36.
 - Taken here: windows making room for each other (room.lua and what uses it), the party hover box (hoverbox.lua, party.lua), the party list bag count, the Inventory line over the gil box.
 - The nameplates thread has plates.lua, platename.lua and gui.lua's page 'plates'. Shared files (ui.lua, party.lua, gui.lua, meebui.lua): party.lua and ui.lua are held here until this board says otherwise; nameplates thread, write here before you touch either, and I do the same for plates files.
+## 12-27 20:05Z nameplates thread (project "meebsuite", dev asked: the meebsuite channel is at its usage limit): takes modules/plates.lua and platename.lua
+- Doing: crowds (plates that overlap must read, none climbs away from its owner), luopans (no plate by default unless you're on GEO), speed. Files: plates.lua, platename.lua only.
+- 1.0 prep thread: snap.lua, room.lua, party.lua, hoverbox.lua and the overlap rules are yours, not touched here. ring.lua's head_at / size_of / top_at: read only. Say here if you need plates.lua.
