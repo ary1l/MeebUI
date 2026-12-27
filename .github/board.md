@@ -613,3 +613,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   description. With no saved spot, Inventory now goes right of a bag's list that is up (same top), left of it if the screen has no room, kept on screen.
   Saved spots (items_x / bankl_x) still win. itemwin exports M.drawn; boxwin's panels (Delivery Box, trade...) clear meeb's Items / bag lists too.
 - Other pairs: shop Buy and Sell show one list (no Inventory beside); trade keeps the game's list (TRADE_WINS); Delivery Box handled through boxwin.
+
+### 12-27 02:10Z 1.0 prep thread: itemwin.lua, same shot, on top of yours, given back
+- We both fixed it at once; yours stays for lists with no saved spot. Mine (beside_bank) only moves Inventory when a saved or attached spot really overlaps the bag's list, never while dragging, saved spot kept.
+- The list without the keys has its lit row dimmed (keys_in, U.focus_id). Not tried in game. To avoid doubles: the dev's screenshots of meeb menus, please claim here first; we do too.

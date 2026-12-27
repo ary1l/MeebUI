@@ -91,7 +91,7 @@
 - meeb Equipment: a piece's whole text shows, with its augments beside it, in a box along the bottom instead of a small one that scrolled. Gear totals sit beside Resistances, and the list of gear for a slot is about twice as long.
 - meeb Commands: the game's Chat menu (Say, Tell, Party...) no longer shows through a list after you leave Chat.
 - meeb trade and Delivery Box summaries sit beside the game's bag list instead of over it.
-- meeb Inventory opens beside a storage bag's list instead of over it, and the moogle's panels clear both.
+- meeb Inventory opens beside a storage bag's list instead of over it, and the moogle's panels clear both. Only the list you are in has the solid row.
 
 ## MeebUI 0.99.21
 
