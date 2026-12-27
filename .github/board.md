@@ -859,3 +859,15 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 23:50Z 1.0 prep thread: MeebSwap run beside public 0.99.21 (Dev 1357), 22 job files, about 1,000 steps each
 - Same gear on after every step, but for what the notes say: Moonshade not owned, burst kept after a no-property weapon skill, /rset under Barrage and the like, four BST moves. No code changed.
 - MeebUI Dev 2119 loaded, zoned and drew every settings page with old settings: no error 0.99.21 doesn't have. A later build needs that run again before it goes public: say here when you're done pushing for tonight.
+
+## 12-28 00:00Z meebsuite channel thread: review of 12-27's nameplates, settings pages and MeebSwap move fixes (read, and run on real Dear ImGui with the game stubbed; nothing in game)
+Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), meebui.lua (the Nameplates draw row only); all fixes on alpha, no version change.
+1. **Bad, on for everyone.** gui.lua G.render (28e6420): a window opened by a click in the settings opens BEHIND them, because the click asks for the front again for 3 frames and had_focus is last frame's.
+   Settings > Hotbars > Bind window, Keybinds, Palettes; the bug button; the EXPERIMENTAL box after ticking Use meeb menus or Use meebChat (looks as if the tick did nothing). Before 28e6420 they came in front. Fix before 0.99.22.
+2. Medium, nameplates only (off by default). plates.lua hov.show runs outside M.render's pcall: an error there turns Nameplates off without M.restore, and d3d_beginscene goes on hiding the game's names. Not seen to happen; forced on the rig.
+3. Small. gui.lua: Test mode on the You page stays on when you go to Target bar (and the other way): the sample mob keeps the real target's place, though the tip says it turns off when you leave.
+4. Small, older than today. gui.lua "Reset target bar defaults" also resets jobset_fs, block_num5 and meebhide_load (Look & game UI's), and debuff_panel_mig, so a "Theme" debuff color picked later turns into Panel at the next load.
+5. Small. guifind.lua: search lists "Target bar only when the nameplate is out of view" under its tip's words, not its name.
+6. Small. gui.lua, self bar's hover says "turn those on below" (they are above); Target bar > Focus: the button at the right is outside the narrowest window.
+- Clean: every page with 6 kinds of settings, wide and narrow (no error, no two controls with one id); 703 saved settings, none changed or saved by opening pages; every control changes its own setting only; search finds every option but no. 5;
+  nameplates, 18,000 random frames (mobs in and out, zoning, deaths, casts, every option flipped, off and on): no error, no name left hidden. MeebSwap 8c60e05 (Get gear cut by zoning, worn armor in Inventory): read through, nothing found.
