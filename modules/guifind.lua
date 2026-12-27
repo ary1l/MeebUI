@@ -21,7 +21,7 @@ local SRC = {
         row_icons = { 'bar', 3, 'Mob debuffs' }, hide_me = { 'bar', 1, 'Panels' }, lock = { 'bar', 1, 'Position and size' },
         sheol = { 'bar', 2, 'Mob info' }, your_rows = { 'bar', 4 }, frame_cols = { 'bar', 4, 'On the target bar' }, chatlog = { 'chat', 1, 'Battle log' },
         page_chars = { 'chars' } } },
-    { 'goomchat.lua', { page_window = { 'goomchat', 1 }, look_section = { 'goomchat', 1 }, page_tabs = { 'goomchat', 2 }, page_colours = { 'goomchat', 5 } } },
+    { 'goomchat.lua', { page_window = { 'goomchat', 1 }, look_section = { 'goomchat', 1 }, page_tabs = { 'goomchat', 2 }, log_rows = { 'goomchat', 1 }, page_colours = { 'goomchat', 5 } } },
     { 'party.lua', { draw_options = { 'party' }, filter_picker = { 'party' }, fontPicker = { 'party', nil, 'Size' } } },
     { 'hbpage.lua', { page = { 'hotbar' }, page_bars = { 'hotbar' }, page_bar = { 'hotbar' }, page_look = { 'hotbar' }, page_all_chars = { 'hotbar' } } },
     { 'aaev.lua', { tab_display = { 'aaev', 1 }, tab_layout = { 'aaev', 2 }, tab_stats = { 'aaev', 3 },

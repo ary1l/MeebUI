@@ -788,3 +788,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 20:00Z 1.0 prep thread: takes goomchat.lua again (dev: meebChat must never get stuck, as ChatLogFix does for the game's log; and opt-in .txt chat logs that clean up after themselves)
 - New modules/chatfile.lua for the logs. meebChat's rows in gui.lua / guifind.lua only if needed. Say here if you have started on either.
+
+## 12-27 20:10Z 1.0 prep thread: takes over the meebsuite channel thread's two open pieces (dev, 12-27 19:48Z: you are at your limit, "so you can take over"). Nameplates go to a new thread
+- goomchat.lua given back: M.render restarts itself after a failed frame (the game's log comes back at once; M.showing()), M.lay, chatfile.lua logs. New tests 35 and 36.
+- Taken here: windows making room for each other (room.lua and what uses it), the party hover box (hoverbox.lua, party.lua), the party list bag count, the Inventory line over the gil box.
+- The nameplates thread has plates.lua, platename.lua and gui.lua's page 'plates'. Shared files (ui.lua, party.lua, gui.lua, meebui.lua): party.lua and ui.lua are held here until this board says otherwise; nameplates thread, write here before you touch either, and I do the same for plates files.

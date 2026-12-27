@@ -116,6 +116,8 @@ M.defaults = T{
     min_lines = 3,         -- lines shown while shrunk
     max_lines = 0,         -- window height in lines (0 = as dragged)
     log_keep = 30,         -- Save this tab's log: days of log files kept (0: all)
+    log_on = false, log_combat = false,   -- every line to a text file a day (modules/chatfile.lua); battle lines too
+    log_old = 'keep', log_days = 30,      -- those files once older than log_days: 'keep' | 'zip' | 'delete'
     expand_lines = 40,     -- expanded (the button at the tabs' right, /mchat expand): this many lines, bottom edge kept
     chips     = true,      -- a coloured channel mark at the start of each line
     marks_off = T{ combat = true },   -- channels that get no mark
@@ -376,6 +378,7 @@ local function npc_go(e)
     if (e ~= nil and e.id == 0x0052 and (e.size or 0) > 4 and e.data:byte(0x04 + 1) ~= 0) then return; end
     npc_wait = nil;
 end
+M.file = require('modules/chatfile');   -- the log files
 local seen = { };           -- tab index -> last line number seen (unread counts)
 local last_add = 0;         -- os.clock() of the newest line (fade)
 -- numpad + then Enter, as with the game's log (dev 12-20): + puts the keys on meebChat's log (a frame round the window
@@ -633,6 +636,9 @@ local function push(ch, p, plain, via, g, mode, raw, to)
         M.paint(l);
     end
     if (M.SAID[ch]) then M.alert_line(lines[last]); M.sound_line(lines[last], mode); end
+    if (cfg ~= nil and cfg.log_on == true and not M.testing and (ch ~= 'combat' or cfg.log_combat == true)) then
+        pcall(M.file.add, lines[last].t, CH[ch].name, (via ~= nil and ('[' .. via .. '] ') or '') .. (plain or ''));
+    end
     local keep = (cfg and cfg.keep) or 1000;
     while (last - first + 1 > keep) do lines[first] = nil; first = first + 1; end
     last_add = os.clock();
@@ -653,7 +659,7 @@ function M.running() return on; end
 -- at 0x08 (zero-padded). The line itself comes a moment later through text_in.
 local tell_from = nil;
 local function chat_in(e)
-    if (e.id == 0x000B) then npc_wait = nil; return; end
+    if (e.id == 0x000B) then npc_wait = nil; pcall(M.file.flush); return; end
     if (e.id == 0x0052) then npc_go(e); return; end
     if (e.id ~= 0x0017 or e.size < 0x17) then return; end
     if (e.data:byte(0x04 + 1) ~= 0x03) then return; end
@@ -683,10 +689,13 @@ local function text_in(e)
     local mode = bit.band(e.mode or 0, 0xFF);
     local msg = e.message_modified;
     if (msg == nil or msg == '') then msg = e.message or ''; end
-    if (#msg == 0 or #msg > 4096) then return; end
+    if (#msg == 0) then return; end
+    if (#msg > 4096) then msg = msg:sub(1, 4096); end
     if (log_takes(mode, e.message or msg)) then return; end
-    if (mode == 150 or mode == 151) then
-        npc_wait = ((e.message or msg):match('\127[\49-\55]$') ~= nil) and channel_of(mode) or nil;
+    -- a line that waits for Enter: NPC talk, or any other line in an event that ends the same (Balloon reads mode 144 too)
+    local waits = (e.message or msg):match('\127[\49-\55]$') ~= nil and (mode == 150 or mode == 151 or M.ASK.event());
+    if (mode == 150 or mode == 151 or waits) then
+        npc_wait = waits and channel_of(mode) or nil;
         npc_wait_at = os.clock();
     end
     if (mode < 20 or mode > 212) then
@@ -719,13 +728,13 @@ local function text_in(e)
         end
         if (last > was) then tell_from = nil; end
     end
-    if (cfg.hide_game and not NEVER_BLOCK[mode]) then e.blocked = true; end
+    if (cfg.hide_game and not NEVER_BLOCK[mode] and not waits and M.showing()) then e.blocked = true; end
 end
 
 -- A battle log line handed over straight (modules/chatlog.lua gEmit), with its action glyph kind. Only while the
 -- game's log is not getting meebChat's lines anyway; false: the battle log adds it to the game's chat as usual.
 function M.take_combat(mode, msg, g, to)
-    if (not on or cfg == nil or not cfg.hide_game or type(msg) ~= 'string' or msg == '') then return false; end
+    if (not on or cfg == nil or not cfg.hide_game or type(msg) ~= 'string' or msg == '' or not M.showing()) then return false; end
     mode = bit.band(mode or 0, 0xFF);
     if (mode < 20 or mode > 212) then
         local ok, at = pcall(function () return AshitaCore:GetChatManager():ParseAutoTranslate(msg, true); end);
@@ -743,7 +752,19 @@ end
 ----------------------------------------------------------------------------------------------------
 -- on / off
 ----------------------------------------------------------------------------------------------------
-local wrapped = report.wrap('meebChat lines', text_in);
+-- a line that fails on the way in still shows, as its plain letters; the error is said once (report.wrap)
+local wrapped = report.wrap('meebChat lines', function (e)
+    local was = last;
+    local ok, err = xpcall(text_in, function (x) return debug.traceback(tostring(x), 1); end, e);
+    if (ok) then return; end
+    pieces_mode = nil;
+    if (last == was) then
+        local ch = channel_of(bit.band(e.mode or 0, 0xFF));
+        local t = tostring(e.message or ''):gsub('[\30\31\127].', ''):gsub('[^\32-\126]', '');
+        if (t:find('%S')) then pcall(push, ch, { t, u32(CH[ch].text) }, t); end
+    end
+    error(err, 0);
+end);
 -- The chat mode a plain line (no /command) goes to: learnt from the game's own chat packet (0x00B5, Kind at
 -- 0x04: XiPackets GP_CLI_COMMAND_CHAT_STD) for a line sent with no slash command just before it. nil until then.
 local KIND = { [0x00] = { 'say', 'Say' }, [0x01] = { 'shout', 'Shout' }, [0x04] = { 'party', 'Party' },
@@ -919,7 +940,7 @@ end);
 ashita.events.register('packet_out', 'goomui_goomchat_pout', function (e) if (on) then chat_out(e); end end);
 ashita.events.register('packet_in', 'goomui_goomchat_pin', function (e) if (on) then chat_in(e); end end);
 function M.start()
-    if (on or cfg == nil) then return; end
+    if (on or cfg == nil or M.dead) then return; end
     on = true;
 end
 local LOG_WINS = { ['logwindo'] = true, ['logwin2 '] = true, ['fulllog '] = true };   -- fulllog: numpad + then Enter
@@ -972,6 +993,7 @@ function M.stop()
     if (not on) then return; end
     log_window(false);
     inline_window(false);
+    pcall(M.file.flush);
     on = false;
 end
 -- after another module adds its own text_in handler (battle log), meebChat's goes after it again
@@ -980,6 +1002,9 @@ function M.unload() M.stop(); end
 
 function M.set_cfg(s)
     cfg = s;
+    pcall(M.file.flush);   -- (another character: what is waiting goes to the one before)
+    M.file.set_cfg(s);
+    M.file.look_again(20);
     if (type(cfg.tabs) ~= 'table' or #cfg.tabs == 0) then cfg.tabs = M.defaults.tabs:copy(true); end
     if (type(cfg.marks_off) ~= 'table') then cfg.marks_off = T{ combat = true }; end
     if (type(cfg.colors) ~= 'table') then cfg.colors = T{ }; end
@@ -1407,7 +1432,7 @@ function M.find_hits(f, tab)
     if (sig ~= f.sig or f.upto > last) then f.sig, f.list, f.lo, f.upto = sig, { }, 1, first - 1; end
     for j = math.max(first, f.upto + 1), last do
         local l = lines[j];
-        if (in_tab(tab, l.ch) and found(l, q)) then f.list[#f.list + 1] = j; end
+        if (l ~= nil and in_tab(tab, l.ch) and found(l, q)) then f.list[#f.list + 1] = j; end
     end
     f.upto = last;
     while (f.list[f.lo] ~= nil and f.list[f.lo] < first) do f.lo = f.lo + 1; end   -- (gone: Lines kept)
@@ -1440,6 +1465,16 @@ function M.find_bar(ws, tab, x, y, w, h)
     DL.AddRectFilled(dl, V1, V2, A(hot and theme.u32(255, 255, 255, 60) or TAB_BG), 4);
     V1[1], V1[2] = bx + (h - tw('x')) / 2, y + (h - fs) / 2;
     DL.AddText(dl, V1, A(theme.u32(201, 209, 216)), 'x');
+end
+-- a line that can't be laid out shows as its plain letters: one odd line must not take the whole chat down (dev 12-27)
+function M.lay(l, width, fs, layout)
+    local ok, a, b, c = pcall(layout, l, width, fs);
+    if (not ok) then
+        l.p, l.bare, l.g, l.inline = { tostring(l.plain or ''):gsub('[^\32-\126]', ''), theme.u32(201, 209, 216) }, nil, nil, nil;
+        ok, a, b, c = pcall(layout, l, width, fs);
+        if (not ok) then a, b, c = { }, fs, nil; end
+    end
+    l.ops, l.h, l.ts = a, b, c;
 end
 local function draw_body(dl, x, y, w, h, fs, wn)
     local ws = WIN[wn];
@@ -1481,12 +1516,12 @@ local function draw_body(dl, x, y, w, h, fs, wn)
     while (i >= lo and by > y) do
         local li = (hits ~= nil) and hits[i] or i;
         local l = lines[li];
-        if (hits ~= nil or in_tab(tab, l.ch)) then
+        if (l ~= nil and (hits ~= nil or in_tab(tab, l.ch))) then   -- (nil: dropped by a line that came in meanwhile)
             if (skipped < ws.scroll) then
                 skipped = skipped + 1;
                 more_below = true;
             else
-                if (l.key ~= key) then l.ops, l.h, l.ts = layout(l, width, fs); l.key = key; end
+                if (l.key ~= key) then M.lay(l, width, fs, layout); l.key = key; end
                 local top = by - l.h;
                 local ops = l.ops;
                 local ox = x;
@@ -1818,6 +1853,7 @@ local function chat_menu(wn, big)
     elseif (imgui.MenuItem('Stop finding')) then M.find_x = true; end
     if (ws.scroll > 0 and imgui.MenuItem('Jump to newest')) then ws.scroll = 0; end
     if (imgui.MenuItem('Save this tab\'s log')) then save_tab(wn); end
+    if (cfg.log_on == true and imgui.MenuItem('Open my chat logs')) then M.file.open_dir(); end
     imgui.Separator();
     if (imgui.MenuItem((cfg.alert_name == true) and 'Stop lighting up my name' or 'Light up lines with my name')) then
         cfg.alert_name = cfg.alert_name ~= true;
@@ -2383,7 +2419,32 @@ local function test_hide_tick()
     if (okU and U.game_windows_vis ~= nil) then pcall(U.game_windows_vis, test_hide, 0); end
 end
 
+-- The game's log only goes without a line, and stays hidden, while meebChat's own window is really being drawn (dev
+-- 12-27: it must never get stuck). A frame that fails gives the game its log back at once; meebChat tries again 3 s later,
+-- and after the third failure it stops until MeebUI is reloaded (meebui.lua's guard says so), the game's log staying.
+-- Nothing drawn for 10 s for any other reason: lines go to the game's log too.
+function M.showing() return M.down_till == nil and M.drawn_at ~= nil and os.clock() - M.drawn_at < 10; end
 function M.render()
+    pcall(M.file.tick);
+    if (M.file.notice ~= nil) then local n = M.file.notice; M.file.notice = nil; print(chat.header('meebChat'):append(chat.error(n))); end
+    local now = os.clock();
+    if (M.down_till ~= nil) then
+        if (now < M.down_till) then return; end
+        M.down_till = nil;
+        for _, l in pairs(lines) do l.key = nil; end   -- (laid out again)
+    end
+    local ok, err = xpcall(M.render_all, function (x) return debug.traceback(tostring(x), 1); end);
+    if (ok) then M.drawn_at = now; return; end
+    if (now - (M.fail_at or now) > 600) then M.fails = 0; end
+    M.fails, M.fail_at = (M.fails or 0) + 1, now;
+    log_window(false);
+    inline_window(false);
+    if (M.fails >= 3) then M.dead = true; M.stop(); error(err, 0); end
+    M.down_till = now + 3;
+    report.error('meebChat', err);
+    if (M.fails == 1) then print(chat.header('meebChat'):append(chat.error('A draw error: the game\'s chat log is back while meebChat restarts.'))); end
+end
+function M.render_all()
     probe_tick();
     mp_tick();
     test_hide_tick();
@@ -2554,7 +2615,9 @@ local function command(e)
         pcall(settings.save, 'goomchat');
         say(cfg.hide_game and 'The game\'s chat log is kept empty.' or 'The game\'s chat log shows lines too.');
     elseif (a == 'test') then
-        for _, s in ipairs(SAMPLES) do M.add(s[1], s[2]); end
+        M.testing = true;   -- (not in the log files)
+        for _, s in ipairs(SAMPLES) do pcall(M.add, s[1], s[2]); end
+        M.testing = nil;
     elseif (a == 'clear') then
         lines, first, last, seen = { }, 1, 0, { };
         for _, w in ipairs(WIN) do w.scroll = 0; if (w.find ~= nil) then w.find.sig = nil; end end
@@ -2737,7 +2800,6 @@ function M.page_window()
     num('Text size %##gc_fs', 'fs', 60, 200, 100, 'meebChat\'s font size, of MeebUI\'s text size.');
     num('Max lines##gc_maxl', 'max_lines', 0, 60, 0, 'Window height in lines. 0: the height you drag it to.');
     num('Expanded lines##gc_expl', 'expand_lines', 5, 120, 40, 'Lines shown while expanded (the arrow at the tabs\' right, or /mchat expand). Its bottom edge stays put.');
-    num('Keep logs (days)##gc_logk', 'log_keep', 0, 365, 30, 'Right-click > Save this tab\'s log writes config\\addons\\meebui\\<Name>_<id>\\logs\\<date> <tab>.txt. Older files there are removed when you save. 0: keep them all.');
     local modes = { { 'stay', 'Stay' }, { 'shrink', 'Shrink' }, { 'hide', 'Hide' } };
     local pick = W.choice_row('When idle', modes, cfg.idle_mode or 'stay', 'gc_idle', imgui.GetFontSize() * 7);
     W.hover('No new line for a while and the mouse off it. Shrink: down to Min lines, bottom edge kept, like the '
@@ -2821,6 +2883,7 @@ function M.page_window()
         num('Lines kept##gc_keep', 'keep', 200, 5000, 1000, 'All tabs share them; the oldest go first.');
         W.advanced_end();
     end
+    M.log_rows(num);
     W.section('Share', 'meebChat\'s settings (tabs, colours, look, places) as a text to paste on another character or '
         .. 'send to a friend. Home > Share settings does all of MeebUI.');
     require('modules/setshare').ui('gc_share', 'goomchat');
@@ -3056,6 +3119,33 @@ function M.page_tabs()
     if (cfg.alert_name == true or #cfg.alert_words > 0) then
         rgba_pick('Colour of the light##gc_alcol', 'alert_col', 'The light behind the line: colour and opacity.');
     end
+end
+-- Window tab > Chat logs
+function M.log_rows(num)
+    W.section('Chat logs', 'Your chat as plain text files that open in Notepad, one a day for each character. They stay on this PC.');
+    local x = imgui.GetFontSize() * 7;
+    local function done() pcall(settings.save, 'goomchat'); M.file.look_again(); end
+    local v = { cfg.log_on == true };
+    if (imgui.Checkbox('Save my chat to text files##gc_logon', v)) then
+        if (not v[1]) then pcall(M.file.flush); end
+        cfg.log_on = v[1];
+        done();
+    end
+    W.hover('Every line meebChat shows, with its time and channel, from now on.');
+    if (cfg.log_on == true) then
+        local c = { cfg.log_combat == true };
+        if (imgui.Checkbox('Battle lines too##gc_logbat', c)) then cfg.log_combat = c[1]; done(); end
+        W.hover('Every hit, spell and ability. The files get much bigger.');
+        local got = W.choice_row('Old files', { { 'keep', 'Keep' }, { 'zip', 'Zip' }, { 'delete', 'Delete' } }, cfg.log_old, 'gc_logold', x);
+        W.hover('Keep: never touched. Zip: packed into a .zip you can still open. Delete: gone for good.');
+        if (got ~= nil) then cfg.log_old = got; done(); end
+        if (cfg.log_old == 'zip' or cfg.log_old == 'delete') then
+            local d = W.choice_row('After', { { 7, '7 days' }, { 30, '30 days' }, { 90, '90 days' }, { 365, '1 year' } }, cfg.log_days, 'gc_logdays', x);
+            if (d ~= nil) then cfg.log_days = d; done(); end
+        end
+        if (imgui.Button('Open my chat logs##gc_logopen')) then M.file.open_dir(); end
+    end
+    num('Saved tabs kept (days)##gc_logk', 'log_keep', 0, 365, 30, 'For right-click > Save this tab\'s log, a file of its own in config\\addons\\meebui\\<Name>_<id>\\logs. Older ones there are removed when you save. 0: keep them all.');
 end
 -- a sound's tick and, while on, its picks (one click picks and plays it)
 function M.snd_rows(label, on, key, tip)
