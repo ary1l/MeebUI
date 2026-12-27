@@ -38,6 +38,7 @@
 - On GEO your luopan has a plate with its HP. Other players' luopans have none, as in the game; tick "Other players' luopans too" to see them.
 - The target bar can stay away while your target's nameplate shows, and come back when it is off screen or behind you (Settings > Nameplates > Enemies, off by default). The skillchain window stays.
 - meeb's names look close to the game's, with a linkshell pearl or a bazaar bag at players' names. Size, letters, outline, colours and font are choices (Settings > Nameplates > Names).
+- Names no longer show through meeb's see-through windows: while Nameplates are on, one that is under a window is hidden.
 - Or keep the game's own names (Whose names: The game's), with or without the Nameplate plugin: meeb adds its bar, icons and casts at them. The stars of a mastered job are hidden; tick Stars of a mastered job to have them.
 - `/mui plates up 5` or `down 5` moves the plates.
 

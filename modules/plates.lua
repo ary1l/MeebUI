@@ -113,6 +113,7 @@ local floor, max, min, sqrt, band = math.floor, math.max, math.min, math.sqrt, b
 
 local cand, ncand = {}, 0;          -- the last whole sweep: { i, d } (d: yalms squared), nearest first
 local sweep = { i = 1, n = 0, list = {} };
+local bare = { n = 0, m = 0, list = {}, new = {}, under = {}, at = -10 };   -- near you without a plate: their game names (hide_under)
 local rec = {};                     -- entity index -> what its plate shows
 local hit = {};                     -- mob server id -> os.clock() of the last action between it and your group
 local group, group_low, group_at = {}, {}, -10;   -- (group_i, group_pet: their entity indexes, their pets')
@@ -236,7 +237,7 @@ end
 
 -- 0x028: a group member acting on something, or something acting on one, marks it as engaged. Zone (0x00A): all over.
 function M.packet_in(e)
-    if (e.id == 0x00A) then hit, rec, cand, ncand, sweep.i, sweep.n, owned = {}, {}, {}, 0, 1, 0, {}; return; end
+    if (e.id == 0x00A) then hit, rec, cand, ncand, sweep.i, sweep.n, owned = {}, {}, {}, 0, 1, 0, {}; bare.n, bare.m, bare.under = 0, 0, {}; return; end
     if (e.id == 0x00D or e.id == 0x037) then if (M.on()) then pname.packet(e, cfg.stars ~= true); end return; end
     if (e.id ~= 0x028 or not M.on()) then return; end
     local a = parse_action(e);
@@ -299,8 +300,10 @@ local function step_sweep(ent, now)
     local last = min(s.i + SWEEP - 1, MAX_INDEX);
     for i = s.i, last do
         local kind = kind_of(ent, i);
+        if (kind == 'mob' and not alive(ent, i, kind) and bare.m < 60) then bare.m = bare.m + 1; bare.new[bare.m] = i; end
         if (kind ~= nil and alive(ent, i, kind)) then
             local d = ent:GetDistance(i) or 9999;
+            if (d <= 2500 and bare.m < 60) then bare.m = bare.m + 1; bare.new[bare.m] = i; end
             if (d <= far and wanted(ent, i, kind, now) and not no_luopan(ent, i, kind)) then
                 s.n = s.n + 1;
                 local c = s.list[s.n];
@@ -315,6 +318,7 @@ local function step_sweep(ent, now)
     table.sort(s.list, nearer);
     cand, s.list, ncand = s.list, cand, s.n;
     s.i, s.n = 1, 0;
+    bare.list, bare.new, bare.n, bare.m = bare.new, bare.list, bare.m, 0;
     for id, t in pairs(hit) do if (now - t > ENGAGED_S or now < t) then hit[id] = nil; end end
     for i, r in pairs(rec) do if (now - r.seen > 5 or now < r.seen) then rec[i] = nil; end end
 end
@@ -343,6 +347,32 @@ local function read_cuts(now, w, h)
         local o = k * 4;
         add(mw[o + 1] * w, mw[o + 2] * h, (mw[o + 1] + mw[o + 3]) * w, (mw[o + 2] + mw[o + 4]) * h);
     end
+end
+
+-- The game writes its names into the scene, so they show through MeebUI's see-through windows and sit on their rows (the dev,
+-- 12-27, meeb Inventory). While the middle of one is under such a window it is hidden the way a plate's is; 10 looks a second.
+local function hide_under(ent, ring, now)
+    local u = bare.under;
+    if (now - bare.at >= 0.1 or now < bare.at) then
+        bare.at = now;
+        for i in pairs(u) do u[i] = nil; end
+        local ok, n = pcall(snap.cuts, mw);
+        local vw, vh;
+        if (ok and n > 0 and bare.n > 0) then vw, vh = ring.head_begin(); end
+        for k = 1, (vw ~= nil) and bare.n or 0 do
+            local i = bare.list[k];
+            local x, y, _, ppy = ring.head_at(ent, i, 1);
+            if (x ~= nil) then
+                x, y = x / vw, (y + 0.22 * ppy) / vh;
+                for o = 0, (n - 1) * 4, 4 do
+                    if (x > mw[o + 1] and x < mw[o + 1] + mw[o + 3] and y > mw[o + 2] and y < mw[o + 2] + mw[o + 4] and (mw[o + 3] < 0.7 or mw[o + 4] < 0.7)) then
+                        u[i] = ent:GetServerId(i); break;
+                    end
+                end
+            end
+        end
+    end
+    for i, sid in pairs(u) do if (ent:GetServerId(i) == sid) then take_name(ent, i, sid); end end
 end
 
 local function covered(x1, y1, x2, y2)
@@ -816,6 +846,7 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh)
         q.name, q.cx, q.at = nil, q.x + q.dx, floor(q.y - q.lift + 0.5);
         local up = q.up_full + (q.up_slim - q.up_full) * q.slim;
         q.out = covered(q.cx - q.hl, q.at - up, q.cx + q.hr, q.at + q.down);
+        if (q.out and join and not q.keep) then take_name(ent, i, r.sid); end   -- (under a window: neither name)
         if (not q.out) then
             local name = nil;
             if (q.keep) then name = '';
@@ -877,6 +908,8 @@ local function frame(ring)
     if (cfg.show ~= 'target' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.you == true) then
         step_sweep(ent, now);
     else ncand = 0; end
+
+    if (cfg.name ~= false) then hide_under(ent, ring, now); end
 
     local tg = mm:GetTarget();
     local t1 = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;

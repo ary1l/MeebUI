@@ -812,3 +812,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 21:05Z nameplates thread: whose names, linkshell and bazaar marks, stars; not tried in game
 - plates.lua, platename.lua (marks back, from 5a35bc3), platecrowd.lua. meebui.lua: the Nameplates packet row gets 0x00D and 0x037 again; with plates on and stars off, plates clear JobMasterFlag in the packet the game reads
   (data_modified_raw: 0x00D +0x33 bit 0x40, 0x037 +0x58 bit 0x80), so the game's own names lose the stars. meebui.lua given back.
+
+## 12-27 21:15Z nameplates thread: game names under meeb's see-through windows (dev's meeb Inventory shot), not tried in game
+- The names in that shot were the game's own (enemies nobody was fighting). plates.lua hide_under: with plates on, a name whose middle is under any window in snap.cuts is hidden as a plate's is. Nothing to do per window.
