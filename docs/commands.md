@@ -107,10 +107,11 @@
 | `/meebui plates up 5` / `down 5` | move them, in pixels; `under` / `above`: which side of the name the icons go |
 | `/meebui plates name` | on: meeb draws the name and the game's own is hidden for enemies with a plate; off: the plate goes beside the game's name |
 | `/meebui plates bysize` | plates as big as each enemy looks, or all the same |
-| `/meebui plates hp\|percent\|debuffs\|buffs\|times\|action\|distance\|border` | one part on / off |
+| `/meebui plates percent\|debuffs\|buffs\|times\|action\|distance\|border` | one part on / off |
 | `/meebui plates cost` | how many show and what they take per frame; `demo`: sample icons on every plate; `probe`: what was read for your target, to report a plate that sits wrong |
 | `/meebui plates players off\|target\|group\|all` | plates on players; `trusts` (trusts and pets) the same; `npcs off\|target\|all` |
-| `/meebui plates partyhp always\|hurt\|off` | the HP bar on players; `trusthp` on trusts and pets |
+| `/meebui plates hp target\|all\|off` | the HP bar on enemies |
+| `/meebui plates partyhp always\|hurt\|target\|off` | on you, your party and its trusts; `pethp` on pets; `othershp`: everyone else with a plate, not only your target |
 | `/meebui plates me` | HP and debuffs over your own name too |
 | `/meebui plates marks` | keep the game's names on players, with their linkshell, star and bazaar marks |
 | `/meebui plates apart` | plates that would lie on each other move up |

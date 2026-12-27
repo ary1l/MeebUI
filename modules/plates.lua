@@ -56,14 +56,16 @@ M.defaults = T{
     players  = 'group',     -- 'off' | 'target' | 'group' (party and alliance) | 'all'
     pals     = 'group',     -- trusts and pets: the same (group: your group's)
     npcs     = 'target',    -- 'off' | 'target' | 'all'
-    pc_bar   = 'always',    -- the HP bar on players: 'always' | 'hurt' (below 100 %) | 'off'
-    pal_bar  = 'always',    -- on trusts and pets
-    me       = false,       -- HP and debuffs over your own name; the name stays the game's
+    -- the HP bar. Your target has one unless its kind says 'off'
+    mob_bar  = 'target',    -- enemies: 'target' | 'all' | 'off'
+    pc_bar   = 'always',    -- you, your party and its trusts: 'always' | 'hurt' (below 100 %) | 'target' | 'off'
+    pet_bar  = 'target',    -- your group's pets: the same
+    bar_all  = false,       -- everyone else with a plate: true: always, false: only as your target
+    you      = true,        -- HP and debuffs over your own name; the name stays the game's
     marks    = false,       -- players keep the game's name (linkshell, stars, bazaar), HP and debuffs over it
     apart    = true,        -- pushed up off each other
     max      = 12,          -- at most this many plates (nearest first; the target always)
     range    = 30,          -- yalms
-    hp       = true,        -- HP bar
     pct      = true,        -- HP % on it
     debuffs  = true,
     buffs    = true,
@@ -153,7 +155,10 @@ function M.scene()
     end
 end
 
-function M.set_cfg(t) M.restore(); cfg = t; rec = {}; end
+function M.set_cfg(t)
+    M.restore(); cfg = t; rec = {};
+    if (t ~= nil and t.hp == false) then t.mob_bar, t.hp = 'off', nil; end   -- the old on/off for the bar, turned off
+end
 
 ------------------------------------------------------------
 -- who is fighting whom
@@ -214,7 +219,7 @@ end
 -- 'mob', 'pc', 'pal' (a trust, or a pet of your group), 'npc'; nil: not drawn, or you
 local function kind_of(ent, i)
     local rf = ent:GetRenderFlags0(i) or 0;   -- 0x200 drawn, 0x4000 hidden (mobpick.lua, minimap.lua)
-    if (band(rf, 0x200) == 0 or band(rf, 0x4000) ~= 0 or (i == self_i and cfg.me ~= true)) then return nil; end
+    if (band(rf, 0x200) == 0 or band(rf, 0x4000) ~= 0 or (i == self_i and cfg.you ~= true)) then return nil; end
     local sf = ent:GetSpawnFlags(i) or 0;
     if (band(sf, 0x01) ~= 0) then return 'pc'; end
     if (group_pet[i] or (i >= 0x700 and (ent:GetTrustOwnerTargetIndex(i) or 0) ~= 0)) then return 'pal'; end
@@ -229,7 +234,7 @@ local function wanted(ent, i, kind, now)
         if (cl ~= 0 and group_low[cl]) then return true; end
         local h = hit[ent:GetServerId(i) or 0];
         return h ~= nil and now - h <= ENGAGED_S;
-    elseif (i == self_i) then return cfg.me == true;
+    elseif (i == self_i) then return cfg.you == true;
     elseif (kind == 'pc') then return cfg.players == 'all' or (cfg.players == 'group' and group_i[i] == true);
     elseif (kind == 'pal') then
         return cfg.pals == 'all' or (cfg.pals == 'group' and (group_pet[i] or group_i[i] or group_i[ent:GetTrustOwnerTargetIndex(i) or 0]) == true);
@@ -450,9 +455,13 @@ local function per_row(w)
     return per;
 end
 local function bar_on(r)
-    if (r.kind == 'mob') then return cfg.hp ~= false; elseif (r.kind == 'npc') then return false; end
-    local v = (r.kind == 'pal') and cfg.pal_bar or cfg.pc_bar;
-    return v == 'always' or (v == 'hurt' and r.hpp < 100);
+    local k, v = r.kind, nil;
+    if (k == 'npc') then return false; end
+    if (k == 'mob') then v = cfg.mob_bar;
+    elseif (in_party[r.sid]) then v = cfg.pc_bar;
+    elseif (group_pet[r.i]) then v = cfg.pet_bar;
+    else return r.target or cfg.bar_all == true; end
+    return v == 'always' or v == 'all' or (v == 'hurt' and r.hpp < 100) or (v ~= 'off' and r.target);
 end
 local function name_m(k) return 0.85 * max(0.8, k); end
 
@@ -612,7 +621,7 @@ local function frame(ring)
     local now = os.clock();
     local ent = mm:GetEntity();
     read_group(now);
-    if (cfg.show ~= 'target' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.me == true) then
+    if (cfg.show ~= 'target' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.you == true) then
         step_sweep(ent, now);
     else ncand = 0; end
 
@@ -775,13 +784,15 @@ end
 local SHOW = { target = 'your target only', engaged = 'your target and enemies fighting your group', all = 'every enemy in range' };
 local KINDS = { players = { 'players', 'Players' }, trusts = { 'pals', 'Trusts and pets' }, pets = { 'pals', 'Trusts and pets' }, npcs = { 'npcs', 'NPCs' } };
 local KIND_SHOW = { off = 'no plates', target = 'only your target', group = 'your group\'s', all = 'all in range' };
-local PARTS = { hp = { 'hp', 'HP bar' }, percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
+local BARS = { hp = { 'mob_bar', 'enemies' }, partyhp = { 'pc_bar', 'you, party and trusts' }, pethp = { 'pet_bar', 'pets' } };
+local BAR_SAY = { target = 'only your target', all = 'all with a plate', always = 'always', hurt = 'when hurt', off = 'off' };
+local PARTS = { percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
     times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, border = { 'edge', 'Border round your target\'s bar' }, name = { 'name', 'meeb draws the name' },
     bysize = { 'by_size', 'Size by enemy' },
-    apart = { 'apart', 'Pushed apart' }, me = { 'me', 'Over your own name' }, marks = { 'marks', 'The game\'s names on players' } };
+    apart = { 'apart', 'Pushed apart' }, me = { 'you', 'Over your own name' }, othershp = { 'bar_all', 'HP bar on everyone else with a plate' }, marks = { 'marks', 'The game\'s names on players' } };
 
--- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | name|bysize|hp|percent|debuffs|buffs|times|action|distance|border|apart|me|marks |
---   players|trusts|npcs off|target|group|all | partyhp|trusthp always|hurt|off | cost | probe | demo]
+-- /mui plates [on|off | target|engaged|all | up|down [px] | under|above | name|bysize|percent|debuffs|buffs|times|action|distance|border|apart|me|marks|othershp |
+--   players|trusts|npcs off|target|group|all | hp target|all|off | partyhp|pethp always|hurt|target|off | cost | probe | demo]
 function M.command(a, b)
     if (cfg == nil) then return nil; end
     if (a == nil or a == 'on' or a == 'off') then
@@ -803,11 +814,15 @@ function M.command(a, b)
     elseif (a == 'under' or a == 'above') then
         cfg[(cfg.name ~= false) and 'icons' or 'side'] = a; save();
         return ((cfg.name ~= false) and 'Icons and actions ' or 'Nameplates ') .. a .. ' the name.';
-    elseif (a == 'partyhp' or a == 'trusthp') then
-        local key, v = (a == 'partyhp') and 'pc_bar' or 'pal_bar', b and tostring(b):lower() or 'always';
-        if (v ~= 'always' and v ~= 'hurt' and v ~= 'off') then return '/mui plates ' .. a .. ' always | hurt | off'; end
-        cfg[key] = v; save();
-        return ('Nameplates: HP bar on %s %s.'):format((key == 'pc_bar') and 'players' or 'trusts and pets', (v == 'hurt') and 'only when hurt' or v);
+    elseif (BARS[a] ~= nil) then
+        local p, v = BARS[a], b and tostring(b):lower() or nil;
+        if (v == nil) then v = (cfg[p[1]] ~= 'off') and 'off' or M.defaults[p[1]]; end
+        local say = BAR_SAY[v];
+        if (say == nil or ((a == 'hp') and (v == 'always' or v == 'hurt')) or (a ~= 'hp' and v == 'all')) then
+            return '/mui plates ' .. a .. ((a == 'hp') and ' target | all | off' or ' always | hurt | target | off');
+        end
+        cfg[p[1]] = v; save();
+        return ('Nameplates: HP bar on %s, %s.'):format(p[2], say);
     elseif (KINDS[a] ~= nil) then
         local p, v = KINDS[a], b and tostring(b):lower() or nil;
         if (v == nil or v == 'on') then v = (v == nil and cfg[p[1]] ~= 'off') and 'off' or M.defaults[p[1]]; end
@@ -826,7 +841,7 @@ function M.command(a, b)
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | hp | percent | debuffs | buffs | times | action | distance | border | apart | players off/target/group/all | trusts (the same) | npcs off/target/all | partyhp, trusthp always/hurt/off | me | marks | cost | probe | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | percent | debuffs | buffs | times | action | distance | border | apart | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/all/off | partyhp, pethp always/hurt/target/off | othershp | me | marks | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -843,7 +858,8 @@ local KIND_ITEMS = { { 'off', 'Off' }, { 'target', 'Target' }, { 'group', 'Your 
 local NPC_ITEMS = { KIND_ITEMS[1], KIND_ITEMS[2], KIND_ITEMS[4] };
 local SIDE_ITEMS = { { 'under', 'Under the name' }, { 'above', 'Above the name' } };
 
-local BAR_ITEMS = { { 'always', 'Always' }, { 'hurt', 'When hurt' }, { 'off', 'Off' } };
+local BAR_ITEMS = { { 'always', 'Always' }, { 'hurt', 'When hurt' }, { 'target', 'Target' }, { 'off', 'Off' } };
+local MOB_BAR_ITEMS = { { 'target', 'Target' }, { 'all', 'Every plate' }, { 'off', 'Off' } };
 local function pick(label, items, key, id, tip)
     local p = W.choice_row(label, items, cfg[key], id, imgui.GetFontSize() * 9);
     if (tip ~= nil) then W.hover(tip); end
@@ -858,8 +874,7 @@ local function page()
 
     W.section('Enemies');
     pick('Show on', SHOW_ITEMS, 'show', 'plates_show', 'Fighting you: your target, enemies your party or alliance claimed, and any that hit one of you or were hit in the last 20 seconds.');
-    check('HP bar##plates_hp', 'hp');
-    imgui.SameLine();
+    pick('HP bar', MOB_BAR_ITEMS, 'mob_bar', 'plates_mobbar', 'The others show name, debuffs and buffs.');
     check('Buffs##plates_buffs', 'buffs');
     imgui.SameLine();
     check('Border on your target##plates_edge', 'edge');
@@ -867,15 +882,17 @@ local function page()
 
     W.section('Party and players');
     pick('Players', KIND_ITEMS, 'players', 'plates_pc', 'Your group: party and alliance.');
-    pick('Player HP bar', BAR_ITEMS, 'pc_bar', 'plates_pcbar', 'On party members and other players. Always: at 100 % too.');
-    check('On yourself too##plates_me', 'me');
+    pick('Party HP bar', BAR_ITEMS, 'pc_bar', 'plates_pcbar', 'You, your party and its trusts. Always: at 100 % too.');
+    check('HP bar on everyone else too##plates_barall', 'bar_all');
+    W.hover('Alliance, other players and their trusts. Off: only on your target.');
+    check('On yourself too##plates_me', 'you');
     W.hover('HP and debuffs over your own name, which stays as it is.');
     check('Keep the game\'s names on players##plates_marks', 'marks');
     W.hover('With their linkshell, star and bazaar marks. HP and debuffs go over the name.');
 
     W.section('Trusts, pets and NPCs');
     pick('Trusts, pets', KIND_ITEMS, 'pals', 'plates_pal');
-    pick('Trust, pet HP bar', BAR_ITEMS, 'pal_bar', 'plates_palbar', 'On trusts and pets.');
+    pick('Pet HP bar', BAR_ITEMS, 'pet_bar', 'plates_petbar', 'Your group\'s pets.');
     pick('NPCs', NPC_ITEMS, 'npcs', 'plates_npc', 'Name and debuffs, no HP bar.');
 
     W.section('On every plate');
