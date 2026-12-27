@@ -603,7 +603,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Rows from lenonk/vana-client's notes, each read checked against something else (counts, cursor, your level, the record's id); where they disagree the game's window stays. New lists group: trust.
 - The tutorial's names come from the player's own game files (55678 / 55677), so new topics show without an update. Its pictures open in 'mapframe': meeb Map steps aside while guide01 is open (it would have covered them).
 - Search > Refine > Level: the two numbers are put into the game's box with its own keys (a few a frame), then its OK; it checks they arrived first. U.game_key(id, 1 or 2, true): a line up or down, which is which learned from what moves.
-- cmdmenu / equipwin KEEP: 'targetwi' and 'casttime' never taken in. XIUI+ (docs/reference/game-hud.md) keeps the target window's +0x6A byte on: its callback places the arrows over the target and a sub-target pick;
-  the dev's 12-26 probe shows meeb Commands had taken it in. Perhaps what refused casts on 12-18, not proven.
+- cmdmenu / equipwin: the 'targetwi' / 'casttime' KEEP lines are out again (dev 12-27): MeebUI's own cursor replaces the game's arrow (hidegame.lua, checked in game with the target frame hidden), so that window hidden
+  isn't what refused casts on 12-18.
 - Still the game's if a check fails: tutorials with the same number of topics (two have 11) when neither window names its record; Alter Ego Points > Skills when its own words don't read.
 - Checks: tools/editor-headless last.lua, pg.lua; look/last.lua draws them. Not tried in game.
