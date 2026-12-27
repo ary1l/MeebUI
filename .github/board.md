@@ -728,3 +728,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   Give snap that place as the wish, or the lists that open beside each other will swap sides.
 - Clean: stacked alliances (RB.tops, five head counts, own row hidden), worn linkshells, Weapon Skills title and help bar, Get gear / Pack (slipsim, full bags), the rules page and Create sets (all 22 example jobs open in the editor).
   Nothing here tried in game. New: tools/editor-headless room.lua, stack.lua; om.lua takes rows.txt, t4.lua a job number.
+
+## 12-27 19:15Z meebsuite channel thread: party.lua's bag count (your 19:05Z note), taken and fixed
+- bagFacts and holds() read slots 1 .. max and count max - used, as boxwin.lua now does. Checked on stub bags of 0, 30 and 80 slots, empty to full, the last slot in use.

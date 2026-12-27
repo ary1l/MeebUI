@@ -490,8 +490,8 @@ local function spellName(id)
     return n;
 end
 
--- Bag facts for the treasure pool (pool.lua: which of your boxes can't lot an item). A container's size counts its
--- hidden gil slot, so its items sit at 1 .. max - 1 (XiPackets 0x001C). A Rare item (Ashita SDK ItemFlags.Rare 0x8000)
+-- Bag facts for the treasure pool (pool.lua: which of your boxes can't lot an item). Items sit at 1 .. max: max is 80
+-- for a full-size Inventory, slot 80 included (seen in game 12-19 and 12-24: itemwin.lua, boxwin.lua). A Rare item (Ashita SDK ItemFlags.Rare 0x8000)
 -- held in any container blocks a lot on another (Square Enix support); so does a full inventory.
 crew.held = {}; -- item id -> { t = next check (s), v = held anywhere }
 local function holds(inv, id, now)
@@ -499,7 +499,7 @@ local function holds(inv, id, now)
     if (h ~= nil and now < h.t) then return h.v; end
     local v = false;
     for c = 0, 16 do
-        for i = 1, inv:GetContainerCountMax(c) - 1 do
+        for i = 1, inv:GetContainerCountMax(c) do
             local it = inv:GetContainerItem(c, i);
             if (it ~= nil and it.Id == id) then v = true; break; end
         end
@@ -511,11 +511,11 @@ end
 local function bagFacts(buf, n, now)
     local inv = mm:GetInventory();
     local max, used = inv:GetContainerCountMax(0), 0;
-    for i = 1, max - 1 do
+    for i = 1, max do
         local it = inv:GetContainerItem(0, i);
         if (it ~= nil and it.Id ~= 0 and it.Id ~= 65535 and (it.Count or 0) > 0) then used = used + 1; end
     end
-    n = n + 1; buf[n] = 'F' .. math.max(0, max - 1 - used);
+    n = n + 1; buf[n] = 'F' .. math.max(0, max - used);
     for slot = 0, 9 do
         local p = inv:GetTreasurePoolItem(slot);
         local id = (p ~= nil) and p.ItemId or 0;
