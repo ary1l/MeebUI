@@ -653,3 +653,5 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - listwin: title "Weapon Skills" when every row is an id 1..0x1FF (entry() already reads those as ws); help bar owner 'list' held while the list
   shows, let go while the sub-target is active and in M.restore (same U.help_bar as cmd / equip / bank). Pet command / JA lists keep "Abilities".
 - bar.lua menu panel: a weapon skill under 1000 TP shows no "Ready" (recast text blank, last_recast_str_sec -1 so Ready comes back at 1000).
+
+## 12-27 17:35Z meebsuite channel thread: takes goomchat.lua (dev: Escape after numpad + leaves the log scrolled up)
