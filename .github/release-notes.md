@@ -159,6 +159,7 @@ The last big step before 1.0. The big changes are a gentler start for new player
 - Action bars: a mob's auto-attack with a garbled name shows as "Attack".
 
 **Fixed**
+- Reset target bar defaults keeps the choices of other pages: the Blue Magic list's text size, numpad 5 and the meebhide plugin.
 - Numpad 5 doesn't switch to first person (off by default): press it twice quickly to switch anyway, so you can always get back out.
 - Treasure pool: a lot or pass the server doesn't answer is sent again, 3 tries at most. Hiding the game's pool also hides its lot box.
 - Content timer in Odyssey: Izzat shows as a whole number, and chat says why when the game's own bar can't be hidden.
