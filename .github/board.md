@@ -822,3 +822,4 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - New nameicon.lua: pictures cut from the client's own ROM/119/51.DAT ('menu    ustatshd'), an XIPivot overlay first (minimap.lua now exports pivot_path). plates.lua, platecrowd.lua, platename.lua.
 - plates keys: icons_ls is gone, bazaar (on) and linkshell (off) instead; rev 2 sets both once and puts lift back to 0.
 - plates.lua icon_px: icons follow the name's size; icons_fit: over or under a plate in a crowd they step beside it when another plate is there.
+- platecrowd.lua: five or more deep is always two columns (it hung on how far they rose, so on their size); plates go over the target's plate instead of into it.

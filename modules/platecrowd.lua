@@ -5,10 +5,10 @@
 * (the dev, 12-27: rather overlap than "the massive stacking eiffel tower"):
 *   slim    plates that would touch get a thin bar right under the name, no %, one row of icons (plates.lua draws that)
 *   lift    each goes up only as far as it takes to clear the one in front of it, front ones (lower on screen) first
-*   sides   more on one spot than fit that way: two columns, left and right of it
+*   sides   five or more on one spot, or more than fit that way: two columns, left and right of it
 *   squeeze what still rises more than ROOM (or into your target's plate) is pressed together evenly and overlaps
 *   back    enemies and strangers behind a pile that can't be read any more are left out; your party never is
-* Your target's plate stays as it is and the others make room. All moves are eased, and every choice has two thresholds,
+* Your target's plate, enemy or friend, stays as it is and the others make room: over it, or under it where there is some. All moves are eased, and every choice has two thresholds,
 * so people walking about don't make plates hop.
 --]]
 
@@ -18,11 +18,13 @@ local max, min, abs = math.max, math.min, math.abs;
 local ROOM  = 58;        -- px at normal size: the most a plate rises
 local HOLD  = 0.6;       -- seconds a plate stays slim after the last touch
 local COLS_ON, COLS_OFF = 0.70, 0.90;     -- squeezed to less than this: two columns; back to one over that
+local DEEP_ON, DEEP_OFF = 3.5, 2.5;       -- or this many plates high over the first one (five on a spot), whatever their size; back to one under that
 local BACK_ON, BACK_OFF = 0.55, 0.72;     -- the same for leaving out
 local line = {};         -- entity indexes, front (lowest on screen) first
 local at = {};           -- entity index -> its q this frame
 local cl = {};           -- position in line -> its pile (the first one's position)
-local L = {};            -- position -> how far up
+local L, B = {}, {};     -- position -> how far up; how much of that only takes it over your target's plate
+local D = {};            -- pile -> how many plates high it is over its first
 local S, SR = {}, {};    -- pile -> squeeze
 
 -- 0..1: how much of a side-by-side overlap counts: a little at the side is fine, and it comes on slowly
@@ -57,19 +59,29 @@ end
 
 -- L and the piles for the plates' places px; S: pile -> squeeze (1: none)
 local function solve(m, soft, room)
+    -- your target's plate stays where it is and full size. Who stands behind it goes over it, and so does who stands so close in front that not
+    -- even one plate fits below it
+    local t = nil;
+    for k = 1, m do if (at[line[k]].fix) then t = at[line[k]]; end end
     for k = 1, m do
         local a = at[line[k]];
-        cl[k], L[k] = k, 0;
+        cl[k], L[k], B[k] = k, 0, 0;
+        if (t ~= nil and not a.fix and not a.gone) then
+            local c, r = meets(a, t, soft), a.r;
+            local free = a.y - a.up - t.y - t.down;
+            r.over = free < (r.over and 0.3 or 0) * a.up;
+            local need = (a.y + a.down - (t.y - t.up) + 2) * c;
+            if (c > 0 and r.over and need > 0 and a.y - a.up < t.y + t.down and need <= room * 1.5) then L[k], B[k] = need, need; end
+        end
         if (not a.fix and not a.gone) then
             for j = 1, k - 1 do
                 local b = at[line[j]];
-                local c = (b.gone) and 0 or meets(a, b, soft);
+                local c = (b.gone or b.fix) and 0 or meets(a, b, soft);
                 if (c > 0) then
                     local need = (a.y + a.down - (b.y - L[j] - b.up)) * c;
-                    -- (over your target's whole plate only when that is near)
-                    if (need > 0 and not (b.fix and need > room)) then
+                    if (need > 0) then
                         L[k] = max(L[k], need);
-                        if (need > 1 and not b.fix) then
+                        if (need > 1) then
                             local from, to = cl[k], cl[j];
                             if (from ~= to) then for q = 1, k do if (cl[q] == from) then cl[q] = to; end end end
                         end
@@ -78,17 +90,17 @@ local function solve(m, soft, room)
             end
         end
     end
-    for k = 1, m do S[k], SR[k] = 1, room; end
+    for k = 1, m do S[k], SR[k], D[k] = 1, room, 0; end
     -- (rows of icons over or under some of them: room for those too, in two columns half of it)
     for k = 1, m do local a = at[line[k]]; if (not a.gone and a.row > 0) then SR[cl[k]] = min(room * 1.6, SR[cl[k]] + a.row * (a.cols and 0.5 or 1)); end end
     for k = 1, m do local a = at[line[k]]; if (not a.gone) then SR[cl[k]] = max(SR[cl[k]], a.up * 1.4); end end
     for k = 1, m do
         local a, p = at[line[k]], cl[k];
         if (L[k] > 0) then
-            S[p] = min(S[p], SR[p] / L[k]);
+            if (L[k] - B[k] > 0) then S[p] = min(S[p], SR[p] / (L[k] - B[k])); D[p] = max(D[p], (L[k] - B[k]) / max(1, a.up + a.down)); end
             for j = 1, m do   -- not up into the target's plate, as long as there is some room under it
                 local t = at[line[j]];
-                if (t.fix and t.y < a.y and meets(a, t, soft) > 0.5) then
+                if (t.fix and t.y < a.y and B[k] == 0 and meets(a, t, soft) > 0.5) then
                     local free = a.y - a.up - t.y - t.down;
                     if (free > 0) then S[p] = min(S[p], max(0.5, free / L[k])); end
                 end
@@ -134,7 +146,7 @@ function C.place(Q, n, now, dt, px, still)
         local q = at[line[k]];
         local s = S[cl[k]];
         q.r.pile = at[line[cl[k]]].i;
-        q.cols = not q.fix and s < (q.r.cols and COLS_OFF or COLS_ON);
+        q.cols = not q.fix and (s < (q.r.cols and COLS_OFF or COLS_ON) or D[cl[k]] > (q.r.cols and DEEP_OFF or DEEP_ON));
         q.r.cols = q.cols;
         any = any or q.cols;
         if (not q.cols and q.r.side ~= nil) then q.r.side = nil; wings(q); end
@@ -199,7 +211,7 @@ function C.place(Q, n, now, dt, px, still)
         local r = q.r;
         q.gone = q.gone and not q.veiled;   -- (a veiled one, plates.lua: out of the others' way, at its own place)
         r.back = q.gone;
-        local up, dx = L[k] * S[cl[k]], q.px - q.x;
+        local up, dx = B[k] + (L[k] - B[k]) * S[cl[k]], q.px - q.x;
         if (r.seen_crowd == nil or r.lift == nil or q.gone) then r.lift, r.dx = up, dx;
         else r.lift, r.dx = r.lift + (up - r.lift) * ease, r.dx + (dx - r.dx) * ease; end
         r.seen_crowd = true;
