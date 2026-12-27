@@ -674,3 +674,5 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - MeebSwap: Midshot_TrueShot (WearTrueShot) leaves the slots of a rule on Barrage, Double / Triple Shot or Overkill alone, as /rset does (track.keep, LessKept); <rule set>_TrueShot goes over them. Low ammo warning: settings LowAmmo (off) and LowAmmoAt (20), CheckLowAmmo.
 - Find box: not touched. Typing in it does not reach the game: the dev tried it in game (12-27, h didn't heal). The game's keyboard type may matter (horizonffxi.wiki Controls: one layout uses letters, the other none); not looked into.
 - Not tried in game: the sounds, the ammo warning, the True Shot change.
+
+## 12-27 18:30Z 1.0 prep thread: takes goomchat.lua (a sound picker for tells and word alerts, a volume, own .wav files) and sounds/
