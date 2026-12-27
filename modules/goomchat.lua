@@ -783,6 +783,18 @@ local function paste()
     return true;
 end
 ashita.events.register('key_data', 'goomui_goomchat_keydata', function (e)
+    -- Find (M.find_*): Escape closes it and shows every line again, before it does anything else here; the keys that mean
+    -- something to the log or the game are the box's while you type in it
+    if (e.down and on and M.find_on ~= nil and M.find_on()) then
+        local box = M.find_on(true);
+        if (e.key == 0x01 and (box or (not chat_open() and plus_kept()))) then
+            M.find_x, e.blocked = true, true;
+            return;
+        elseif (box and (e.key == 0x1C or e.key == 0x9C or e.key == 0x4E or LOG_KEYS[e.key] ~= nil)) then
+            e.blocked = true;
+            return;
+        end
+    end
     if (e.key == 0x4E and on and cfg ~= nil and cfg.hide_window == true) then
         last_add = os.clock();
         if (plus_kept()) then
@@ -1281,12 +1293,87 @@ local function edge_text(dl, font, fs, x, y, col, txt)
         if (font ~= nil) then DL.AddText(dl, font, fs, EV, c, txt); else DL.AddText(dl, EV, c, txt); end
     end
 end
+-- Find (dev 12-27): the magnifier by the expand button, right-click > Find, or /mchat find: a box at the bottom of that
+-- window; its tab shows only the lines that hold what is typed (capitals don't matter; the sender's name counts). One
+-- window at a time (ws.find). The matching lines' numbers are kept in f.list: every line is read again only when the
+-- words or the tab change, after that just the new ones, so nothing is searched per frame.
+function M.find_open(wn, text)
+    for i, w in ipairs(WIN) do if (i ~= wn) then M.find_close(w); end end
+    local ws = WIN[wn];
+    -- (a new id each time: ImGui puts what was typed in a box closed mid-typing into the next box with its id)
+    if (ws.find == nil) then M.find_n = (M.find_n or 0) + 1; ws.find = { box = { '' }, id = '##gc_find' .. M.find_n }; end
+    if (text ~= nil and text ~= '') then ws.find.box[1] = text; else ws.find.focus = os.clock(); end
+    ws.scroll, ws.kscroll = 0, nil;
+end
+function M.find_close(ws)
+    if (ws.find == nil) then return; end
+    ws.find, ws.scroll, ws.kscroll = nil, 0, nil;
+end
+-- a window with Find open is on screen; box: and its box has the keys
+function M.find_on(box)
+    for _, w in ipairs(WIN) do
+        local f = w.find;
+        if (f ~= nil and f.at_t ~= nil and os.clock() - f.at_t < 0.25 and (not box or f.active)) then return true; end
+    end
+    return false;
+end
+local function found(l, q)
+    if (l.low == nil) then
+        l.low = ((l.via ~= nil and ('[' .. l.via .. '] ') or '') .. (l.plain or ''):gsub('^%s*%[%d%d?:%d%d:?%d?%d?%]%s*', '')):lower();
+    end
+    return l.low:find(q, 1, true) ~= nil;
+end
+-- the lines of this tab that hold the words, as { line numbers }, oldest first, from f.lo; nil: nothing typed
+function M.find_hits(f, tab)
+    local q = f.box[1]:lower():gsub('^%s+', ''):gsub('%s+$', '');
+    f.q = q;
+    if (q == '') then f.sig = nil; return nil; end
+    local sig = q .. '\n' .. table.concat(tab.ch, ',');
+    if (sig ~= f.sig or f.upto > last) then f.sig, f.list, f.lo, f.upto = sig, { }, 1, first - 1; end
+    for j = math.max(first, f.upto + 1), last do
+        local l = lines[j];
+        if (in_tab(tab, l.ch) and found(l, q)) then f.list[#f.list + 1] = j; end
+    end
+    f.upto = last;
+    while (f.list[f.lo] ~= nil and f.list[f.lo] < first) do f.lo = f.lo + 1; end   -- (gone: Lines kept)
+    return f.list;
+end
+-- the box, how many lines it found, and x
+function M.find_bar(ws, tab, x, y, w, h)
+    local f, fs = ws.find, imgui.GetFontSize();
+    local n = (f.sig ~= nil) and (#f.list - f.lo + 1) or nil;
+    local label = (n ~= nil) and ((n == 1) and '1 line' or ('%d lines'):fmt(n)) or '';
+    local lw = math.max(tw('0000 lines'), tw(label));
+    local bw = math.max(theme.px(60), w - lw - h - theme.px(12));
+    if (f.focus ~= nil) then
+        if (f.active or os.clock() - f.focus > 1) then f.focus = nil;
+        else pcall(imgui.SetWindowFocus); imgui.SetCursorScreenPos({ x, y }); imgui.SetKeyboardFocusHere(); end
+    end
+    imgui.SetCursorScreenPos({ x, y });
+    imgui.SetNextItemWidth(bw);
+    if (imgui.InputTextWithHint(f.id, ('Find in %s: a name, an item...'):fmt(tostring(tab.name or 'this tab')), f.box, 64)) then ws.scroll = 0; end
+    f.active, f.at_t = imgui.IsItemActive() == true, os.clock();
+    local dl = imgui.GetWindowDrawList();
+    V1[1], V1[2] = x + bw + theme.px(6), y + (h - fs) / 2;
+    DL.AddText(dl, V1, A((n == 0) and theme.u32(240, 163, 90) or DIM), label);
+    local bx = x + w - h;
+    imgui.SetCursorScreenPos({ bx, y });
+    if (imgui.InvisibleButton('##gc_findx', { h, h })) then M.find_x = true; end
+    local hot = imgui.IsItemHovered();
+    if (hot) then imgui.SetTooltip('Show every line again (Escape)'); end
+    V1[1], V1[2], V2[1], V2[2] = bx, y, bx + h, y + h;
+    DL.AddRectFilled(dl, V1, V2, A(hot and theme.u32(255, 255, 255, 60) or TAB_BG), 4);
+    V1[1], V1[2] = bx + (h - tw('x')) / 2, y + (h - fs) / 2;
+    DL.AddText(dl, V1, A(theme.u32(201, 209, 216)), 'x');
+end
 local function draw_body(dl, x, y, w, h, fs, wn)
     local ws = WIN[wn];
     local ti = cur_tab(wn);
     if (ti == nil) then return; end
     local tab = cfg.tabs[ti];
-    seen[ti] = last;
+    local hits = nil;
+    if (ws.find ~= nil) then hits = M.find_hits(ws.find, tab); end
+    if (hits == nil) then seen[ti] = last; end
     ws.vis, ws.menu_hit = { }, nil;   -- the lines drawn this frame (newest first); the one right-clicked
     -- no item over the lines: a left drag there moves the window (snap), as in MeebUI's other windows
     local hmx, hmy = imgui.GetMousePos();
@@ -1299,7 +1386,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
     if (ws.scroll > 0 and ws.at_last ~= nil and ws.at_last < last) then
         for j = math.max(first, ws.at_last + 1), last do
             local l = lines[j];
-            if (l ~= nil and in_tab(tab, l.ch)) then
+            if (l ~= nil and in_tab(tab, l.ch) and (hits == nil or found(l, ws.find.q))) then
                 ws.scroll, ws.new = ws.scroll + 1, ws.new + 1;
                 if (l.ch == 'tell' and not l.mine) then ws.new_tell = j; end
             end
@@ -1312,12 +1399,14 @@ local function draw_body(dl, x, y, w, h, fs, wn)
     -- walk up from the newest line in this tab, skipping `scroll` of them, until the space is full
     local by = y + h;
     local skipped = 0;
-    local i = last;
+    local i, lo = last, first;
+    if (hits ~= nil) then i, lo = #hits, ws.find.lo; end   -- Find: i goes through the lines found
     local more_below = false;
     imgui.PushClipRect({ x, y }, { x + w, y + h }, true);
-    while (i >= first and by > y) do
-        local l = lines[i];
-        if (in_tab(tab, l.ch)) then
+    while (i >= lo and by > y) do
+        local li = (hits ~= nil) and hits[i] or i;
+        local l = lines[li];
+        if (hits ~= nil or in_tab(tab, l.ch)) then
             if (skipped < ws.scroll) then
                 skipped = skipped + 1;
                 more_below = true;
@@ -1358,7 +1447,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 end
                 -- right-click on a line: the menu's Copy line takes this one
                 if (over and imgui.IsMouseClicked(1) and hmy >= top and hmy < by) then ws.menu_hit = l; end
-                if (ws.new_tell ~= nil and i >= ws.new_tell) then ws.new_tell = nil; end   -- on screen now
+                if (ws.new_tell ~= nil and li >= ws.new_tell) then ws.new_tell = nil; end   -- on screen now
                 ws.vis[#ws.vis + 1] = l;
                 by = top - theme.px(2);
             end
@@ -1366,7 +1455,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
         i = i - 1;
     end
     imgui.PopClipRect();
-    if (kd > 0 and i < first and by > y) then   -- past the oldest line: back to where the top shows
+    if (kd > 0 and i < lo and by > y) then   -- past the oldest line: back to where the top shows
         local room = math.floor((by - y) / (fs + theme.px(4)));
         ws.scroll = math.max(0, ws.scroll - math.min(kd, math.max(1, room)));
     end
@@ -1375,8 +1464,12 @@ local function draw_body(dl, x, y, w, h, fs, wn)
         local wheel = imgui.GetIO().MouseWheel or 0;
         if (wheel ~= 0) then
             ws.scroll = math.max(0, ws.scroll + (wheel > 0 and 3 or -3));
-            if (i < first and by > y and wheel > 0) then ws.scroll = math.max(0, ws.scroll - 3); end  -- top reached
+            if (i < lo and by > y and wheel > 0) then ws.scroll = math.max(0, ws.scroll - 3); end  -- top reached
         end
+    end
+    if (hits ~= nil and #hits < lo) then
+        V1[1], V1[2] = x, y + h - fs - theme.px(4);
+        DL.AddText(dl, V1, A(DIM), ('No line in %s has that.'):fmt(tostring(tab.name or 'this tab')));
     end
     if (npc_wait ~= nil and not more_below and in_tab(tab, npc_wait)) then   -- the NPC waits: say so, softly pulsing
         local label = 'Enter to continue';
@@ -1641,6 +1734,8 @@ local function chat_menu(wn, big)
         for k = #v, 1, -1 do t[#t + 1] = v[k].plain or ''; end   -- oldest first, as on screen
         pcall(imgui.SetClipboardText, table.concat(t, '\n'));
     end
+    if (ws.find == nil) then if (imgui.MenuItem('Find in this log')) then M.find_open(wn); end
+    elseif (imgui.MenuItem('Stop finding')) then M.find_x = true; end
     if (ws.scroll > 0 and imgui.MenuItem('Jump to newest')) then ws.scroll = 0; end
     if (imgui.MenuItem('Save this tab\'s log')) then save_tab(wn); end
     imgui.Separator();
@@ -1742,6 +1837,21 @@ function M.top_row(dl, wx, wy, ww, pad, fs, wn, ws, big)
         local col = A(theme.u32(16, 20, 24));
         if (big) then DL.AddTriangleFilled(dl, { cx - r, cy - r * 0.5 }, { cx + r, cy - r * 0.5 }, { cx, cy + r * 0.6 }, col);
         else DL.AddTriangleFilled(dl, { cx, cy - r * 0.6 }, { cx + r, cy + r * 0.5 }, { cx - r, cy + r * 0.5 }, col); end
+        -- Find: a magnifier, left of it
+        bx = bx - bs - theme.px(4);
+        imgui.SetCursorScreenPos({ bx, by });
+        if (imgui.InvisibleButton('##gc_mag' .. wn, { bs, bs }) and not snap.all) then
+            if (ws.find ~= nil) then M.find_x = true; else M.find_open(wn); end
+        end
+        hot = imgui.IsItemHovered();
+        if (hot) then imgui.SetTooltip((ws.find ~= nil) and 'Show every line again (Escape)' or 'Find: type a name or an item and see only the lines with it (/mchat find)'); end
+        V1[1], V1[2], V2[1], V2[2] = bx, by, bx + bs, by + bs;
+        DL.AddRectFilled(dl, V1, V2, A((ws.find ~= nil) and ACC or (hot and theme.u32(255, 255, 255, 255) or theme.u32(201, 209, 216, 230))), 4);
+        DL.AddRect(dl, V1, V2, A(theme.u32(16, 20, 24, 200)), 4, 0, theme.px(1));
+        V1[1], V1[2] = bx + bs * 0.43, by + bs * 0.43;
+        DL.AddCircle(dl, V1, bs * 0.2, col, 16, math.max(1.5, bs * 0.08));
+        V1[1], V1[2], V2[1], V2[2] = bx + bs * 0.57, by + bs * 0.57, bx + bs * 0.76, by + bs * 0.76;
+        DL.AddLine(dl, V1, V2, col, math.max(2, bs * 0.12));
     end
     return th;
 end
@@ -1779,7 +1889,7 @@ local function render_win(wn)
     local idle_s = tonumber(cfg.idle) or 20;
     local spent = os.clock() - last_add;
     -- (not while /meebui move is on: every window shows full size to place it, dev 12-14)
-    if (mode ~= 'stay' and not snap.all and not ws.big and ws.scroll == 0 and spent > idle_s) then
+    if (mode ~= 'stay' and not snap.all and not ws.big and ws.scroll == 0 and ws.find == nil and spent > idle_s) then
         local mx, my = imgui.GetMousePos();
         idle = not (mx >= cfg[X] and mx < cfg[X] + cfg[Wd] and my >= cfg[Y] and my < cfg[Y] + cfg[Ht]);
     end
@@ -1833,6 +1943,8 @@ local function render_win(wn)
     snap.pre(ws.id, true);
     local flags = FLAGS;
     if (snap.held() or small or big) then flags = bit.bor(flags, ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoResize); end
+    -- (SetKeyboardFocusHere goes through ImGui's nav, off with NoNav: modules/cmdmenu.lua's Find)
+    if (ws.find ~= nil and ws.find.focus ~= nil) then flags = bit.band(flags, bit.bnot(ImGuiWindowFlags_NoNav)); end
     GA = alpha;
     if (imgui.Begin(ws.name, { true }, flags)) then
         if (hilite.want('goomchat')) then hilite.add_window(); end
@@ -1884,11 +1996,20 @@ local function render_win(wn)
             bar_box.at = os.clock();
             bar_h = bar_h + bh + theme.px(4);
         end
+        local find_h, find_y = imgui.GetFrameHeight(), nil;
+        if (ws.find ~= nil) then   -- the Find box under the lines, above the typing bar
+            find_y = wy + wh - pad - bar_h - find_h;
+            if (cut ~= nil) then find_y = math.min(find_y, cut - theme.px(4) - find_h); cut = math.max(wy, find_y); end
+            bar_h = bar_h + find_h + theme.px(4);
+        end
         local body_y = wy + pad + th + theme.px(6);
         local body_h = wh - pad * 2 - th - theme.px(6) - bar_h;
         if (cut ~= nil) then body_h = math.min(body_h, cut - theme.px(4) - body_y); end
         local ok, err = true, nil;
         if (body_h > 0) then ok, err = pcall(draw_body, dl, wx + pad, body_y, ww - pad * 2, body_h, fs, wn); end
+        if (ok and find_y ~= nil and ws.find ~= nil) then
+            ok, err = pcall(M.find_bar, ws, cfg.tabs[cur_tab(wn)], wx + pad, find_y, ww - pad * 2, find_h);
+        end
         if (not ok) then imgui.End(); CF.pop(pushed); error(err, 0); end
         if (fold and M.fold_show(wx, wy, ww, wh, wn)) then   -- the tab row over the top lines
             local sh = fs + theme.px(8);
@@ -2173,6 +2294,10 @@ function M.render()
     test_hide_tick();
     if (not on or cfg == nil) then return; end
     reply_tick();
+    if (M.find_x) then   -- Escape, x, the magnifier again
+        M.find_x = nil;
+        for _, w in ipairs(WIN) do M.find_close(w); end
+    end
     do
         local b, k = false, false;
         for _, w in ipairs(WIN) do
@@ -2289,6 +2414,7 @@ local function command(e)
     elseif (a == 'help') then
         say('/mchat: its settings page.  on | off: meebChat itself.  show | hide: its window.  game: hide or show the game\'s log.');
         say('expand [window]: see more of the log, again: back (bind a key: /bind <key> /mchat expand).');
+        say('find [words]: only the lines with those words, in the lowest window; again (or Escape): every line.');
         say('test: sample lines.  clear: empty the window.  probe: list game windows as they open.  hidewin <name>: hide one to test.  linelog: 3 min of lines with their modes to chatlines.txt.');
     elseif (a == 'indebug') then
         in_dbg, in_last = not in_dbg, nil;
@@ -2336,7 +2462,12 @@ local function command(e)
         for _, s in ipairs(SAMPLES) do M.add(s[1], s[2]); end
     elseif (a == 'clear') then
         lines, first, last, seen = { }, 1, 0, { };
-        for _, w in ipairs(WIN) do w.scroll = 0; end
+        for _, w in ipairs(WIN) do w.scroll = 0; if (w.find ~= nil) then w.find.sig = nil; end end
+    elseif (a == 'find' or a == 'search') then   -- (bindable too: again closes it)
+        local n = input_wn() or 1;
+        local _, text = pieces(e.command:match('^%S+%s+%S+%s+(.-)%s*$') or '', 0);
+        if (WIN[n].find ~= nil and text == '') then M.find_x = true;
+        else hidden = false; M.find_open(n, text); end
     elseif (a == 'expand') then   -- (bindable: /bind <key> /mchat expand)
         local n = tonumber(args[3]) or ((type(input_wn) == 'function') and input_wn()) or 1;
         local ws = WIN[n] or WIN[1];
