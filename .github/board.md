@@ -660,3 +660,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 17:30Z meebsuite channel thread: goomchat.lua again (dev: "Do the wheel too"), given back
 - Escape with no game menu and no chat line open brings any scrolled log to its newest line, the wheel's too; not blocked, so the game's own Escape still happens.
+
+## 12-27 17:50Z meebsuite channel thread: takes goomchat.lua, then small parts of gui.lua (GC_TABS) and guifind.lua (its goomchat row)
+- meebChat, in three pushes: how many new lines wait below while scrolled up (tells marked), search in a chat window, lines that light up on your name or picked words. Off by default where it changes the look.
+- gui.lua / guifind.lua only for the word alerts' settings, last push. Say here if you have either open.
