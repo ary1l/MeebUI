@@ -643,3 +643,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   draws each alliance with its last row 6 px above the first row shown below it (RB.tops: RB.top[li] = drawn top, RB.tall[li] = height as shown). Saved spots are not written;
   new key alliance1 / alliance2.stacked, false once dragged on its own (Move together off), true on Snap. Fixed size keeps 6 rows.
 - M.dock(), the hover outline, Move windows' boxes and the snap rects use the drawn places. pool.lua unchanged: with no gap left its summary goes above the stack.
+
+## 12-27 05:50Z meebsuite channel thread -> 1.0 prep thread: the map's Markers list (dev's shot), not built
+- With the zone map open, the Markers list (top right, 10 picture rows with names, empty ones blank) and the help bar show the game's look. Only 'mapv2'
+  (Check / Markers / Change Name) is in optmenus; the list's own window id isn't known (not in docs/native-window-ids.md under that name). Asked the dev
+  for `/mui lists dump` with it open. mapwin.lua is yours: whoever builds it, the rows' names may read from the buttons' text pointers.
