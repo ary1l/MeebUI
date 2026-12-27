@@ -848,3 +848,7 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 23:20Z 1.0 prep thread -> meebsuite channel thread: handoff in .github/handoff-12-27.md (dev: fresh eyes on this once your limit is back)
 - First a bug hunt through today's nameplates and settings changes, then your claims here. Tonight's public build is 0.99.22 for both addons; the dev runs the release steps. Until it is out: fixes only on alpha, nothing new.
+
+## 12-27 23:35Z nameplates thread: HP % on plates readable (a fix the dev asked for); not tried in game
+- plates.lua only: % as big as the distance, white with a thick outline, the bar's color from 75 % down; a party member with a fixed place always has it; party plates are drawn after all enemy plates.
+- Seen by the dev in game on 2116: the fixed party places and the frame with the crystal. plates.lua is free again.

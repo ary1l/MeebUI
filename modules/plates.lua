@@ -585,7 +585,7 @@ local UNSURE = theme.u32(255, 208, 64);
 local GREY   = theme.u32(200, 205, 215);
 local EDGE_T = theme.u32(255, 255, 255, 200);    -- round your target's bar
 -- a debuff's edge, the party list's red, and a buff's, blue: what it is, not what its icon looks like (Burn to Drown all show a blue HP)
-local BAD_C, GOOD_C, QUIET, APART = theme.u32(255, 40, 40), theme.u32(70, 170, 255), theme.u32(170, 176, 190), 4;   -- (QUIET: the %, beside the brighter distance; APART: px between debuffs and buffs in one row)
+local BAD_C, GOOD_C, APART = theme.u32(255, 40, 40), theme.u32(70, 170, 255), 4;   -- (APART: px between debuffs and buffs in one row)
 -- the name: the target bar's colours (unclaimed, claimed by your group, by others)
 local PARTY, ALLY, PLAYER, NPC = theme.u32(120, 222, 255), theme.u32(158, 227, 255), theme.u32(204, 230, 255), theme.u32(140, 227, 133);
 local FREE, OURS, OTHERS = theme.u32(247, 237, 140), theme.u32(255, 77, 77), theme.u32(212, 107, 212);
@@ -786,32 +786,49 @@ local function besides() return cfg.icons ~= 'above' and cfg.icons ~= 'under'; e
 
 -- HP % and distance that go beside the bar: the distance always, the % when the bar is slim or too small for it. How wide they are together,
 -- each one's room (always the same, so they stand in line under each other in a column) and their size. 0: nothing there
-local function words_light(dl, x, y, col, s)   -- two dark sides in place of four
+-- a number that has to be read at a glance: the four corners dark, which covers the sides too. Faded: two of them
+local CORNER = { { -1, -1 }, { 1, 1 }, { 1, -1 }, { -1, 1 } };
+local function words_bold(dl, x, y, col, s)
     if (not ready(s)) then return; end
     local b = (A < 1) and theme.scale_alpha(BLACK, A) or BLACK;
-    TP[1], TP[2] = x - 1, y; DL.AddText(dl, TP, b, s);
-    TP[1], TP[2] = x + 1, y + 1; DL.AddText(dl, TP, b, s);
+    for k = 1, (A < 1) and 2 or 4 do TP[1], TP[2] = x + CORNER[k][1], y + CORNER[k][2]; DL.AddText(dl, TP, b, s); end
     TP[1], TP[2] = x, y; DL.AddText(dl, TP, (A < 1) and theme.scale_alpha(col, A) or col, s);
+end
+-- the %'s color: white, then the bar's own color as it drops, made light enough to read (the dev, 12-27: "a telescope to see the hp%")
+local PCT_COL = {};
+local function pct_col(p)
+    if (p > 75) then return WHITE; end
+    local c = theme.HP_U32[p] or WHITE;
+    local e = PCT_COL[p];
+    if (e == nil) then e = {}; PCT_COL[p] = e; end
+    if (e.of ~= c) then
+        local g = band(bit.rshift(c, 8), 0xFF);
+        local t = 0.25;
+        e.of, e.col = c, theme.u32(floor(band(c, 0xFF) * (1 - t) + 255 * t), floor(g * (1 - t) + 255 * t), floor(band(bit.rshift(c, 16), 0xFF) * (1 - t) + 255 * t));
+    end
+    return e.col;
 end
 local function beside_bar(r, w, k, fs, slim)
     local p = cfg.pct ~= false and (slim or not (r.big or w >= theme.px(56)));
     local d = cfg.dist == true and r.i ~= self_i;   -- (your own: always 0)
     if (not (p or d) or not bar_on(r)) then return 0, 0, 0, 1, 1; end
-    local m = max(slim and 0.62 * max(0.9, k) or 0.7 * max(0.85, k), 9 / fs);
-    local md = m * (r.target and 1.35 or 1.2);
+    -- both the same size; your party's nearly as big as its names. Only your target's distance is bigger
+    local m = max(slim and 0.74 * max(0.9, k) or 0.8 * max(0.85, k), 10 / fs);
+    if (r.bold) then m = max(m, r.nm * 0.92); end
+    local md = m * (r.target and 1.18 or 1);
     local pw = p and wide1('100%') * px_of(fs, m) / fs or 0;
     local dw = d and wide1('88.8') * px_of(fs, md) / fs or 0;
-    return pw + dw + ((p and d) and 4 or 0), pw, dw, m, md;
+    return pw + dw + ((p and d) and theme.px(7) or 0), pw, dw, m, md;
 end
 -- part 3: the %, 4: the distance, always the same way from the bar, whatever the % says
 local function draw_beside(r, x, mid, side, pw, dw, m, md, part)
     if (part ~= 4 and pw > 0) then
         font(m);
         local t = PCT[r.hpp];
-        words_light(BDL, floor((side > 0) and x or (x - wide(t))), floor(mid - cur / 2 + 0.5), QUIET, t);
+        words_bold(BDL, floor((side > 0) and x or (x - wide(t))), floor(mid - cur / 2 + 0.5), pct_col(r.hpp), t);
     end
     if (part ~= 3 and dw > 0) then
-        if (pw > 0) then x = x + side * (pw + 4); end
+        if (pw > 0) then x = x + side * (pw + theme.px(7)); end
         font(md);
         local t = yalms(r.dist);
         words_at(BDL, floor((side > 0) and x or (x - wide(t))), floor(mid - cur / 2 + 0.5), WHITE, t);
@@ -862,7 +879,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
             local room, pw, dw, m, md = beside_bar(r, w, k, fs, true);
             local side = ((r.side or r.wing) == -1) and -1 or 1;
             local mid = (name == nil) and ((dir > 0) and y + bh / 2 or y - bh / 2) or (y - (bh + 2 + px_of(fs, r.nm)) / 2);
-            if (room > 0) then draw_beside(r, cx + side * (q.half + 3 + q.iw - q.tw), mid, side, pw, dw, m, md, part); end
+            if (room > 0) then draw_beside(r, cx + side * (q.half + 6 + q.iw - q.tw), mid, side, pw, dw, m, md, part); end
         end
         y = y + dir * (bh + ((slim > 0.5) and 3 or 5));
     end
@@ -1073,7 +1090,7 @@ function tidy.numbers_fit(n, now)
                     on = on + share(x1, y - q.core * 0.75, x1 + q.tw, y - q.core * 0.1, ox - h1, oy - o.core, ox + h2, oy + 2);
                 end
             end
-            q.notext = tidy.steady(r, 'crossed', on > (r.crossed and 0.05 or 0.18), now, 0.25) and not (r.hpp < LOW and in_party[r.sid]);
+            q.notext = tidy.steady(r, 'crossed', on > (r.crossed and 0.05 or 0.18), now, 0.25) and not (r.slot or (r.hpp < LOW and in_party[r.sid]));   -- (a place of its own: always)
         end
     end
 end
@@ -1421,10 +1438,10 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base)
     end
     if (join) then mini.draw(ent, dl, np, now, dt, ring, fx, fy, sw, sh, base); end
     if (join) then tidy.grounds(dl, np, now, dt); end   -- (under everybody's words, bars and icons)
-    -- all bars, then all numbers, then all names, each time enemies and strangers, your group, you; then your target's plate, whole
-    for step = 1, #PARTS_IN do
-        local part = PARTS_IN[step];
-        for who = 1, 2 do
+    -- enemies and strangers: all bars, all numbers, all names; your group over them the same way; you; then your target's plate, whole
+    for who = 1, 2 do
+        for step = 1, #PARTS_IN do
+            local part = PARTS_IN[step];
             for o = np, 1, -1 do
                 local q = place[o];
                 if (not q.out and not q.back and not q.r.target and not q.own and (q.r.veil or 0) < 1 and who == (q.spare and 1 or 2)) then
@@ -1640,7 +1657,7 @@ local function frame(ring)
                 elseif (room > 0) then q.iw1 = max(0, w / 2 + 6 + room - half) + (r.target and 4 or 0); end
                 if ((r.slim or 0) > 0.5 and not r.target and i ~= self_i) then
                     room = beside_bar(r, w, k, fs, true);
-                    if (room > 0) then q.tw = room + 3; q.iw = q.tw; end
+                    if (room > 0) then q.tw = room + 6; q.iw = q.tw; end
                     if (r.n > 0 and besides()) then
                         local _, _, _, _, _, _, _, _, ww = wing(r, k, fs, true);
                         q.iw = q.iw + ww + (r.tie and 7 or 4);
