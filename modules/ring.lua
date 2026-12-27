@@ -2283,6 +2283,10 @@ function M.head_at(ent, index, grown)
     if (sx == nil) then return nil; end
     return sx - tr.vx, sy - tr.vy, 1 / (rhw * (tr.persp and tr.pk or 1)), math.abs(DV.mp[5]) * tr.vh * 0.5 * rhw;
 end
+-- cursor_room(index, px): the cursor over that entity stands px higher (a plate under it); nil: none.
+local room_i, room_px = nil, 0;
+function M.cursor_room(index, px) room_i, room_px = index, math.max(0, px or 0); end
+function M.cursor_up(index) return (index == room_i) and room_px or 0; end
 function M.cursor_h() return (cfg.cursor ~= false) and (CUR_H * 1.5 * (cfg.cursor_size or 1.0) + 4) or 0; end
 if (jit ~= nil and jit.off ~= nil) then jit.off(M.size_of); jit.off(M.head_at); end
 M.ui_blocks = ui_blocks_rings;
@@ -2541,7 +2545,7 @@ local function draw_cursor(index, key, raise)
     if (cfg.cursor_float) then lift = lift + CUR_FLOAT * 0.5 * (1 - math.cos(os.clock() * TWO_PI / CUR_FLOAT_SECS)); end
     local over = 0; -- players: clear their master level stars
     if (bit.band(tr.ent:GetSpawnFlags(index), 0x01) ~= 0) then over = cfg.cursor_lift or 0; end
-    local bx, by = sx - w / 2 * s, sy - (hh + lift) * s - over; -- centred over the head point, bottom on it
+    local bx, by = sx - w / 2 * s, sy - (hh + lift) * s - over - M.cursor_up(index); -- centred over the head point, bottom on it
     if (style == 'crystal') then
         draw_crystal(bx, by, s, c, cfg.cursor_spin and (os.clock() * TWO_PI / CRY.TURN) or CRY.ANGLE);
     elseif (style == 'hollow') then

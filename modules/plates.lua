@@ -12,6 +12,8 @@
 *   camera the device holds) times how big this one is next to its model (ring.size_of).
 *   The game's name on screen, for a plate beside it: 11 px (about 11.4 on a 1080 high screen) times 12 / depth. With
 *   the Nameplate plugin loaded: its FontSizeInPx in place of the 11 (config\nameplate\defaults.ini; its default is 22).
+*   The plate stands on that point: bar at the bottom, then the name, action and icons, so nothing of it covers the
+*   enemy; the target cursor moves up over it (ring.cursor_room).
 * Size (by_size, on): about as wide as the enemy looks on screen, between a smallest readable width and Bar width,
 *   which grows with the square root of a big enemy's width (2 yalms: as set).
 * What: HP from the entity; debuffs and buffs from modules/mobdebuff.lua (kept for every mob seen, the times are
@@ -59,7 +61,8 @@ M.defaults = T{
     dist     = false,       -- distance beside the bar
     name     = true,        -- meeb draws the name, the game's own is hidden for enemies with a plate
     by_size  = true,        -- as big as the enemy looks
-    side     = 'under',     -- what goes 'under' or 'above' the name: icons and action, or (name off) the whole plate
+    icons    = 'above',     -- name on: action and icons 'above' the name or 'under' the bar (over the enemy)
+    side     = 'under',     -- name off: the plate 'under' or 'above' the game's name
     up       = 0,           -- px up (+) or down (-), name on
     lift     = 0,           -- px up (+) or down (-), name off
     width    = 96,          -- the bar's width, px at normal size
@@ -116,7 +119,11 @@ local function release(all)
         end
     end
 end
-function M.restore() pcall(release, true); end
+function M.restore()
+    pcall(release, true);
+    local ring = package.loaded['modules/ring'];
+    if (ring ~= nil) then ring.cursor_room(nil); end
+end
 -- as a scene begins: an update since the last frame may have cleared the bit
 function M.scene()
     if (next(owned) == nil) then return; end
@@ -331,11 +338,12 @@ local function plate_size(r, ppy, depth, base)
         local k = base * max(0.7, min(1.1, 12 / max(depth, 1))) * (r.target and 1.15 or 1);
         return floor(set * k + 0.5), k;
     end
-    local top = set * max(0.8, min(1.7, sqrt(r.wide / 2)));
-    local w = min(top, max(theme.px(46), r.wide * ppy * 1.15));
+    local top = set * max(0.8, min(1.4, sqrt(r.wide / 2)));
+    -- (0.7: the box is wider than what shows of the model. Seen 12-27: 110 px of box, 78 px of enemy)
+    local w = min(top, max(theme.px(46), r.wide * ppy * 0.7));
     if (r.target) then w = max(theme.px(64), w * 1.15); end
     if (r.w == nil or math.abs(w - r.w) > r.w * 0.04) then r.w = w; end   -- (not a new size for every step of the camera)
-    return floor(r.w * base + 0.5), base * max(r.target and 0.78 or 0.62, min(1.3, r.w / set));
+    return floor(r.w * base + 0.5), base * max(r.target and 0.75 or 0.62, min(1.3, r.w / set));
 end
 
 ------------------------------------------------------------
@@ -378,23 +386,15 @@ local function per_row(w)
     while (per > 3 and (w - (per - 1) * 2) / per < theme.px(13)) do per = per - 1; end
     return per;
 end
-local function name_m(k) return 0.95 * max(0.75, k); end
+local function name_m(k) return 0.85 * max(0.8, k); end
 
 -- cx: the middle; w: the bar's width; k: the size of the rest; dir 1 grows down from the name, -1 up.
--- name: drawn at y with the bar under it, the rest from there or (dir -1) up from up. No name: all of it from y.
-local function draw_plate(dl, r, cx, y, dir, k, w, name, up, now)
+-- name: y is the bar's bottom, the name stands on the bar and the rest goes on from there (dir -1) or under the bar.
+-- No name: all of it from y. Returns its top.
+local function draw_plate(dl, r, cx, y, dir, k, w, name, now)
     local x = floor(cx - w / 2 + 0.5);
-    local on = dir;
-    if (name ~= nil) then
-        dir = 1;
-        if (name ~= '') then
-            font(name_m(k));
-            local s = r.name;
-            theme.text_outlined(dl, floor(cx - (imgui.CalcTextSize(s) or 0) / 2 + 0.5), y, r.col, s);
-            y = y + floor(imgui.GetFontSize() + 0.5) + ((cfg.hp ~= false) and 3 or 1);
-            font_off();
-        end
-    end
+    local on, foot = dir, y;
+    if (name ~= nil) then dir = -1; end
     -- HP
     local bh = 0;
     if (cfg.hp ~= false) then
@@ -421,7 +421,18 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, up, now)
         end
         y = y + dir * (bh + 5);
     end
-    if (name ~= nil and on < 0) then dir, y = -1, up; end
+    local peak = y;
+    if (name ~= nil) then
+        if (name ~= '') then
+            font(name_m(k));
+            y = y + 1 - floor(imgui.GetFontSize() + 0.5);
+            theme.text_outlined(dl, floor(cx - (imgui.CalcTextSize(name) or 0) / 2 + 0.5), y, r.col, name);
+            font_off();
+            y = y - 3;
+        end
+        peak = y;
+        if (on > 0) then dir, y = 1, foot + 5; end
+    end
     -- what it is doing: right at the bar, the icons move along for it
     do
         local e = doing(r.sid, now);
@@ -445,6 +456,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, up, now)
                 if (e.state == 'go') then theme.bar(dl, x, top + th + 1, w, fh, acts.frac(e, now), col); end
                 font_off();
                 y = y + dir * (h + 3);
+                if (dir < 0) then peak = y; end
             end
         end
     end
@@ -465,6 +477,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, up, now)
             if ((imgui.CalcTextSize('8:88') or 0) <= cell - 1) then txt = r.long; end
         end
         local rh = s + th + 2;
+        if (dir < 0) then peak = y - math.ceil(n / per) * rh; end
         for i = 1, n do
             local row, col = floor((i - 1) / per), (i - 1) % per;
             local inrow = min(per, n - row * per);
@@ -487,6 +500,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, up, now)
         end
         font_off();
     end
+    return min(peak, foot);
 end
 
 -- its height with what it shows now, for the check against windows: name and bar, then the rest
@@ -562,18 +576,10 @@ local function frame(ring)
 
                 local w, k = plate_size(r, ppy * fx, depth, base);
                 local cx, y = sx * fx, sy * fy;
-                local dir = (cfg.side == 'above') and -1 or 1;
-                local join, up = cfg.name ~= false, nil;
+                local join = cfg.name ~= false;
+                local dir = ((join and cfg.icons or cfg.side) == 'under') and 1 or -1;
                 if (join) then
                     y = y + 3 - (tonumber(cfg.up) or 0);
-                    if (dir < 0) then   -- clear of the target cursor, which stands on the point as the model has it
-                        up = y - 3;
-                        if (r.target) then
-                            local _, cy = ring.head_at(ent, i, 1);
-                            if (cy ~= nil) then up = min(up, cy * fy - ring.cursor_h()); end
-                        end
-                        up = floor(up + 0.5);
-                    end
                 else
                     y = y - (tonumber(cfg.lift) or 0);
                     if (dir > 0) then y = y + 5.5 * sh / 1080 + letters * max(0.15, min(3, 12 / max(depth, 1))) + 3;
@@ -582,9 +588,8 @@ local function frame(ring)
                 y = floor(y + 0.5);
                 local a, h = height(r, k, w, fs, now, join);
                 local y1, y2 = y, y + a + h;
-                if (dir < 0) then
-                    if (join) then y1, y2 = up - h, y + a; else y1, y2 = y - a - h, y; end
-                end
+                if (join) then y1, y2 = y - a - ((dir < 0) and h or 0), y + ((dir > 0) and h or 0);
+                elseif (dir < 0) then y1, y2 = y - a - h, y; end
                 if (not covered(cx - w / 2, y1, cx + w / 2, y2)) then
                     local name = nil;
                     if (join) then
@@ -592,7 +597,11 @@ local function frame(ring)
                         local cl = band(ent:GetClaimStatus(i) or 0, 0xFFFF);
                         r.col = (cl == 0) and FREE or (group_low[cl] and OURS or OTHERS);
                     end
-                    draw_plate(dl, r, cx, y, dir, k, w, name, up, now);
+                    local peak = draw_plate(dl, r, cx, y, dir, k, w, name, now);
+                    if (join and r.target) then   -- the target cursor on top of it, from the next frame on
+                        local _, cy = ring.head_at(ent, i, 1);
+                        if (cy ~= nil) then ring.cursor_room(i, cy - (peak - 2) / fy); end
+                    end
                     shown_n = shown_n + 1;
                 end
             end
@@ -605,6 +614,7 @@ function M.render(ring)
     if (not M.on()) then shown_n = 0; return; end
     local t0 = clock.now();
     shown_n, tick = 0, tick + 1;
+    ring.cursor_room(nil);
     local ok, err = pcall(frame, ring);
     font_off();
     if (ok) then release(false); end   -- the game's own name again where there is no plate now
@@ -666,7 +676,7 @@ function M.command(a, b)
         save();
         return ('Nameplates moved %s. Now %+d px.'):format(a, cfg[key]);
     elseif (a == 'under' or a == 'above') then
-        cfg.side = a; save();
+        cfg[(cfg.name ~= false) and 'icons' or 'side'] = a; save();
         return ((cfg.name ~= false) and 'Icons and actions ' or 'Nameplates ') .. a .. ' the name.';
     elseif (PARTS[a] ~= nil) then
         local p = PARTS[a];
@@ -707,8 +717,8 @@ local function page()
     if (p ~= nil) then cfg.show = p; save(); end
     check('meeb draws the name##plates_name', 'name');
     W.hover('The game\'s own name is hidden for enemies that have a plate, everyone else keeps theirs. Off: the plate goes beside the game\'s name.');
-    p = W.choice_row((cfg.name ~= false) and 'Icons go' or 'Place', SIDE_ITEMS, cfg.side, 'plates_side', x);
-    if (p ~= nil) then cfg.side = p; save(); end
+    p = W.choice_row((cfg.name ~= false) and 'Icons go' or 'Place', SIDE_ITEMS, (cfg.name ~= false) and cfg.icons or cfg.side, 'plates_side', x);
+    if (p ~= nil) then cfg[(cfg.name ~= false) and 'icons' or 'side'] = p; save(); end
     num('Move up or down##plates_lift', (cfg.name ~= false) and 'up' or 'lift', -200, 200);
     W.hover('Pixels. More: higher.');
 

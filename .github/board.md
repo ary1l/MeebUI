@@ -754,3 +754,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 ## 12-27 20:05Z meebsuite channel thread: nameplates, second version (name, bar and icons as one plate, sized to the enemy), not tried in game
 - plates.lua hides the game's own name for enemies that have a plate: bit 0x08 of Render.Flags2, set only from clear, given back when the plate goes, on off, on three bad frames and on unload (plates.restore). Leave that bit alone elsewhere.
 - ring.lua: M.head_at takes a size and also gives px per yalm; new M.size_of (the box round a model, read only). meebui.lua: one line in unload, one d3d_beginscene handler. Both given back.
+
+## 12-27 20:20Z meebsuite channel thread: nameplates stand above the enemy now
+- ring.lua: M.cursor_room(index, px) raises the target cursor over one entity; plates.lua sets it each frame, nothing else needs to. Given back.
