@@ -90,7 +90,7 @@ local copy = undo.copy; -- deep copy keeping metatables
 local function reset(c, defaults, keep)
     local f = (type(keep) == 'function') and keep or nil;
     for k, v in pairs(defaults) do
-        if (k ~= 'migrated' and not (f and f(k) or (not f and keep and keep[k]))) then
+        if (k ~= 'migrated' and k:sub(-4) ~= '_mig' and not (f and f(k) or (not f and keep and keep[k]))) then
             c[k] = copy(v);
         end
     end
@@ -123,7 +123,8 @@ local LOOK_KEYS = { bar_round = true, theme = true, bar_style = true, bar_textur
 -- turned off meeb menus, Conquest, Merits and the rest)
 local GAMEUI_KEYS = { native_frame = true, trade_frame = true, mode_frames = true, lift_menus = true, bag_fs = true,
     pool_hide_native = true, chatlog_on = true, roe_on = true, vanish_on = true, autojoin_on = true, tourist_on = true,
-    zonelines_on = true, goomchat_on = true, hivemind_on = true, lock_all = true, migrated = true };
+    zonelines_on = true, goomchat_on = true, hivemind_on = true, lock_all = true, migrated = true, jobset_fs = true,
+    block_num5 = true, meebhide_load = true };
 -- the You page's own keys that aren't timers_: the self bar and your rows on the target bar
 local function you_key(k)
     return k:find('^selfbar') ~= nil or k:find('^self_') ~= nil or k:find('^debuff_self_') ~= nil or k == 'split_selfbar';
@@ -436,7 +437,7 @@ local function tab_you(c, bar)
     end
     W.section('Self bar', 'You like a party list row: job, HP / MP / TP, your box under it.');
     check(c, 'bar', 'Self bar##thud_yshow_selfbar', 'selfbar_on');
-    W.hover('On top of the target panel in the stack, your buffs / debuffs / recasts box under it (turn those on below). '
+    W.hover('On top of the target panel in the stack, your buffs / debuffs / recasts box under it (turn those on above). '
         .. 'Hide me in party list, below, leaves you out there.');
     if (c.selfbar_on == true) then
         you_detach(c, bar, 'selfbar');
@@ -487,7 +488,7 @@ local function tab_tb_focus(c, bar)
     end
     W.section('Your own bar');
     imgui.AlignTextToFramePadding();
-    imgui.TextDisabled('Your self bar, buffs, debuffs and recasts have a page now:');
+    imgui.TextDisabled('Self bar, buffs, debuffs and recasts:');
     imgui.SameLine();
     if (imgui.Button('You##thud_goyou')) then G.page, G.timers_page = 'timers', 1; end
 end
@@ -2722,6 +2723,7 @@ function G.render(cfg, bar, ring, aaev, party)
     -- window that a click in here opened does (Keybinds, the EXPERIMENTAL box), and that one stays in front.
     local at = G.page .. ':' .. (({ bar = G.bar_page, timers = G.timers_page, ring = G.ring_page, gameui = G.gu_page })[G.page] or '');
     if (at ~= G.front_at) then G.front_at, G.front = at, 3; end
+    if (G.page ~= G.test_at) then G.test_at, bar.test, timers.test = G.page, false, false; end   -- (Test mode is one page's own)
 
     local nc, nv = W.style_push();
     if (imgui.Begin('meebui##gui_main', G.open, ImGuiWindowFlags_NoCollapse)) then

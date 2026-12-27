@@ -116,6 +116,7 @@ local function scan(path, map)
                     -- check(c, 'alias', 'Label' ...): the label is the second text
                     local skip = (c == 'check' or c == 'slider') and line:find('^%s*[%w_]+, \'', e + 1) ~= nil;
                     local at_n = LABEL_AT[c] or (skip and 2 or 1);
+                    if (c == 'SH%.tick' and line:find('^%s*\'[%w_]+\', [%a_]', e + 1) ~= nil) then at_n = 3; end   -- (its id is not a text there)
                     local t = clean(lit[at_n]);
                     if (t ~= nil) then
                         if (c == 'W%.section') then section = t; end
