@@ -7,7 +7,7 @@ meeb menus are off until you turn them on: Settings > Look & game UI > meeb menu
 
 1. **BST:** Bestial Loyalty with a jug in your bags and none in the set: the jug goes on, the pet comes. Reward puts pet food on.
 2. **Number box:** meebChat on, talk to the Apollyon Furnace: at "Enter 0 to cancel" you see what you type.
-3. **Gear moves:** slips in Case, at a Porter Moogle, /meeb swap. Pieces end in your Wardrobes, anything left out is named, the slips go back to Case.
+3. **Gear moves:** slips in Case, at a Porter Moogle, /meeb swap. Pieces end in your Wardrobes, anything left out is named, the slips go back to Case. Then stand idle with a job piece in Inventory and type /meeb gear: it goes to a Wardrobe too.
 4. **Supplies:** stacks of 12 and 10, Packer count 12, /meeb gear: 12 stay, the 10 is put away.
 5. **New character:** the welcome shows, and the box on the empty hotbar can move it, turn it off and put it back.
 6. **Your hotbars:** clear a slot, delete a test palette, bring both back, reload: everything is where it was.
