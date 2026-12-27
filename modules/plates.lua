@@ -19,7 +19,7 @@
 * What: HP from the entity; debuffs and buffs from modules/mobdebuff.lua (kept for every mob seen, the times are
 *   estimates); actions from modules/acts.lua (0x028, every actor).
 * Others: players, trusts and pets, and NPCs have plates of their own (players, pals, npcs), with debuffs and no buffs,
-*   and no HP bar on NPCs. Never you: the self bar has yours, and your name keeps its marks.
+*   and no HP bar on NPCs. You too, unless turned off.
 *   What is known of their debuffs: your party's from the game's own list (0x076, no times); everyone else's (alliance,
 *   trusts, strangers) only from what was seen to land and wear off near you (mobdebuff.lua), as on enemies.
 * Plates that would lie on each other are pushed up apart (apart), your target's and the nearest first.
@@ -77,11 +77,11 @@ M.defaults = T{
     edge     = false,       -- a light border round your target's bar
     dist     = false,       -- distance beside the bar
     name     = true,        -- meeb draws the name, the game's own is hidden for enemies with a plate
-    name_size = 100,        -- % of the size the game's names have there
+    look     = 'game',      -- 'game': as big as the game's name is there; 'small': one small size
+    name_size = 100,        -- % of that
     letters  = 'wide',      -- set apart as the game's, or 'close'
     outline  = 'thick',     -- 'thin' | 'thick'
     name_col = 'game',      -- 'game' | 'meeb': whose colours for the names
-    name_marks = true,      -- linkshell pearl or bazaar bag, mastery stars
     by_size  = true,        -- as big as the enemy looks
     icons    = 'above',     -- name on: action and icons 'above' the name or 'under' the bar (over the enemy)
     side     = 'under',     -- name off: the plate 'under' or 'above' the game's name
@@ -201,7 +201,6 @@ end
 -- 0x028: a group member acting on something, or something acting on one, marks it as engaged. Zone (0x00A): all over.
 function M.packet_in(e)
     if (e.id == 0x00A) then hit, rec, cand, ncand, sweep.i, sweep.n, owned = {}, {}, {}, 0, 1, 0, {}; return; end
-    if (e.id == 0x00D or e.id == 0x037) then if (M.on()) then pname.packet(e); end return; end
     if (e.id ~= 0x028 or not M.on()) then return; end
     local a = parse_action(e);
     if (a == nil) then return; end
@@ -509,7 +508,7 @@ local function draw_plate(dl, r, cx, y, dir, k, w, name, now)
     if (name ~= nil) then
         if (name ~= '') then
             font(r.nm);
-            y = pname.draw(dl, cfg, cx, y + 1, r.col, name, r.marks);
+            y = pname.draw(dl, cfg, cx, y + 1, r.col, name);
             font_off();
             y = y - 3;
         end
@@ -589,7 +588,7 @@ end
 -- its height with what it shows now, for the check against windows: name and bar, then the rest
 local function height(r, k, w, fs, now, name)
     local top, h = bar_on(r) and theme.px(16) * k or 0, 0;
-    if (name) then top = top + fs * r.nm * pname.tall(cfg, r.marks) + 3; end
+    if (name) then top = top + fs * r.nm + 3; end
     if (doing(r, now) ~= nil) then h = h + fs + theme.px(6); end
     if (r.n > 0) then
         local rows = min(math.ceil(r.n / per_row(w)), max(1, cfg.rows or 3));
@@ -602,22 +601,46 @@ end
 -- a frame
 ------------------------------------------------------------
 local order, place, moved_at = {}, {}, 0;
--- how far up a rect has to go to lie on none of the n placed ones; 0 when that is more than most
+-- how far up a rect goes, at most `most`, so that it lies on the n placed ones as little as it can; 0 when it's clear.
+-- What is left overlaps, nearest in front: each stays at its own head (a party on one spot made a ladder, seen 12-27).
+local NUDGE = 30;     -- px at normal size: about one name and its bar
+local TRY = {};
+local function on_others(n, x1, y1, x2, y2)
+    local sum = 0;
+    for k = 1, n do
+        local q = place[k];
+        local w, h = min(x2, q.x2) - max(x1, q.x1), min(y2, q.y2) - max(y1, q.y1);
+        -- (a little at the side is fine)
+        if (w > theme.px(14) and h > 0) then sum = sum + w * h; end
+    end
+    return sum;
+end
+-- the biggest share of it that lies on one of them
+local function hidden_by(n, x1, y1, x2, y2)
+    local most = 0;
+    for k = 1, n do
+        local q = place[k];
+        local w, h = min(x2, q.x2) - max(x1, q.x1), min(y2, q.y2) - max(y1, q.y1);
+        if (w > 0 and h > 0) then most = max(most, w * h); end
+    end
+    return most / max(1, (x2 - x1) * (y2 - y1));
+end
 local function clear_of(n, x1, y1, x2, y2, most)
-    local up, again = 0, true;
-    while (again) do
-        again = false;
-        for k = 1, n do
-            local q = place[k];
-            if (x1 < q.x2 and x2 > q.x1 and y1 - up < q.y2 + 2 and y2 - up > q.y1 - 2) then
-                up, again = y2 - q.y1 + 2.5, true;
-                if (up > most) then return 0; end
-            end
-        end
+    local best = on_others(n, x1, y1, x2, y2);
+    if (best == 0) then return 0; end
+    local up, t = 0, 1;
+    TRY[1] = most;
+    for k = 1, n do
+        local u = y2 - place[k].y1 + 1;
+        if (u > 0 and u < most) then t = t + 1; TRY[t] = u; end
+    end
+    for k = 1, t do
+        local a = on_others(n, x1, y1 - TRY[k], x2, y2 - TRY[k]);
+        if (a < best or (a == best and TRY[k] < up)) then best, up = a, TRY[k]; end
     end
     return up;
 end
--- your group in order[1..n]: the ones nearer to the camera keep their place, the ones behind move up. Two change places
+-- your group in order[1..n]: you first, then the ones nearer to the camera keep their place, the ones behind move up. Two change places
 -- only once one is 0.75 yalms nearer, so boxes on one spot don't hop.
 local line, at_line = {}, {};
 local function front_first(n, t1)
@@ -634,7 +657,7 @@ local function front_first(n, t1)
         local moved = false;
         for o = 1, k - 1 do
             local p, q = rec[line[o]], rec[line[o + 1]];
-            if (p ~= nil and q ~= nil and p.depth ~= nil and q.depth ~= nil and p.depth > q.depth + 0.75) then
+            if (p ~= nil and q ~= nil and p.depth ~= nil and q.depth ~= nil and line[o] ~= self_i and (line[o + 1] == self_i or p.depth > q.depth + 0.75)) then
                 line[o], line[o + 1], moved = line[o + 1], line[o], true;
             end
         end
@@ -688,7 +711,7 @@ local function frame(ring)
     local dir = ((join and cfg.icons or cfg.side) == 'under') and 1 or -1;
     local step = min(1, max(0, now - moved_at) * 10);   -- the pushing apart is eased
     moved_at = now;
-    local np = 0;
+    local np, one_size = 0, nil;
 
     -- where each goes: your target first, then enemies, then the rest, nearest first
     for o = 1, n do
@@ -713,15 +736,21 @@ local function frame(ring)
                 local w, k = plate_size(r, ppy * fx, depth, base);
                 local cx, y = sx * fx, sy * fy;
                 local keep = join and kind == 'pc' and (cfg.marks == true or r.fought == true);
-                r.marks = (kind == 'pc') and pname.marks(sid) or nil;
                 -- how big the name is there: the plugin's never outgrow its font size (seen 12-27: 13 px capitals at 7 and 10 yalms)
                 local lk = max(0.15, min((plugin.font ~= nil) and 1 or 3, 12 / max(depth, 1)));
                 -- meeb's name: as big as the game's is there, never too small to read
-                r.nm = max(name_m(k), min(letters * lk, theme.px(26)) * base / fs) * (tonumber(cfg.name_size) or 100) / 100;
+                r.nm = name_m(k);
+                if (cfg.look ~= 'small') then r.nm = max(r.nm, min(letters * lk, theme.px(26)) * base / fs); end
+                r.nm = r.nm * (tonumber(cfg.name_size) or 100) / 100;
+                -- your whole group at one size: yours (nearest to the camera when you have no plate)
+                if (group_i[i] or group_pet[i]) then
+                    if (one_size == nil) then one_size = r.nm; end
+                    r.nm = one_size;
+                end
                 if (keep) then
                     -- over the game's name, which starts 0.22 yalms under the point, and its stars, 30 px at font size 22
                     -- (seen 12-27 at two distances); no stars: right over the letters
-                    y = y + 0.22 * ppy * fy - letters * ((r.marks ~= nil and not r.marks.stars) and 0.2 or 1.36) * lk - 3 - (tonumber(cfg.up) or 0);
+                    y = y + 0.22 * ppy * fy - letters * 1.36 * lk - 3 - (tonumber(cfg.up) or 0);
                 elseif (join) then
                     -- people: down to where the game's name ends, right over the head
                     if (kind == 'pc' or (kind == 'pal' and ent:GetType(i) ~= 2)) then y = y + 0.22 * ppy * fy + letters * 0.45 * lk; else y = y + 3; end
@@ -739,17 +768,23 @@ local function frame(ring)
                 if (join) then y1, y2 = y - a - ((dir < 0) and h or 0), y + ((dir > 0) and h or 0);
                 elseif (dir < 0) then y1, y2 = y - a - h, y; end
                 local half = w / 2;
-                if (join and not keep) then half = max(half, (pname.width(cfg, r.name, r.marks) or 0) * r.nm / 2); end
+                if (join and not keep) then half = max(half, (pname.width(cfg, r.name) or 0) * r.nm / 2); end
                 local want = 0;
-                if (cfg.apart ~= false) then want = clear_of(np, cx - half, y1, cx + half, y2, theme.px(180)); end
+                if (cfg.apart ~= false and i ~= self_i and not r.target) then want = clear_of(np, cx - half, y1, cx + half, y2, theme.px(NUDGE)); end
                 r.push = (r.at_tick == tick - 1) and (r.push + (want - r.push) * step) or want;
                 r.at_tick = tick;
+                -- names on names can't be read: of enemies and strangers mostly behind another plate, only the front one shows
+                local back = cfg.apart ~= false and not r.target and i ~= self_i and not group_i[i] and not group_pet[i]
+                    and hidden_by(np, cx - half, y1 - want, cx + half, y2 - want) > (r.back and 0.2 or 0.35);
+                r.back = back;
                 np = np + 1;
                 local q = place[np];
                 if (q == nil) then q = {}; place[np] = q; end
                 q.keep = keep;
                 q.i, q.r, q.w, q.k, q.cx, q.y = i, r, w, k, cx, floor(y - r.push + 0.5);
                 q.x1, q.y1, q.x2, q.y2 = cx - half, y1 - want, cx + half, y2 - want;
+                if (back) then q.x1, q.x2 = -9999, -9999; end   -- (nothing makes room for it)
+                q.back = back;
                 q.out = covered(cx - w / 2, y1 - r.push, cx + w / 2, y2 - r.push);
             end
         end
@@ -777,10 +812,12 @@ local function frame(ring)
                 elseif (r.kind == 'pal') then r.col = game and game.party or PARTY;
                 else r.col = in_party[r.sid] and (game and game.party or PARTY) or (group[r.sid] and ALLY or (game and game.pc or PLAYER)); end
             end
-            local peak = draw_plate(dl, r, q.cx, q.y, dir, q.k, q.w, name, now);
-            if (join and r.target) then   -- the target cursor on top of it, from the next frame on
-                local _, cy = ring.head_at(ent, i, 1);
-                if (cy ~= nil) then ring.cursor_room(i, cy - (peak - 2) / fy); end
+            if (not q.back) then
+                local peak = draw_plate(dl, r, q.cx, q.y, dir, q.k, q.w, name, now);
+                if (join and r.target) then   -- the target cursor on top of it, from the next frame on
+                    local _, cy = ring.head_at(ent, i, 1);
+                    if (cy ~= nil) then ring.cursor_room(i, cy - (peak - 2) / fy); end
+                end
             end
             shown_n = shown_n + 1;
         end
@@ -835,9 +872,15 @@ local KINDS = { players = { 'players', 'Players' }, trusts = { 'pals', 'Trusts a
 local KIND_SHOW = { off = 'no plates', target = 'only your target', group = 'your group\'s', all = 'all in range' };
 local BARS = { hp = { 'mob_bar', 'enemies' }, partyhp = { 'pc_bar', 'you, party and trusts' }, pethp = { 'pet_bar', 'pets' } };
 local BAR_SAY = { target = 'only your target', all = 'all with a plate', always = 'always', hurt = 'when hurt', off = 'off' };
+-- a whole look at once: 'game', or 'small', plain in meeb's colours
+local function set_look(v)
+    local small = v == 'small';
+    cfg.look, cfg.name_size = v, 100;
+    cfg.letters, cfg.outline, cfg.name_col = small and 'close' or 'wide', small and 'thin' or 'thick', small and 'meeb' or 'game';
+    save();
+end
 local NAMES = { wide = { 'letters', 'wide', 'wide letters' }, close = { 'letters', 'close', 'close letters' }, thin = { 'outline', 'thin', 'thin outline' },
-    thick = { 'outline', 'thick', 'thick outline' }, game = { 'name_col', 'game', 'the game\'s colours' }, meeb = { 'name_col', 'meeb', 'meeb\'s colours' },
-    marks = { 'name_marks', nil, 'linkshell, bazaar and stars' } };
+    thick = { 'outline', 'thick', 'thick outline' }, game = { 'name_col', 'game', 'the game\'s colours' }, meeb = { 'name_col', 'meeb', 'meeb\'s colours' } };
 local PARTS = { percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
     times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, border = { 'edge', 'Border round your target\'s bar' }, name = { 'name', 'meeb draws the name' },
     bysize = { 'by_size', 'Size by enemy' },
@@ -884,11 +927,11 @@ function M.command(a, b)
     elseif (a == 'names') then
         local v = b and tostring(b):lower() or '';
         if (tonumber(v)) then cfg.name_size = max(50, min(200, floor(tonumber(v)))); save(); return ('Nameplates: names at %d %% of the game\'s size.'):format(cfg.name_size); end
+        if (v == 'big' or v == 'small') then set_look((v == 'big') and 'game' or 'small'); return 'Nameplates: names ' .. ((v == 'big') and 'close to the game\'s.' or 'small, in meeb\'s colours.'); end
         local q = NAMES[v];
-        if (q == nil) then return '/mui plates names 100 (size) | wide | close | thin | thick | game | meeb | marks'; end
-        if (q[2] == nil) then cfg[q[1]] = cfg[q[1]] == false; else cfg[q[1]] = q[2]; end
-        save();
-        return ('Nameplates: names, %s%s.'):format(q[3], (q[2] == nil) and (cfg[q[1]] and ' on' or ' off') or '');
+        if (q == nil) then return '/mui plates names 100 (size) | wide | close | thin | thick | game | meeb | big | small'; end
+        cfg[q[1]] = q[2]; save();
+        return ('Nameplates: names, %s.'):format(q[3]);
     elseif (PARTS[a] ~= nil) then
         local p = PARTS[a];
         cfg[p[1]] = not cfg[p[1]]; save();
@@ -901,7 +944,7 @@ function M.command(a, b)
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | percent | debuffs | buffs | times | action | distance | border | apart | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/all/off | partyhp, pethp always/hurt/target/off | othershp | me | marks | names 100/wide/close/thin/thick/game/meeb/marks | cost | probe | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | under | above | name | bysize | percent | debuffs | buffs | times | action | distance | border | apart | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/all/off | partyhp, pethp always/hurt/target/off | othershp | me | marks | names 100/wide/close/big/small/thin/thick/game/meeb | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -918,6 +961,7 @@ local KIND_ITEMS = { { 'off', 'Off' }, { 'target', 'Target' }, { 'group', 'Your 
 local NPC_ITEMS = { KIND_ITEMS[1], KIND_ITEMS[2], KIND_ITEMS[4] };
 local SIDE_ITEMS = { { 'under', 'Under the name' }, { 'above', 'Above the name' } };
 
+local LOOK_ITEMS = { { 'game', 'Like the game\'s' }, { 'small', 'Small, plain' } };
 local WIDE_ITEMS = { { 'wide', 'Wide' }, { 'close', 'Close' } };
 local LINE_ITEMS = { { 'thin', 'Thin' }, { 'thick', 'Thick' } };
 local COL_ITEMS = { { 'game', 'The game\'s' }, { 'meeb', 'meeb\'s' } };
@@ -973,13 +1017,13 @@ local function page()
     W.section('Names');
     check('meeb draws the name##plates_name', 'name');
     W.hover('The game\'s own name is hidden for those that have a plate, everyone else keeps theirs. Off: the plate goes beside the game\'s name.');
+    local lk = W.choice_row('Look', LOOK_ITEMS, cfg.look, 'plates_look', imgui.GetFontSize() * 9);
+    W.hover('Sets the choices below in one go.');
+    if (lk ~= nil) then set_look(lk); end
     num('Name size %##plates_nsize', 'name_size', 50, 200, { step = 5 });
-    W.hover('100: as big as the game\'s own names.');
     pick('Letters', WIDE_ITEMS, 'letters', 'plates_letters');
     pick('Outline', LINE_ITEMS, 'outline', 'plates_outline');
     pick('Name colours', COL_ITEMS, 'name_col', 'plates_ncol');
-    check('Linkshell, bazaar and mastery stars##plates_nmarks', 'name_marks');
-    W.hover('At players\' names. After MeebUI was reloaded, a player\'s show again with their next update.');
     require('modules/fontpick').setting('Font', 'plates', theme.px(13), 'The nameplates\' text. No pick: the target bar\'s font.');
 
     W.section('Place and size');
@@ -988,7 +1032,7 @@ local function page()
     num('Move up or down##plates_lift', (cfg.name ~= false) and 'up' or 'lift', -200, 200);
     W.hover('Pixels. More: higher.');
     check('Keep plates apart##plates_apart', 'apart');
-    W.hover('Plates that would lie on each other move up. Your target\'s and the nearest keep their place.');
+    W.hover('Plates that would lie on each other move up a little, never far from the head. Yours and your target\'s keep their place.');
     check('Size by how big they look##plates_bysize', 'by_size');
     W.hover('Small ones far away get a small plate, big ones a wider one. Off: all the same.');
     num('Size %##plates_size', 'size', 50, 200, { step = 5 });

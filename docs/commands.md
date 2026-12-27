@@ -114,7 +114,7 @@
 | `/meebui plates partyhp always\|hurt\|target\|off` | on you, your party and its trusts; `pethp` on pets; `othershp`: everyone else with a plate, not only your target |
 | `/meebui plates me` | a plate for yourself too |
 | `/meebui plates marks` | keep the game's names on players, with their linkshell, star and bazaar marks |
-| `/meebui plates names 100` | how big meeb's names are, in % of the game's; `wide` / `close` letters, `thin` / `thick` outline, `game` / `meeb` colours, `marks`: linkshell, bazaar and stars on / off |
+| `/meebui plates names big\|small` | meeb's names close to the game's, or small and plain in meeb's colours; one by one: `100` (size in %), `wide` / `close` letters, `thin` / `thick` outline, `game` / `meeb` colours |
 | `/meebui plates apart` | plates that would lie on each other move up |
 
 ## Target cursor

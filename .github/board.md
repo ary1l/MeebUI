@@ -777,3 +777,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 
 ## 12-27 21:30Z meebsuite channel thread: meeb's names on the nameplates
 - New modules/platename.lua (letters, marks). meebui.lua: the Nameplates packet row also gets 0x00D and 0x037. Given back.
+
+## 12-27 22:10Z meebsuite channel thread: nameplates
+- meebui.lua: the Nameplates packet row is back to 0x028 and 0x00A (no marks at names any more). Given back.

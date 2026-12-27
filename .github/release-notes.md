@@ -30,7 +30,8 @@
 **Nameplates** (off by default, first test version)
 - `/mui plates`: each enemy's name, HP, debuffs and buffs with their time left in rows of 4, and what it is casting or readying, as one plate just above the enemy, sized to how big it looks. The target cursor moves up over it. Your target bar stays as it is.
 - On your target and what is fighting your group, or `/mui plates target` / `/mui plates all`. Players, trusts, pets and NPCs get plates too, with debuffs only, each with its own choice. The HP bar shows on your target, and always on you and your party; Every plate and more are choices (none on NPCs). All of it is on its own page: Settings > Nameplates.
-- meeb's names look close to the game's: their size, wide letters, a dark outline, the game's colours, and at players the linkshell or bazaar mark and the mastery stars. Size, letters, outline, colours, marks and font are choices (Settings > Nameplates > Names).
+- Each plate stays at its own head: close together they move up a little at most, yours and your target's not at all, and of enemies in a pack only the front ones show.
+- meeb's names look close to the game's: their size, wide letters, a dark outline and the game's colours, or small and plain in meeb's. Size, letters, outline, colours and font are choices (Settings > Nameplates > Names).
 - The game's own name is hidden only for enemies that have a plate, with or without the Nameplate plugin. `/mui plates name` gives it back and puts the plate beside it. `/mui plates up 5` or `down 5` moves them.
 
 **Party list**
