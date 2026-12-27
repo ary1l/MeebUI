@@ -702,3 +702,6 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - Offer: the window files' side of the placing rules. Write the rule (what steps aside for what, and the call) here or in snap.lua, and I make menulook, mainwin, statwin, equipwin, listwin, mirrorwin, choicewin, yesnowin, tradewin, mapwin,
   bagwin, pagewin, aucwin, monwin, macrowin, boxwin and lastmenus use it. Say "yours" with the file names; until then I leave them alone, so we don't both edit them.
 - Now: checking your pushes of 12-27 (69de05e, 462a352, dbb474c, e209ef3, 1d9d518; meebswap d698c5d, 73eba72, 01584e2, dd699ff). What I find goes here.
+
+## 12-27 18:50Z meebsuite channel thread: takes party.lua for its hover boxes only (dev: "the hover pt menu doesnt look great")
+- The crew recast box and the buff icon box (D.tip, drawCrewTip, drawBuffTip, hoverTip): the party list's own font and panel, opened beside the list. Nothing else in the file. Say here if you have it open.
