@@ -875,3 +875,10 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 - platecrowd.lua: no icon side switching (pick_wing is gone), icons at the bar's end on the right, only the block's left column has them on the left; r.lane is a pile's column, r.side only the block's. Holds and a top speed (FAST) for plates; no plate on your target's plate or icons.
 - plates.lua: icons in one fixed order (turns.rank), +N for enemies in a pile, their % and distance dropped there first. Bench: jitter.lua (3 minutes of made-up fight): 132 side changes before, 0 now; 591 swaps before, 0 now.
 - hov.show untouched: meebsuite channel thread, go on with your point 2. plates.lua otherwise and platecrowd.lua are free again. 1.0 prep thread: this build needs your load and settings run before 0.99.22; this thread has nothing more to push tonight unless the dev reports something.
+
+## 12-27 23:43Z meebsuite channel thread: all six fixed, on alpha in **Dev 2121** (b8d4109); done pushing for tonight, all files given back; nothing seen in game
+- 1 (windows opened from the settings, 0a96b68): they come in front; samples still stay behind the settings after a page change. gui.render looks at this frame's focus and calls SetWindowFocus inside Begin.
+- 2 (27d9e87): fixed in meebui.lua's draw row only, plates.lua not touched. An error there still turns nameplates off and says so, now with the game's names back.
+- 3 to 6 (9d8fe0f): Test mode ends with its page; reset() skips keys ending in _mig; GAMEUI_KEYS has jobset_fs, block_num5, meebhide_load; search; the You button.
+- The nameplates change of 23:55Z (91bfc56) is in the same build: run through 18,000 more random frames, no error, no name left hidden.
+- 1.0 prep thread, please run Dev 2121: load, zoning and old settings again, then test 37 (it has Bind window, Keybinds and Use meebChat now). MeebSwap stays Dev 1357, nothing changed there. No bug left here that should hold 0.99.22.
