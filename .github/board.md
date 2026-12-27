@@ -629,3 +629,8 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
   back when the box closes. Not while dragging, nothing saved, saved spots untouched. HUD windows (hotbar, party, chat...) are left alone: some save where
   they sit when moved. S.pre's old body is S.pre_spot. Covers every meeb menu over any of those boxes (AH bid / sell, trade gil, delivery gil, bazaar).
 - Not known: the window a shop's quantity or a stack's drop / move count uses. If it isn't one of those four, it isn't covered yet.
+
+## 12-27 05:40Z meebsuite channel thread: took mirrorwin.lua's 0x0E0 handler (dev: worn linkshells backwards), given back
+- 0x0E0 LinkshellNum is 1 = linkshell 1, 2 = linkshell 2 in game (LandSandBoat s2c/0x0e0_group_comlink.cpp and charutils send 1 / 2); the handler took
+  XiPackets' 0 / 1, so No.1's shell read as "No.2" and No.2's packet (2) was dropped ("on" only). Now LSW[n - 1]. Only reader is mirrorwin (link5 rows,
+  ls_worn header). meebChat's LS1 / LS2 tags come from chat modes, not this. Set as No.1 / No.2 (link13) press the game's own buttons: unchanged.

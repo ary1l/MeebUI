@@ -93,6 +93,7 @@
 - meeb trade and Delivery Box summaries sit beside the game's bag list instead of over it.
 - meeb Inventory opens beside a storage bag's list instead of over it, and the moogle's panels clear both. Only the list you are in has the solid row. The game's help bar is hidden there; the list itself says where Enter moves the item.
 - meeb menus move out of the way while the game's gil or number entry box is up (an Auction House bid was typed under meeb's list).
+- meeb Linkshell list: which shell is No.1 and No.2 is no longer swapped.
 
 ## MeebUI 0.99.21
 

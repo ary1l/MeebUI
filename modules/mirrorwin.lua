@@ -232,7 +232,7 @@ local PARENT = { ['link9   '] = 'link12  ', ['link4   '] = 'link5   ', ['link13 
 -- more: { up, down } when the game's list scrolls (rows above / below the page shown), else nil
 -- The Linkshell header (link6, over the member list: dev's probe 12-19, 16,48 to 382,104, no row texts). Dev 12-22:
 -- "meeb ls header": hidden while the member list is meeb, and meeb's list shows the shell's name in its colour and the
--- member count under its title. Which shells are worn: 0x0E0 (XiPackets GP_SERV_GROUP_COMLINK: LinkshellNum 0 / 1,
+-- member count under its title. Which shells are worn: 0x0E0 (XiPackets GP_SERV_GROUP_COMLINK: LinkshellNum 1 / 2 in game,
 -- ItemIndex, Category = bag), seen at zone-in and when one is put on or taken off. The name and colour: the shell's
 -- item extdata as Windower's libs/extdata.lua decode.Linkshell reads it (colour bytes 7 / 8: r = low 4 bits of 7,
 -- g = high 4 of 7, b = low 4 of 8, each x17; status byte 9, 0 unopened; the name 6 bits a letter from byte 10, most
@@ -283,9 +283,12 @@ ashita.events.register('packet_in', 'meebui_mirror_lsworn', function (e)
     if (e.id ~= 0x0E0) then return; end
     local d = e.data;
     if (d == nil or #d < 7) then return; end
+    -- LinkshellNum is 1 for linkshell 1 and 2 for linkshell 2 (LandSandBoat 0x0e0_group_comlink.cpp: 1 = SLOT_LINK1, else
+    -- SLOT_LINK2; charutils sends 1 and 2). XiPackets' note reads 0 / 1, and taking it so showed the worn shells backwards
+    -- (dev 12-27: No.1 read as No.2, No.2 as only "on"). LSW keeps 0 = linkshell 1, 1 = linkshell 2.
     local n, idx, bag = d:byte(5), d:byte(6), d:byte(7);
-    if (n ~= 0 and n ~= 1) then return; end
-    LSW[n] = (idx ~= 0) and { bag, idx } or nil;
+    if (n ~= 1 and n ~= 2) then return; end
+    LSW[n - 1] = (idx ~= 0) and { bag, idx } or nil;
 end);
 local COUNT_C = { 0.75, 0.75, 0.8, 1 };
 local function found_line()   -- Search Results: how many people, the list's own count less its first row
