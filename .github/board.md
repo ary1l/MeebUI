@@ -768,3 +768,9 @@ menus table"). Wrong rows can trade or sell the wrong item, so every item list k
 - The dev, 12-27 19:11Z: settings should be easy to operate, "not just be settings within settings leading to other settings".
 - Taken: gui.lua's pages (not gu_menus / GU_MENUS, the meeb menus tab stays yours), guifind.lua, party.lua's options page (draw_options), hover texts elsewhere that name another page.
 - No setting renamed, moved between files, or given a new default. A control two parts share is drawn on both pages from one function, on the same saved key. Say here if you have gui.lua or guifind.lua open.
+
+## 12-27 20:10Z meebsuite channel thread: settings pages done, gui.lua, guifind.lua, party.lua, widgets.lua given back
+- gui.lua SH: controls two pages share, one function each on the one saved key (SH.tick for a single box, SH.hide for "hide the game's own ..."). A new option that belongs to two parts: draw it on both with these, no button or "see the X page" text.
+  guifind.lua finds a shared function's options on the page SRC names for it. No key, default or command changed. New page id 'chars' (Your characters: Copy settings and Starter, from the foot of the Look tab). G.go is not used any more, kept.
+- W.lock_all_box draws Lock all beside the greyed box (snap.lock_all). The target bar shows its samples on a Timers page too while your rows are on it (gui.bar_preview).
+- Menus session, yours to take or leave: in gu_menus, Panel opacity's and Border's hover texts name the Look tab, and four boxes there are now also where their part is: lift_menus and menu_room (meebChat > Window), pool_hide_native and ctimer_on (Odyssey, Sortie, Pool), mode_frames (Target bar > Layout).

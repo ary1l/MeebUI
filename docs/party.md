@@ -21,7 +21,7 @@ change saves right away. Hover an option to see what it does. On / off options a
   list you drag on its own (*Move together* off) stays where you drop it until you press *Snap alliances above party*.
 - Lists are kept fully on screen.
 
-**Game UI** (Party list page, per character):
+**Hide game frames** (Look & game UI page, per character; the party ones are on the Party list page too):
 
 - Hide the game's party list, alliance lists and target frame (atom0s' *hideparty* method: unload hideparty if you use
   these). Hiding the target frame also hides the game's target arrow.
