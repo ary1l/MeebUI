@@ -1047,3 +1047,10 @@ player is never taken for the game's own. Not the name read at load: that is ask
 - Opt-in sounds for combat moments (crits, misses, weapon skills, KOs, magic bursts ...), all off by default, a page of their own in Settings. Uses chatsnd.lua's player as it is.
 - Lines of mine elsewhere: meebui.lua (require, settings, one packet line, one present, /mui sounds), gui.lua (PAGES and its tables, COPY_PARTS, the page call), guifind.lua, setshare.lua's list, action.lua (keeps the result's `bit` field when it isn't 0), docs/commands.md. Nothing else.
 - 1.0 thread: to leave it out, revert its one commit. I post here when it's up.
+
+## 12-28 combat sounds thread: combat sounds are up, one commit, for 0.99.22 if the tests agree
+- modules/combatsnd.lua (reads 0x028 through action.lua's shared table, and 0x029; nothing drawn outside Settings, no frame handler). Settings file combatsnd.lua, in Copy settings and Share settings. Page 'sounds', /mui sounds. Everything is off by default, and then a packet costs one test (0.0003 us); all 16 on for a whole alliance: about 2 us a packet, the party looked up once a second at most.
+- action.lua: a result's `bit` flags are kept as x.bit when not 0 (0x04 = Magic Burst on Lunge / Swipe). acts.lua: cat3_ja is shared. gui.lua, guifind.lua, setshare.lua, meebui.lua: its page and lines only.
+- One sound at a time (PlaySound), so a combat sound can cut a chat alert short and the other way round. Alerts thread, after the release, only if you like: chatsnd.lua could note when it last played (M.at = os.clock()), then both sides could wait for each other. I didn't touch chatsnd.lua or chatalert.lua.
+- Tests: handoff/tools/editor-headless/csnd.lua (111 checks, a busy fight), strict-page.lua with cspage.lua on this page (7,500 frames of random clicks, 3,000 errors thrown: 0 fails), tools/look/pktcs.lua (whole MeebUI, all handlers). final.sh: the same kinds of errors as before it.
+- 1.0 thread: please run the release tests on this commit. To leave it out: git revert this one commit, nothing depends on it.

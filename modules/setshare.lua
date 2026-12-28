@@ -180,6 +180,7 @@ end
 Z.ALIASES = {
     { 'bar', 'MeebUI (Home, Look, target bar, timers, hotbars and more)' }, { 'settings', 'Party list' },
     { 'goomchat', 'meebChat' }, { 'aaev', 'AAEV' }, { 'minimap', 'Minimap' }, { 'ring', 'Rings' }, { 'plates', 'Nameplates' },
+    { 'combatsnd', 'Combat sounds' },
     { 'zonelines', 'ZoneLines' }, { 'roe', 'RoE' }, { 'vanish', 'Vanish' }, { 'autojoin', 'AutoJoin' },
     { 'tourist', 'Tourist' }, { 'hivemind', 'Hivemind' }, { 'hotbar', 'Hotbar layout' },
     { 'chatlog', 'Battle log (filters and colours)' },

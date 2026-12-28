@@ -30,6 +30,7 @@ local SRC = {
         tab_weaponskills = { 'aaev', 3 }, tab_effects = { 'aaev', 3 }, tab_pet = { 'aaev', 4 } } },
     { 'chatpage.lua', { tab_messages = { 'chat', 1 }, tab_filters = { 'chat', 2 }, tab_colours = { 'chat', 3 }, schemes = { 'chat', 3 } } },
     { 'plates.lua', { page = { 'plates' }, page_more = { 'plates' } } },
+    { 'combatsnd.lua', { page = { 'sounds' } } },
     { 'roe.lua', { page = { 'roe' } } },
     { 'vanish.lua', { page = { 'vanish' } } },
     { 'autojoin.lua', { page = { 'autojoin' } } },
@@ -111,7 +112,7 @@ local function scan(path, map)
             end
             for _, c in ipairs(CALLS) do
                 local s, e = nil, nil;
-                if (c ~= 'row' or at[1] == 'zonelines') then s, e = line:find('%f[%w_.]' .. c .. '%('); end   -- (row: zl/ui.lua's)
+                if (c ~= 'row' or at[1] == 'zonelines' or at[1] == 'sounds') then s, e = line:find('%f[%w_.]' .. c .. '%('); end   -- (row: zl/ui.lua's, combatsnd.lua's)
                 if (s ~= nil) then
                     local lit = literals(line, e + 1);
                     -- check(c, 'alias', 'Label' ...): the label is the second text

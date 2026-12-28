@@ -3,7 +3,7 @@
 * mob debuff row and the party buff timers. Bit widths:
 *   head    m_uID 32 (from bit 40), trg_sum 6, res_sum 4, cmd_no 4, cmd_arg 32, info 32
 *   target  m_uID 32, result_sum 4
-*   result  miss 3, kind 2, sub_kind 12, info 5, scale 5, value 17, message 10, bit 31,
+*   result  miss 3, kind 2, sub_kind 12, info 5, scale 5, value 17, message 10, bit 31 (kept as x.bit when not 0),
 *           has_proc 1 (+ proc_kind 6, proc_info 4, proc_value 17, proc_message 10),
 *           has_react 1 (+ react_kind 6, react_info 4, react_value 14, react_message 10)
 * Returns nil when the packet is shorter than its counts say.
@@ -36,7 +36,8 @@ local function parse(e)
             x.sub_kind = take(12);
             take(10);
             x.value, x.message = take(17), take(10);
-            take(31);
+            local mark = take(31);
+            if (mark ~= 0) then x.bit = mark; end
             if (take(1) == 1) then take(10); x.proc = { value = take(17), message = take(10) }; end
             if (take(1) == 1) then take(10); x.react = { value = take(14), message = take(10) }; end
             tg.results[r] = x;

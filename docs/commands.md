@@ -121,6 +121,12 @@
 | `/meebui plates partyaction` | what your party and alliance cast or use, on their plates |
 | `/meebui plates luopans` | a plate on other players' luopans too (your own always has one) |
 
+## Combat sounds
+
+| Command | What it does |
+|---|---|
+| `/meebui sounds` | opens the *Combat sounds* page: a sound for weapon skills, critical hits, magic bursts, KOs and more, each with its own on/off, sound and whose (all off at first) |
+
 ## Target cursor
 
 | Command | Does |

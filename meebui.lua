@@ -181,6 +181,7 @@ local vclock   = require('modules/vclock');   -- meeb clock: Vana'diel time, day
 local ctimer = require('modules/ctimer'); -- content time left (Odyssey ...), its own panel (/meebui timer)
 local acts   = require('modules/acts');   -- who is doing what, from 0x028 (action bars)
 local actbar = require('modules/actbar'); -- meeb action bar in place of the game's cast bar (/meebui actbar)
+local combatsnd = require('modules/combatsnd'); -- combat sounds (off until one is ticked, /meebui sounds)
 local plates = require('modules/plates'); -- nameplates over enemies (alpha, off by default, /meebui plates)
 local cmdmenu = require('modules/cmdmenu'); -- meeb Commands menu in place of the game's (Game UI page)
 local equipwin = require('modules/equipwin'); -- meeb equipment window in place of the game's (Game UI page)
@@ -472,7 +473,7 @@ local function adopt_map(s)
 end
 
 -- Every settings file this addon writes per character (settings = party list).
-local ALIASES = { 'bar', 'ring', 'aaev', 'settings', 'minimap', 'roe', 'vanish', 'autojoin', 'tourist', 'hivemind', 'zonelines', 'goomchat', 'plates' };
+local ALIASES = { 'bar', 'ring', 'aaev', 'settings', 'minimap', 'roe', 'vanish', 'autojoin', 'tourist', 'hivemind', 'zonelines', 'goomchat', 'plates', 'combatsnd' };
 
 -- The battle log's files (<Name>_<id>/chatlog/*.lua) from one character folder to another (root: MeebUI's config).
 local function copy_chatlog(root, from, to)
@@ -775,6 +776,7 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     jobchange.on_open = function () gui.show_page('jobchange'); end  -- /jc
     hivemind.on_open = function () gui.show_page('hivemind'); end  -- /hivemind
     gui.plates = plates;
+    gui.sounds = combatsnd;
     zonelines.on_open = function () gui.show_page('zonelines'); end  -- /zl
     -- first run on this PC: the welcome window, once logged in (modules/gui.lua welcome)
     local welcome_file = ('%s\\config\\addons\\%s\\welcome.txt'):fmt(AshitaCore:GetInstallPath(), addon.name);
@@ -823,6 +825,8 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     settings.register('goomchat', 'thud_goomchat_switch', goomchat.set_cfg);
     plates.set_cfg(settings.load(plates.defaults, 'plates'));
     settings.register('plates', 'meeb_plates_switch', plates.set_cfg);
+    combatsnd.set_cfg(settings.load(combatsnd.defaults, 'combatsnd'));
+    settings.register('combatsnd', 'meeb_combatsnd_switch', combatsnd.set_cfg);
     settings.register('zonelines', 'thud_zonelines_switch', zonelines.set_cfg);
     require('modules/gcpace').settle();   -- last: loading is over
 end, true));
@@ -902,6 +906,7 @@ local PACKET_IN = {
         if (e.id == 0x00A) then acts.clear(); elseif (e.id == 0x028 and (actbar.tracking() or plates.want_acts())) then acts.packet_in(e); end
     end },
     { 'Nameplates',    function (e) if (e.id == 0x028 or e.id == 0x00A or e.id == 0x00D or e.id == 0x037) then plates.packet_in(e); end end },
+    { 'Combat sounds', function (e) if ((e.id == 0x028 or e.id == 0x029 or e.id == 0x00A) and combatsnd.on()) then combatsnd.packet_in(e); end end },
     { 'meeb Items',    function (e) if (e.id == 0x03C or e.id == 0x105 or e.id == 0x107 or e.id == 0x00A) then itemwin.packet_in(e); end end },
     { 'meeb Check',    function (e) if (e.id == 0x0C9) then checkwin.packet_in(e); end end },
     { 'meeb Status',   function (e) if (e.id == 0x01B or e.id == 0x063 or e.id == 0x113 or e.id == 0x118) then statwin.packet_in(e); end end },
@@ -1206,6 +1211,7 @@ local HELP = {
     '/meebui plates                  (alpha) nameplates over enemies: HP, debuffs, buffs, action (on/off)',
     '/meebui plates target|engaged|all   on your target, on enemies fighting your group, or on every enemy near you',
     '/meebui plates up 5 | down 5 | under | above | name | cost   move them, whose name shows, or what they cost',
+    '/meebui sounds                  combat sounds: a sound for crits, misses, KOs ... (opens the page)',
     '/meebui modeframes              target bar: a frame colour per mode (pick, Switch Target, focus) (on/off)',
     '/meebui tradeframe [native]     meeb frame and title round the game\'s trade window (native: round Trust Ascension, Merits...)',
     '/meebui look [next|prev|<preset>] colour preset (no word = show current)',
@@ -1407,6 +1413,8 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
     elseif (sub == 'plates') then
         local m = plates.command(args[3] and args[3]:lower() or nil, args[4]);
         if (m ~= nil) then say(m); end
+    elseif (sub == 'sounds') then
+        gui.show_page('sounds');
     elseif (sub == 'points') then
         local m = points.command(args[3] and args[3]:lower() or nil);
         if (m ~= nil) then say(m); end

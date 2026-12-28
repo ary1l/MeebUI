@@ -34,6 +34,7 @@ local COPY_PARTS = {
     { 'settings', 'Party list##cp_party', { true }, 'settings.lua: the party list.' },
     { 'ring', 'Rings##cp_ring', { true }, 'ring.lua: rings, cursor, GEO.' },
     { 'plates', 'Nameplates##cp_plates', { true }, 'plates.lua.' },
+    { 'combatsnd', 'Combat sounds##cp_combatsnd', { true }, 'combatsnd.lua: which moments have a sound, and which one.' },
     { 'minimap', 'Minimap##cp_map', { true }, 'minimap.lua.' },
     { 'aaev', 'AAEV##cp_aaev', { true }, 'aaev.lua.' },
     { 'chatlog', 'Battle log##cp_chat', { true }, 'chatlog folder: the battle log\'s settings, filters and colours.' },
@@ -2034,6 +2035,7 @@ local PAGES = {
     { 'map',    'Minimap' },
     { 'content', 'Odyssey, Sortie, Pool' },
     { 'aaev',   'AAEV' },
+    { 'sounds', 'Combat sounds' },   -- modules/combatsnd.lua
     { 'chat',   'Battle log' },
     { 'roe',    'RoE' },
     { 'vanish', 'Vanish' },
@@ -2052,7 +2054,7 @@ local BLURB = {
     gameui = 'Colours, font, meeb menus', party = 'Your party and alliance', bar = 'Target, cast, debuffs', plates = 'Name, HP, debuffs overhead',
     hotbar = 'Macro and action bars', timers = 'Self bar, buffs, recasts', ring = 'A ring under your target',
     cursor = 'A cursor over your target', geo = 'Rings for GEO bubbles', map = 'A map of the zone',
-    content = 'Content helpers', aaev = 'Auto-attack chart', chat = 'Battle messages, filtered',
+    content = 'Content helpers', aaev = 'Auto-attack chart', sounds = 'A sound for crits, KOs ...', chat = 'Battle messages, filtered',
     roe = 'RoE objective profiles', vanish = 'Hide other players', autojoin = 'Answers party invites',
     tourist = 'Zone pictures on zoning', hivemind = 'Relays tells between alts', goomchat = 'Chat window with tabs', zonelines = 'Zone exits in the world',
     jobchange = 'Change jobs at a moogle', cmds = 'Every slash command', chars = 'Copy settings to them', shorthand = 'Shorthand names, commands',
@@ -2064,6 +2066,7 @@ local ON = {
     autojoin = bar_on('autojoin_on'), tourist = bar_on('tourist_on'), hivemind = bar_on('hivemind_on'), goomchat = bar_on('goomchat_on'),
     zonelines = bar_on('zonelines_on'),
     plates = function () return G.plates ~= nil and G.plates.on(); end,
+    sounds = function () return G.sounds ~= nil and G.sounds.on(); end,
     ring = function (c) return c.ring.enabled == true; end,
     cursor = function (c) return c.ring.cursor == true; end,
     geo = function (c) return c.ring.geo == true; end,
@@ -2189,13 +2192,13 @@ local CMD_SECT = {
     map = { 'Minimap' }, ring = { 'Rings and GEO' }, geo = { 'Rings and GEO' }, cursor = { 'Target cursor' },
     aaev = { 'AAEV' }, hotbar = { 'Hotbars' }, roe = { 'RoE' }, vanish = { 'Vanish' }, autojoin = { 'Autojoin' },
     tourist = { 'Tourist' }, hivemind = { 'Hivemind' }, goomchat = { 'meebChat', 'Battle log' },
-    zonelines = { 'ZoneLines' }, jobchange = { 'Job Change' }, plates = { 'Nameplates' },
+    zonelines = { 'ZoneLines' }, jobchange = { 'Job Change' }, plates = { 'Nameplates' }, sounds = { 'Combat sounds' },
 };
 local CMD_MAIN = {
     gameui = '/meebui look', party = '/meebui setup', content = '/meebui sortie', map = '/meebui map', ring = '/meebui ring',
     geo = '/meebui geo', cursor = '/meebui cursor', aaev = '/meebui aaev', hotbar = '/meebui hb lib', roe = '/roe',
     vanish = '/vanish', autojoin = '/autojoin', tourist = '/tourist', hivemind = '/hivemind', goomchat = '/mchat',
-    zonelines = '/zl', jobchange = '/jc', plates = '/meebui plates', chars = '/meebui applyall',
+    zonelines = '/zl', jobchange = '/jc', plates = '/meebui plates', sounds = '/meebui sounds', chars = '/meebui applyall',
 };
 local CMDS = nil;
 local function md_plain(t)
@@ -2781,6 +2784,7 @@ function G.render(cfg, bar, ring, aaev, party)
         elseif (p == 'party') then page_party(party, bar_cfg);
         elseif (p == 'bar') then page_bar(bar_cfg, bar);
         elseif (p == 'plates' and G.plates ~= nil) then G.plates.page();
+        elseif (p == 'sounds' and G.sounds ~= nil) then G.sounds.page();
         elseif (p == 'content') then page_content(bar_cfg, cfg.map);
         elseif (p == 'hotbar' and G.hotbar ~= nil) then G.hotbar.page();
         elseif (p == 'timers') then page_timers(bar_cfg, bar);

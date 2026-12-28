@@ -146,6 +146,8 @@ local function cat3_ja(a)   -- a player's category 3 that is a job ability
     return false;
 end
 
+M.cat3_ja = cat3_ja;   -- (combatsnd.lua)
+
 local function stop(a, now, why)
     local e = M.list[a.actor];
     if (e == nil or e.state ~= 'go') then return; end

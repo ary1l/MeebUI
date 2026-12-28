@@ -6,6 +6,7 @@ The short version:
 - **Right-click a buff to cancel it**, on your self bar or in your buffs' box.
 - **One font for every window**, if you want another.
 - **meebChat**: search, alerts with a sound of their own for each word, chat logs as text files, and it starts again by itself if it ever stops.
+- **Combat sounds**, if you want them: pick which moments of a fight make a sound (`/mui sounds`).
 - Off until you turn them on: Nameplates (a first test version, `/mui plates`: health, debuffs, casts and skillchains right over each enemy), meebChat and meeb menus.
 
 Everything:
@@ -25,6 +26,7 @@ Everything:
 - MeebUI asks the game which windows are open once a frame, not about a hundred times. Vanish no longer looks at every place in the zone on every frame, and an empty blacklist costs nothing.
 
 **New**
+- **Combat sounds** (all off by default): Settings > Combat sounds, or `/mui sounds`. Tick what you want to hear: weapon skills that land (or only from a damage you set) or miss, magic bursts, critical hits given and taken, hits for 0, drains, KOs, enemies defeated, SP abilities, Corsair busts, cures, misses, ninjutsu, warps. Each has its own sound, a play button and whose it is: you, your party or your alliance. Your own short .wav files work too. In a big fight sounds don't pile up, and a KO is always heard.
 - **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game. While a bar is empty the game keeps its keys, so your Ctrl and Alt macros still work until you put the first action on it.
 - Any hotbar or crossbar: right-click a slot to move and resize it, open its settings or turn it off. Settings > Hotbars now starts with your bars, each with an on/off tick. Or type `/mui hb off` and `/mui hb on`.
 - **Hotbars only while you hold Ctrl or Alt**, like the game's macro bar (off by default): Settings > Hotbars > Hide when idle > Until Ctrl / Alt. On a controller, hold L2 or R2. Every key still works while they are hidden.
