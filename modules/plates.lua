@@ -186,13 +186,16 @@ local function save() pcall(settings.save, 'plates'); end
 local NAME_BIT = 0x08;
 local owned, mark, tick = {}, {}, 0;    -- entity index -> server id whose bit is ours; -> the frame it last had a plate
 
--- true when the name is meeb's to draw; false: the game hides this one's name by itself
+-- true when the name is meeb's to draw; false: the game hides this one's name by itself. It does so for NPCs and enemies (XiPackets 0x000E), never
+-- for players (0x000D): one of those with the bit on has it from an addon, as from a MeebUI that ended without giving it back, and yours is only
+-- cleared with your next update (the dev, 12-28, after a reload in town: neither the game's name nor ours over yourself)
 local function take_name(ent, i, sid)
+    if (bare.closed) then return false; end
     local f = ent:GetRenderFlags2(i) or 0;
     if (band(f, NAME_BIT) == 0) then
         ent:SetRenderFlags2(i, bit.bor(f, NAME_BIT));
         owned[i] = sid;
-    elseif (owned[i] == nil) then return false;
+    elseif (owned[i] == nil and (i < 0x400 or i > 0x6FF)) then return false;
     else owned[i] = sid; end   -- (the slot's next mob: still our bit)
     mark[i] = tick;
     return true;
@@ -211,6 +214,7 @@ local function release(all)
         end
     end
 end
+function M.close() M.restore(); bare.closed = true; end   -- MeebUI ends: a frame drawn after this takes no name any more
 function M.restore()
     pcall(release, true);
     local ring = package.loaded['modules/ring'];

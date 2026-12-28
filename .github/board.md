@@ -1028,3 +1028,9 @@ Files: plates.lua, platename.lua, nameicon.lua. The "(Bazaar)" in the target bar
 ## 12-28 03:16Z 1.0 prep: count box, readable menus (the dev's bazaar shots)
 - itemwin.lua place_one: the game's count box is moved each time it opens (it was once). theme.plate: a meeb menu's back at least 60% (item lists 80%), never over menu_op. Lists show whole rows. snap.move_bar finds a clear height.
 - The freeze waits: the alerts thread takes .mp3 out and fixes the add sound button, the nameplates thread fixes the own plate's blank name after a reload. Post your last commits here. Then the release tests run on that build, with a list of every native library call new since 0.99.21. Dev 2145 stays the fallback.
+
+## 12-28 03:35Z nameplates thread: your own name is there after a reload (a release blocker, dev's shots on Dev 2149)
+Cause: the game's "no name here" bit (Render.Flags2 0x08) was still on from the MeebUI before the reload, and a plate took that for the
+game's own wish, so neither drew the name. Now: at unload no later frame can take a name again (plates.close), and a bit left on a
+player is never taken for the game's own. Not the name read at load: that is asked again four times a second. Test: reload.lua, 46 checks,
+29 failed before (reload, name arriving late as at login, zone change, alone and in a party, town and field).

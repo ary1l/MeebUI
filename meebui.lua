@@ -830,7 +830,7 @@ end, true));
 ashita.events.register('unload', 'thud_unload', function ()
     pcall(perf.stop, true);  -- a recording still running is written
     pcall(hidegame.restore);
-    pcall(plates.restore);   -- the enemies' own names show again
+    pcall(plates.close);     -- the game's own names show again, and stay
     pcall(cmdmenu.restore);  -- the game's command menu shows again
     pcall(equipwin.restore); -- the game's Equipment menu shows again
     pcall(statwin.restore);  -- and its status page
