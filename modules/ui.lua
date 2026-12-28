@@ -52,6 +52,8 @@ function U.event()
     return p ~= 0 and ashita.memory.read_uint8(p) == 1;
 end
 
+function U.knows(k) return find(k) ~= 0; end   -- was that signature found?
+
 -- Name of the menu that holds focus ('' when none).
 function U.menu()
     local p = find('menu');

@@ -352,6 +352,9 @@ local first, last = 1, 0;   -- lines[first .. last]
 -- PROMPT_CHARS / auto_prompt_chars_pattern). The game marks the wait in its own log, which meebChat hides, so meebChat
 -- shows "Enter to continue" instead. npc_wait: the line's channel while it waits; cleared by Enter, a click, the
 -- event's reply (0x05B out), its end (0x052 in) or a zone change (0x00B in), as Balloon closes its balloon.
+-- And never without an event (the dev, 12-28: it stayed after the talk was over, an Enter pressed at once was not counted): only an
+-- event's own lines wait, atom0s XiEvents OpCodes 0x001D, 0x002B, 0x0048 and 0x0049 print them (mode 662 / 919: 150 / 151 here), 0x0023
+-- waits for the key. So it goes once the game has had no event for a moment, whichever way it ended (STEP.tick, each frame).
 local npc_wait, npc_wait_at = nil, 0;
 -- (an end, reply or click from the talk before comes just after the new line when NPCs are clicked quickly, dev
 -- 12-15: those are ignored for a moment after the line; 0x052 only of type 0 (Balloon: leave_conversation))
@@ -373,9 +376,28 @@ function STEP.run()
     ffi.cast('meeb_TkEventMsg2_OnKeyDown_f', STEP.func)(p, 5, 0xFFFF);
     return true;
 end
+-- is an event running? true / false, nil when the game's flag wasn't found (then only the key, the click and the packets count)
+function STEP.event()
+    if (M.ASK.event()) then return true; end   -- (your own status: in an event)
+    local okU, U = pcall(require, 'modules/ui');
+    if (not okU or U.event == nil or U.knows == nil or not U.knows('event')) then return nil; end
+    local ok, ev = pcall(U.event);
+    if (not ok) then return nil; end
+    return ev == true;
+end
+function STEP.tick()
+    if (npc_wait == nil) then STEP.live, STEP.off = nil, nil; return; end
+    STEP.live = STEP.event();
+    if (STEP.live ~= false) then STEP.off = nil; return; end
+    local now = os.clock();
+    STEP.off = STEP.off or now;
+    if (now - STEP.off >= 0.25 and now - (npc_wait_at or 0) >= 0.25) then npc_wait, STEP.off = nil, nil; end   -- (two looks at least)
+end
 local function npc_go(e)
     if (npc_wait == nil or os.clock() - (npc_wait_at or 0) < 0.35) then return; end
     if (e ~= nil and e.id == 0x0052 and (e.size or 0) > 4 and e.data:byte(0x04 + 1) ~= 0) then return; end
+    -- (the end of the talk before can come late, and another addon can send a reply of its own: not while the game is in an event)
+    if (e ~= nil and STEP.live == true and (e.id == 0x0052 or e.injected)) then return; end
     npc_wait = nil;
 end
 M.file = require('modules/chatfile');   -- the log files
@@ -693,7 +715,8 @@ local function text_in(e)
     if (#msg > 4096) then msg = msg:sub(1, 4096); end
     if (log_takes(mode, e.message or msg)) then return; end
     -- a line that waits for Enter: NPC talk, or any other line in an event that ends the same (Balloon reads mode 144 too)
-    local waits = (e.message or msg):match('\127[\49-\55]$') ~= nil and (mode == 150 or mode == 151 or M.ASK.event());
+    -- (an addon that takes the wait out of the line, Enternity: the game goes on by itself)
+    local waits = (e.message or msg):match('\127[\49-\55]$') ~= nil and msg:find('\127[\49-\55]') ~= nil and (mode == 150 or mode == 151 or M.ASK.event());
     if (mode == 150 or mode == 151 or waits) then
         npc_wait = waits and channel_of(mode) or nil;
         npc_wait_at = os.clock();
@@ -1587,7 +1610,7 @@ local function draw_body(dl, x, y, w, h, fs, wn)
         V1[1], V1[2] = x, y + h - fs - theme.px(4);
         DL.AddText(dl, V1, A(DIM), ('No line in %s has that.'):fmt(tostring(tab.name or 'this tab')));
     end
-    if (npc_wait ~= nil and not more_below and in_tab(tab, npc_wait)) then   -- the NPC waits: say so, softly pulsing
+    if (npc_wait ~= nil and STEP.live ~= false and not more_below and in_tab(tab, npc_wait)) then   -- the NPC waits: say so, softly pulsing
         local label = 'Enter to continue';
         local pw = tw(label) + fs;
         local px, py = x + w - pw - theme.px(4), y + h - fs - theme.px(8);
@@ -2514,6 +2537,7 @@ function M.render_all()
         M.ASK.on = M.ASK.event();
         inline_window(cfg.input_bar ~= false and not hidden and not menu_line and not other and not M.ASK.on);
     end
+    STEP.tick();
     if (npc_wait ~= nil and imgui.IsMouseClicked(0)) then   -- a click goes on too
         -- on the 'Enter to continue' pill (drawn last frame): the game's text steps on as with Enter
         local mx, my = imgui.GetMousePos();

@@ -174,6 +174,7 @@ The last big step before 1.0. The big changes are a gentler start for new player
 - Action bars: a mob's auto-attack with a garbled name shows as "Attack".
 
 **Fixed**
+- meebChat: "Enter to continue" no longer stays after a talk is over. It was missed when you pressed Enter right away; now it only shows while the game is in a talk that waits for you.
 - Reset target bar defaults keeps the choices of other pages: the Blue Magic list's text size, numpad 5 and the meebhide plugin.
 - Numpad 5 doesn't switch to first person (off by default): press it twice quickly to switch anyway, so you can always get back out.
 - Treasure pool: a lot or pass the server doesn't answer is sent again, 3 tries at most. Hiding the game's pool also hides its lot box.

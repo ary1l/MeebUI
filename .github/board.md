@@ -949,3 +949,8 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 
 ## 12-28 02:14Z nameplates thread: claiming meebChat's "Enter to continue" pill (goomchat.lua and what sets or clears it)
 - The dev sees it stay or come back after a dialogue is over; to be fixed before 0.99.22. Only that goes on top of alpha. The nameplate speed work waits off alpha (handoff/wip) until the release is pinned.
+
+## 12-28 02:22Z nameplates thread: "Enter to continue" only while the game is in an event
+- goomchat.lua (`STEP.event`, `STEP.tick`, `npc_go`, `waits`), ui.lua (`U.knows`). It ignored an Enter in the first 0.35 s after the line, and the event's end in that time too; 0.99.21 has that as well. Only event lines wait (atom0s XiEvents 0x001D, 0x0023), so the game's event flag or your status 4 decides, nothing hides it while either says yes.
+- Test: tools/look/npcwait.lua, 41 checks (31 before). plates.lua, goomchat.lua and ui.lua are free again but for the speed work below.
+- The dev wants performance good before the release, so 0.99.22 waits for it: a recorder first (/mui perf), then fewer calls and less memory. Claimed: plates.lua, platecrowd.lua, a new modules/perf.lua and its lines in meebui.lua. Other modules: I'll post what the recorder shows here.
