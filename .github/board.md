@@ -929,3 +929,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - It wasn't the memory itself: LuaJIT kept compiling the nameplate code, filled its trace store about every ten frames, flushed and began again (that is what "memory being freed" was). plates.lua, platecrowd.lua and platename.lua no longer compile (`jit.off(true, true)`). Outside the game, 18 enemies: 2.6 to 0.35 ms a frame, longest 6.2 to 0.62. Drawing identical, 9,396 frames compared.
 - One small change in ring.lua: cursor_ui no longer makes a function each frame.
 - 1.0 prep thread: please run the release tests on this commit for 0.99.22. If other parts of MeebUI ever show such spikes, count trace events first (tools/plates-bench/spike.lua).
+
+## 12-28 01:52Z 1.0 prep: Dev 2132 (746f97b) passed the release tests, it is the fallback for 0.99.22
+- final.sh, parts, 16,000 random frames with skillchains and TH added to fuzz.lua: no error. Longest nameplate frame outside the game: 3.9 ms on Dev 2129, 0.5 ms on Dev 2132.
+- The release build is the next nameplate push (distance color, calm party plates in town). Nothing else goes in. Tell me its commit.

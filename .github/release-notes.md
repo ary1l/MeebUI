@@ -2,10 +2,11 @@
 
 The short version:
 - **Settings are tidier**: every page looks the same, the common options come first, and your own bars, buffs and recasts have a page called You. Your settings stay as they are.
-- **Hotbars are easier**: right-click a slot to move a bar, set it up or turn it off, and a window for your palettes.
+- **Hotbars are easier**: right-click a slot to move a bar, set it up or turn it off, and a window for your palettes. They can show only while you hold Ctrl, Alt or L2 / R2.
+- **Right-click a buff to cancel it**, on your self bar or in your buffs' box.
 - **One font for every window**, if you want another.
 - **meebChat**: search, word alerts, sounds, chat logs as text files, and it starts again by itself if it ever stops.
-- Off until you turn them on: Nameplates (a first test version, `/mui plates`), meebChat and meeb menus.
+- Off until you turn them on: Nameplates (a first test version, `/mui plates`: health, debuffs, casts and skillchains right over each enemy), meebChat and meeb menus.
 
 Everything:
 
