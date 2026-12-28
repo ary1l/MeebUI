@@ -1192,12 +1192,12 @@ function tidy.colour(r)
             e.of = c;
             local x, y, z = band(c, 0xFF), band(bit.rshift(c, 8), 0xFF), band(bit.rshift(c, 16), 0xFF);
             if (max(x, y, z) < 64) then x, y, z = x * tidy.LIGHT, y * tidy.LIGHT, z * tidy.LIGHT; end
-            e.col = theme.u32(floor(x), floor(y), floor(z), min(235, floor(band(bit.rshift(c, 24), 0xFF) * tidy.SOLID)));
+            e.col = theme.u32(floor(x), floor(y), floor(z), min(235, max(tidy.LEAST, floor(band(bit.rshift(c, 24), 0xFF) * tidy.SOLID))));
         end
     end
     return e.col, e.stripe;
 end
-tidy.LIGHT, tidy.SOLID = 1.7, 1.3;
+tidy.LIGHT, tidy.SOLID, tidy.LEAST = 1.7, 1.3, 170;   -- (LEAST: whatever the Panels opacity is, or names and numbers lie bare on spells and snow: the dev's shot of 12-28)
 function tidy.grounds(n)
     for k = 1, n do
         local q = place[k];
@@ -1891,7 +1891,9 @@ function hov.box(dl, x, y, w, h)   -- the look of the party list's hover box (ho
     local okL, ML = pcall(require, 'modules/menulook');
     local round = min(((theme.panel_fx.cmd ~= false) and theme.panel_round or 4) * max(1, theme.ui_scale), h / 2);
     P1[1], P1[2], P2[1], P2[2] = x, y, x + w, y + h;
-    DL.AddRectFilled(dl, P1, P2, okL and ML.bg() or theme.u32(14, 12, 6, 204), round);
+    local c = okL and ML.bg() or nil;
+    if (type(c) ~= 'number') then c = theme.u32(14, 12, 6, 204); end
+    DL.AddRectFilled(dl, P1, P2, c % 0x1000000 + 0xF8000000, round);   -- (solid: plates lie under it)
     if (theme.menu_border ~= nil) then
         local bw = theme.panel_border_w or 1;
         local e = (bw - 1) / 2;

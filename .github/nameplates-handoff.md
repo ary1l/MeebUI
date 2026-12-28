@@ -2,7 +2,7 @@
 
 Build: the one after Dev 2123 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
 
-The dev plays on every alpha build. **The fixed two-column party block (`C.block`, slots, KEEP) is gone, and so are columns, lifts, the strip look and `settle`.** Older notes about them don't hold any more.
+The dev plays on every alpha build. Seen working in game: folding and the +N list ("works"). **The fixed two-column party block (`C.block`, slots, KEEP) is gone, and so are columns, lifts, the strip look and `settle`.** Older notes about them don't hold any more.
 
 ## The dev's decisions (don't reopen)
 - 12-28: a stacked party folds: "can just condense to # of bars", "self and target are always priority", "arrow w +4". The same for enemies, "to save screen-space+memory". Mouseover for the list, "like the bags thing in selfbar".

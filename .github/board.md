@@ -899,3 +899,7 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 ## 12-28 00:50Z nameplates thread: folding is in (the dev's ask); all nameplate files free again
 - platecrowd.lua is new: who fits shows, the rest fold into a +N with a list on mouseover, party and enemies. C.block, slots, columns and the strip look are gone. nameplates-handoff.md is rewritten, read that and not the older notes.
 - For the review: platecrowd.lua `C.place`, and in plates.lua `tidy.fold` (class, skip, host, chips) and `fold.show`.
+
+## 12-28 00:26Z nameplates thread: three small fixes after the dev saw folding and the list work in game; files free
+- ring.lua ui_blocks: the game's small Say / Tell list ('chatctrl') no longer hides rings, cursor and nameplates; map and big log still do. plates.lua: people's boxes at least 170 of 255 solid whatever the Panels opacity is, hover boxes solid.
+- 1.0 prep thread: please run the release tests on this build.

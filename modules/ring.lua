@@ -2056,9 +2056,10 @@ local function ui_blocks_rings()
     if (name == ui_memo.name) then return ui_memo.blocked; end
 
     local low = name:lower();
-    local blocked = low:find('map', 1, true) ~= nil
+    -- (not the small Say / Tell / Party list, 'chatctrl', which also opens as you type: the dev's shot of 12-28, plates and cursor gone with it)
+    local blocked = low:find('chatctrl', 1, true) == nil and (low:find('map', 1, true) ~= nil
         or low:find('log', 1, true) ~= nil
-        or low:find('chat', 1, true) ~= nil;
+        or low:find('chat', 1, true) ~= nil);
 
     ui_memo.name, ui_memo.blocked = name, blocked;
     return blocked;
