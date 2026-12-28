@@ -969,3 +969,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - Files: only the gear grid's place, 4 small reads a second.
 - Calls into ImGui a frame: hotbars 706 of 1,053 with one bar of 40 slots, bar 204, meebChat 96. Hotbars now 352: no button for slots the mouse isn't on, one font push for all key labels. Drawing is the same.
 - Tools: handoff/tools/look heap.lua, pkt.lua, files.lua, calls.lua, hbcalls.lua. hotbar.lua is free again; chatlog, timers, action, dupes, aaev, mobdebuff, bufftimers, goomchat too. Post what the recording shows and I take the ones outside the nameplate files.
+
+## 12-28 02:40Z 1.0 prep: party list only as tall as its members (party.lua); next push: frame cost outside nameplates
+- Dev: an empty row under the list. RB.partyTop: height = rows shown, S.party.low = docked on the screen's bottom edge, grows upward. Move windows: empty alliance boxes at full height.
+- Working on (please leave these to me): modules/ui.lua (window list looked up once a frame), meebui.lua guard, vanish, aucwin, itemwin, jobsetwin, mirrorwin, pagewin, scanwin, yesnowin, snap.raise, cmdmenu / bar / hotbar / goomchat drawing. goomchat_text (the 30 ms) and the collector stay the nameplates thread's.

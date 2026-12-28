@@ -2038,6 +2038,7 @@ local function fullTick(party, c)
     F.budget, F.iconBudget = K.fontBudget, K.iconBudget;
     F.pass = F.pass + 1;
     P.h, PL.h = RB.BASE.P + RB.under(32), RB.BASE.PL + RB.under(16);   -- taller rows with buffs under them
+    RB.sized = true;
     RB.tops(party); -- where each list starts (stacked alliances: right above the rows shown below them)
     iconsTrim(); -- nothing queued yet this tick
     local entity = S.showDist and mm:GetEntity() or nil;
@@ -2102,7 +2103,7 @@ local function fullTick(party, c)
             else
                 rw, rh = (li == 0) and pW() or aW(), (li == 0) and P.h or A.h;
             end
-            local rows = S.fixedRows and 6 or n; -- Fixed size: the panel keeps 6 rows' height
+            local rows = S.fixedRows and ((li == 0) and RB.num[0] or 6) or n; -- Fixed size: the panel keeps 6 rows' height
             crumb.step('party list: panel plate');
             plateFill(pi, L.x - 4 * s, L.y - 3 * s, (rw + 8) * s, rows * rh * s + ty + 4 * s);
         end
@@ -2349,10 +2350,35 @@ function RB.stackInit()
     if (a1.stacked == nil) then a1.stacked = at(a1, 1, p.y); end
     if (a2.stacked == nil) then a2.stacked = a1.stacked and at(a2, 2, a1.y); end
 end
+-- The party's own list is as tall as the rows it shows (dev 12-27: with five in the party it couldn't go lower than a
+-- sixth row's room above the screen's bottom). RB.tall[0]: that height. S.party.low: let go on the screen's bottom edge
+-- (or saved as low as it used to go), its last row stays there and it grows upward; anywhere else its first row keeps
+-- its place, and it moves up only as far as a new row needs to stay on the screen.
+function RB.selfOff()   -- your own row hidden: the others start a row lower (their places kept)
+    return (S.hideSelf and not setup) and floor((S.lowfi and PL.h or P.h) * S.party.scale * theme.ui_scale) or 0;
+end
+function RB.partyTop(party, held)
+    local p = S.party;
+    if (not held) then
+        local n = 0;
+        for k = 0, 5 do
+            if (setup or S.fixedRows or party:GetMemberIsActive(k) ~= 0) then n = n + 1; end
+        end
+        if (S.hideSelf and not setup) then n = n - 1; end
+        RB.num[0] = math.max(1, n);
+    end
+    local s = p.scale * theme.ui_scale;
+    local h = (S.titles and P.th * s or 0) + (RB.num[0] or 6) * (S.lowfi and PL.h or P.h) * s;
+    local _, sh = screenSize();
+    local most = math.max(0, floor(sh - h - 2));
+    if (p.low == nil and RB.sized) then p.low = (p.y + select(2, listSize(0)) >= sh - 6); end
+    RB.tall[0] = h;
+    if (p.low) then return most; end
+    return math.max(0, math.min(p.y + RB.selfOff(), most));
+end
 function RB.tops(party)
     local top = RB.top;
-    top[0] = S.party.y;
-    if (S.hideSelf and not setup) then top[0] = top[0] + (S.lowfi and PL.h or P.h) * S.party.scale * theme.ui_scale; end
+    top[0] = RB.partyTop(party, hilite.snap.all and not setup and dragInit.moved);
     if (S.allyStack and (S.alliance1.stacked == nil or S.alliance2.stacked == nil)) then RB.stackInit(); end
     local moving = hilite.snap.all and not setup;
     local held = moving and dragInit.moved; -- someone joins or leaves mid-drag: counted once it is let go
@@ -2369,7 +2395,9 @@ function RB.tops(party)
                 RB.num[li] = n;
             end
             local n = RB.num[li];
-            if (moving and n == 0) then n = 1; end        -- Move windows: an empty list's box still needs a place
+            -- Move windows: an empty list's box shows the room a full one takes (one row looked like a strip, dev 12-27);
+            -- under a list with members in it only one row's, so that one isn't pushed up
+            if (moving and n == 0) then n = (li == 2 or RB.num[2] == 0) and 6 or 1; end
             if (n > 0) then
                 if (S.fixedRows) then n = 6; end
                 local s = L.scale * theme.ui_scale;
@@ -2387,13 +2415,23 @@ local function clampLists()
     for li = 0, 2 do
         local L = S[listKeys[li]];
         local w, h = listSize(li);
+        if (li == 0) then h = (RB.tall[0] or 0) + RB.selfOff(); end   -- (as shown; more rows: RB.partyTop moves it up)
         L.x = math.max(0, math.min(L.x, floor(sw - w - 2)));
-        L.y = math.max(0, math.min(L.y, floor(sh - h - 2)));
+        L.y = math.max((li == 0) and -RB.selfOff() or 0, math.min(L.y, floor(sh - h - 2)));   -- (own row hidden: up to the top edge too)
         -- the Move windows boxes go where the clamp put the lists; else next frame the box (still where it was) reads
         -- as moved, and with the lists grouped all three moved again, every frame (dev 12-19: the alliance lists fell
         -- to the screen's bottom once buffs under each member made the party list taller than its room)
         dragInit[li] = false;
     end
+end
+
+-- let go after a drag: on the screen's bottom edge the party's list stays there (S.party.low)
+function RB.drop()
+    clampLists();
+    if (not dragInit.party) then return; end
+    dragInit.party = nil;
+    local _, sh = screenSize();
+    S.party.low = (S.party.y + RB.selfOff() + (RB.tall[0] or 0) >= sh - theme.px(8));
 end
 
 local function ensurePositions()
@@ -2437,7 +2475,7 @@ local function setSetup(on)
     else
         fakes = nil;
         crew.data['member2'] = nil;
-        clampLists();
+        RB.drop();
         settings.save();
         say('Saved.');
     end
@@ -2723,7 +2761,7 @@ local function drawSetup()
             -- the outline still showed the removed slot); L keeps the list's own top. Whole pixels, as ImGui places
             -- windows: a part of one read as a drag.
             local off = floor(RB.top[li] - L.y);
-            if (li == 0) then h = math.max(theme.px(8), h - off); else h = RB.tall[li] or h; end
+            h = RB.tall[li] or h;
             if (not dragInit[li] or RB.boxOff[li] ~= off) then
                 imgui.SetNextWindowPos({ L.x, L.y + off }, ImGuiCond_Always);
                 dragInit[li] = true;
@@ -2743,6 +2781,11 @@ local function drawSetup()
                 if (x ~= L.x or y ~= L.y) then
                     dragInit.moved = true;
                     local dx, dy = x - L.x, y - L.y;
+                    if (li == 0 or S.group) then   -- the party's list moves from where it is shown, off the bottom edge
+                        local p = S.party;
+                        p.y, p.low, dragInit.party = floor(RB.top[0]) - RB.selfOff(), false, true;
+                        if (li == 0) then y = p.y + dy; RB.boxOff[0] = RB.selfOff(); end
+                    end
                     L.x, L.y = x, y;
                     if (not S.group) then -- on its own: it stays where it is dropped, what stood on it is back at its own spot
                         if (li > 0 and L.stacked and S.allyStack) then L.y = y + off; RB.boxOff[li] = 0; end
@@ -2766,7 +2809,7 @@ local function drawSetup()
         end
     end
     -- Move windows (no setup): saved on release, as there is no Done to press
-    if (dragInit.moved and not setup and not imgui.IsMouseDown(0)) then dragInit.moved = false; clampLists(); settings.save(); end
+    if (dragInit.moved and not setup and not imgui.IsMouseDown(0)) then dragInit.moved = false; RB.drop(); settings.save(); end
 end
 
 -------------------------------------------------------------------------------
@@ -3121,7 +3164,7 @@ local function present()
                     local w, h = listSize(li);
                     -- as drawn (dev 12-18): your row hidden, a row lower and a row shorter; stacked alliances, their rows
                     local y = RB.top[li];
-                    if (li == 0) then h = h - (y - L.y); else h = RB.tall[li] or h; end
+                    h = RB.tall[li] or h;
                     if (hl) then hilite.add(L.x, y, w, h); end
                     if (sn) then hilite.snap.note(listKeys[li], S.group and 'party' or nil, L.x, y, w, h); end
                 end

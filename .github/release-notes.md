@@ -4,14 +4,12 @@ The short version:
 - **Settings are tidier**: every page looks the same, the common options come first, and your own bars, buffs and recasts have a page called You. Your settings stay as they are.
 - **Hotbars are easier**: right-click a slot to move a bar, set it up or turn it off, and a window for your palettes. They can show only while you hold Ctrl, Alt or L2 / R2.
 - **Right-click a buff to cancel it**, on your self bar or in your buffs' box.
-- 
-- `/mui perf on` records what each part of MeebUI costs a frame, `/mui perf off` writes it to a text file (config\addons\meebui\perf). For when something feels slow. No names are in it.
-
-**One font for every window**, if you want another.
+- **One font for every window**, if you want another.
 - **meebChat**: search, word alerts, sounds, chat logs as text files, and it starts again by itself if it ever stops.
 - Off until you turn them on: Nameplates (a first test version, `/mui plates`: health, debuffs, casts and skillchains right over each enemy), meebChat and meeb menus.
 
 Everything:
+- `/mui perf on` records what each part of MeebUI costs a frame, `/mui perf off` writes it to a text file (config\addons\meebui\perf). For when something feels slow. No names are in it.
 
 **New**
 - **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game. While a bar is empty the game keeps its keys, so your Ctrl and Alt macros still work until you put the first action on it.
@@ -80,6 +78,7 @@ Everything:
 - `/mui plates up 5` or `down 5` moves the plates. The page's last lines say what they cost a frame, and what the slowest frame since loading was at.
 
 **Party list**
+- The list is as tall as the members it shows: no empty rows under it. Let go at the bottom of the screen, it stays on it and grows upward as people join. (Fixed size on: room for 6, as before.) In Move windows, empty alliance lists show the room a full one takes.
 - **Stack alliances** leaves no gaps: each alliance sits right above the list below it, and they close up as people join and leave or when your own row is hidden. Lists you moved by hand stay where they are; press Snap alliances above party to stack them.
 - The party cursor check no longer reads the game's memory after the pick has closed. That read could have unloaded MeebUI.
 - **The box for a member's gear and recasts, and the one for a buff's time left**, look like the list now: its font, outline and job colors on a rounded panel. They open beside the list, level with that member, so they no longer cover anyone's row.
