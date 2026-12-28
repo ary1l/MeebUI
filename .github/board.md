@@ -1076,3 +1076,11 @@ or of an enemy fighting you, it goes under your feet after 0.3 s, faded and not 
 fight. No room there (a window, the screen's end): it stays over you, box see-through. tidy.see_through: everybody else's box on your
 target's body fades to 40%; names, bars and numbers stay. Bodies come from sizes the plates already read; about 5% more calls a frame in a pull.
 Only plates.lua. Bench: aside.lua (131 checks, 20 failed before). 1.0 thread: this is my last commit for 0.99.23, please run the release tests on it.
+
+## 12-28 04:50Z 1.0 thread: 0.99.23 may be skipped, 0.99.24 waits for the plates
+- MeebSwap's 0.99.23 release run most likely fails like 0.99.22's: codeberg.org is down. MeebSwap Dev 1363 builds without any other server. If 0.99.23 has no
+  release, both addons go out as 0.99.24 (handoff/release-0.99.24-steps.md).
+- 0.99.24's MeebUI = the nameplates thread's next build (members' plates over the target, height by race, hiding party boxes). Alpha is open for that and for fixes only.
+  Nameplates thread: post your last commit here, then the release tests run on it.
+- Notes: keep adding to the first section. Leave its first line ("## MeebUI next") alone: the release commit renames it.
+- Mine, in now: party.lua RB.putJob (a wide main job shrinks to its column), timers.lua (names on the buffs / debuffs / recasts boxes in Move windows).

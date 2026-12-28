@@ -1299,6 +1299,22 @@ local function put(R, key, text, x, y, h, color, rightX, vc)
     o.on = true;
 end
 
+-- the main job, right-aligned at rightX in a column maxW wide: a wide one (THF99 in a big font) is drawn a bit smaller
+-- instead of sticking out past the list's left edge (dev 12-28). The size is kept per text, size and font: one rebuild.
+function RB.putJob(R, h, y, color, rightX, maxW)
+    local k = R.jfit;
+    if (k == nil or k.t ~= R.mjT or k.h ~= h or k.f ~= S.font or k.ts ~= S.textScale or k.w ~= maxW) then
+        k = { t = R.mjT, h = h, f = S.font, ts = S.textScale, w = maxW, use = h };
+        R.jfit = k;
+    end
+    put(R, 'main', R.mjT, 0, y, k.use, color, rightX, true);
+    local o = R.main;
+    if (o.on and o.w > maxW and k.use == h and h > 6 and not o.g.is_dirty) then
+        k.use = math.max(6, math.min(h - 1, floor(h * maxW / o.w)));
+        put(R, 'main', R.mjT, 0, y, k.use, color, rightX, true);
+    end
+end
+
 local NOTEXT = { on = false }; -- inert stand-in for not-yet-created text slots
 local TEXT_KEYS = { main = true, sub = true, name = true, hp = true, hpp = true, mp = true, tp = true, dist = true,
                     zone = true, mark = true, l1 = true, l2 = true, l3 = true, sl = true, act = true };
@@ -1796,7 +1812,7 @@ local function layParty(R, d, ox, oy, s, sel, sub, c)
 
     local jx, nx = ox + P.jw * s, ox + P.x0 * s;
     local hy, my = oy + 17 * s, oy + 33 * s;  -- HP bar 13 px, MP|TP bars 13 px (readable text)
-    put(R, 'main', R.mjT, 0, oy + 8 * s, fsz(12, s), jobArgb(d.mj, P.ctxt), jx, true);
+    RB.putJob(R, fsz(12, s), oy + 8 * s, jobArgb(d.mj, P.ctxt), jx, (P.jw + 2) * s);
     put(R, 'sub',  R.sjT, 0, hy + 6 * s, fsz(10, s), jobArgb(d.sj, 0xFFA8A8A8), jx, true);
     put(R, 'name', d.name, nx, oy + 8 * s, fsz(12, s), fade(nameColor(d, c), m), nil, true);
     qmBorder(R.name, d);
@@ -1848,7 +1864,7 @@ local function layAlly(R, d, ox, oy, s, sel, sub, c)
     rowMark(ox - 2 * s, oy - s, (W + 4) * s, A.h * s, s, sel, sub);
 
     local nx, cy = ox + A.x0 * s, oy + 7 * s;
-    put(R, 'main', R.mjT, 0, cy, fsz(10, s), jobArgb(d.mj, P.ctxt), ox + A.jw * s, true);
+    RB.putJob(R, fsz(10, s), cy, jobArgb(d.mj, P.ctxt), ox + A.jw * s, (A.jw + 2) * s);
     put(R, 'name', d.name, nx, cy, fsz(10, s), fade(nameColor(d, c), m), nil, true);
     qmBorder(R.name, d);
     leaderStar(R, d, c, m, s);

@@ -413,6 +413,8 @@ local function rect(dl, x1, y1, x2, y2, c, r)
 end
 
 local dragging, held = {}, {};
+-- Move windows: each box's name over its outline, as the other windows have (dev 12-28)
+local BOX_NAME = { ['##meebui_timers'] = 'buffs', ['##meebui_timers_deb'] = 'debuffs', ['##meebui_timers_rc'] = 'recasts' };
 -- A window at cfg[kx], cfg[ky]; draggable while unlocked (position saved on release by save_fn).
 -- h given: an anchored window, placed every frame at cfg[kx] - ox, cfg[ky] - h except while the mouse holds it;
 -- on release cfg[kx], cfg[ky] are saved the same way. h = its height: cfg[ky] is its bottom edge (grows upward);
@@ -436,6 +438,11 @@ local function begin_win(id, kx, ky, save_fn, h, ox)
     local open = imgui.Begin(id, p_open, flags);
     if (open and hilite.want('timers')) then hilite.add_window(); end
     if (open) then snap.post(id, not locked); end
+    if (open and snap.all and BOX_NAME[id] ~= nil) then
+        local lx, ly = imgui.GetWindowPos();
+        local lw, lh = imgui.GetWindowSize();
+        snap.label(lx, ly, BOX_NAME[id], lw, lh);
+    end
     if (open and not locked and h ~= nil) then
         if (not held[id] and imgui.IsWindowHovered() and imgui.IsMouseClicked(0)) then held[id] = true; end
         if (held[id]) then

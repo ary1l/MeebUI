@@ -16,6 +16,7 @@ Everything:
 - If a meeb menu ever turns itself off after an error, the game's own window comes back instead of an empty box.
 - **The Bags box** (point at Bags on the self bar or the gear grid's strip) is half as tall: free slots of the four bags on top, wardrobes under them in two columns, in the meeb menus' look.
 - Move windows: samples stay behind the settings window.
+- Move windows: your buffs, debuffs and recasts boxes have an outline with their name, like every other window.
 - **Copy settings brings every window's place along**: a new part, Window positions (ticked), has the place, size, lock and attached edge of every window: meeb menus, bars, party list, minimap, meebChat, hotbars and MeebSwap's gear grid. Unticked, the other character keeps its own places. Characters that are logged in take a copy within 2 seconds, with or without MultiSend, and on a smaller screen every window stays on it. The files from before go to that character's backup folder.
 - Save as starter and Put starter here keep the places of the meeb menus and what is attached to what.
 - AAEV: a chart you had dragged no longer goes back to its old place after settings are copied to that character.
@@ -99,6 +100,7 @@ Everything:
 
 **Party list**
 - The list is as tall as the members it shows: no empty rows under it. Let go at the bottom of the screen, it stays on it and grows upward as people join. (Fixed size on: room for 6, as before.) In Move windows, empty alliance lists show the room a full one takes.
+- Your party's job text stays inside the list: a wide one (THF99) is drawn a little smaller instead of sticking out on the left.
 - **Stack alliances** leaves no gaps: each alliance sits right above the list below it, and they close up as people join and leave or when your own row is hidden. Lists you moved by hand stay where they are; press Snap alliances above party to stack them.
 - The party cursor check no longer reads the game's memory after the pick has closed. That read could have unloaded MeebUI.
 - **The box for a member's gear and recasts, and the one for a buff's time left**, look like the list now: its font, outline and job colors on a rounded panel. They open beside the list, level with that member, so they no longer cover anyone's row.
