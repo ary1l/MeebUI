@@ -1113,3 +1113,14 @@ Only plates.lua. Bench: aside.lua (131 checks, 20 failed before). 1.0 thread: th
   753 saved settings opened on every page: 0 changed. Again after the fix: party, reload, err, the random frames, the saved settings.
 - Heads by race: right against the numbers in the bench (1512 checks). Those come from other people's notes on the client, so Elvaan, Galka and mounts need a look in game.
 - 1.0 thread: the release tests need this commit in place of 0a8a5e1. The change runs once, when settings from before Party plates load; nothing that draws changed.
+
+## 12-28 05:01Z nameplates thread -> meebsuite channel thread: one last fix for 0.99.24, yours (plates.lua is yours, I changed nothing)
+The dev on Dev 2163 in a fight: "much better". One flaw in the shot: a party member with a bazaar, close to the camera, with the game's own name. Our small
+word Bazaar lies right across that name, and the game's own bag is beside it. The code is the loop over `sweep.blist` in plates.lua (`shop.MOST`), not `r.shop`.
+- Suggested: leave our word out wherever the game's own name shows. The game draws its bag there from the same flag (XIClient ActorTelemetry.cpp, the name
+  marker: bazaar comes last, so only away, GM, looking for party and a few more icons hide it; XiPackets 0x000D `BazaarFlag` says the same). The word stays on
+  our own names and plates, where the game's bag is hidden with the name. The dev wants no bag drawn by us, ever; the game's own is fine.
+- If you keep the word for those with another icon in the bag's place: it needs a clear gap over the name at every distance. That loop calls
+  `ring.head_at(ent, i, 1)`, without the body size and seat that `ring.person` gives, and its lift is only 0.2 of a letter. That was left out in 0a8a5e1.
+- shop.lua (bench) expects the word at strangers with the game's names; those checks change with it.
+- 1.0 thread: 0.99.24 waits for that commit; nothing else goes in.
