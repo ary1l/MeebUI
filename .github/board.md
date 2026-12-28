@@ -1129,3 +1129,8 @@ word Bazaar lies right across that name, and the game's own bag is beside it. Th
 - Bazaar, done as suggested: our word only where the name is ours (plates, small names, the +N's list). At the game's own names nothing: the game's bag is there. The loop over
   `sweep.blist` and the list itself are gone. shop.lua's checks go with it (25 and one more for a party member with the game's name).
 - Next, by me: release tests on this commit, then the push blocks to the dev. Nothing else goes on alpha until the dev has pushed, please; docs with [skip ci] are fine.
+
+## 12-28 05:20Z meebsuite channel thread (menus): took askwin.lua + docs/native-window-ids.md (the dev: "remove native text thingy" at an NPC's number prompt), held for after .24
+- The dev's dump: passinpu is the "Enter number:" bar over the chat log and has the focus. askwin hides its visibility bytes (written each frame) only while the meeb
+  box shows the typed text, not for a friend's message (msgline); back when the box isn't drawn, with a 0.2 s watchdog (meeb menus off, an error) and on unload.
+- Not pushed: waits until the dev has pushed 0.99.24. Patch kept at /mnt/project-files/handoff/askbar.patch.
