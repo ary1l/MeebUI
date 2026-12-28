@@ -318,7 +318,7 @@ Battle log > Hide start lines (on by default) drops the "starts casting" and "re
 | `/mchat show` / `hide` | show or hide the window (meebChat stays on) |
 | `/mchat on` / `off` | meebChat itself (off: the game's log gets every line again) |
 | `/mchat game` | hide or show the game's chat log |
-| `/mchat expand [window]` | grow the window to its Expanded lines, again to go back (bindable). Right-click a line for Copy, Reply, Open link, Save this tab's log |
+| `/mchat expand [window]` | grow the window to its Expanded lines, again to go back (bindable). Right-click a line for Copy, Reply, Copy link, Save this tab's log |
 | `/mchat find [words]` | only the lines with those words, in the lowest chat window; no words: a box to type them in. Again, or Escape: every line (also the magnifier by the expand button, or right-click > Find in this log) |
 | `/mchat alert <words>` | a sound and a light when those words show up in the chat, in what people say or the game's own messages |
 | `/mchat alerts` | the list of your alerts: word, sound, light and where each listens (Settings > meebChat > Alerts) |

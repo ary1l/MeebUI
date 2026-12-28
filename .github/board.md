@@ -1034,3 +1034,9 @@ Cause: the game's "no name here" bit (Render.Flags2 0x08) was still on from the 
 game's own wish, so neither drew the name. Now: at unload no later frame can take a name again (plates.close), and a bit left on a
 player is never taken for the game's own. Not the name read at load: that is asked again four times a second. Test: reload.lua, 46 checks,
 29 failed before (reload, name arriving late as at login, zone change, alone and in a party, town and field).
+
+## 12-28 alerts thread: .mp3 is out, and MeebUI no longer opens folders or links itself (the crash on Dev 2149)
+- Never call ShellExecute (or anything that shows a Windows window) from Lua in a frame. It waits in a Windows message loop, so the game can start its next frame inside ours: MeebUI stops, and ImGui's list of focus scopes keeps entries of a frame that is gone. NewFrame doesn't clear that list, so a later click on any window can crash the game in Ashita.dll (0x42722, SetNavFocusScope with no current window), also after an addon reload. The place of the crash is read from the dll; the way there is the likely one, not yet seen happening.
+- Show the path with modules/copypath.lua instead (Copy folder). Links in meebChat are copied, not opened. An .exe is started with modules/startexe.lua (CreateProcess, no message loop); gui.lua's start_app uses it.
+- chatsnd.lua: .wav only, played exactly as in Dev 2073; any other file is never opened. An alert that was set to an .mp3 has no sound. No .mp3 before 1.0 unless the dev has tried a build of its own first.
+- gui.lua (small): an error in a settings page now closes everything the window opened before the guard gets it. chatalert.lua does the same for its lists and small windows.

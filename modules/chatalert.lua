@@ -11,7 +11,7 @@
 *                  round an auto-translate phrase are left out on both sides (meebChat has the phrase as text by then:
 *                  IChatManager:ParseAutoTranslate). In what people say the speaker's name doesn't count.
 *   cost ......... the list is sorted by channel once, when it changes (A.compile). A line goes through its own channel's alerts
-*                  only, with plain finds; sounds are read and decoded ahead (A.tick), never as a line comes.
+*                  only, with plain finds; a sound's file is read ahead (A.tick), never as a line comes.
 *   sounds ....... only for lines the game just gave this character: not your own (cfg.alert_mine: also those), not another
 *                  addon's, not Hivemind's. One alert at most every GAP s; two different ones at once play one after the other.
 *   invites ...... (atom0s XiPackets) in 0x00DC GP_SERV_GROUP_SOLICIT_REQ: AnonFlag at 0x0A (0x02: the game says nothing), sName at
@@ -23,9 +23,11 @@ local imgui    = require('imgui');
 local W        = require('modules/widgets');
 local theme    = require('modules/theme');
 local snd      = require('modules/chatsnd');
+local copypath = require('modules/copypath');
 
 local A = { };
 local GAP = 3;          -- one alert's sound at most this often, seconds
+local LEN = 1;          -- two sounds at once: the second waits this long
 local cfg = nil;
 local H = { };          -- goomchat.lua's side: lines(), save(), channels, on()
 local by = { };         -- channel -> its alerts, compiled, in the list's order
@@ -172,10 +174,10 @@ local wait, busy = { }, 0;                          -- { alert, since }: waiting
 A.why = { };                                        -- sound key -> why it can't play, for the settings
 local function sound(c)
     local now = os.clock();
-    local len, why = snd.play(c.snd, vol());
-    A.why[c.snd] = (not len) and why or nil;
-    if (not len) then len = snd.play('word', vol()) or 0; end   -- (its file is gone: heard all the same)
-    busy = now + math.min(len, 1.2) + 0.1;
+    local ok, why = snd.play(c.snd, vol());
+    A.why[c.snd] = (not ok) and why or nil;
+    if (not ok) then snd.play('word', vol()); end   -- (its file is gone: heard all the same)
+    busy = now + LEN;
 end
 local function ring(c)
     local now, at = os.clock(), rung[c.a];
@@ -195,16 +197,16 @@ function A.tick()
     end
     if (prep[1] ~= nil and cfg ~= nil) then
         local k = table.remove(prep);
-        local len, why = snd.ready(k, vol());
-        A.why[k] = (not len) and why or nil;
+        local ok, why = snd.ready(k, vol());
+        A.why[k] = (not ok) and why or nil;
     end
 end
 -- picked or pressed in the settings: plays at once, and says why when it can't
 function A.try(key)
     if (key == nil or key == '') then return true; end
-    local len, why = snd.play(key, vol(), true);
-    A.why[key] = (not len) and why or nil;
-    return len ~= false;
+    local ok, why = snd.play(key, vol(), true);
+    A.why[key] = (not ok) and why or nil;
+    return ok;
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -329,7 +331,7 @@ local function carry()
     local c = (type(cfg.alert_col) == 'table') and cfg.alert_col or { };
     local function put(kind, word, k, light)
         if (find(kind, word) ~= nil) then return; end
-        cfg.alerts[#cfg.alerts + 1] = T{ kind = kind, word = word, on = true, snd = k, light = light,
+        cfg.alerts[#cfg.alerts + 1] = T{ kind = kind, word = word, on = true, snd = snd.other(k) and '' or k, light = light,
             col = T{ tonumber(c[1]) or 255, tonumber(c[2]) or 200, tonumber(c[3]) or 60, tonumber(c[4]) or ALPHA }, where = 'people' };
     end
     if (cfg.tell_snd == true) then put('tell', nil, type(cfg.tell_wav) == 'string' and cfg.tell_wav or 'tell', false); end
@@ -347,6 +349,7 @@ function A.set_cfg(s)
         local a = cfg.alerts[i];
         if (type(a) ~= 'table' or (a.kind ~= 'word' and KINDS[a.kind] == nil) or (a.kind == 'word' and (type(a.word) ~= 'string' or not a.word:find('%S')))) then
             table.remove(cfg.alerts, i);
+        elseif (type(a.snd) ~= 'string' or snd.other(a.snd)) then a.snd = '';   -- (an .mp3, which Dev 2149 took)
         end
     end
     carry();
@@ -416,62 +419,33 @@ end
 -- drawing: the parts of a row, shared by the page and the small window
 ----------------------------------------------------------------------------------------------------
 local bufs = setmetatable({ }, { __mode = 'k' });
--- After "Add your own": the first new file in the folder is picked for that alert by itself. { a, known, done, no (what to say of files that can't play), bad (first failed try) }
-local want = nil;
-function A.add_own(a, done)
-    want = { a = a, known = { }, done = done, no = { } };
-    for _, it in ipairs(snd.list(true)) do want.known[it[1]] = true; end
-    for _, f in ipairs(snd.odd()) do want.known[f] = true; end
-    want.open = snd.open_dir();
+-- what is inside an open list or small window: closed again whatever goes wrong in it, then the error goes on to the caller
+local function within(close, fn)
+    local ok, err = xpcall(fn, function (e) return debug.traceback(tostring(e), 1); end);
+    close();
+    if (not ok) then error(err, 0); end
 end
-local function own_tick()
-    if (want == nil) then return; end
-    for _, f in ipairs(snd.odd()) do
-        if (not want.known[f]) then want.known[f], want.no[#want.no + 1] = true, ('%s can\'t play here: use an .mp3 or a .wav.'):format(f); end
-    end
-    if (os.clock() < (want.again or 0)) then return; end
-    for _, it in ipairs(snd.list()) do
-        if (not want.known[it[1]]) then
-            if (A.try(it[1])) then
-                local w = want;
-                w.a.snd, want = it[1], nil;
-                w.done(w.a);
-                return;
-            end
-            want.bad = want.bad or os.clock();   -- (still being copied: tried again for a while)
-            want.again = os.clock() + 0.5;
-            if (os.clock() - want.bad > 3) then
-                want.known[it[1]], want.bad = true, nil;
-                want.no[#want.no + 1] = ('%s: %s'):format(it[2], snd.WHY[A.why[it[1]]] or snd.WHY.bad);
-            end
-            return;
-        end
-    end
-end
--- under the alert that waits for a file
+-- Your sounds folder: its path and a Copy button. MeebUI never opens a folder or a program from here (dev 12-28: Windows'
+-- ShellExecute in the middle of a frame stopped MeebUI, and the game crashed later): modules/copypath.lua
+local own_for = nil;    -- the alert whose list "Add your own" was picked in
 local function own_note(a)
-    if (want == nil or want.a ~= a) then return; end
-    W.warn(want.open and 'Put an .mp3 or .wav in the folder that just opened. It\'s picked here by itself.'
-        or ('Put an .mp3 or .wav in this folder. It\'s picked here by itself: ' .. snd.dir()));
-    for i = math.max(1, #want.no - 2), #want.no do W.warn(want.no[i]); end
-    if (imgui.SmallButton('Open the folder again##al_again')) then want.open = snd.open_dir(); end
-    imgui.SameLine();
-    if (imgui.SmallButton('Never mind##al_never')) then want = nil; end
+    if (own_for ~= a) then return; end
+    W.warn('Put a .wav in this folder, then pick it from the sound list:');
+    copypath.row(snd.dir(), 'al_own');
 end
 local function snd_combo(a, id, w, done)
     local none = a.snd == nil or a.snd == '';
     imgui.SetNextItemWidth(w);
     local open = imgui.BeginCombo('##al_snd' .. id, none and 'No sound' or snd.name(a.snd), ImGuiComboFlags_HeightLarge or 8);
-    if (open) then
+    if (open) then within(imgui.EndCombo, function ()
         if (imgui.Selectable('No sound##al_s0', none)) then a.snd = ''; done(a); end
         for i, it in ipairs(snd.list()) do
             if (i == #snd.BUILT + 1) then imgui.Separator(); end
             if (imgui.Selectable(('%s##al_s%d'):format(it[2], i), a.snd == it[1])) then a.snd = it[1]; A.try(a.snd); done(a); end
         end
         imgui.Separator();
-        if (imgui.Selectable('Add your own...##al_own')) then A.add_own(a, done); end
-        imgui.EndCombo();
-    else W.hover('Its sound: picking one plays it. Add your own is the last in the list: any .mp3 or .wav.'); end
+        if (imgui.Selectable('Add your own...##al_own')) then own_for = a; snd.make_dir(); end
+    end); else W.hover('Its sound: picking one plays it. Add your own is the last in the list: any short .wav.'); end
 end
 local function play_btn(a, id, size)
     local x, y = imgui.GetCursorScreenPos();
@@ -505,6 +479,7 @@ local function where_combo(a, id, w, done)
         W.hover('Where it listens. Game messages: drops, buffs wearing off, someone defeated, NPCs, everything the game writes.');
         return;
     end
+    within(imgui.EndCombo, function ()
     for _, it in ipairs(WHERE) do
         if (imgui.Selectable(it[2] .. '##al_w' .. it[1], a.where == it[1])) then a.where = it[1]; done(a); end
     end
@@ -524,7 +499,7 @@ local function where_combo(a, id, w, done)
             done(a);
         end
     end
-    imgui.EndCombo();
+    end);
 end
 local function col_btn(a, id, size, done)
     local x, y = imgui.GetCursorScreenPos();
@@ -539,6 +514,7 @@ local function col_btn(a, id, size, done)
     theme.DL.AddRect(dl, p, q, hot and theme.u32(255, 255, 255) or theme.u32(110, 118, 126), 3, 0, 1);
     if (hit) then imgui.OpenPopup('##al_pal' .. id); end
     if (not imgui.BeginPopup('##al_pal' .. id)) then return; end
+    within(imgui.EndPopup, function ()
     for i, k in ipairs(COLS) do
         if ((i - 1) % 4 ~= 0) then imgui.SameLine(); end
         if (imgui.ColorButton('##al_c' .. i, { k[1] / 255, k[2] / 255, k[3] / 255, 1 }, ImGuiColorEditFlags_NoTooltip or 64, { size * 1.3, size * 1.3 })) then
@@ -556,7 +532,7 @@ local function col_btn(a, id, size, done)
     imgui.SameLine();
     imgui.Text('Any color');
     if (imgui.Selectable('No light##al_dark' .. id, not lit)) then a.light = false; done(a); end
-    imgui.EndPopup();
+    end);
 end
 local function word_box(a, id, w, done)
     local b = bufs[a];
@@ -578,7 +554,6 @@ local new_buf = { '' };
 local function edited() changed(); end
 function A.page()
     if (cfg == nil) then return; end
-    own_tick();
     local fs, fh = imgui.GetFontSize(), imgui.GetFrameHeight();
     local gap = fs * 0.4;
     W.section('Add an alert', 'A sound and a light when a word shows up in the chat: something someone says, an auto-translate phrase, or '
@@ -658,7 +633,6 @@ function A.page()
     end
     if (gone ~= nil) then
         A.gone = { table.remove(cfg.alerts, gone), gone };
-        if (want ~= nil and want.a == A.gone[1]) then want = nil; end
         edited();
     end
     if (A.gone ~= nil) then
@@ -673,21 +647,15 @@ function A.page()
         end
     end
 
-    W.section('Sounds', 'Every alert plays at the same volume. The first 10 seconds of a file play.');
+    W.section('Sounds', 'Every alert plays at the same volume.');
     local got = W.choice_row('Volume', snd.VOLUMES, cfg.snd_vol, 'al_vol', W.col());
     if (got ~= nil) then
         cfg.snd_vol = got;
         edited();
         A.try((cfg.alerts[1] ~= nil and cfg.alerts[1].snd ~= '') and cfg.alerts[1].snd or 'word');
     end
-    if (imgui.Button('Add your own sounds##al_dir')) then snd.open_dir(); end
-    W.hover('Opens your sounds folder. Any .mp3 or .wav you put in it shows up in every alert\'s sound list. Updates never touch it.');
-    imgui.SameLine(0, gap);
-    imgui.AlignTextToFramePadding();
-    imgui.TextDisabled('.mp3 and .wav');
-    for i, f in ipairs(snd.odd()) do
-        if (i <= 3) then W.warn(('%s can\'t play here: use an .mp3 or a .wav.'):format(f)); end
-    end
+    imgui.TextDisabled('Your own sounds: put a short .wav in this folder, and it\'s in every sound list.');
+    copypath.row(snd.dir(), 'al_dir', snd.make_dir);
     local m = { cfg.alert_mine == true };
     if (imgui.Checkbox('My own lines set off alerts too##al_mine', m)) then cfg.alert_mine = m[1]; edited(); end
     W.hover('Off: what you say or /echo yourself never does.');
@@ -707,11 +675,10 @@ function A.popup(wn)
     if (draft == nil or draft.wn ~= wn) then return; end
     if (draft.open) then imgui.OpenPopup('##al_draft'); draft.open = nil; end
     if (not imgui.BeginPopup('##al_draft')) then
-        if (want ~= nil and want.a == draft.a) then want = nil; end
         draft = nil;
         return;
     end
-    own_tick();
+    within(imgui.EndPopup, function ()
     local fs, fh = imgui.GetFontSize(), imgui.GetFrameHeight();
     local gap, w = fs * 0.4, fs * 24;
     local a = draft.a;
@@ -741,7 +708,7 @@ function A.popup(wn)
     end
     imgui.SameLine(0, gap);
     if (imgui.Button('Cancel##al_dno')) then imgui.CloseCurrentPopup(); end
-    imgui.EndPopup();
+    end);
 end
 
 return A;

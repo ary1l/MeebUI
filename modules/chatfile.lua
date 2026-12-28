@@ -403,14 +403,13 @@ function M.tick()
         if (who ~= nil) then work = coroutine.create(function () tidy(who, how, days); end); end
     end
 end
--- the folder in Explorer (made first)
-function M.open_dir()
+-- the folder, for the settings to show ('' when not logged in); made, with what waits written out. MeebUI doesn't open it:
+-- modules/copypath.lua
+function M.dir() local who = M.who(); return who ~= nil and who.dir or ''; end
+function M.make_dir()
     local who = M.who();
-    if (who == nil) then return false; end
+    if (who == nil) then return; end
     M.flush();
     pcall(ashita.fs.create_directory, who.dir);
-    pcall(ffi.cdef, 'void* ShellExecuteA(void* w, const char* op, const char* file, const char* params, const char* dir, int show);');
-    local ok, r = pcall(function () return ffi.load('shell32').ShellExecuteA(nil, 'open', who.dir, nil, nil, 1); end);
-    return ok and (tonumber(ffi.cast('intptr_t', r)) or 0) > 32;
 end
 return M;

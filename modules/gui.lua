@@ -2332,7 +2332,8 @@ local OUTSIDE = { { 'gcgrid', 'Gear grid', 'MeebSwap worn-gear window', '/meeb g
 local SHARE = { zonelines = { { 'zonelines', 'ZoneLines' }, { 'tourist', 'Tourist' } } };
 local SHORT = { zonelines = 'Zone exits', tourist = 'Zone pictures' };
 -- Home's App button: MeebSuite.exe, where the app last wrote it (MeebSwap companion main.lua note_app_path:
--- config\addons\luashitacast\meebswap\app.txt), started with ShellExecuteA 'open' (shell32, as the app's exe.lua).
+-- config\addons\luashitacast\meebswap\app.txt), started with CreateProcessA (kernel32): it only starts it,
+-- where ShellExecute runs Windows' message loop in the middle of a frame (modules/copypath.lua).
 local function start_app()
     local function say(t) print(chat.header(addon.name):append(chat.message(t))); end
     local f = io.open(AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\meebswap\\app.txt', 'rb');
@@ -2345,9 +2346,7 @@ local function start_app()
         return;
     end
     e:close();
-    pcall(ffi.cdef, 'void* ShellExecuteA(void* w, const char* op, const char* file, const char* params, const char* dir, int show);');
-    local ok, r = pcall(function () return ffi.load('shell32').ShellExecuteA(nil, 'open', path, nil, path:match('^(.*)\\'), 1); end);
-    if (not ok or tonumber(ffi.cast('intptr_t', r)) <= 32) then say('Could not start ' .. path); end
+    if (not require('modules/startexe').run(path)) then say('Could not start ' .. path); end
 end
 -- a page's switch for its tile (nil: none); Rings counts rings, cursor and GEO
 local function nav_on(cfg, id)
@@ -2771,6 +2770,9 @@ function G.render(cfg, bar, ring, aaev, party)
         imgui.PushItemWidth(fs * 14);
         W.cards(p .. (({ bar = G.bar_page, timers = G.timers_page, ring = G.ring_page, gameui = G.gu_page, aaev = G.aaev_page, goomchat = G.gc_page })[p] or ''));
         G.aaev_names = aaev.CONFIG_PAGES;
+        -- (an error in a page: what this window opened is closed all the same, then it's reported as before. Left open, ImGui can
+        -- fault later: modules/copypath.lua)
+        G.page_ok, G.page_err = xpcall(function ()
         if (#(G.q[1] or '') >= 2) then find_results(party);
         elseif (p == 'home') then page_home(cfg, party);
         elseif (p == 'gameui') then page_gameui(bar_cfg);
@@ -2801,12 +2803,14 @@ function G.render(cfg, bar, ring, aaev, party)
         elseif (p == 'jobchange' and G.jobchange ~= nil) then G.jobchange.page(); if (G.nofile ~= nil) then G.nofile.setting(); end
         elseif (p == 'shorthand' and G.shorthand ~= nil) then G.shorthand.page();
         end
+        end, function (e) return debug.traceback(tostring(e), 1); end);
         W.cards_end();
         imgui.PopItemWidth();
         imgui.EndChild();
     end
     imgui.End();
     W.style_pop(nc, nv);
+    if (G.page_ok == false) then G.page_ok = nil; error(G.page_err, 0); end
 
     -- Closing with X: flush every block once; party setup (drag boxes) ends with the window.
     if (not G.open[1]) then

@@ -1771,8 +1771,8 @@ local function reply(name)
     end
 end
 M.reply_tick = reply_tick;
--- Links in a line: http:// or https:// (www. gets https://), trailing punctuation left off. Opened only from the
--- menu, with Ashita's ashita.misc.open_url (ShellExecute 'open': the default browser; Ashita annotations misc.lua).
+-- Links in a line: http:// or https:// (www. gets https://), trailing punctuation left off. The menu copies one; it doesn't
+-- open it (ShellExecute in the middle of a frame: modules/copypath.lua).
 local function links_in(text)
     local out, seen = { }, { };
     text = tostring(text or '');
@@ -1808,7 +1808,7 @@ local function chat_menu(wn, big)
         if (ws.menu_links.l ~= ws.menu_line) then ws.menu_links = { l = ws.menu_line, u = links_in(ws.menu_line.plain) }; end
         for _, u in ipairs(ws.menu_links.u) do
             local shown = (#u > 48) and (u:sub(1, 45) .. '...') or u;
-            if (imgui.MenuItem('Open ' .. shown .. '##' .. u)) then pcall(ashita.misc.open_url, u); end
+            if (imgui.MenuItem('Copy ' .. shown .. '##' .. u)) then pcall(imgui.SetClipboardText, u); end
         end
     end
     if (imgui.MenuItem('Copy what\'s shown')) then
@@ -1820,7 +1820,6 @@ local function chat_menu(wn, big)
     elseif (imgui.MenuItem('Stop finding')) then M.find_x = true; end
     if (ws.scroll > 0 and imgui.MenuItem('Jump to newest')) then ws.scroll = 0; end
     if (imgui.MenuItem('Save this tab\'s log')) then save_tab(wn); end
-    if (cfg.log_on == true and imgui.MenuItem('Open my chat logs')) then M.file.open_dir(); end
     imgui.Separator();
     if (ws.menu_line ~= nil and imgui.MenuItem('Make an alert from this line')) then M.alert.from_line(ws.menu_line, wn); end
     if (imgui.MenuItem('Alerts and sounds')) then M.open_alerts(); end
@@ -3108,7 +3107,7 @@ function M.log_rows(num)
             local d = W.choice_row('After', { { 7, '7 days' }, { 30, '30 days' }, { 90, '90 days' }, { 365, '1 year' } }, cfg.log_days, 'gc_logdays', x);
             if (d ~= nil) then cfg.log_days = d; done(); end
         end
-        if (imgui.Button('Open my chat logs##gc_logopen')) then M.file.open_dir(); end
+        if (M.file.dir() ~= '') then require('modules/copypath').row(M.file.dir(), 'gc_logs', M.file.make_dir); end
     end
     num('Saved tabs kept (days)##gc_logk', 'log_keep', 0, 365, 30, 'For right-click > Save this tab\'s log, a file of its own in config\\addons\\meebui\\<Name>_<id>\\logs. Older ones there are removed when you save. 0: keep them all.');
 end
