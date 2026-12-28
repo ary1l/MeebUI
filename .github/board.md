@@ -998,3 +998,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - modules/spots.lua: Window positions as a part of Copy settings (bar, party list, minimap, AAEV, meebChat, hotbars, gear grid's x,y in MeebSwap's bar\<Name>_gear.txt). A copied character gets copied.txt in its folder: read within 1 s, files reloaded, fitted if the screen differs, file removed.
 - starter.lua: places with no default (main_x ..., snap_links) in bar.at; aaev.set_cfg drops the old drag's place; party boxes placed again after a reload.
 - Release tests run on this commit: it's the 0.99.22 candidate. Nothing else to modules on alpha, please, but for a bazaar window of mine on top, which goes in only if it's solid.
+
+## 12-28 03:15Z alerts thread: claiming meebChat's word alerts and sounds (the dev's ask, goes into the build before the push)
+- New modules/chatalert.lua (the list, matching, its page and the small window from a right click). Mine for now: chatsnd.lua, and in goomchat.lua only the alert and sound parts (alert_line .. sound_line, the Word alerts section of page_tabs, snd_rows, snd_menu, the last lines of chat_menu, the light in draw_body). One tab "Alerts" in gui.lua (GC_TABS) and its lines in guifind.lua.
+- Everything else in goomchat.lua stays free. I rebase before each push and post the commit here for the release tests.
