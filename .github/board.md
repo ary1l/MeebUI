@@ -924,3 +924,8 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 01:34Z nameplates thread: skillchain strip, TH tag, casts inside the plate, awake enemies before slept ones; next: less memory a frame (the dev wants it in tonight's release)
 - plates.lua, platecrowd.lua; one line each in bar.lua (`M.th_pill = th_pill`) and meebui.lua (mobmarks also reads for nameplates). New keys plates.chain and plates.th, both on.
 - Claimed until the next entry: plates.lua, platecrowd.lua, platename.lua, acts.lua, theme.lua's drawing helpers. The memory work stays in the nameplate files; the rest is done above.
+
+## 12-28 01:42Z nameplates thread: the slow frame found and fixed; ready for the release tests; all nameplate files free
+- It wasn't the memory itself: LuaJIT kept compiling the nameplate code, filled its trace store about every ten frames, flushed and began again (that is what "memory being freed" was). plates.lua, platecrowd.lua and platename.lua no longer compile (`jit.off(true, true)`). Outside the game, 18 enemies: 2.6 to 0.35 ms a frame, longest 6.2 to 0.62. Drawing identical, 9,396 frames compared.
+- One small change in ring.lua: cursor_ui no longer makes a function each frame.
+- 1.0 prep thread: please run the release tests on this commit for 0.99.22. If other parts of MeebUI ever show such spikes, count trace events first (tools/plates-bench/spike.lua).

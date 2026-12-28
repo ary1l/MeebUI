@@ -13,6 +13,7 @@
 * Folded plates cost next to nothing: plates.lua looks at each only now and then and hands it over in L.
 --]]
 
+if (jit ~= nil and jit.off ~= nil) then jit.off(true, true); end   -- (as in plates.lua)
 local C = {};
 local max, min, abs = math.max, math.min, math.abs;
 
@@ -263,24 +264,6 @@ function C.side(Q, n, q, w, h, up, first)
         if (free) then q.tx1, q.tx2 = x1, x1 + w; return s; end
     end
     return 0;
-end
-
--- Run it on made up crowds once, at load. LuaJIT compiles this code the first times it runs hot, and in the first pull that made slow frames
--- (measured 12-27 outside the game)
-function C.warm()
-    local Q, L, seed, g = {}, {}, 7, { rest = 0 };
-    local function rnd(a, b) seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; end
-    for _, n in ipairs({ 6, 14, 24 }) do
-        for k = 1, n do
-            Q[k] = { i = k, r = {}, x = rnd(600, 760), y = rnd(400, 460), half = rnd(35, 50), iw = 0, g = g, half1 = 50, iw1 = 0, up_full = 30, up_slim = 18, down = 0,
-                fix = k == 2, own = k == 1, must = k == 3, spare = k > 6, thin = true, cls = (k < 3) and k * 0.1 or ((k < 7) and 3 or 5 + k % 3), far = k, now = k % 7 == 0 };
-        end
-        for f = 1, 70 do
-            for k = 1, n do local q = Q[k]; q.x, q.y = q.x + rnd(-3, 3), q.y + rnd(-3, 3); end
-            C.place(Q, n, f / 30, 1 / 30, function (v) return v; end, false, L, 0);
-        end
-    end
-    for k = #all, 1, -1 do all[k] = nil; end
 end
 
 return C;

@@ -13,6 +13,7 @@ local ffi   = require('ffi');
 local theme = require('modules/theme');
 local nicon = require('modules/nameicon');
 local DL = theme.DL;
+if (jit ~= nil and jit.off ~= nil) then jit.off(true, true); end   -- (as in plates.lua)
 local N = {};
 local floor, max, band, sin, cos, rad = math.floor, math.max, bit.band, math.sin, math.cos, math.rad;
 

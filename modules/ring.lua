@@ -2581,6 +2581,12 @@ function CUI.box()
 end
 -- how high and how wide it is on screen; 0: off
 function M.cursor_size() if (cfg.cursor == false) then return 0, 0; end local w, h = CUI.box(); local s = cfg.cursor_size or 1.0; return h * s, w * s; end
+function CUI.shape(style, bx, by, s, c)
+    if (style == 'crystal') then draw_crystal(bx, by, s, c, cfg.cursor_spin and (os.clock() * TWO_PI / CRY.TURN) or CRY.ANGLE);
+    elseif (style == 'hollow') then draw_hollow(bx, by, s, c);
+    else draw_gem(bx, by, s, c, CUR_FACETS[style] or CUR_FACETS.gem); end
+    CUI.verts();
+end
 function M.cursor_ui(dl, cx, foot, which, ent, index)
     if (cfg.cursor == false) then return; end
     if (cur == nil) then cur = cursor_shapes(); end
@@ -2592,12 +2598,7 @@ function M.cursor_ui(dl, cx, foot, which, ent, index)
     if (cfg.cursor_float) then foot = foot - CUR_FLOAT * 0.5 * (1 - math.cos(os.clock() * TWO_PI / CUR_FLOAT_SECS)) * s; end
     local bx, by = cx - w / 2 * s, foot - h * s;
     tr.count, CUI.dl = 0, dl;
-    local ok, err = pcall(function ()
-        if (style == 'crystal') then draw_crystal(bx, by, s, c, cfg.cursor_spin and (os.clock() * TWO_PI / CRY.TURN) or CRY.ANGLE);
-        elseif (style == 'hollow') then draw_hollow(bx, by, s, c);
-        else draw_gem(bx, by, s, c, CUR_FACETS[style] or CUR_FACETS.gem); end
-        CUI.verts();
-    end);
+    local ok, err = pcall(CUI.shape, style, bx, by, s, c);
     CUI.dl, tr.count = nil, 0;
     if (not ok) then error(err, 0); end
     M.cursor_hide(index, which);

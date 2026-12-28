@@ -63,6 +63,10 @@ local nicon     = require('modules/nameicon');
 local crowd     = require('modules/platecrowd');
 local DL        = theme.DL;
 
+-- Compiling this only costs: most of it is calls into the game and ImGui, which LuaJIT can't compile through, so it kept making pieces until its store was
+-- full, threw all of them away and began again (outside the game, 18 enemies: 35 new pieces and 2.4 ms a frame, 6 to 7 ms the longest; without 0.35
+-- and 0.6). That was the slow frame with "memory being freed" (12-28)
+if (jit ~= nil and jit.off ~= nil) then jit.off(true, true); end
 local M = {};
 
 M.defaults = T{
@@ -948,7 +952,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                         tx, top = (by < 0) and floor(cx - far - tw) or floor(cx + far), base - h + 1;
                         bx, bw = tx, tw;
                     end
-                    local col = (fl == 1) and WHITE or theme.u32(c[1], c[2], c[3]);
+                    local col = (fl == 1) and WHITE or tidy.rgb(c[1], c[2], c[3]);
                     if (by) then   -- (a box of its own: whatever lies under it doesn't run into the letters)
                         P1[1], P1[2], P2[1], P2[2] = tx - 3, top - 1, tx + tw + 3, top + th + fh + 3;
                         DL.AddRectFilled(dl, P1, P2, theme.scale_alpha(tidy.colour(r), A * ta), 4);
@@ -1101,10 +1105,18 @@ function tidy.fewer(n, now, fs)
 end
 -- what ties the icons and numbers to their plate: one box under all of it
 tidy.LIT = 1.14;                                 -- how much bigger a targeted name of your party is; the room for it is always there
+tidy.DARK = theme.u32(0, 0, 0, 200);
 tidy.MINE = theme.u32(255, 255, 255, 110);       -- round your own bar
+tidy.rgbs = {};
+function tidy.rgb(r, g, b)   -- (theme.u32 makes a table each time: kept, there are only a few dozen)
+    local k = r * 65536 + g * 256 + b;
+    local c = tidy.rgbs[k];
+    if (c == nil) then c = theme.u32(r, g, b); tidy.rgbs[k] = c; end
+    return c;
+end
 function tidy.bright(c)   -- half way to white
     local r, g, b = band(c, 0xFF), band(bit.rshift(c, 8), 0xFF), band(bit.rshift(c, 16), 0xFF);
-    return theme.u32(floor((r + 255) / 2), floor((g + 255) / 2), floor((b + 255) / 2));
+    return tidy.rgb(floor((r + 255) / 2), floor((g + 255) / 2), floor((b + 255) / 2));
 end
 -- a targeted plate of your party, and the one you are picking (<st>): a bright frame in the target cursor's colour (or gold, where that is
 -- too pale to tell from white), and a crystal at its side that points at it, in place of the cursor over the head
@@ -1119,7 +1131,7 @@ function tidy.marked(dl, n, ring)
         if (r.lit and not q.out and (q.r.veil or 0) < 1) then
             local c = ring.cursor_rgb and ring.cursor_rgb(r.lit == 2) or nil;
             if (c == nil or max(c[1], c[2], c[3]) - min(c[1], c[2], c[3]) < 70) then c = (r.lit == 2) and tidy.PICK or tidy.GOLD; end
-            local col, dark = theme.u32(c[1], c[2], c[3]), theme.u32(0, 0, 0, 200);
+            local col, dark = tidy.rgb(c[1], c[2], c[3]), tidy.DARK;
             local x1, y1, x2, y2 = q.g1, q.g2, q.g3, q.g4;
             P1[1], P1[2], P2[1], P2[2] = x1 - 1, y1 - 1, x2 + 1, y2 + 1;
             DL.AddRect(dl, P1, P2, dark, 5, 0, 1);
@@ -1131,7 +1143,7 @@ function tidy.marked(dl, n, ring)
                 local h, m, e = floor(s * 0.55 + 0.5), x - d * floor(s * 0.6), x - d * s;
                 tri(dl, x + d * 2, y, m, y - h - 2, m, y + h + 2, dark); tri(dl, e - d * 2, y, m, y - h - 2, m, y + h + 2, dark);
                 tri(dl, x, y, m, y - h, m, y, tidy.bright(col)); tri(dl, x, y, m, y, m, y + h, col);
-                tri(dl, e, y, m, y - h, m, y, col); tri(dl, e, y, m, y, m, y + h, theme.u32(floor(c[1] * 0.6), floor(c[2] * 0.6), floor(c[3] * 0.6)));
+                tri(dl, e, y, m, y - h, m, y, col); tri(dl, e, y, m, y, m, y + h, tidy.rgb(floor(c[1] * 0.6), floor(c[2] * 0.6), floor(c[3] * 0.6)));
                 if (ring.cursor_hide) then ring.cursor_hide(q.i, r.lit); end
             end
         end
@@ -1225,7 +1237,7 @@ function tidy.cast(dl, q, now)
     x2 = max(x2, min(q.g3, x1 + wide(acts.label(e)) + 14));   -- (a long name: wider, up to the box's own width)
     local y1 = q.g4 - 2;
     local c = (e.state == 'stop') and acts.COL.stop or (acts.COL[e.kind] or acts.COL.ws);
-    local col = (q.cfl == 1) and WHITE or theme.u32(c[1], c[2], c[3]);
+    local col = (q.cfl == 1) and WHITE or tidy.rgb(c[1], c[2], c[3]);
     q.c1, q.c2, q.c3, q.c4 = x1, y1, x2, y1 + h + 2;
     P1[1], P1[2], P2[1], P2[2] = x1, y1, x2, q.c4;
     DL.AddRectFilled(dl, P1, P2, theme.scale_alpha((tidy.colour(r)), A), 5);
@@ -1749,6 +1761,7 @@ function mini.draw(ent, dl, np, now, dt, ring, fx, fy, sw, sh, base)
 end
 end
 
+function tidy.shows(q) return not q.out and not q.r.target and not q.r.pick and not q.own and (q.r.veil or 0) < 1 and q.ce == nil and not tidy.fold.under(q); end
 -- the np plates in place[], where they were put
 local PARTS_IN = { 1, 3, 4, 2 };
 local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base, picked)
@@ -1783,7 +1796,7 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
     if (join) then tidy.grounds(np, now); end
     -- enemies: all boxes, all bars, all numbers, all names, so each of them reads; everybody else one plate after the other, the near ones over the
     -- far ones: their boxes are solid; first strangers, then your group; you; who you are picking; then your target
-    local function shown(q) return not q.out and not q.r.target and not q.r.pick and not q.own and (q.r.veil or 0) < 1 and q.ce == nil and not tidy.fold.under(q); end
+    local shown = tidy.shows;
     if (join) then
         for o = np, 1, -1 do local q = place[o]; if (q.r.kind == 'mob' and shown(q)) then tidy.ground(dl, q); end end
     end
@@ -2086,11 +2099,9 @@ local function frame(ring)
     slow.go('the game\'s names back');
 end
 
-if (jit ~= nil and jit.off ~= nil) then jit.off(frame); end   -- (one long run of the game's functions: compiling it only takes time)
 -- a bad frame is skipped; three in a row and the caller's guard turns nameplates off and says so
 function M.render(ring)
     if (not M.on()) then shown_n = 0; return; end
-    if (tick == 1) then pcall(crowd.warm); end
     if (tick == 1 and cfg.bazaar ~= false) then pcall(nicon.ready); end   -- (the game's bag, read from its file now and not in the first fight)
     local t0, kb = clock.now(), collectgarbage('count');
     slow.step, slow.t, slow.long = 'the start', t0, 0;

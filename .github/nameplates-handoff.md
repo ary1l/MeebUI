@@ -26,7 +26,8 @@ The dev plays on every alpha build. Seen working in game: folding and the +N lis
 - plates.lua is at Lua's limits of 200 locals and 60 upvalues: put helpers on the `tidy` or `tidy.fold` table.
 
 ## Numbers (bench, against Dev 2122)
-- Draw and game calls a frame: 18 enemies about 890 (was 1359); 24 enemies, at most 24 plates: about 1050 (1618).
+- Draw and game calls a frame: 18 enemies about 970 (was 1359); 24 enemies, at most 24 plates: about 1100 (1618).
+- The slow frame with "memory being freed": LuaJIT kept compiling this code, filled its store about every ten frames, threw it all away and began again. `jit.off(true, true)` at the top of plates.lua, platecrowd.lua and platename.lua. Lua time outside the game (`spike`), 18 enemies: 2.6 ms a frame and 6.2 the longest before, 0.35 and 0.62 after; made a frame 2.15 KB before, 1.45 after (`mem`, about 1 of it the bench's own). `same` writes all that is drawn to a log: identical before and after.
 - Three minutes of a moving pile: enemy plates in motion 3 frames (was 6378), party 118 (416), icon side changes and swaps 0.
 - Folds in a minute: stacked party 0, half stacked and walking about 18, party and 8 enemies stacked 14, everybody running about 58.
 
@@ -38,4 +39,4 @@ Bench: `handoff/tools/plates-bench` in the shared folder. `mkdir out`, then `lua
 ## What to look at
 1. If folding feels restless in real fights, raise `OUT` and `REST`; if too few show, raise `REACH`.
 2. A cast's box can lie on a neighbour's plate for a moment, until that one folds; never on yours or your target's.
-3. The 9 ms frame the dev saw once was never pinned down. The last line of Settings > Nameplates names the slowest frame's step.
+3. If a frame over 3 ms still shows up in game, the last line of Settings > Nameplates names the slowest frame's step.
