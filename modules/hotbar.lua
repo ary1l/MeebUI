@@ -1685,7 +1685,8 @@ function H.text_look()
     RECAST = 1.15 * (tonumber(S.hb_recast_fs) or 100) / 100;
 end
 
-local function draw_slot(dl, b, n, x, y, sz, now)
+-- later: draw_bar writes the key labels itself, all at once
+local function draw_slot(dl, b, n, x, y, sz, now, later)
     local bd = slot_binding(b, n);
     local r = theme.panel_round and math.min(theme.panel_round, sz / 4) or 4;
     if (bd == nil) then
@@ -1870,7 +1871,7 @@ local function draw_slot(dl, b, n, x, y, sz, now)
             rect(dl, x + 2, y + sz - 4, x + 2 + (sz - 4) * math.min(1, F.mb_left / mobmarks.WINDOW), y + sz - 1, col);
         end
     end
-    if (S.show_keys) then
+    if (S.show_keys and not later) then
         local k = key_label(slot_key(b, n));
         if (k ~= '') then
             local fp = theme.font_push(SMALL);
@@ -2060,12 +2061,28 @@ local function draw_bar(b, now)
         local x0, y0 = imgui.GetCursorScreenPos();
         VS[1], VS[2] = w, h;
         imgui.Dummy(VS);
+        -- A slot the mouse isn't on takes no input, unless something is dragged or held down (a slot let go of elsewhere):
+        -- no button made for it (40 slots: 200 calls a frame). The key labels share one font push.
+        local mx, my = imgui.GetMousePos();
+        local all = drag ~= nil or imgui.IsAnyItemActive();
         for n = 1, b.rows * b.cols do
             local r, c = math.floor((n - 1) / b.cols), (n - 1) % b.cols;
             if (b.vertical) then r, c = c, r; end
             local x, y = x0 + c * (sz + gap), y0 + r * (sz + gap);
-            draw_slot(dl, b, n, x, y, sz, now);
-            slot_input(dl, b, n, x, y, sz);
+            draw_slot(dl, b, n, x, y, sz, now, true);
+            if (all or (mx >= x - 1 and mx <= x + sz + 1 and my >= y - 1 and my <= y + sz + 1)) then slot_input(dl, b, n, x, y, sz); end
+        end
+        if (S.show_keys) then
+            local fpk = theme.font_push(SMALL);
+            for n = 1, b.rows * b.cols do
+                local k = key_label(slot_key(b, n));
+                if (k ~= '') then
+                    local r, c = math.floor((n - 1) / b.cols), (n - 1) % b.cols;
+                    if (b.vertical) then r, c = c, r; end
+                    theme.text_outlined(dl, x0 + c * (sz + gap) + 3, y0 + r * (sz + gap) + 1, C.key, k);
+                end
+            end
+            theme.font_pop(fpk);
         end
         if (calm == 'faint') then rect(dl, x0 - 1, y0 - 1, x0 + w + 1, y0 + h + 1, 0x99000000, 4); end
         F.hint_until = F.hint_until or (now + 20);

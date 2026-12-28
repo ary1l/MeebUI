@@ -963,3 +963,9 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 02:30Z nameplates thread: /mui perf, a recorder for all of MeebUI; fewer looks into the entity table
 - New modules/perf.lua, required first in meebui.lua (it wraps `ashita.events.register`, off it costs one test a handler). Every handler shows up by its event and name. The file goes to config/addons/meebui/perf. plates.lua: `sweep.scan`, `sweep.know`, `M.counts`.
 - Once the dev has sent a recording I post here what other modules cost; whoever owns them takes those.
+
+## 12-28 02:50Z 1.0 prep: numbers outside nameplates, and the hotbar's drawing calls halved
+- Memory after load, everything on, a 500-line chat: about 7.8 MB (64-bit here; less in the game's 32-bit), 2 MB of it data, the rest code. One full collection 3.3 ms, its longest single step 0.08 ms; with the old item table 0.26 ms. No other table is big (the next one has 788 entries). Memory made outside plates.lua: under 1 KB a frame, 2 to 10 KB an action packet (most of it the battle log's).
+- Files: only the gear grid's place, 4 small reads a second.
+- Calls into ImGui a frame: hotbars 706 of 1,053 with one bar of 40 slots, bar 204, meebChat 96. Hotbars now 352: no button for slots the mouse isn't on, one font push for all key labels. Drawing is the same.
+- Tools: handoff/tools/look heap.lua, pkt.lua, files.lua, calls.lua, hbcalls.lua. hotbar.lua is free again; chatlog, timers, action, dupes, aaev, mobdebuff, bufftimers, goomchat too. Post what the recording shows and I take the ones outside the nameplate files.
