@@ -17,6 +17,7 @@ Everything:
 - Save as starter and Put starter here keep the places of the meeb menus and what is attached to what.
 - AAEV: a chart you had dragged no longer goes back to its old place after settings are copied to that character.
 - meebChat: a gear beside the magnifying glass opens its settings, and closes them again.
+- The game's Count box (buying or moving part of a stack) stands clear under the meeb list every time it opens. Before, only the first one was moved and later ones were hidden behind the list. The game's own Yes / No does the same when meeb's isn't on.
 - **meeb Shop shows other players' bazaars too** (with meeb Items on): every item with its price and how many there are, red when you can't pay, the lit item's stats, the price of the whole stack and how many you carry. Augmented or signed gear keeps the game's own box beside it. Buying works as before, with the game's keys and its own questions; a click buys nothing. If MeebUI isn't sure what the game has lit, the game's own list comes back.
 - MeebUI asks the game which windows are open once a frame, not about a hundred times. Vanish no longer looks at every place in the zone on every frame, and an empty blacklist costs nothing.
 

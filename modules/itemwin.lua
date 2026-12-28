@@ -755,18 +755,22 @@ local function draw_buysell(row)
     theme.font_pop(fp);
 end
 
--- The game's count box ('itemctrl', "Set the number of items": moving a stack between bags; dev's probe 12-18 at
--- 16,240 to 128,296) opens under meeb's lists, where it can't be seen or used. While it is open it is moved under
--- the lowest meeb list drawn this moment, at their left edge, with the game's own move (once per placement), or at the
--- nearest place no MeebUI window covers: they all draw over it (dev 12-27: a list sits right above meebChat).
+-- The game's count box ('itemctrl', "Set the number of items": moving a stack between bags, buying at a shop or bazaar;
+-- dev's probe 12-18 at 16,240 to 128,296) opens under meeb's lists, where it can't be seen or used. While it is open it
+-- stands under the lowest meeb list drawn this moment, at their left edge, with the game's own move, or at the nearest place
+-- no MeebUI window covers: they all draw over it (dev 12-27: a list sits right above meebChat). Its question after that
+-- (Yes / No) is moved the same way when a list would cover it and meeb's own Yes / No isn't up in its place.
+-- Looked at every frame: the game puts the box back at its own place each time it opens (dev 12-28: moved for the first
+-- count only, so the next one was under the bazaar's list).
 local drawn = {};          -- key -> { x, y, w, h, clock } of meeb's lists as drawn
 M.drawn = drawn;           -- (boxwin.lua places its panels right of them)
-local count_set = {};      -- win -> 'x,y' we moved it to
-local count_at = {};       -- the clear place found: key (what it was worked out for), x, y (px)
-local count_home = {};     -- win -> { x, y }: its own place before the first move (put back when no meeb list shows)
-local function place_count()
-    local okw, win = pcall(U.game_window_addr, 'itemctrl');
-    if (not okw or win == nil) then return; end
+local TITLE = 24;          -- the game's title over a box's frame, in the game's own pixels
+local placed_g = {};       -- window id -> { win, hx, hy: its own place, key, x, y: the clear place found (px) }
+local function place_one(id, only_if_covered)
+    local okw, win = pcall(U.game_window_addr, id);
+    if (not okw or win == nil) then placed_g[id] = nil; return; end
+    local s = placed_g[id];
+    if (s ~= nil and s.win ~= win) then s = nil; placed_g[id] = nil; end
     local now, left, bottom = os.clock(), nil, nil;
     for _, r in pairs(drawn) do
         if (now - r[5] < 0.2) then
@@ -776,35 +780,42 @@ local function place_count()
     end
     if (left == nil) then
         -- no meeb list now (closed, or the game's list came back mid-open: dev 12-25, an empty box stayed beside the
-        -- game's list): the count window goes back to its own place
-        local h = count_home[win];
-        if (h ~= nil) then pcall(U.game_window_move, win, h[1], h[2]); end
-        count_home[win], count_set[win] = nil, nil;
+        -- game's list): the window goes back to its own place
+        if (s ~= nil) then pcall(U.game_window_move, win, s.hx, s.hy); placed_g[id] = nil; end
         return;
     end
     local okr, rw, rh = pcall(U.game_ref);
     local d = imgui.GetIO().DisplaySize;
     if (not okr or rw == nil or rw <= 0 or rh == nil or rh <= 0 or d.x <= 0 or d.y <= 0) then return; end
     local okf, ok2, l, t, r, b = pcall(U.game_window_frame, win);
-    if (not okf or not ok2 or l == nil) then return; end
-    local ck = ('%d,%d,%d'):format(left, bottom, snap.gen());
-    if (count_at.key ~= ck) then
-        local x, y = left, bottom + theme.px(6);
-        if (r ~= nil and b ~= nil and r > l and b > t) then x, y = snap.free(x, y, (r - l) * d.x / rw, (b - t) * d.y / rh); end
-        count_at.key, count_at.x, count_at.y = ck, x, y;
-    end
-    local tl = math.floor(count_at.x * rw / d.x);
-    local tt = math.floor(count_at.y * rh / d.y);
-    if (l == tl and t == tt) then return; end
     local okp, x, y = pcall(U.game_window_pos, win);
-    if (not okp or x == nil) then return; end
-    local nx, ny = x + (tl - l), y + (tt - t);
-    local k = nx .. ',' .. ny;
-    if (count_set[win] ~= k) then
-        if (count_home[win] == nil) then count_home[win] = { x, y }; end
-        pcall(U.game_window_move, win, nx, ny);
-        count_set[win] = k;
+    if (not okf or not ok2 or l == nil or not okp or x == nil) then return; end
+    local kx, ky = d.x / rw, d.y / rh;
+    local w, h, th = math.max(0, (r - l) * kx), math.max(0, (b - t) * ky), TITLE * ky;
+    if (s == nil) then
+        if (only_if_covered) then
+            local bx, by, hit = l * kx, t * ky - th, false;
+            for _, o in pairs(drawn) do
+                if (now - o[5] < 0.2 and bx < o[1] + o[3] and o[1] < bx + w and by < o[2] + o[4] and o[2] < by + h + th) then hit = true; end
+            end
+            if (not hit) then return; end
+        end
+        s = { win = win, hx = x, hy = y };
+        placed_g[id] = s;
     end
+    local key = ('%d,%d,%d,%d,%d'):format(left, bottom, w, h, snap.gen());
+    if (s.key ~= key) then
+        local px, py = left, bottom + theme.px(4);
+        if (w > 0 and h > 0) then px, py = snap.free(px, py, w, h + th); end
+        s.key, s.x, s.y = key, px, py + th;
+    end
+    local tl, tt = math.floor(s.x / kx), math.floor(s.y / ky + 0.5);
+    if (l ~= tl or t ~= tt) then pcall(U.game_window_move, win, x + (tl - l), y + (tt - t)); end
+end
+local ASK = { 'comyn   ', 'shopbuy ', 'shopsell' };
+local function place_count()
+    place_one('itemctrl', false);
+    if (cfg.yesno_replace ~= true) then for _, id in ipairs(ASK) do place_one(id, true); end end
 end
 
 local NO_GIL, PRICE = { 0.95, 0.45, 0.40, 1 }, { 0.86, 0.84, 0.78, 1 };
