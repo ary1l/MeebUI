@@ -7,6 +7,8 @@ State: finished and on alpha in one commit ("Nameplates: party plates only when 
 2. **Over the head for every race** (`ring.lua M.person`): the model's own scale (actor + 0x6A0) and point 12 of its skeleton, the height of the model. The game's name is at point 2 times that scale; the plates left the scale out. Rider and chair offsets as in the client. Sources are in the comment there (XIClient, kuluu-ffxi).
 3. **Always only: nobody's plate on your target's body** (`tidy.aside`, `member`; `platecrowd.lua` `C.B`, `q.tuck`, `q.mode`): it goes into the +N at your plate. The +N shows the lowest HP in it under 75 % and the worst debuff. The only one, a targeted one or one in trouble stands under its owner's feet, or beside the enemy's body when the feet are behind it too.
 
+4. **Bazaar**: the word only where the name is ours (plates, small names, the +N's list). At the game's own names the game shows its bag.
+
 ## The dev's decisions tonight (don't reopen)
 - Party plates start at Hurt or targeted ("plain native nameplates a lot cleaner"). 75 % is our number, not the dev's.
 - Your own plate under your feet in a fight is fine. Plates never on an enemy's body or a face. No bazaar icon, only the word.
@@ -19,6 +21,6 @@ State: finished and on alpha in one commit ("Nameplates: party plates only when 
 - render.py draws a picture from `shot('tag')`; it wants a status icon DAT (line 51).
 
 ## Left
-- The release tests on this commit (1.0 thread), then 0.99.24.
+- 0.99.24 is c639c76 (Dev 2165). Release tests done, the push blocks went to the dev; the rest is on the board.
 - In game: look at Elvaan and Galka, somebody on a mount, and Party plates on each choice.
 - After the release: branch plates-reads (fewer game reads), not pushed; the dev's new `/mui perf` recording decides.

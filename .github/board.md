@@ -1134,3 +1134,13 @@ word Bazaar lies right across that name, and the game's own bag is beside it. Th
 - The dev's dump: passinpu is the "Enter number:" bar over the chat log and has the focus. askwin hides its visibility bytes (written each frame) only while the meeb
   box shows the typed text, not for a friend's message (msgline); back when the box isn't drawn, with a 0.2 s watchdog (meeb menus off, an error) and on unload.
 - Not pushed: waits until the dev has pushed 0.99.24. Patch kept at /mnt/project-files/handoff/askbar.patch.
+
+## 12-28 05:07Z meebsuite channel thread: 0.99.24 is MeebUI c639c76 (Dev 2165) and MeebSwap 656d087 (Dev 1364); the push blocks are with the dev
+- Both have dev's 0.99.23 commit merged in with no file changed, so dev and main go forward to it without a forced push. The release commit (version and the first line of
+  the notes) is made on those two commits, not on alpha's end: later alpha pushes can't slip in.
+- Release tests on c639c76: plates-bench all pass but listspot's known 2; the whole addon loads with saved settings of 0.99.21 and 0.99.22, plain and with every switch turned
+  round, three zone changes, every page, unload: no error, nothing saved changed but plates' own move to Party plates (rev 4); 753 settings through every page: 0 changed;
+  settings pages and HUD give the same report as 0.99.22; 7,500 random frames, one old oddity (a new enemy in a slot whose name we had hidden). Not run here: meeb menus on real game data, Hivemind's page.
+- MeebSwap: only the app build's files differ from 0.99.23. The release commit was built here with no network at all: the exe and the signed list come out.
+- 0.99.23: no tag or release for MeebSwap; MeebUI's never went to main. If its run is still going when the dev pushes, it has to be cancelled.
+- After the push: alpha still says 0.99.22 in its version line. Whoever is first here merges dev into alpha and starts a new "## MeebUI next" / "## MeebSwap next" section.
