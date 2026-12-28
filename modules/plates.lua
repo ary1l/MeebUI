@@ -570,8 +570,8 @@ local OWN = 1.2;   -- your own plate: that much bigger than your party's
 local function plate_size(r, ppy, depth, base)
     local set = theme.px(tonumber(cfg.width) or 96);
     if (r.i == self_i) then return floor(set * 0.82 * base + 0.5), 0.82 * base; end   -- (yours: one size, however far the camera is)
-    -- small names: every enemy the same plate, whatever its size and how far off, your target a little bigger (the dev, 12-27: "3 diff mob style")
-    if (cfg.look == 'small' and r.kind == 'mob') then
+    -- small names: every one the same plate, whatever its size and how far off, your target a little bigger (the dev, 12-27: "3 diff mob style")
+    if (cfg.look == 'small') then
         local k = r.target and 0.9 or 0.75;
         return floor(set * (r.target and 0.9 or 0.72) * base + 0.5), k * base;
     end
@@ -693,6 +693,7 @@ local DEMO_E = { kind = 'ma', name = 'Sample Spell IV', state = 'go', t0 = 0, le
 local GROUP_S = { ma = 0.7, item = 0.7, ws = 1.6, ja = 1.6 };   -- your group's: how long a finished one stays
 -- second: how much of it still shows (nil: as acts.tail has it)
 local function doing(r, now)
+    if (r.quiet) then return nil; end   -- (a line in the list of who is folded)
     if (r.kind == 'mob') then
         if (cfg.act == false) then return nil; end
         if (demo) then DEMO_E.t0 = now - (now % 3); return DEMO_E; end
@@ -708,8 +709,10 @@ local function doing(r, now)
     if (left <= 0) then return nil; end
     return e, min(1, left / 0.4);
 end
--- where an action goes, picked as it starts (sides_for): over the name (nil), or beside it in a crowd, 1 right, -1 left
+-- where an action goes. With meeb's names: always in its small box left of the plate (tidy.cast). Else picked as it starts (sides_for): over the
+-- plate (nil), or beside it in a crowd, 1 right, -1 left
 local function beside(r, e)
+    if (turns.join) then return -1; end
     if (r.target or r.act_t ~= e.t0) then return nil; end
     return r.act_by;
 end
@@ -736,7 +739,7 @@ local function per_row(w)
     while (per > 2 and (w - (per - 1) * 5) / per < max(theme.px(13), READ)) do per = per - 1; end
     return per;
 end
-local tidy = { how = {}, GROUND = theme.u32(10, 10, 22, 125) };   -- what changes about plates in a crowd, besides their places
+local tidy = { how = {}, GROUND = theme.u32(9, 9, 20, 180) };   -- what changes about plates in a crowd, besides their places
 local function bar_on(r)
     local k, v = r.kind, nil;
     if (k == 'npc') then return false; end
@@ -749,6 +752,7 @@ local function bar_on(r)
     else return r.target or cfg.bar_all == true; end
     return v == 'always' or v == 'all' or (v == 'hurt' and r.hpp < 100) or (v ~= 'off' and (r.target or r.lit ~= nil));
 end
+function tidy.thin(r) return (r.target and turns.join) and max(6, theme.px(6)) or max(4, theme.px(4)); end   -- (the thin bar's height)
 local function name_m(k) return 0.85 * max(0.8, k); end
 
 local order, place, moved_at = {}, {}, 0;
@@ -788,7 +792,7 @@ end
 -- the letters of the times under them
 function turns.time(r, k) return (r.i == self_i) and 0.8 or 0.66 * max(0.9, k); end
 local function wing(r, k, fs, slim)
-    local per, rows = max(1, floor(tonumber(cfg.per_row) or 4)) + ((r.i == self_i) and 2 or 0), slim and 1 or max(1, floor(tonumber(cfg.rows) or 3));
+    local per, rows = max(1, floor(tonumber(cfg.per_row) or 4)) + ((r.i == self_i) and 2 or 0), (slim and not r.target) and 1 or max(1, floor(tonumber(cfg.rows) or 3));
     local n, more = r.n, 0;
     if (n > per * rows) then more = n - (per * rows - 1); n = per * rows; end
     local s = icon_px(r, k, fs, slim);
@@ -870,7 +874,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
     if (bar_on(r)) then
         local pct = cfg.pct ~= false and (r.big or w >= theme.px(56));
         bh = max(5, floor(theme.px(pct and 11 or 8) * k + 0.5));
-        bh = floor(bh + (max(4, theme.px(4)) - bh) * slim + 0.5);
+        bh = floor(bh + (tidy.thin(r) - bh) * slim + 0.5);
         if (boxes and not q.nobar) then
             local top = (dir > 0) and y or (y - bh);
             theme.plate(dl, x - 2, top - 2, x + w + 2, top + bh + 2, PANEL, 'bar', A);
@@ -908,7 +912,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
                 font(r.nm * ((r.lit and r.bold) and tidy.LIT or 1));
                 if (ready(name)) then pname.draw(dl, cfg, cx, y + 1, r.lit and tidy.bright(r.col) or r.col, name, A, r.marks, cur, r.bold); end
                 if (r.target and cfg.dist == true and not bar_on(r)) then   -- (no bar for it to stand at)
-                    local half = wide(name) / 2 + 8;
+                    local half = max(q.nw, wide(name) / 2) + 8;
                     font(0.95 * max(0.85, k));
                     words_at(dl, floor(cx + half), floor(y + 1 - px_of(fs, r.nm) / 2 - cur / 2), WHITE, yalms(r.dist));
                 end
@@ -921,7 +925,7 @@ local function draw_plate(dl, q, dir, name, now, slim, part)
     -- what it is doing: right at the bar, the icons move along for it; in a crowd beside the name
     do
         local e, left = doing(r, now);
-        if (e ~= nil) then
+        if (e ~= nil and not turns.join) then
             local by = beside(r, e);
             local text = acts.label(e);
             local fl, ta = acts.tail(e, now);
@@ -1018,7 +1022,7 @@ local function share(x1, y1, x2, y2, u1, v1, u2, v2)
     return (w <= 0 or h <= 0) and 0 or w * h / max(1, (x2 - x1) * (y2 - y1));
 end
 -- a choice kept for a moment, so nothing blinks: key's value changes only when `want` has differed for `wait` seconds
-local AT = { plain = 'plain_at', aside = 'aside_at', crossed = 'crossed_at', barred = 'barred_at', texted = 'texted_at' };
+local AT = { plain = 'plain_at', aside = 'aside_at', barred = 'barred_at', texted = 'texted_at' };
 function tidy.steady(r, key, want, now, wait)
     local at = AT[key];
     if (r[key] == nil or r[at] == nil or now < r[at]) then r[key], r[at] = want, now;
@@ -1048,28 +1052,7 @@ function tidy.icons_fit(n, now, fs)
         end
     end
 end
--- % and distance beside a bar are left out while they'd lie on someone else's name or bar, but not of a party member in trouble
 local LOW = 50;
-function tidy.numbers_fit(n, now)
-    for k = 1, n do
-        local q = place[k];
-        local r = q.r;
-        if (q.tw > 0 and q.slim > 0.5 and not r.target) then
-            local x, y = q.x + q.dx, q.y - q.lift;
-            local x1 = x + q.half + q.iw - q.tw;
-            local on = 0;
-            for j = 1, n do
-                local o = place[j];
-                if (j ~= k and (o.r.veil or 0) < 0.5) then
-                    local ox, oy = o.x + o.dx, o.y - o.lift;
-                    on = on + share(x1, y - q.core * 0.75, x1 + q.tw, y - q.core * 0.1, ox - o.hl, oy - o.core, ox + o.hr, oy + 2);
-                end
-            end
-            local want = on > (r.crossed and 0.03 or 0.12);
-            q.notext = tidy.steady(r, 'crossed', want, now, want and 0.1 or 1.5) and q.spare or (r.short == true and not q.spare);   -- (your party's count as part of the plate: platecrowd.lua)
-        end
-    end
-end
 -- the game's names can't make room, so in a pile there are fewer bars: a bar that would cross another bar or someone else's name is left
 -- out, and its % and distance where only those would. Your target first, then you and who in your party is low, your group, enemies, front to back
 local line = {};
@@ -1113,7 +1096,6 @@ function tidy.fewer(n, now, fs)
 end
 -- what ties the icons and numbers to their plate: one box under all of it
 tidy.LIT = 1.14;                                 -- how much bigger a targeted name of your party is; the room for it is always there
-tidy.DEEP = theme.u32(8, 8, 18, 190);
 tidy.MINE = theme.u32(255, 255, 255, 110);       -- round your own bar
 function tidy.bright(c)   -- half way to white
     local r, g, b = band(c, 0xFF), band(bit.rshift(c, 8), 0xFF), band(bit.rshift(c, 16), 0xFF);
@@ -1152,7 +1134,7 @@ function tidy.marked(dl, n, ring)
 end
 tidy.GOLD, tidy.PICK = { 255, 206, 56 }, { 255, 120, 220 };
 function tidy.block(q)
-    local r, cx, y, slim = q.r, q.cx, q.at, q.r.target and 0 or q.slim;
+    local r, cx, y, slim = q.r, q.cx, q.at, q.slim;
     local _, ww, hh, rh = nil, -5, 0, 0;
     if (r.tie and r.n > 0) then _, _, _, _, _, _, rh, _, ww, hh = wing(r, q.k, FS, slim > 0.5); end
     local more, own = max(0, rh - 2 - q.blkh) / 2, r.i == self_i;
@@ -1167,12 +1149,12 @@ function tidy.block(q)
     -- how far it goes with the % and the distance in it
     local out = 0;
     if (slim > 0.5) then
-        if (q.tw > 0 and not q.notext) then out = q.half + q.iw + 3; end
+        if (q.tw > 0) then out = q.half + q.iw + 3; elseif (r.target and cfg.dist == true and not bar_on(r)) then out = q.nw + 8 + wide1('88.8') * px_of(FS, 0.95 * max(0.85, q.k)) / FS + 3; end
     elseif (slim < 0.3) then
         if (bar_on(r)) then
             local room = beside_bar(r, q.w, q.k, FS, false);
             if (room > 0) then out = ((r.tie and r.n > 0 and not own) and near + ww + 5 or q.w / 2) + 6 + room + 3; end
-        elseif (r.target and cfg.dist == true) then out = q.nw + 8 + wide1('88.8') * px_of(FS, 0.95 * max(0.85, q.k)) / FS + 3; end
+        end
     end
     return floor(x1), floor(top), floor(max(x2, cx + out)), floor(y + max(2, pad) + more);
 end
@@ -1199,11 +1181,60 @@ function tidy.colour(r)
 end
 tidy.LIGHT, tidy.SOLID, tidy.LEAST = 1.7, 1.3, 170;   -- (LEAST: whatever the Panels opacity is, or names and numbers lie bare on spells and snow: the dev's shot of 12-28)
 function tidy.grounds(n)
+    tidy.np = n;
     for k = 1, n do
         local q = place[k];
+        q.g1 = nil;
         q.tie = (q.r.tie or q.r.lit or q.r.boxed) and not q.out and (q.r.veil or 0) < 1;
-        if (q.tie) then q.g1, q.g2, q.g3, q.g4 = tidy.block(q); end
+        if (not q.out) then q.g1, q.g2, q.g3, q.g4 = tidy.block(q); end
     end
+end
+-- What someone casts: always in the same small box, right at the left end of the plate, level with its middle, its bar under the words. The box is as
+-- wide as the words, no wider than there is room to the next plate
+function tidy.cast_words(r, q, fs, now)
+    local e, left = doing(r, now);
+    if (e == nil) then return nil; end
+    local text = acts.label(e);
+    local fl, ta = acts.tail(e, now);
+    ta = left or ta;
+    if (text == nil or ta <= 0.02) then return nil; end
+    local th, fh, h = act_px(fs, 0.85);
+    return e, text, fl, ta, th, fh, h;
+end
+function tidy.cast_room(r, q, fs, now)
+    local e, text, _, _, th = tidy.cast_words(r, q, fs, now);
+    return (e ~= nil and e.state == 'go') and min(wide1(text) * th / fs, theme.px(110)) + 9 or 0;
+end
+function tidy.cast(dl, q, now)
+    q.c3 = nil;
+    local r = q.r;
+    if (q.out or r.fold or (r.veil or 0) > 0.5 or q.g1 == nil or tidy.fold.under(q)) then return; end
+    local e, text, fl, ta, th, fh, h = tidy.cast_words(r, q, FS, now);
+    if (e == nil) then return; end
+    A = strength(r);
+    font(0.82 * 0.85);
+    local x2 = q.g1 - 3 - (r.chip_w or 0) - ((r.lit and r.bold) and max(9, theme.px(9)) + 5 or 0);   -- (the crystal that points at it, tidy.marked)
+    local mid = (q.g2 + q.g4) / 2;
+    local top = floor(mid - (h + 4) / 2);
+    local s = fit(text, theme.px(110));
+    local tw = wide(s);
+    for k = 1, tidy.np do   -- (up to the next plate)
+        local o = place[k];
+        if (o ~= q and tidy.fold.shown(o) and o.g1 < q.g1 and o.g3 > x2 - tw - 6 and o.g4 > top and o.g2 < top + h + 4) then
+            local room = x2 - o.g3 - 8;
+            if (room < tw and room > theme.px(30)) then s = fit(text, room); tw = wide(s); end
+        end
+    end
+    local tx, y = floor(x2 - tw - 3), top + 1;
+    local c = (e.state == 'stop') and acts.COL.stop or (acts.COL[e.kind] or acts.COL.ws);
+    local col = (fl == 1) and WHITE or theme.u32(c[1], c[2], c[3]);
+    q.c1, q.c2, q.c3, q.c4 = tx - 3, top, tx + tw + 3, top + h + 4;
+    P1[1], P1[2], P2[1], P2[2] = q.c1, q.c2, q.c3, q.c4;
+    DL.AddRectFilled(dl, P1, P2, theme.scale_alpha((tidy.colour(r)), A * ta), 4);
+    if (ta < 1) then col = theme.scale_alpha(col, ta); end
+    if (ta > 0.6) then words_at(dl, tx, y, col, s);   -- (faded: no outline, which stays black)
+    else P1[1], P1[2] = tx, y; DL.AddText(dl, P1, (A < 1) and theme.scale_alpha(col, A) or col, s); end
+    if (e.state == 'go') then bar_at(dl, tx, y + th + 1, tw, fh, acts.frac(e, now), col); end
 end
 -- one plate's, before its words
 function tidy.ground(dl, q)
@@ -1212,7 +1243,7 @@ function tidy.ground(dl, q)
     local a = strength(r);
     local c, stripe = tidy.colour(r);
     P1[1], P1[2], P2[1], P2[2] = q.g1, q.g2, q.g3, q.g4;
-    DL.AddRectFilled(dl, P1, P2, theme.scale_alpha((r.lit and r.kind == 'mob') and tidy.DEEP or c, a), 5);
+    DL.AddRectFilled(dl, P1, P2, theme.scale_alpha(c, a), 5);
     if (stripe ~= nil) then
         P1[1], P1[2], P2[1], P2[2] = q.g1, q.g2 + 2, q.g1 + 2, q.g4 - 2;
         DL.AddRectFilled(dl, P1, P2, theme.scale_alpha(stripe, a), 0);
@@ -1263,7 +1294,10 @@ function fold.skip(ent, i, sid, kind, now, ring, fx, fy, sw, sh)
     if (owned[i] == sid) then mark[i] = tick; else take_name(ent, i, sid); end
     r.seen, r.at_tick, r.kind, r.target, r.lit, r.pick = now, tick, kind, false, nil, false;
     fold.n = fold.n + 1; fold.list[fold.n] = r;
-    if (r.look_at ~= nil and now < r.look_at and r.look_at - now < 1) then return true; end
+    if (r.look_at ~= nil and now < r.look_at and r.look_at - now < 1 and not (r.g ~= nil and r.g.out == 1)) then   -- (the only one of its fight: it gets a place at once)
+        if (r.fx ~= nil) then local g = fold.pile(r, r.fx, r.fy); g.rest = g.rest + 1; end
+        return true;
+    end
     r.look_at = now + 0.12 + (i % 7) * 0.01;
     local sx, sy = ring.head_at(ent, i, r.grown);
     if (sx == nil or sx * fx < 0 or sx * fx > sw or sy * fy < 0 or sy * fy > sh) then r.fx = nil; return true; end   -- (out of view: not in a chip either)
@@ -1274,55 +1308,132 @@ function fold.skip(ent, i, sid, kind, now, ring, fx, fy, sw, sh)
     fold.m = fold.m + 1;
     local q = fold.look[fold.m];
     if (q == nil) then q = {}; fold.look[fold.m] = q; end
-    q.i, q.r, q.x, q.y, q.hl, q.hr, q.hs, q.up, q.down = i, r, r.fx, r.fy, r.fw, r.fr, r.fs, r.fup, r.fdown;
+    q.i, q.r, q.x, q.y, q.hl, q.hr, q.up, q.down, q.spare, q.g = i, r, r.fx, r.fy, r.fw, r.fr, r.fup, r.fdown, in_party[sid] == nil and group_pet[i] ~= true, fold.pile(r, r.fx, r.fy);
     q.cls, q.now, q.far = fold.class(r, i, now);
     q.soon = q.cls == 2;
     return true;
 end
--- The chips: "+4" at the left of a plate, for who is folded there: your party's at your own plate, others' at the pile, one for each: at the
--- plate that has one already or is the nearest. An enemy's says how many of them sleep
-fold.NEAR = 190;
-function fold.host(r, np, mine)
-    if (mine) then for k = 1, np do local q = place[k]; if (q.i == self_i and not q.out) then return q; end end end
-    local best, most, reach = nil, 1e9, theme.px(fold.NEAR);
-    for k = 1, np do
-        local q = place[k];
-        if (not q.out and (q.r.veil or 0) < 0.5 and not q.r.fold) then
-            local d = math.abs(q.cx - r.fx) + math.abs(q.at - r.fy);
-            if (not mine and not (q.spare or q.fix or q.r.pick)) then d = d + reach * 1.5; end   -- (rather at one of their own)
-            if (d < reach) then d = d - ((r.host == q.i) and reach * 0.5 or 0) - ((q.r.chip_n2 or 0) > 0 and reach * 0.7 or 0) - (q.fix and reach * 0.3 or 0); end
-            if (d < most) then best, most = q, d; end
+-- Who belongs together: your party with its pets; everybody else by the fight they stand in, whose middle goes along with them. A fight has one chip
+fold.REACH = 420;
+fold.mine, fold.piles, fold.np1 = { n = 0, out = 0, rest = 0, t = 0, mine = true }, {}, 0;
+local function far(g, x, y) return math.abs(g.x - x) + math.abs(g.y - y) * 1.5; end
+function fold.pile(r, x, y)
+    if (in_party[r.sid] ~= nil or group_pet[r.i] == true) then r.g = fold.mine; return fold.mine; end
+    local reach, g = theme.px(fold.REACH), r.g;
+    if (g == nil or g.mine or g.t < tick - 1 or far(g, x, y) > reach * 1.5) then
+        g = nil;
+        local spare, best = nil, reach;
+        for k = 1, #fold.piles do
+            local o = fold.piles[k];
+            if (o.t < tick - 1) then spare = spare or o; elseif (far(o, x, y) < best) then g, best = o, far(o, x, y); end
+        end
+        if (g == nil) then
+            g = spare or {};
+            if (spare == nil) then fold.piles[#fold.piles + 1] = g; end
+            g.x, g.y, g.sx, g.sy, g.c, g.t, g.out, g.rest, g.n, g.host = x, y, 0, 0, 0, tick, 0, 0, 0, nil;
+        end
+        r.g = g;
+    end
+    g.t, g.sx, g.sy, g.c = tick, g.sx + x, g.sy + y, g.c + 1;
+    return g;
+end
+-- before a frame's plates: where each fight is now; two that came together are one
+function fold.begin()
+    fold.n, fold.m, fold.mine.rest = 0, 0, 0;
+    for k = 1, #fold.piles do local g = fold.piles[k]; if (g.c > 0) then g.x, g.y = g.sx / g.c, g.sy / g.c; end g.sx, g.sy, g.c, g.rest = 0, 0, 0, 0; end
+    for k = 1, #fold.piles do
+        local a = fold.piles[k];
+        for j = k + 1, #fold.piles do
+            local b = fold.piles[j];
+            if (a.t >= tick - 1 and b.t >= tick - 1 and math.abs(a.x - b.x) + math.abs(a.y - b.y) * 1.5 < theme.px(fold.REACH) * 0.7) then b.t = -9; end   -- (its people look for the nearest, which is a)
         end
     end
-    return best;
 end
-function fold.count(r, np)
-    if (r.fx == nil) then return; end
-    local mine = in_party[r.sid] ~= nil or group_pet[r.i] == true;
-    local q = fold.host(r, np, mine);
-    r.host = q and q.i or nil;
-    if (q == nil) then return; end
-    if (mine) then q.c1 = q.c1 + 1; q.c1bad = q.c1bad or r.trouble; else q.c2 = q.c2 + 1; if (r.asleep) then q.c2zz = q.c2zz + 1; end q.c2kind = q.c2kind or r; end
+function fold.count(r)
+    local g = r.g;
+    if (r.fx == nil or g == nil) then return; end
+    g.n = g.n + 1;
+    if (g.mine) then g.bad = g.bad or r.trouble; else if (r.asleep) then g.zz = g.zz + 1; end g.kind = g.kind or r; end
 end
 fold.PLUS = {}; for k = 1, 99 do fold.PLUS[k] = '+' .. k; end
 fold.RED = theme.u32(110, 20, 20, 225);
-function fold.chip(dl, q, x2, n, zz, col, stripe, which)
+-- Nothing but free ground for a chip: no plate, no cast, no other chip, and on the screen
+fold.taken, fold.tn = {}, 0;
+function fold.take(x1, y1, x2, y2) local t, o = fold.taken, fold.tn * 4; t[o + 1], t[o + 2], t[o + 3], t[o + 4] = x1, y1, x2, y2; fold.tn = fold.tn + 1; end
+function fold.free(x1, y1, x2, y2)   -- (else the top and bottom of what is there)
+    local t = fold.taken;
+    for o = 0, (fold.tn - 1) * 4, 4 do if (x1 < t[o + 3] and x2 > t[o + 1] and y1 < t[o + 4] and y2 > t[o + 2]) then return false, t[o + 2], t[o + 4]; end end
+    return x1 >= 2 and x2 <= fold.sw - 2 and y1 >= 2 and y2 <= fold.sh - 2;
+end
+local function at_side(g, q, side)   -- the place left (-1) or right (1) of that plate
+    local x = (side < 0) and q.g1 - 3 - g.w or q.g3 + 3;
+    local y = max(q.g2, q.g4 - g.h);
+    if (fold.free(x, y, x + g.w, y + g.h)) then g.x1, g.y1 = x, y; return true; end
+    return false;
+end
+-- A chip keeps its place at its plate while that is free. Your party's: at your own plate. A fight's: at its edge, the leftmost plate with room
+-- on its left, then the rightmost with room on its right; else over all of it, or under it
+local edge = {};
+local function leftmost(a, b) if (a.g1 ~= b.g1) then return a.g1 < b.g1; end return a.i < b.i; end
+function fold.place_chip(g, np, now)
+    local own = nil;
+    for k = 1, np do if (place[k].own) then own = place[k]; end end
+    local home = not g.mine or own == nil or g.host == own.i or (g.home ~= nil and now - g.home < 2);   -- (your party's looks for your plate again after a while)
+    if (home) then for k = 1, np do local q = place[k]; if (g.host == q.i and fold.shown(q) and at_side(g, q, g.side)) then g.q = q; return true; end end end
+    g.home = now;
+    local n = 0;
+    if (g.mine and own ~= nil and fold.shown(own)) then
+        for side = -1, 1, 2 do if (at_side(g, own, side)) then g.host, g.side, g.q = own.i, side, own; return true; end end
+    end
+    for all = 0, 1 do   -- (its own plates; then anybody's)
+        n = 0;
+        for k = 1, np do local q = place[k]; if (fold.shown(q) and (all == 1 or q.r.g == g)) then n = n + 1; edge[n] = q; end end
+        for k = #edge, n + 1, -1 do edge[k] = nil; end
+        table.sort(edge, leftmost);
+        for k = 1, n do if (at_side(g, edge[k], -1)) then g.host, g.side, g.q = edge[k].i, -1, edge[k]; return true; end end
+        for k = n, 1, -1 do if (at_side(g, edge[k], 1)) then g.host, g.side, g.q = edge[k].i, 1, edge[k]; return true; end end
+        if (n > 0) then
+            for way = -1, 1, 2 do
+                local x, y = floor(max(2, edge[1].g1)), edge[1].g2;
+                for _ = 1, 40 do
+                    local ok, top, low = fold.free(x, y, x + g.w, y + g.h);
+                    if (ok) then g.x1, g.y1, g.host, g.side, g.q = x, y, nil, -1, edge[1]; return true; end
+                    if (top == nil) then break; end
+                    y = (way < 0) and top - g.h - 1 or low + 1;
+                end
+            end
+        end
+    end
+    g.host = nil;
+    return false;
+end
+function fold.shown(q) return q.g1 ~= nil and not q.out and not q.r.fold and (q.r.veil or 0) < 0.5; end
+function fold.chip(dl, g, np, now)
     A = 1;
-    local y1, y2 = q.g2, q.g4;
-    if (y2 - y1 > theme.px(26)) then y1 = y2 - theme.px(26); end   -- (as high as name and bar, not with what it casts)
+    local n, zz = g.n, g.mine and 0 or g.zz;
     local text = fold.PLUS[min(n, 99)];
-    font(max(0.86, 0.9 * max(0.85, q.k)));
+    font(0.86);
     local pad, tri_w, w = theme.px(5), theme.px(5), wide(text);
     local s = (zz > 0) and max(14, theme.px(14)) or 0;
     local zt = (zz > 0 and zz < n) and tostring(zz) or nil;   -- (all of them: only the picture)
-    local zw = (zz > 0) and s + pad + (zt and wide(zt) + 2 or 0) or 0;
-    local x1 = x2 - (pad * 2 + tri_w + 4 + w + zw);
+    g.w, g.h = pad * 2 + tri_w + 4 + w + ((zz > 0) and s + pad + (zt and wide(zt) + 2 or 0) or 0), theme.px(24);
+    if (not fold.place_chip(g, np, now)) then return; end
+    local x1, y1, x2, y2 = floor(g.x1), floor(g.y1), floor(g.x1) + g.w, floor(g.y1) + g.h;
+    if (g.side < 0 and g.host ~= nil) then g.q.r.chip_w = g.w + 3; end
+    fold.take(x1 - 2, y1, x2 + 2, y2);
+    local K, o = crowd.K, crowd.kn * 4;
+    K[o + 1], K[o + 2], K[o + 3], K[o + 4], crowd.kn = x1, y1, x2, y2, crowd.kn + 1;
+    if (fold.lx1 ~= nil and fold.open ~= g and x1 < fold.lx2 and x2 > fold.lx1 and y1 < fold.ly2 and y2 > fold.ly1) then return; end   -- (under the open list)
+    local col, stripe;
+    if (g.mine) then col, stripe = tidy.colour(fold.MATE); if (g.bad) then col = fold.RED; end else col, stripe = tidy.colour(g.kind); end
     P1[1], P1[2], P2[1], P2[2] = x1, y1, x2, y2;
     DL.AddRectFilled(dl, P1, P2, col, 5);
     if (stripe ~= nil) then P1[1], P1[2], P2[1], P2[2] = x1, y1 + 2, x1 + 2, y2 - 2; DL.AddRectFilled(dl, P1, P2, stripe, 0); end
     local mid = (y1 + y2) / 2;
     local tx, th = x1 + pad, theme.px(4);
-    tidy.tri(dl, tx, mid, tx + tri_w, mid - th, tx + tri_w, mid + th, WHITE);
+    local turn = x1 < theme.px(200) or (g.side > 0 and x2 < fold.sw - theme.px(200));   -- (the side the list opens on: away from the plate, where the screen has room)
+    if (fold.open == g) then turn = fold.side == 1; end
+    if (turn) then tidy.tri(dl, tx + tri_w, mid, tx, mid - th, tx, mid + th, WHITE); else tidy.tri(dl, tx, mid, tx + tri_w, mid - th, tx + tri_w, mid + th, WHITE); end
     words_at(dl, floor(tx + tri_w + 4), floor(mid - cur / 2), WHITE, text);
     if (zz > 0) then
         local ix, iy = floor(tx + tri_w + 4 + w + pad), floor(mid - s / 2);
@@ -1333,30 +1444,33 @@ function fold.chip(dl, q, x2, n, zz, col, stripe, which)
     local o = fold.hit[fold.hits + 1];
     if (o == nil) then o = {}; fold.hit[fold.hits + 1] = o; end
     fold.hits = fold.hits + 1;
-    o.x1, o.y1, o.x2, o.y2, o.i, o.which = x1, y1, x2, y2, q.i, which;
-    return x1 - 3;
+    o.x1, o.y1, o.x2, o.y2, o.g, o.turn, o.past = x1, y1, x2, y2, g, turn, (g.side < 0) and g.q.g3 or x2;
 end
-function fold.chips(dl, np)
-    fold.hits = 0;
-    for k = 1, np do local q = place[k]; q.c1, q.c1bad, q.c2, q.c2zz, q.c2kind = 0, false, 0, 0, nil; end
-    for k = 1, fold.n do fold.count(fold.list[k], np); end
-    for k = 1, np do local q = place[k]; if (q.r.fold and (q.r.veil or 0) > 0.3) then q.r.fx, q.r.fy = q.cx, q.at; fold.n = fold.n + 1; fold.list[fold.n] = q.r; fold.count(q.r, np); end end
+function fold.chips(dl, np, sw, sh, now)
+    fold.hits, fold.np, fold.sw, fold.sh, fold.tn = 0, np, sw, sh, 0;
+    crowd.kn = 0;
+    local mine = fold.mine;
+    mine.n, mine.bad = 0, false;
+    for k = 1, #fold.piles do local g = fold.piles[k]; g.n, g.zz, g.kind = 0, 0, nil; end
+    for k = 1, fold.n do fold.count(fold.list[k]); end
     for k = 1, np do
         local q = place[k];
-        q.r.chip_n1, q.r.chip_n2, q.r.chip_w = q.c1 + q.c2, q.c2, 0;
-        if (q.c1 + q.c2 > 0) then
-            if (not q.tie) then q.g1, q.g2, q.g3, q.g4 = tidy.block(q); end
-            local x = q.g1 - 3;
-            if (q.c1 > 0) then
-                local col, stripe = theme.kind_plate('pc');
-                x = fold.chip(dl, q, x, q.c1, 0, q.c1bad and fold.RED or tidy.colour(fold.MATE), stripe, 1);
-            end
-            if (q.c2 > 0) then local col, stripe = tidy.colour(q.c2kind); x = fold.chip(dl, q, x, q.c2, q.c2zz, (q.c2kind.kind == 'mob') and tidy.DEEP or col, stripe, 2); end
-            q.r.chip_w = q.g1 - x;
-        end
+        q.r.chip_w = 0;
+        if (q.r.fold and (q.r.veil or 0) > 0.3) then q.r.fx, q.r.fy = q.cx, q.at; fold.n = fold.n + 1; fold.list[fold.n] = q.r; fold.count(q.r); end
+        if (fold.shown(q)) then fold.take(q.g1, q.g2 - (((q.cap or 0) > 0) and q.cap or 0), q.g3, q.g4); if (q.c3 ~= nil) then fold.take(q.c1, q.c2, q.c3, q.c4); end end
     end
+    -- (never a "+1": that one has a place of its own, platecrowd.lua)
+    if (mine.n > 1) then fold.chip(dl, mine, np, now); end
+    for k = 1, #fold.piles do local g = fold.piles[k]; if (g.t == tick and g.n > 1) then fold.chip(dl, g, np, now); end end
 end
 fold.MATE = { kind = 'pc', i = 0, sid = 0 };
+-- who the open list never lies on: you, your target, who you are picking, your party
+function fold.safe(q) return q.own or q.fix or q.r.lit ~= nil or not q.spare; end
+-- true: the open list lies on it, so it isn't drawn meanwhile
+function fold.under(q)
+    if (fold.open == nil or fold.lx1 == nil or fold.safe(q)) then return false; end
+    return q.cx - q.half < fold.lx2 and q.cx + q.half + q.iw > fold.lx1 and q.at - q.up < fold.ly2 and q.at + q.down > fold.ly1;
+end
 end
 
 local function sides_for(n, fs, now)
@@ -1391,7 +1505,7 @@ local function height(r, k, w, fs, now, name)
     local top, h, stop, sh = 0, 0, 0, 0;
     if (bar_on(r)) then
         local pct = cfg.pct ~= false and (r.big or w >= theme.px(56));
-        top, stop = max(5, floor(theme.px(pct and 11 or 8) * k + 0.5)) + 5, max(4, theme.px(4)) + 3;
+        top, stop = max(5, floor(theme.px(pct and 11 or 8) * k + 0.5)) + 5, tidy.thin(r) + 3;
     end
     if (name) then local nh = px_of(fs, r.nm * (r.bold and tidy.LIT or 1)) * pname.tall(cfg, r.marks);   -- (your party: as high as a targeted one, so nothing moves for it)
         top, stop = top + nh + 2, stop + nh - 1; end
@@ -1559,7 +1673,7 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
     if (join) then tidy.grounds(np); end
     -- enemies: all boxes, all bars, all numbers, all names, so each of them reads; everybody else one plate after the other, the near ones over the
     -- far ones: their boxes are solid; first strangers, then your group; you; who you are picking; then your target
-    local function shown(q) return not q.out and not q.r.target and not q.r.pick and not q.own and (q.r.veil or 0) < 1; end
+    local function shown(q) return not q.out and not q.r.target and not q.r.pick and not q.own and (q.r.veil or 0) < 1 and not tidy.fold.under(q); end
     if (join) then
         for o = np, 1, -1 do local q = place[o]; if (q.r.kind == 'mob' and shown(q)) then tidy.ground(dl, q); end end
     end
@@ -1594,10 +1708,11 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
     end
     if (np > 0 and q.r.target and not q.out) then
         if (join) then tidy.ground(dl, q); end
-        q.peak = draw_plate(dl, q, dir, q.name, now, 0);
+        q.peak = draw_plate(dl, q, dir, q.name, now, join and q.slim or 0);
     end
     if (join) then
-        tidy.fold.chips(dl, np);
+        for o = np, 1, -1 do tidy.cast(dl, place[o], now); end
+        tidy.fold.chips(dl, np, sw, sh, now);
         tidy.marked(dl, np, ring);
         -- the target cursor stands on its plate and goes where that goes, over everything (the dev, 12-27: "integration w cursor is kinda poor")
         for o = np, 1, -1 do
@@ -1687,7 +1802,8 @@ local function frame(ring)
     moved_at = now;
     local np, one_at, one_size = 0, 99, nil;
     local folds, fold = join and cfg.apart ~= false, tidy.fold;
-    fold.n, fold.m = 0, 0;
+    fold.begin();
+    turns.join = join;
     local foe = cfg.fade ~= false and tk == 'mob' and n > 0 and order[1] == t1;   -- an enemy is your target
 
     -- where each goes: your target first, then enemies, then the rest, nearest first
@@ -1767,6 +1883,7 @@ local function frame(ring)
                 -- up from y and down from it, full size and slim
                 r.boxed = join and not keep and kind ~= 'mob';   -- (everybody else always has their box, icons or not: the dev, 12-27)
                 r.tie = join and besides() and (r.n > 0 or (kind == 'mob' and bar_on(r)));   -- (its icons and its name and bar are one block; every enemy with a bar has it)
+                if (join and r.slim == nil) then r.slim = (i ~= self_i) and 1 or 0; end   -- (its real size from the first frame: one that folds at once is remembered with it)
                 local a, h, sa, sh, below = height(r, k, w, fs, now, join and not keep);
                 if (join and dir > 0) then q.up_full, q.up_slim, q.down = a, sa, h + (sh - h) * (r.slim or 0);
                 elseif (dir > 0) then q.up_full, q.up_slim, q.down = 0, 0, a + h;
@@ -1801,7 +1918,7 @@ local function frame(ring)
                     q.iw1 = ww + (r.tie and 7 or 4);
                     if (room > 0) then q.half1 = max(half, w / 2 + 6 + room); end   -- (between bar and icons)
                 elseif (room > 0) then q.iw1 = max(0, w / 2 + 6 + room - half) + (r.target and 4 or 0); end
-                if ((r.slim or 0) > 0.5 and not r.target and i ~= self_i) then
+                if ((r.slim or 0) > 0.5 and i ~= self_i and (join or not r.target)) then
                     room = beside_bar(r, w, k, fs, true);
                     if (room > 0) then q.tw = room + 6; q.iw = q.tw; end
                     if (r.n > 0 and besides()) then
@@ -1809,13 +1926,14 @@ local function frame(ring)
                         q.iw = q.iw + ww + (r.tie and 7 or 4);
                     end
                 else q.half, q.iw = q.half1, q.iw1; end
-                q.icons = q.iw - q.tw;
                 q.own = i == self_i and not r.target;
                 q.fix, q.spare = r.target, not r.target and i ~= self_i and not in_party[sid] and group_pet[i] ~= true;
                 q.boxed = r.boxed or r.tie;
-                q.thin = join and not r.target and i ~= self_i;   -- (one look for all)
+                q.thin = join and i ~= self_i;   -- (one look for all)
                 q.must = r.lit ~= nil and not q.own;
-                q.chip = (r.chip_n1 or 0) > 1 and r.chip_w or 0;   -- (one alone isn't kept out by its own +1)
+                q.chip = q.own and r.chip_w or 0;
+                q.g = i ~= self_i and join and fold.pile(r, cx, y) or nil;
+                q.act = join and tidy.cast_room(r, q, fs, now) or 0;
                 r.dist2 = ent:GetDistance(i) or 0;
                 if (q.fix) then q.cls, q.now, q.far = 0.1, true, 0; elseif (q.own) then q.cls, q.now, q.far = 0, true, 0; elseif (q.must) then q.cls, q.now, q.far = 0.2, true, 0;
                 else q.cls, q.now, q.far = fold.class(r, i, now); end
@@ -1828,9 +1946,9 @@ local function frame(ring)
     tidy.size = one_size;   -- (for the next frame)
     slow.go('making room');
     if (cfg.apart ~= false) then
-        crowd.place(place, np, now, dt, theme.px, not join, fold.look, fold.m); sides_for(np, fs, now);
-        for o = 1, np do local q = place[o]; local r = q.r; if (join) then r.fw, r.fr, r.fs, r.fup, r.fdown = q.hl - q.chip, q.full or q.hr, q.hs, q.up, q.down; end end
-        if (join) then tidy.icons_fit(np, now, fs); tidy.numbers_fit(np, now); else tidy.fewer(np, now, fs); end
+        crowd.place(place, np, now, dt, theme.px, not join, fold.look, fold.m, sh); if (not join) then sides_for(np, fs, now); end
+        for o = 1, np do local q = place[o]; local r = q.r; if (join) then r.lw, r.lk = q.w, q.k; r.fw, r.fr, r.fup, r.fdown = q.hl - q.chip, q.hr, q.up, q.down; end end
+        if (join) then tidy.icons_fit(np, now, fs); else tidy.fewer(np, now, fs); end
     else for o = 1, np do local q = place[o]; q.lift, q.dx, q.slim, q.r.slim, q.r.fold, q.r.veil, q.tw = 0, 0, 0, 0, nil, 0, 0; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
 
     slow.go('drawing');
@@ -1850,12 +1968,12 @@ function M.render(ring)
     nicon.left = 1;
     hov.look(t0);
     turns.icons, turns.size, turns.new, turns.ink, turns.fresh = 0, 0, 0, 0, 0;
-    tidy.fold.n, tidy.fold.hits = 0, 0;
+    tidy.fold.hits = 0;
     mobdebuff.follow = cfg.debuffs ~= false and (cfg.players ~= 'off' or cfg.pals ~= 'off');
     ring.cursor_room(nil);
     local ok, err = pcall(frame, ring);
     font_end();
-    if (ok and hov.r ~= nil) then hov.show(); elseif (ok) then tidy.fold.show(t0); end
+    if (ok) then tidy.fold.show(t0); if (hov.r ~= nil) then hov.show(); end end
     if (ok) then release(false); end   -- the game's own name again where there is no plate now
     slow.go(nil);
     local ms = (slow.t - t0) * 1000;
@@ -1901,84 +2019,142 @@ function hov.box(dl, x, y, w, h)   -- the look of the party list's hover box (ho
         DL.AddRect(dl, P1, P2, theme.menu_border, round, 0, bw);
     end
 end
--- The pointer on a "+4": who is folded there, a line each, as the self bar's Bags hover (the dev, 12-28). It only looks, clicks go to the game;
--- nothing of it is made while nobody points
+-- The pointer on a "+4": who is folded there, each as the small plate they would have, one on the other, beside the chip on the side its arrow
+-- points to (the dev, 12-28: "doesnt really fit and covers bunch of shit", of a box over the plates). It never lies on you, your target or your
+-- party (fold.safe); enemies' plates under it aren't drawn meanwhile (fold.under). It only looks, clicks go to the game; nothing of it is made
+-- while nobody points
 do
 local fold = tidy.fold;
-local rows, MOST, PICS = {}, 12, 5;
+local rows, lines, MOST = {}, {}, 8;
 local function calm(a, b)   -- (nobody changes lines while you look: your party in its order; the awake before the sleeping)
     if (a.lp ~= b.lp) then return a.lp < b.lp; end
     return a.i < b.i;
 end
+local function hits(x1, y1, x2, y2)   -- what it would lie on: that plate's left and right end; nil: nothing
+    for k = 1, fold.np or 0 do
+        local q = place[k];
+        if (fold.safe(q) and q.tie and x1 < q.g3 + 2 and x2 > q.g1 - 2 and y1 < q.g4 + 1 and y2 > q.g2 - 1 - ((q.cap or 0) > 0 and q.cap or 0)) then return q.g1, q.g3; end
+    end
+    return nil;
+end
+-- where a list of w x h goes for chip o: x, y of its top left, the side (1 right, -1 left)
+local function spot(o, w, h, sw, sh)
+    local first = o.turn and 1 or -1;
+    for up = 1, 0, -1 do
+        local y = (up == 1) and o.y2 - h or o.y1;
+        if (y >= 2 and y + h <= sh - 2) then
+            for t = 0, 1 do
+                local side = (t == 0) and first or -first;
+                local x = (side < 0) and o.x1 - 3 - w or o.past + 3;
+                for _ = 1, 4 do
+                    if (x < 2 or x + w > sw - 2 or math.abs(x - ((side < 0) and o.x1 - w or o.past)) > theme.px(180)) then break; end
+                    local a, b = hits(x, y, x + w, y + h);
+                    if (a == nil) then return x, y, side; end
+                    x = (side < 0) and a - 3 - w or b + 3;
+                end
+            end
+        end
+    end
+    return (first < 0) and max(2, o.x1 - 3 - w) or min(sw - w - 2, o.past + 3), max(2, o.y2 - h), first;
+end
+local function closed() fold.open, fold.lx1 = nil, nil; end
 function fold.show(now)
-    if (fold.hits == 0 or not hov.near or imgui.IsAnyMouseDown() or imgui.GetIO().WantCaptureMouse) then fold.open = nil; return; end
+    if (fold.hits == 0 or not hov.near or imgui.IsAnyMouseDown() or imgui.GetIO().WantCaptureMouse) then closed(); return; end
     local on, room = nil, theme.px(5);
-    for k = 1, fold.hits do
-        local o = fold.hit[k];
-        if (hov.x > o.x1 - room and hov.x < o.x2 + 2 and hov.y > o.y1 - room and hov.y < o.y2 + room) then on = o; fold.open, fold.which, fold.seen = o.i, o.which, now; break; end
+    local lx1, lx2 = fold.lx1, fold.lx2;
+    if (fold.open ~= nil and lx1 ~= nil and ((hov.x > lx1 - room and hov.x < lx2 + room and hov.y > fold.ly1 - room and hov.y < fold.ly2 + room)
+        or (hov.x > min(lx1, fold.cx1) and hov.x < max(lx2, fold.cx2) and hov.y > fold.cy1 - room and hov.y < fold.cy2 + room))) then fold.seen = now;   -- (on the list, or on the way there from the chip)
+    else
+        for k = 1, fold.hits do
+            local o = fold.hit[k];
+            if (hov.x > o.x1 - 1 and hov.x < o.x2 + 1 and hov.y > o.y1 - 2 and hov.y < o.y2 + 2) then
+                on = o;
+                if (fold.open ~= o.g) then fold.a, fold.from, fold.lx1, fold.ox = 0, now, nil, nil; end
+                fold.open, fold.seen = o.g, now;
+                break;
+            end
+        end
     end
     if (on == nil) then
-        if (fold.open == nil or now - fold.seen > 0.3 or now < fold.seen) then fold.open = nil; return; end
-        for k = 1, fold.hits do local o = fold.hit[k]; if (o.i == fold.open and o.which == fold.which) then on = o; end end
-        if (on == nil) then return; end
+        if (fold.open == nil or now - fold.seen > 0.3 or now < fold.seen) then closed(); return; end
+        for k = 1, fold.hits do local o = fold.hit[k]; if (o.g == fold.open) then on = o; end end
+        if (on == nil) then closed(); return; end
     end
-    local ent = AshitaCore:GetMemoryManager():GetEntity();
-    local n, zz, mobs = 0, 0, true;
+    local n = 0;
     for k = 1, fold.n do
         local r = fold.list[k];
         local at = in_party[r.sid];
-        local mine = at ~= nil or group_pet[r.i] == true;
-        if (r.host == on.i and mine == (on.which == 1)) then
+        if (r.g == on.g and r.lw ~= nil and r.nm ~= nil) then
             n = n + 1; rows[n] = r;
             r.lp = at or (r.asleep and 9 or 8);
-            if (r.asleep) then zz = zz + 1; end
-            if (r.kind ~= 'mob') then mobs = false; end
         end
     end
-    if (n == 0) then return; end
+    if (n == 0) then closed(); return; end
     for k = #rows, n + 1, -1 do rows[k] = nil; end
     table.sort(rows, calm);
-    font_end();
-    local dl, pad, gap, lh = imgui.GetForegroundDrawList(), theme.px(8), theme.px(8), max(cur, 18) + theme.px(4);
-    local show = (n > MOST) and MOST - 1 or n;
-    local nw, pics = wide('Party'), 0;
-    for k = 1, show do local r = rows[k]; name_colour(ent, r.i, r); nw = max(nw, wide(r.name)); pics = max(pics, min(r.n, PICS)); end
-    local bw, pw, dw, s = cur * 4, wide('100%'), wide('88.8'), 18;
-    local title = (on.which == 1) and 'Party' or (mobs and 'Enemies' or 'Others');
-    local sub = (zz > 0) and ('%d folded, %d asleep'):format(n, zz) or ('%d folded'):format(n);
-    local w = pad * 2 + max(nw + gap + bw + gap + pw + gap + dw + ((pics > 0) and gap + pics * (s + 4) or 0), wide(title) + gap + wide(sub));
-    local h = pad * 2 + lh * (1 + show + ((show < n) and 1 or 0)) - theme.px(4);
-    -- over the chip, or under it; it stays put while the plate only moves a little
-    if (fold.box ~= on.i or fold.boxw ~= on.which or math.abs(on.x1 - fold.bx) > 14 or math.abs(on.y1 - fold.by) > 14) then fold.box, fold.boxw, fold.bx, fold.by, fold.bh = on.i, on.which, on.x1, on.y1, on.y2 - on.y1; end
-    local ds = imgui.GetIO().DisplaySize;
-    local x, y = floor(max(2, min(fold.bx, ds.x - w - 2))), floor(fold.by - h - 6);
-    if (y < 2) then y = floor(fold.by + fold.bh + 8); end
-    hov.box(dl, x, y, w, h);
-    A = 1;
-    x, y = x + pad, y + pad;
-    theme.text_outlined(dl, x, y, WHITE, title);
-    theme.text_outlined(dl, x + wide(title) + gap, y, GREY, sub);
+    local ent = AshitaCore:GetMemoryManager():GetEntity();
+    local show, fs = (n > MOST) and MOST - 1 or n, FS;
+    fold.a = min(1, max(0, (now - fold.from) / 0.12));
+    -- each as its own plate would be, all as wide, so names, bars and numbers stand under each other
+    local w, k0, nw, ww, tw = 0, rows[1].lk, 0, -7, 0;
     for k = 1, show do
         local r = rows[k];
-        local ty = y + k * lh;
-        theme.text_outlined(dl, x, ty, r.trouble and OURS or r.col, r.name);
-        local bx, bh = x + nw + gap, max(4, theme.px(5));
-        if (r.kind ~= 'npc') then
-            theme.bar(dl, bx, ty + floor((cur - bh) / 2) + 1, bw, bh, r.hpp / 100, theme.HP_U32[r.hpp] or WHITE);
-            theme.text_outlined(dl, bx + bw + gap + pw - wide(PCT[r.hpp]), ty, pct_col(r.hpp), PCT[r.hpp]);
-        end
-        local d = yalms(sqrt(max(0, r.dist2 or 0)));
-        theme.text_outlined(dl, bx + bw + gap * 2 + pw + dw - wide(d), ty, WHITE, d);
-        for j = 1, min(r.n, PICS) do
-            local id, ix, iy = r.id[j], bx + bw + gap * 3 + pw + dw + (j - 1) * (s + 4), ty + floor((cur - s) / 2);
-            local ic = sicon.get(id);
-            P1[1], P1[2], P2[1], P2[2] = ix, iy, ix + s, iy + s;
-            if (ic ~= nil) then DL.AddImage(dl, ic.ptr, P1, P2, UV0, UV1, 0xFFFFFFFF); end
-            P1[1], P1[2], P2[1], P2[2] = ix - 1, iy - 1, ix + s + 1, iy + s + 1;
-            DL.AddRect(dl, P1, P2, r.buff[j] and GOOD_C or BAD_C, 2, 0, 1);
-        end
+        r.was_veil, r.was_fade, r.was_tie, r.was_nm = r.veil, r.fade, r.tie, r.nm;
+        r.veil, r.fade, r.tie, r.quiet, r.dist = 1 - fold.a, 0, true, true, sqrt(max(0, r.dist2 or 0));
+        if (in_party[r.sid] ~= nil) then r.nm = tidy.size or r.nm; end
+        name_colour(ent, r.i, r);
+        w, nw = max(w, r.lw), max(nw, (pname.width(cfg, r.name, 1, r.marks, FS) or 0) * r.nm / 2);
     end
-    if (show < n) then theme.text_outlined(dl, x, y + (show + 1) * lh, GREY, ('and %d more'):format(n - show)); end
+    for k = 1, show do
+        local r = rows[k];
+        if (r.n > 0) then local _, _, _, _, _, _, _, _, iw = wing(r, k0, fs, true); ww = max(ww, iw); end
+        local t = beside_bar(r, w, k0, fs, true);
+        if (t > 0) then tw = max(tw, t + 6); end
+    end
+    local L, R, U, D = 0, 0, 0, 0;
+    for k = 1, show do
+        local q = lines[k];
+        if (q == nil) then q = {}; lines[k] = q; end
+        local r = rows[k];
+        q.r, q.i, q.w, q.k, q.nw, q.half, q.tw, q.iw, q.slim = r, r.i, w, k0, nw, max(w / 2 + 2, nw + 1), tw, tw + ww + 7, 1;
+        q.cx, q.at, q.hl, q.hr, q.own, q.tie, q.nobar, q.notext, q.aside, q.cap = 0, 0, q.half, q.half + q.iw, false, true, false, false, false, 0;
+        local _, _, high = height(r, k0, w, fs, now, true);
+        q.blkh = high;
+        q.g1, q.g2, q.g3, q.g4 = tidy.block(q);
+        L, R, U, D = max(L, -q.g1), max(R, q.g3), max(U, -q.g2), max(D, q.g4);
+    end
+    local pitch, many = U + D + 2, show + ((show < n) and 1 or 0);
+    local lw, lh = L + R, pitch * many - 2;
+    local ds = imgui.GetIO().DisplaySize;
+    -- it keeps its place at the chip while that is free
+    local x, y = nil, nil;
+    if (fold.ox ~= nil and fold.lw == lw and fold.lh == lh) then
+        x, y = floor(on.x1 + fold.ox + 0.5), floor(on.y2 + fold.oy + 0.5);
+        if (x < 2 or y < 2 or x + lw > ds.x - 2 or y + lh > ds.y - 2 or hits(x, y, x + lw, y + lh) ~= nil) then x = nil; end
+    end
+    if (x == nil) then x, y, fold.side = spot(on, lw, lh, ds.x, ds.y); x, y = floor(x), floor(y); fold.ox, fold.oy, fold.lw, fold.lh = x - on.x1, y - on.y2, lw, lh; end
+    fold.lx1, fold.ly1, fold.lx2, fold.ly2 = x, y, x + lw, y + lh;
+    fold.cx1, fold.cy1, fold.cx2, fold.cy2 = on.x1, on.y1, on.x2, on.y2;
+    local dl, slide = BDL, floor((1 - fold.a) * theme.px(8)) * -fold.side;
+    for k = 1, show do
+        local q = lines[k];
+        q.cx, q.at = floor(x + L + slide), floor(y + U + (k - 1) * pitch);
+        q.g1, q.g2, q.g3, q.g4 = q.cx - L, q.at - U, q.cx + R, q.at + D;
+        tidy.ground(dl, q);
+        draw_plate(dl, q, -1, q.r.name, now, 1);
+    end
+    if (show < n) then
+        local r = rows[show + 1];
+        local top = floor(y + show * pitch);
+        A = fold.a;
+        P1[1], P1[2], P2[1], P2[2] = x + slide, top, x + lw + slide, top + U + D;
+        DL.AddRectFilled(dl, P1, P2, theme.scale_alpha((tidy.colour(r)), A), 5);
+        font(rows[1].nm);
+        local t = fold.PLUS[min(99, n - show)] .. ' more';
+        words_at(dl, floor(x + slide + (lw - wide(t)) / 2), floor(top + (U + D - cur) / 2), WHITE, t);
+    end
+    for k = 1, show do local r = rows[k]; r.veil, r.fade, r.tie, r.nm, r.quiet = r.was_veil, r.was_fade, r.was_tie, r.was_nm, nil; end
+    font_end();
 end
 end
 function hov.show()

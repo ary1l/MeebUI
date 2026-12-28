@@ -36,7 +36,7 @@ MeebSwap
 20. App > Hotbars: pick another palette, delete a test one, put it back.
 
 MeebUI
-21. Nameplates (/mui plates, off by default): stack the party. Your plate shows, one party plate over it when there is room, and a +N beside yours for the rest; point at it for the list. Spread out: everybody has a plate again. With an enemy as your target its plate always shows with the cursor on top of it, and a slept pile has one +N with how many sleep. NPCs are green with no HP bar, players blue. None covers a menu.
+21. Nameplates (/mui plates, off by default): stack the party. Your plate shows, one party plate over it when there is room, and a +N beside yours for the rest; point at it for the list, which opens beside it and covers none of your party. Every plate has name, bar, % and distance, and there is never a +1. Spread out: everybody has a plate again. With an enemy as your target its plate always shows with the cursor on top of it, and a slept pile has one +N with how many sleep. NPCs are green with no HP bar, players blue. None covers a menu.
 22. Party list: point at a member and at a buff: the box opens beside the list. Alliances stack with no gap.
 23. Trade summary and Delivery Box: the Inventory line matches the game's count.
 24. Moogle: the Mog Safe and Inventory lists sit side by side, and the hint under the list says where Enter moves the item.

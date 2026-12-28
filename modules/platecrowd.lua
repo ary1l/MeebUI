@@ -5,8 +5,9 @@
 * fewer plates: who fits at a normal place shows, the others fold into a "+N" chip (plates.lua tidy.chips), and unfold once there is room again.
 *   first   you, your target and who you are picking (<st>) always show; then by class (q.cls): party members in trouble, casting, the rest in list
 *           order, enemies that cast, that fight you, the others, the sleeping ones, strangers, NPCs
-*   place   right at the head, or up to about one plate higher or lower where that is free; never sideways
-*   short   one of your party goes without its % and distance where that is what it takes
+*   place   right at the head, or up to two or three plates higher or lower where that is free; never sideways
+*   whole   a plate shows with all its parts or not at all (the dev, 12-28: "fix the inconsistency within nameplates")
+*   alone   never a "+1": the only one of its fight without a place gets the next free one, further up or down (r.far)
 *   calm    a plate that shows stays where it is against its owner. When it gets covered it folds after a moment; a folded one comes back only
 *           after a longer one, faded in at its new place; in trouble or casting (q.now) at once
 * Folded plates cost next to nothing: plates.lua looks at each only now and then and hands it over in L.
@@ -15,12 +16,13 @@
 local C = {};
 local max, min, abs = math.max, math.min, math.abs;
 
-local REACH = 58;               -- px at normal size: how far up from its owner's head a plate may start, about one plate
+local REACH = 80;               -- px at normal size: how far up from its owner's head a plate may start, two or three plates
 local DOWN  = 16;               -- and how far down
 local NUDGE = 14;               -- a line: how far one that shows may move rather than fold
 local OUT, IN, REST = 0.6, 1.2, 2.5;   -- seconds: covered until it folds; free until it comes back; and folded at least
 local STAY  = 2.5;              -- seconds a place is kept at least
 local HOLD  = 1.5;              -- (the game's names:) seconds a plate stays slim after the last touch
+local FAR   = 400;              -- px at normal size: how far away the only one left over may stand
 local FAST  = 170;              -- px a second at normal size: no plate goes faster against its owner
 
 local all, P, PR, np = {}, {}, {}, 0;   -- everybody in their order; the rects that are taken: x1, y1, x2, y2, and whose
@@ -33,7 +35,7 @@ local function order(a, b)
 end
 local function take(q, lift)
     local o = np * 4;
-    P[o + 1], P[o + 2], P[o + 3], P[o + 4] = q.x - q.hl, q.y - lift - q.up, q.x + q.hr, q.y - lift + q.down;
+    P[o + 1], P[o + 2], P[o + 3], P[o + 4] = q.x - q.hl - (q.act or 0), q.y - lift - q.up, q.x + q.hr, q.y - lift + q.down;
     np = np + 1;
     PR[np] = q.r;
 end
@@ -48,19 +50,33 @@ local function blocked(q, lift, mx, my)
     return at;
 end
 -- the nearest free lift between -down and up; nil: none
-local function free(q, up, down, mx)
+C.K, C.kn = {}, 0;              -- the chips, as drawn last: nobody comes back onto one
+local function on_chip(q, lift)
+    local K = C.K;
+    for o = 0, (C.kn - 1) * 4, 4 do if (q.x - q.hl < K[o + 3] and q.x + q.hr > K[o + 1] and q.y - lift - q.up < K[o + 4] and q.y - lift + q.down > K[o + 2]) then return true; end end
+    return false;
+end
+local function on_shown(q, lift, c)   -- (one that shows but comes later in the order isn't in P yet; a lower class makes room)
+    for k = 1, c do
+        local o = all[k];
+        if (o ~= q and o.cls <= q.cls and o.r.fold == false and o.r.goal ~= nil and not o.own and q.x - q.hl < o.x + o.hr and q.x + q.hr > o.x - o.hl
+            and q.y - lift - q.up + 2 < o.y - o.r.goal + o.down and q.y - lift + q.down - 2 > o.y - o.r.goal - o.up) then return true; end
+    end
+    return false;
+end
+local function free(q, up, down, mx, tries)
     local at = blocked(q, 0, mx, 1);
     if (at == nil) then return 0; end
     local a, b = nil, nil;
     local l, o = 0, at;
-    for _ = 1, 6 do
+    for _ = 1, tries or 6 do
         l = q.y + q.down - P[o + 2] + 2;   -- (over it)
         if (l > up) then break; end
         o = blocked(q, l, mx, 1);
         if (o == nil) then a = l; break; end
     end
     l, o = 0, at;
-    for _ = 1, 6 do
+    for _ = 1, tries or 6 do
         l = q.y - q.up - P[o + 4] - 2;     -- (under it)
         if (l < -down) then break; end
         o = blocked(q, l, mx, 1);
@@ -68,17 +84,6 @@ local function free(q, up, down, mx)
     end
     if (a ~= nil and (b == nil or a <= -b * 1.3)) then return a; end
     return b;
-end
-
--- the same with its numbers or, where they don't fit, without; second: whether without
-local function free_any(q, up, down, mx)
-    local hr = q.full; q.hr = hr;
-    local l = free(q, up, down, mx);
-    if (l ~= nil or q.hs >= hr) then return l, false; end
-    q.hr = q.hs;
-    l = free(q, up, down, mx);
-    if (l == nil) then q.hr = hr; end
-    return l, l ~= nil;
 end
 
 -- your target's plate against yours: over it, or under it when it stands well in front of you
@@ -95,13 +100,14 @@ local function clear_of(t, me)
 end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' and numbers'
---   beside that, icons, tw = the icons' and the numbers' part of it, half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how
---   far under y, chip = the room of its +N on the left, fix = your target, own = yours, must = shows whatever is there, spare = an enemy or a stranger,
+--   beside that, half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how
+--   far under y, chip = the room of the +N on your own's left, act = the room of what it casts, left of that,
+--   g = its fight { rest = who of it is folded and not in L }, fix = your target, own = yours, must = shows whatever is there, spare = an enemy or a stranger,
 --   thin = the thin bar always, cls = its class, now = comes back at once, soon = after a short moment, far = its place in its class }.
--- L[1..m]: the same of folded ones that are looked at this frame (i, r, x, y, hl, hr, hs, up, down, cls, now, far).
+-- L[1..m]: the same of folded ones that are looked at this frame (i, r, x, y, hl, hr, up, down, g, cls, now, far).
 -- Sets q.lift (px up), q.dx (0), q.slim (0..1), q.hl, q.hr, r.fold, r.veil (1: folded, all gone). now, dt: seconds; px: theme.px; still: the names are
--- the game's and stay, so nothing moves or folds
-function C.place(Q, n, now, dt, px, still, L, m)
+-- the game's and stay, so nothing moves or folds. sh: the screen's height
+function C.place(Q, n, now, dt, px, still, L, m, sh)
     local ease, quick = min(1, dt * 7), min(1, dt * 14);
     if (still) then
         for k = 1, n do local q = Q[k]; q.hl, q.hr = q.half, q.half + q.iw; end
@@ -119,15 +125,14 @@ function C.place(Q, n, now, dt, px, still, L, m)
     for k = 1, n do
         local q = Q[k];
         local r = q.r;
-        local want = (not q.fix and not q.own and (q.thin or (still and r.touch ~= nil and now - r.touch < HOLD and now >= r.touch))) and 1 or 0;
+        local want = (not q.own and (q.thin or (still and not q.fix and r.touch ~= nil and now - r.touch < HOLD and now >= r.touch))) and 1 or 0;
         r.slim = (r.seen_crowd == nil) and want or (r.slim + (want - r.slim) * quick);
         if (abs(want - r.slim) < 0.02) then r.slim = want; end
         q.slim, q.dx, q.lift = r.slim, 0, 0;
         q.up = q.up_full + (q.up_slim - q.up_full) * r.slim;
         if (still) then r.fold, r.veil, r.seen_crowd = nil, 0, true;
         else
-            q.hl, q.hr = q.half + 3 + (q.chip or 0), q.half + (q.spare and q.icons or q.iw) + 3;
-            q.hs = q.half + q.icons + 3;   -- (without the numbers)
+            q.hl, q.hr = q.half + 3 + (q.chip or 0), q.half + q.iw + 3;
             q.on = r.fold ~= true;
             c = c + 1; all[c] = q;
             if (q.own) then me = q; end
@@ -139,74 +144,91 @@ function C.place(Q, n, now, dt, px, still, L, m)
     table.sort(all, order);
     np = 0;
     if (me ~= nil) then me.y = me.y + max(0, 4 - (me.y - me.up)); take(me, 0); me.r.fold, me.r.veil, me.r.lift = false, 0, 0; end   -- (not off the top of the screen)
-    local most = px(FAST) * dt;
+    local most, down = px(FAST) * dt, px(DOWN);
+    for k = 1, c do local g = all[k].g; if (g ~= nil) then g.out, g.fars = g.rest or 0, 0; end end
     for k = 1, c do
         local q = all[k];
         local r = q.r;
         if (not q.own) then
-            q.full = q.hr;
-            if (r.short and not q.fix) then q.hr = q.hs; end
-            local new, up = r.seen_crowd == nil, px(REACH) * (q.now and 1.7 or 1);
+            local new, up = r.seen_crowd == nil, px(REACH) * (q.now and 1.25 or 1);
+            q.new = new;
             if (q.fix) then
                 if (r.fix_tick == nil or now - r.fix_tick > 0.2) then r.came = now; end   -- (your target since now)
                 r.fix_tick = now;
                 r.goal, r.fold, r.goal_at, r.on_at = clear_of(q, me), false, r.goal_at or now, r.on_at or now;
-                r.bad = nil;
+                r.bad, r.far = nil, nil;
             elseif (q.must) then
-                r.fold, r.on_at = false, r.on_at or now;
+                r.fold, r.on_at, r.far = false, r.on_at or now, nil;
                 if (new or r.goal == nil or blocked(q, r.goal, -px(4), -px(4)) ~= nil) then
                     if (r.bad == nil or now < r.bad) then r.bad = now; end
-                    if (new or r.goal == nil or now - r.bad > 0.3) then r.goal, r.goal_at, r.bad = free(q, 1e4, px(DOWN), 0) or 0, now, nil; end
+                    if (new or r.goal == nil or now - r.bad > 0.3) then r.goal, r.goal_at, r.bad = free(q, 1e4, down, 0) or 0, now, nil; end
                 else r.bad = nil; end
             elseif (new or r.fold == nil) then
-                local l, short = free_any(q, up, px(DOWN), 2);
-                r.short = short;
-                r.goal, r.goal_at, r.bad, r.good = l or 0, now, nil, nil;
+                local l = free(q, up, down, 2);
+                r.goal, r.goal_at, r.bad, r.good, r.far = l or 0, now, nil, nil, nil;
                 r.fold, r.fold_at, r.on_at = l == nil, now, now;
             elseif (not r.fold) then
                 local by = blocked(q, r.goal, -px(5), -px(3));
                 if (by ~= nil) then
                     if (r.bad == nil or now < r.bad) then r.bad = now; end
-                    if (not r.short and q.hs < q.full) then
-                        q.hr = q.hs;
-                        if (blocked(q, r.goal, -px(5), -px(3)) == nil) then r.short, r.bad = true, nil; else q.hr = q.full; end
-                    end
                     local other = PR[by / 4 + 1];
-                    if (r.bad ~= nil and other.came ~= nil and now - other.came < 0.3) then r.fold, r.fold_at, r.good = true, now, nil;   -- (it makes room for that one at once)
-                    elseif (r.bad ~= nil and now - r.bad > OUT * 0.5) then
-                        local l = (now - r.goal_at > STAY) and free(q, up, px(DOWN), 0) or nil;
+                    if (other.came ~= nil and now - other.came < 0.3) then r.fold, r.fold_at, r.good = true, now, nil;   -- (it makes room for that one at once)
+                    elseif (now - r.bad > OUT * 0.5) then
+                        local l = (now - r.goal_at > STAY) and free(q, up, down, 0) or nil;
                         if (l ~= nil and abs(l - r.goal) < px(NUDGE)) then r.goal, r.goal_at, r.bad = l, now, nil;
                         elseif (now - r.bad > OUT) then r.fold, r.fold_at, r.good = true, now, nil; end
                     end
                 else
                     r.bad = nil;
-                    if (r.short) then   -- (its numbers again)
-                        q.hr = q.full;
-                        if (blocked(q, r.goal, px(8), px(3)) ~= nil) then q.hr, r.long_at = q.hs, nil;
-                        elseif (r.long_at == nil or now < r.long_at) then q.hr, r.long_at = q.hs, now;
-                        elseif (now - r.long_at > 1.5) then r.short, r.long_at = false, nil;
-                        else q.hr = q.hs; end
+                    -- (where it could be right at its head again, or near it when it stands far off: once, and slowly)
+                    local l = nil;
+                    if (r.goal ~= 0 and now - r.goal_at > STAY) then
+                        if (r.far) then l = free(q, up, down, px(5)); if (l ~= nil and on_shown(q, l, c)) then l = nil; end elseif (blocked(q, 0, px(6), px(3)) == nil) then l = 0; end
                     end
-                    -- (where it could be right at its head again: once, and slowly)
-                    if (r.goal ~= 0 and now - r.goal_at > STAY and blocked(q, 0, px(6), px(3)) == nil) then
+                    if (l ~= nil) then
                         if (r.back_at == nil or now < r.back_at) then r.back_at = now; end
-                        if (now - r.back_at > 1.2) then r.goal, r.goal_at, r.back_at = 0, now, nil; end
+                        if (now - r.back_at > 1.2) then if (abs(l - r.lift) > px(NUDGE) * 2) then r.lift, r.veil = l, 1; end   -- (not across the others: faded in there)
+                            r.goal, r.goal_at, r.back_at, r.far = l, now, nil, nil; end
                     else r.back_at = nil; end
                 end
             else
-                local l, short = free_any(q, up, px(DOWN), px(5));
-                if (l == nil) then r.good = nil;
+                local l = free(q, up, down, px(5));
+                if (l == nil or (not q.now and (on_chip(q, l) or on_shown(q, l, c)))) then r.good = nil;
                 else
                     if (r.good == nil or now < r.good) then r.good = now; end
                     if (q.now or (now - r.good > (q.soon and 0.5 or IN) and now - r.fold_at > (q.soon and 0.8 or REST))) then
-                        r.came = (q.now or q.soon) and now or nil;
-                        r.fold, r.on_at, r.goal, r.goal_at, r.lift, r.bad, r.good, r.short = false, now, l, now, l, nil, nil, short;
+                        r.came = now;
+                        r.fold, r.on_at, r.goal, r.goal_at, r.lift, r.bad, r.good, r.far = false, now, l, now, l, nil, nil, nil;
                     end
                 end
             end
+            if (not r.fold and (r.bad == nil or q.must or q.fix)) then take(q, r.goal); end
+            local g = q.g;
+            if (g ~= nil) then if (r.fold) then g.out = g.out + 1; elseif (r.far) then g.fars = g.fars + 1; end end
+        end
+    end
+    -- two of a fight without a place: both fold. The only one: the next free place, however far
+    for k = 1, c do
+        local q = all[k];
+        local r, g = q.r, q.g;
+        if (g ~= nil and not q.own) then
+            if (r.far and not r.fold and g.out + g.fars > 1) then r.fold, r.far, r.fold_at, r.good = true, nil, now, nil;
+            elseif (r.fold and g.out + g.fars == 1) then
+                local up, low = min(px(FAR), q.y - q.up - 4), min(px(FAR), (sh or 1e4) - q.y - q.down - 4);
+                local l = free(q, up, low, 2, 30) or free(q, 1e4, 1e4, 0, 60) or 0;
+                if ((r.veil or 1) > 0.9 or r.lift == nil or abs(l - r.lift) > px(NUDGE) * 2) then r.lift, r.veil = l, 1; end   -- (not across the others: faded in there)
+                r.fold, r.far, r.goal, r.goal_at, r.bad, r.good, r.on_at = false, true, l, now, nil, nil, r.on_at or now;
+                take(q, l);
+            end
+        end
+    end
+    for k = 1, c do
+        local q = all[k];
+        local r = q.r;
+        if (not q.own) then
+            local new = q.new;
             if (r.lift == nil or new) then r.lift = r.goal; else r.lift = r.lift + max(-most, min(most, (r.goal - r.lift) * ease)); end
             if (abs(r.goal - r.lift) < 0.3) then r.lift = r.goal; end
-            if (not r.fold and (r.bad == nil or q.must)) then take(q, r.goal); end
             local v = r.fold and 1 or 0;
             r.veil = new and v or (r.veil or 0) + max(-dt * 6, min(dt * 6, v - (r.veil or 0)));
             q.lift = r.lift;
@@ -240,11 +262,11 @@ end
 -- Run it on made up crowds once, at load. LuaJIT compiles this code the first times it runs hot, and in the first pull that made slow frames
 -- (measured 12-27 outside the game)
 function C.warm()
-    local Q, L, seed = {}, {}, 7;
+    local Q, L, seed, g = {}, {}, 7, { rest = 0 };
     local function rnd(a, b) seed = (seed * 16807) % 2147483647; return a + (b - a) * seed / 2147483647; end
     for _, n in ipairs({ 6, 14, 24 }) do
         for k = 1, n do
-            Q[k] = { i = k, r = {}, x = rnd(600, 760), y = rnd(400, 460), half = rnd(35, 50), iw = 0, tw = 0, icons = 0, half1 = 50, iw1 = 0, up_full = 30, up_slim = 18, down = 0,
+            Q[k] = { i = k, r = {}, x = rnd(600, 760), y = rnd(400, 460), half = rnd(35, 50), iw = 0, g = g, half1 = 50, iw1 = 0, up_full = 30, up_slim = 18, down = 0,
                 fix = k == 2, own = k == 1, must = k == 3, spare = k > 6, thin = true, cls = (k < 3) and k * 0.1 or ((k < 7) and 3 or 5 + k % 3), far = k, now = k % 7 == 0 };
         end
         for f = 1, 70 do

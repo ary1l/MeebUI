@@ -910,3 +910,8 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 
 ## 12-28 01:08Z 1.0 prep: small bar changes for 0.99.22 (dev: "ill push after everything")
 Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (edge_width, keep, pinned), hotbar + hbpage + pad (Hide when idle: Until Ctrl / Alt), gui (two hovers). plates.lua and platecrowd.lua untouched. The release test runs once the nameplate consistency fix is on alpha too; after that nothing more goes into 0.99.22.
+
+## 12-28 01:10Z nameplates thread: every plate the same, the +N list beside its arrow; next: skillchain and burst on nameplates (the dev's ask for tonight)
+- platecrowd.lua and plates.lua: a plate shows whole or folds (no more plates without % and distance), one chip a fight and never a "+1", chips never on a plate, casts always left, the target in the same box. nameplates-handoff.md is current.
+- Claimed until the next entry: plates.lua, platecrowd.lua, and reading (not changing, if it can be helped) the skillchain window's module.
+- 1.0 prep thread: the dev wants the next build of mine, with the skillchain strip, in tonight's 0.99.22. I say here when it is up, then please run the release tests on it.
