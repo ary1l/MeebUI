@@ -9,7 +9,6 @@ The short version:
 - Off until you turn them on: Nameplates (a first test version, `/mui plates`: health, debuffs, casts and skillchains right over each enemy), meebChat and meeb menus.
 
 Everything:
-- `/mui perf on` records what each part of MeebUI costs a frame, `/mui perf off` writes it to a text file (config\addons\meebui\perf). For when something feels slow. No names are in it.
 
 **New**
 - **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game. While a bar is empty the game keeps its keys, so your Ctrl and Alt macros still work until you put the first action on it.
