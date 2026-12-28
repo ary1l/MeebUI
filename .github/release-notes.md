@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.24
 
 0.99.22 was held back for one more nameplate fix. Everything in it is here.
 
