@@ -1,9 +1,8 @@
 --[[
-* MeebUI: the game's own small icons for names: the linkshell pearl and the bazaar bag, read from the client's files on this computer
-* (nothing of the game's is shipped).
-*   where ..... ROM\119\51.DAT, the client's English interface pictures, image chunk 'menu    ustatshd': 8 x 8 cells, the pearl at column 0 row 2, the
-*               bag at column 1 row 3 (looked at 12-27 in the stock file and in XiView's, which draws its own there, and matched to the pearl and bag
-*               over names in the dev's shot). An XIPivot overlay's file goes first, as it does for the game.
+* MeebUI: the game's own small linkshell pearl for names, read from the client's files on this computer (nothing of the game's is shipped).
+* (There was a bazaar bag too, until 12-28: the dev never wants to see it again. A bazaar is a word, plates.lua tidy.shops.)
+*   where ..... ROM\119\51.DAT, the client's English interface pictures, image chunk 'menu    ustatshd': 8 x 8 cells, the pearl at column 0 row 2
+*               (looked at 12-27 in the stock file and in XiView's, which draws its own there, and matched to the pearl over names in the dev's shot). An XIPivot overlay's file goes first, as it does for the game.
 *   pearl ..... grey, times the linkshell's colour, 128 being 1 (matches the shot: a shell of 58 72 70 gives the game's dark green pearl)
 *   size ...... each size is averaged down from the picture itself, with a thin dark edge, so it stays sharp at 12 px
 --]]
@@ -13,9 +12,9 @@ local bit  = require('bit');
 local M = {};
 local floor, max, min, band, rshift = math.floor, math.max, math.min, bit.band, bit.rshift;
 
-local CELL = { pearl = { 0, 2 }, bag = { 1, 3 } };
+local CELL = { 0, 2 };
 local NAME = 'menu    ustatshd';
-local src = nil;           -- nil: not read yet; false: can't be; else { pearl = { w, h, px }, bag = the same }
+local src = nil;           -- nil: not read yet; false: can't be; else { w, h, px }
 local why = 'not read yet';
 local made, count = {}, 0; -- key -> { tex, ptr, w, h, at }
 
@@ -82,8 +81,8 @@ local function read()
     local n = info.w / 8;
     local px = ffi.new('uint32_t[?]', info.w * n * 4);
     mapdat.decode(s, info, px, info.w, 0, n * 4);
-    local o = { pearl = cut(px, info.w, CELL.pearl), bag = cut(px, info.w, CELL.bag) };
-    if (o.pearl == nil or o.bag == nil) then why = 'empty picture in ' .. path; return false; end
+    local o = cut(px, info.w, CELL);
+    if (o == nil) then why = 'empty picture in ' .. path; return false; end
     why = path;
     return o;
 end
@@ -136,7 +135,7 @@ local function texture(s, w, h)
     return tex;
 end
 
--- kind: 'pearl' or 'bag'; h: px high without the edge; rgb: the linkshell's colour (0xRRGGBB). { ptr, w, h } with the edge, or nil.
+-- h: px high without the edge; rgb: the linkshell's colour (0xRRGGBB). { ptr, w, h } with the edge, or nil.
 -- Kept until unused for a minute, at most about 60 at a time.
 -- One size is made a call of M.left (the caller sets it anew each frame; nil: no limit), and the bigger ones only in steps: making one takes up to
 -- a millisecond, and a name's size goes with its distance
@@ -148,14 +147,13 @@ function M.ready()
     if (not ok) then why = tostring(r); r = false; end
     src = r;
 end
-function M.get(kind, h, rgb)
+function M.get(h, rgb)
     M.ready();
     if (not src) then return nil; end
     h = max(6, min(64, floor(h + 0.5)));
     if (h > 18) then for k = 1, #STEPS do if (h <= STEPS[k] + 1 or k == #STEPS) then h = STEPS[k]; break; end end end
-    local r, g, b = 128, 128, 128;
-    if (kind == 'pearl') then r, g, b = floor(rgb / 0x10000), floor(rgb / 0x100) % 256, rgb % 256; else rgb = 0; end
-    local key = ((kind == 'pearl') and 0x40 or 0) * 0x1000000 + h * 0x1000000 + rgb;
+    local r, g, b = floor(rgb / 0x10000), floor(rgb / 0x100) % 256, rgb % 256;
+    local key = h * 0x1000000 + rgb;
     local e, now = made[key], os.clock();
     if (e ~= nil) then e.at = now; return e.ptr and e or nil; end
     if (count >= 60) then
@@ -163,7 +161,7 @@ function M.get(kind, h, rgb)
         if (count >= 60) then return nil; end
     end
     if (M.left ~= nil) then if (M.left < 1) then return nil; end M.left = M.left - 1; end
-    local c = src[kind];
+    local c = src;
     local s, w, hh = bake(c, max(4, floor(h * c.w / c.h + 0.5)), h, r / 128, g / 128, b / 128);
     local ok, tex = pcall(texture, s, w, hh);
     e = { at = now, w = w, h = hh };

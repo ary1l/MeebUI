@@ -1,11 +1,12 @@
 --[[
 * MeebUI: the name on a nameplate (modules/plates.lua): letters set apart a little, a dark outline and the game's colours, or
-* plain and small in meeb's; the game's own bazaar bag (bazaar) or linkshell pearl (linkshell) before a player's name, and the
-* three stars of a mastered job over it (stars; off: the dev, 12-27, doesn't want them).
-*   marks ... from the game's own packets, XiPackets world/server: 0x000D (a player) Flags1 bit 17 linkshell, bit 31 bazaar,
-*             Flags2 the linkshell's colour (r, g, b), Flags4 bit 6 job mastered, sent with SendFlg bit 2; 0x0037 (yourself)
-*             Flags0 bit 25, Flags1 bit 29, r g b, Flags4 bit 7. Nothing is asked of the server, so after MeebUI is loaded in the
-*             middle of play a player's marks show from that player's next update on.
+* plain and small in meeb's; the game's linkshell pearl (linkshell) before a player's name, and the three stars of a mastered job over
+* it (stars; off: the dev, 12-27, doesn't want them). A bazaar is the word, never the bag (the dev, 12-28); plates.lua tidy.shops draws it.
+*   bazaar, linkshell ... from what the game keeps of each player it draws, so they are known at once, also after a reload in the middle of play
+*             (until 12-28 from the packets alone: someone who stands at a bazaar sends none, so nothing showed until a check):
+*             Render.Flags2 0x200 bazaar, Render.Flags1 bit 27 linkshell, LinkshellColor red in the low byte. Ashita's entity.h names the fields;
+*             the bits are the same in mappy (Enums.cs, RenderFlags3 counted from 1) and in headsup, which matched them to packets in a capture
+*   stars ... from the packets, XiPackets world/server: 0x000D (a player) Flags4 bit 6, sent with SendFlg bit 2; 0x0037 (yourself) Flags4 bit 7
 --]]
 
 local imgui = require('imgui');
@@ -24,17 +25,15 @@ N.COL = { you = theme.u32(255, 255, 255), party = theme.u32(200, 255, 255), pc =
 ------------------------------------------------------------
 -- the marks
 ------------------------------------------------------------
-local seen, count = {}, 0;   -- server id -> { ls, bag, stars, col }
+local seen, count = {}, 0;   -- server id -> { shop, ls, rgb, stars (nil: not known) }
 local function u32(d, o) local a, b, c, e = d:byte(o + 1, o + 4); return a + b * 0x100 + c * 0x10000 + e * 0x1000000; end
-local function keep(sid, ls, bag, stars, r, g, b)
+local function of(sid)
     local m = seen[sid];
     if (m == nil) then
         if (count >= 600) then seen, count = {}, 0; end
         m = {}; seen[sid] = m; count = count + 1;
     end
-    m.ls, m.bag, m.stars = ls, bag, stars;
-    local c = r * 0x10000 + g * 0x100 + b;
-    m.rgb = c;
+    return m;
 end
 -- hide: the game doesn't draw the stars either (its copy of the packet says no)
 function N.packet(e, hide)
@@ -46,16 +45,24 @@ function N.packet(e, hide)
     end
     if (e.id == 0x00D) then
         if (#d < 0x34 or band(d:byte(0x0B), 4) == 0) then return; end
-        local r, g, b = d:byte(0x25, 0x27);
-        local f = d:byte(0x23);   -- Flags1 bits 16 to 23
-        keep(u32(d, 0x04), band(f, 2) ~= 0, d:byte(0x24) >= 0x80, band(d:byte(0x34), 0x40) ~= 0, r, g, b);
+        of(u32(d, 0x04)).stars = band(d:byte(0x34), 0x40) ~= 0;
     elseif (e.id == 0x037) then
         if (#d < 0x59) then return; end
-        local r, g, b = d:byte(0x32, 0x34);
-        keep(u32(d, 0x24), band(d:byte(0x2C), 2) ~= 0, band(d:byte(0x30), 0x20) ~= 0, d:byte(0x59) >= 0x80, r, g, b);
+        of(u32(d, 0x24)).stars = d:byte(0x59) >= 0x80;
     end
 end
-function N.marks(sid) return seen[sid]; end
+function N.shop(ent, i) return band(ent:GetRenderFlags2(i) or 0, 0x200) ~= 0; end
+-- a player's marks as they are now (each look is a call into the game or three)
+function N.look(cfg, ent, i, sid)
+    local m = of(sid);
+    m.shop = cfg.bazaar ~= false and N.shop(ent, i);
+    m.ls = cfg.linkshell == true and band(ent:GetRenderFlags1(i) or 0, 0x8000000) ~= 0;
+    if (m.ls) then
+        local c = ent:GetLinkshellColor(i) or 0;
+        m.rgb = band(c, 0xFF) * 0x10000 + band(c, 0xFF00) + band(bit.rshift(c, 16), 0xFF);
+    end
+    return m;
+end
 
 local V = { { 0, 0 }, { 0, 0 }, { 0, 0 } };
 local function tri(dl, x1, y1, x2, y2, x3, y3, col)
@@ -114,12 +121,10 @@ local function length(s, sp, px)
     return w + sp * (#s - 1);
 end
 -- the width at the current font
--- the icon before it, a little taller than the letters and never under 13 px: a bag that small is only a brown spot. The bazaar goes first
+-- the pearl before it, a little taller than the letters and never under 13 px
 local function mark(cfg, m, px)
-    if (m == nil) then return nil; end
-    local kind = (m.bag and cfg.bazaar ~= false) and 'bag' or ((m.ls and cfg.linkshell == true) and 'pearl' or nil);
-    if (kind == nil) then return nil; end
-    return nicon.get(kind, max(theme.px(13), px * 1.2), m.rgb);
+    if (m == nil or not m.ls or cfg.linkshell ~= true) then return nil; end
+    return nicon.get(max(theme.px(13), px * 1.2), m.rgb);
 end
 function N.width(cfg, s, strong, m, px)
     px = px or imgui.GetFontSize();

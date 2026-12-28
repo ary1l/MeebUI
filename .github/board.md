@@ -1017,3 +1017,10 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - chatsnd.lua: .mp3 through Windows' msacm32, once per file, to soundcache; M.play returns seconds or false, why. M.snd_rows, M.snd_menu, M.alert_line are gone.
 - gui.lua: GC_TABS has a 6th tab (Alerts), shown third by GC_ORDER; page numbers 1 to 5 are as before.
 - Tests: handoff/tools/editor-headless alerts.lua (60 checks), snd.lua (also in Wine, handoff/tools/wine); final.sh gives no kind of error alpha didn't have. 1.0 thread: please run the release tests on this commit. All files free again.
+
+## 12-28 03:25Z nameplates thread: the word Bazaar on nameplates, no icon
+Dev: "still no indicator there is a bazaar til i check someone". Cause: the mark came only from a player's next update packet, and
+somebody standing at a bazaar sends none after a reload. Now read from what the game keeps of each player (Render.Flags2 0x200, checked
+in two sources), so it is there at once. The word, never the game's bag: over the plate or name (right of the cursor on a target), over
+the game's own names of strangers (the nearest 12), in the +N list. No plate moves for it. The bag code is gone from nameicon.lua.
+Files: plates.lua, platename.lua, nameicon.lua. The "(Bazaar)" in the target bar's sample is the open menu's own line, not the target.
