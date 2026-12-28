@@ -27,7 +27,7 @@ scene('target', 'pc'); cfg.players = 'all'; step(100); is(HAS[1050] and who() ==
 scene('always', 'pc'); cfg.party = 'target'; step(60); is(who() == '', 'switched over: ' .. who()); cfg.party = 'always'; step(60); is(who() == '1025 1026 1027 1028 1029', 'and back');
 -- saved settings from before
 local function saved(t) local v = {}; for k, d in pairs(P.defaults) do v[k] = d; end for k, d in pairs(t) do v[k] = d; end P.set_cfg(v); return v.party .. ' ' .. v.players .. ' ' .. v.pals .. ' ' .. v.rev; end
-for _, v in ipairs({ { { rev = 3, players = 'group', pals = 'group' }, 'hurt target target 4' }, { { rev = 3, players = 'off', pals = 'group' }, 'off off target 4' }, { { rev = 3, players = 'target', pals = 'off' }, 'target target off 4' }, { { rev = 3, players = 'all', pals = 'all' }, 'hurt all all 4' },
+for _, v in ipairs({ { { rev = 3, players = 'group', pals = 'group' }, 'hurt target target 4' }, { { rev = 3, players = 'off', pals = 'group' }, 'off off target 4' }, { { rev = 3, players = 'target', pals = 'off' }, 'target target off 4' }, { { rev = 3, players = 'all', pals = 'all' }, 'always all all 4' },
     { { rev = 4, party = 'always', players = 'off' }, 'always off target 4' }, { {}, 'hurt target target 4' }, { { rev = 1, players = 'group', pals = 'group' }, 'hurt target target 4' } }) do local g = saved(v[1]); is(g == v[2], 'saved: ' .. g .. ' for ' .. v[2]); end
 P.set_cfg(cfg); for _, a in ipairs({ 'always', 'hurt', 'target', 'off' }) do is(P.command('party', a):find('party plates', 1, true) and cfg.party == a, 'command ' .. a); end is(P.command('party'):find('always | hurt', 1, true), 'command alone');
 print(ok .. ' checks passed, ' .. bad .. ' failed');

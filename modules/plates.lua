@@ -250,10 +250,10 @@ function M.set_cfg(t)
     -- a move saved from before would put it on someone else's)
     if (t ~= nil and (tonumber(t.rev) or 0) < 2) then t.rev = 2; t.icons_ls = nil; t.bazaar, t.linkshell, t.lift = true, false, 0; end
     if (t ~= nil and (tonumber(t.rev) or 0) < 3) then t.rev = 3; if (t.max == 12) then t.max = 18; end end   -- (12-27: they cost less, and the names past it stood over the plates)
-    -- (12-28: your group has a choice of its own, "party only on target": 'group' there is no more, and who had players off or only as target keeps that)
+    -- (12-28: your group has a choice of its own, "party only on target": 'group' there is no more. Who had players off, only as target or all keeps that)
     if (t ~= nil and (tonumber(t.rev) or 0) < 4) then
         t.rev = 4;
-        if (t.players == 'off' or t.players == 'target') then t.party = t.players; end
+        if (t.players == 'off' or t.players == 'target') then t.party = t.players; elseif (t.players == 'all') then t.party = 'always'; end
     end
     if (t ~= nil and t.players == 'group') then t.players = 'target'; end
     if (t ~= nil and t.pals == 'group') then t.pals = 'target'; end

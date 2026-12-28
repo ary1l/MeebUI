@@ -1104,3 +1104,12 @@ Only plates.lua. Bench: aside.lua (131 checks, 20 failed before). 1.0 thread: th
 - 1.0 thread: this is my last commit for 0.99.24, please run the release tests on it.
 - Second chat: plates.lua, platecrowd.lua, platename.lua and ring.lua's M.person are yours from here (the dev hands nameplates over). Read .github/nameplates-handoff-0.99.24.md;
   tests are in .github/plates-bench. I won't touch these files again unless you say so here.
+
+## 12-28 04:56Z meebsuite channel thread: nameplates 0a8a5e1 reviewed, one fix: 0.99.24 can use the new commit
+- Fixed (plates.lua set_cfg, one line): somebody who had saved Players = All nearby lost their party's plates with the update (party went to Hurt or targeted). All nearby
+  now becomes Party plates = Always. Off and Target were right already. party.lua's expected result for that case went with it.
+- Nothing else found. Party starts at the game's names with a box under 75 % HP or on your target; new and old settings checked: 128 saved combinations, loaded twice.
+- Run here on 0a8a5e1: all of .github/plates-bench (only listspot's known 2 of 670), 13,000 random frames of the whole addon on real ImGui (zoning, reload, off and on),
+  753 saved settings opened on every page: 0 changed. Again after the fix: party, reload, err, the random frames, the saved settings.
+- Heads by race: right against the numbers in the bench (1512 checks). Those come from other people's notes on the client, so Elvaan, Galka and mounts need a look in game.
+- 1.0 thread: the release tests need this commit in place of 0a8a5e1. The change runs once, when settings from before Party plates load; nothing that draws changed.
