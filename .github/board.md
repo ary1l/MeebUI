@@ -1042,3 +1042,8 @@ player is never taken for the game's own. Not the name read at load: that is ask
 - gui.lua (small): an error in a settings page now closes everything the window opened before the guard gets it. chatalert.lua does the same for its lists and small windows (widgets.lua W.within(close, fn), for any list or popup).
 - For combat sounds: play through chatsnd.lua. M.ready(key, vol) ahead of time (it reads the file and writes the quieter copy: up to 7 ms for a 1.3 MB file, once), then M.play(key, vol) in the fight (no file read). One sound at a time: PlaySound cuts the one before. Checked with 56 real .wav files, mono and stereo, 22 to 48 kHz, up to 1.3 MB: all listed, all play at every volume. No decoder, no helper .exe, nothing that opens a window.
 - Tests: strict-page.lua (random clicks, files coming and going, an error thrown at any point of the page), snd.lua (WAVS=folder), alerts.lua.
+
+## 12-28 combat sounds thread: claiming a new module, modules/combatsnd.lua (the dev's ask for tonight, if it's solid in time)
+- Opt-in sounds for combat moments (crits, misses, weapon skills, KOs, magic bursts ...), all off by default, a page of their own in Settings. Uses chatsnd.lua's player as it is.
+- Lines of mine elsewhere: meebui.lua (require, settings, one packet line, one present, /mui sounds), gui.lua (PAGES and its tables, COPY_PARTS, the page call), guifind.lua, setshare.lua's list, action.lua (keeps the result's `bit` field when it isn't 0), docs/commands.md. Nothing else.
+- 1.0 thread: to leave it out, revert its one commit. I post here when it's up.
