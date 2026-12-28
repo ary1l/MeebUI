@@ -1,4 +1,4 @@
-## MeebUI next
+## MeebUI 0.99.22
 
 The short version:
 - **Settings are tidier**: every page looks the same, the common options come first, and your own bars, buffs and recasts have a page called You. Your settings stay as they are.
