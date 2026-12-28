@@ -294,7 +294,7 @@ local function draw(px, py)
             if (sd.bitzer) then draw_target(sd.bitzer[1], bz, px, py, col_x); end
         end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
-        if (nx ~= cfg.sortie_x or ny ~= cfg.sortie_y) then
+        if (not snap.lowered('sortie') and (nx ~= cfg.sortie_x or ny ~= cfg.sortie_y)) then
             cfg.sortie_x, cfg.sortie_y, moved = nx, ny, true;
         end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'bar'); end

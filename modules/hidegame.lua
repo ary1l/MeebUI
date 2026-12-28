@@ -229,6 +229,7 @@ local function clock_apply(want)
     clock_sent = want;
 end
 
+local WANT = {};
 function M.apply(cfg)
     if (cfg == nil) then return; end
     -- Status icons: patched once on switching on; not found is not retried until switched off and on again.
@@ -243,8 +244,8 @@ function M.apply(cfg)
     end
     compass_apply(cfg.hide_game_compass == true);
     clock_apply(cfg.hide_game_clock);
-    local want = { party = cfg.hide_game_party == true, alliance = cfg.hide_game_alliance == true,
-        target = cfg.hide_game_target == true };
+    local want = WANT;   -- (one table: this runs every frame)
+    want.party, want.alliance, want.target = cfg.hide_game_party == true, cfg.hide_game_alliance == true, cfg.hide_game_target == true;
     -- a Mog House room object targeted (a door, furniture: target index 0, the target's room callback set, dev 12-20
     -- '/meebui tinfo'): it isn't an entity, so meeb's cursor has no position for it; the game's frame and its arrow
     -- show meanwhile (dev picked this, 12-20)

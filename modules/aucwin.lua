@@ -205,7 +205,7 @@ local function give_back(id)
     pcall(U.game_windows_cursor, ONE[id], 1);
     hidden[id] = nil;
 end
-function M.restore() for _, id in ipairs({ LIST, HIST, INFO, SYN, BLK, MON }) do give_back(id); end end
+function M.restore() if (next(hidden) ~= nil) then for id in pairs(ONE) do give_back(id); end end end   -- (every frame while off)
 
 local P_OPEN = { true };
 local FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoFocusOnAppearing,

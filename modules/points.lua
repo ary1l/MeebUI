@@ -152,7 +152,7 @@ function M.render()
                 .. 'Every gain the game reports counts, capped or not.\n/mui points reset to start over.');
         end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
-        if (nx ~= cfg.points_x or ny ~= cfg.points_y) then cfg.points_x, cfg.points_y, moved = nx, ny, true; end
+        if (not snap.lowered('points') and (nx ~= cfg.points_x or ny ~= cfg.points_y)) then cfg.points_x, cfg.points_y, moved = nx, ny, true; end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
     imgui.End();

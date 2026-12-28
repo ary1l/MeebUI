@@ -1148,6 +1148,7 @@ local FLAGS = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoScrollbar,
     ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBringToFrontOnFocus);   -- a click keeps it under AAEV's docked strip
 local hidden = false;     -- /mchat: window hidden (lines still kept and blocked)
 local V1, V2 = { 0, 0 }, { 0, 0 };
+local SMIN, SMAX = { 0, 0 }, { 4000, 3000 };   -- (each frame, so no new tables)
 local ACC = theme.u32(77, 191, 204);
 local DIM = theme.u32(125, 135, 144);
 local TAB_BG = theme.u32(255, 255, 255, 16);
@@ -2069,7 +2070,8 @@ local function render_win(wn)
         end
         ws.placed = true;
     end
-    imgui.SetNextWindowSizeConstraints({ theme.px(220), theme.px(40) }, { 4000, 3000 });
+    SMIN[1], SMIN[2] = theme.px(220), theme.px(40);
+    imgui.SetNextWindowSizeConstraints(SMIN, SMAX);
     snap.RANGE[ws.id] = 28;   -- chat panels snap to each other from twice as far as other windows (dev 12-15)
     snap.pre(ws.id, true);
     local flags = FLAGS;
@@ -2083,7 +2085,9 @@ local function render_win(wn)
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
         ws.big_r = big and { wx, wy, wx + ww, wy + wh } or nil;
-        ws.r, ws.drawn_t = { wx, wy, wx + ww, wy + wh }, os.clock();   -- (M.fep_move, M.big_win)
+        ws.rt = ws.rt or {};
+        ws.rt[1], ws.rt[2], ws.rt[3], ws.rt[4] = wx, wy, wx + ww, wy + wh;
+        ws.r, ws.drawn_t = ws.rt, os.clock();   -- (M.fep_move, M.big_win)
         -- Move windows on: a drag from anywhere in it (tabs and lines too) moves it with snapping, but not from its
         -- edges, which still resize it (dev 12-15: hard to snap chat panels together)
         if (imgui.IsMouseClicked(0)) then ws.press_w, ws.press_h = cfg[Wd], cfg[Ht]; end   -- (resized: size changed since)
@@ -2155,7 +2159,7 @@ local function render_win(wn)
             if (not small and not big and math.abs(nh - cfg[Ht]) > 1) then ws.placed = false; end
             nh = cfg[Ht];
         end
-        if (not small and not big and (nx ~= cfg[X] or ny ~= cfg[Y] or nw ~= cfg[Wd] or nh ~= cfg[Ht])) then
+        if (not small and not big and not snap.lowered(ws.id) and (nx ~= cfg[X] or ny ~= cfg[Y] or nw ~= cfg[Wd] or nh ~= cfg[Ht])) then
             cfg[X], cfg[Y], cfg[Wd], cfg[Ht] = nx, ny, nw, nh;
             M.dirty = true;
         end

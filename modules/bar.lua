@@ -3488,7 +3488,7 @@ function C.item_pick_step(targ, sub_raw, now)
         local okn, nm = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetSelectedItemName() end)
         C.iuse_at, C.iuse_name = now, (okn and nm ~= nil and nm ~= '') and nm or nil
     end
-    local okf, f = pcall(function () return targ:GetSubTargetFlags() end)
+    local okf, f = pcall(targ.GetSubTargetFlags, targ)
     local up = (sub_raw ~= 0) or (okf and (f or 0) ~= 0) or C.st_self()
     if not up then C.item_pick, C.item_up = nil, false; return end
     if not C.item_up then   -- the arrow just came up: from the Item box, or not
@@ -3582,6 +3582,28 @@ function C.sb_num(dl, x, y, col, n, shade)
     v_p1[1], v_p1[2] = x, y
     DL.AddText(dl, v_p1, col, s)
 end
+-- the self bar's job and role icons, on its first line or at the bars' line's right end (no closure: every frame)
+function C.sb_items(job, named, rx, mj, ml, sj, sl, roles, sp)
+    if job ~= '' then
+        -- each job in its own colour (theme.JOB_F4, as MeebSwap's HUD and the party list), the '/' dim; at the
+        -- right end after your name, else at the start of the line
+        if named then imgui.SameLine(rx - text_w(job)) end
+        local ma = C.sb_job(mj) .. ml
+        imgui.TextColored(theme.JOB_F4[C.sb_job(mj)] or theme.TXT_LABEL, ma)
+        if #job > #ma then
+            imgui.SameLine(0, 0)
+            imgui.TextColored(theme.TXT_LABEL, '/')
+            imgui.SameLine(0, 0)
+            imgui.TextColored(theme.JOB_F4[C.sb_job(sj)] or theme.TXT_LABEL, C.sb_job(sj) .. sl)
+        end
+    end
+    if roles then
+        for i, r in ipairs(roles) do
+            if job ~= '' or i > 1 then imgui.SameLine(0, (i == 1) and sp or theme.px(4)) end
+            C.sb_role_icon(r)
+        end
+    end
+end
 function C.draw_selfbar(sx, sy)
     local party = mgr.party
     if not party then return end
@@ -3655,29 +3677,8 @@ function C.draw_selfbar(sx, sy)
             local room = (bg.on and bg.x or (lx + bw)) - lx
             if tw > 0 and room > tw then imgui.SetCursorPosX(base + PANEL_PADDING + math.floor((room - tw) / 2)) end
         end
-        local function job_items()
-        if job ~= '' then
-            -- each job in its own colour (theme.JOB_F4, as MeebSwap's HUD and the party list), the '/' dim; at the
-            -- right end after your name, else at the start of the line
-            if named then imgui.SameLine(base + PANEL_PADDING + bw - text_w(job)) end
-            local ma = C.sb_job(mj) .. ml
-            imgui.TextColored(theme.JOB_F4[C.sb_job(mj)] or theme.TXT_LABEL, ma)
-            if #job > #ma then
-                imgui.SameLine(0, 0)
-                imgui.TextColored(theme.TXT_LABEL, '/')
-                imgui.SameLine(0, 0)
-                imgui.TextColored(theme.JOB_F4[C.sb_job(sj)] or theme.TXT_LABEL, C.sb_job(sj) .. sl)
-            end
-        end
-        if roles then
-            for i, r in ipairs(roles) do
-                if job ~= '' or i > 1 then imgui.SameLine(0, (i == 1) and SP or theme.px(4)) end
-                C.sb_role_icon(r)
-            end
-        end
-        end
         if not oneline then
-            job_items()
+            C.sb_items(job, named, base + PANEL_PADDING + bw, mj, ml, sj, sl, roles, SP)
             if job == '' and not roles and (gm.on or bg.on) then imgui.Dummy({ 1, imgui.GetTextLineHeight() }) end   -- the buttons' line
         end
         -- (one line) the room the job, its role icons and Bags take at the bars' right end
@@ -3741,7 +3742,7 @@ function C.draw_selfbar(sx, sy)
                 end
                 if job ~= '' or roles then
                     imgui.SetCursorScreenPos({ cx + bars_w + theme.px(6), by + math.floor((bh - lh) / 2) })
-                    job_items()
+                    C.sb_items(job, named, base + PANEL_PADDING + bw, mj, ml, sj, sl, roles, SP)
                 end
             end
             if mid then   -- the mascot, centred on the bar's two lines
@@ -4296,8 +4297,9 @@ function M.render(preview, odyssey)
     -- the pick is the held target (an item's pick opens on you while you target yourself): one panel, the main one
     -- A pick on the held mob (Switch Target, an offensive spell) keeps both panels, as the game's own (dev 12-17 01:47).
     local sub_shown = sub_data
-    local picking = false
-    pcall(function () picking = mgr.targ ~= nil and (mgr.targ:GetIsSubTargetActive() or 0) ~= 0 end)
+    local okp, pk = false, 0
+    if mgr.targ ~= nil then okp, pk = pcall(mgr.targ.GetIsSubTargetActive, mgr.targ) end
+    local picking = okp and (pk or 0) ~= 0
     if sub_shown and main_data and sub_shown.sid == main_data.sid and not (picking and main_data.is_mob) then sub_shown = nil end
 
     if main_data then

@@ -915,3 +915,8 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - platecrowd.lua and plates.lua: a plate shows whole or folds (no more plates without % and distance), one chip a fight and never a "+1", chips never on a plate, casts always left, the target in the same box. nameplates-handoff.md is current.
 - Claimed until the next entry: plates.lua, platecrowd.lua, and reading (not changing, if it can be helped) the skillchain window's module.
 - 1.0 prep thread: the dev wants the next build of mine, with the skillchain strip, in tonight's 0.99.22. I say here when it is up, then please run the release tests on it.
+
+## 12-28 01:40Z 1.0 prep: less memory a frame outside nameplates, windows on the hotbars drop with them
+- bar, goomchat, hidegame, aucwin: tables and functions made every frame are kept now (about 2 KB a frame, now under 1). Nothing else outside plates.lua / platecrowd.lua makes much.
+- snap (gone / lowered / lowered_at), hotbar, goomswap, and one line each in minimap, actbar, ctimer, netbar, points, pool, sortie, vclock, goomchat: a window on a hotbar's top edge slides down while the bar is hidden as idle; that spot is never saved.
+- plates.lua and platecrowd.lua untouched. Last thing from this side for 0.99.22; waiting for the skillchain strip and the memory fix.

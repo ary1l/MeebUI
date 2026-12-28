@@ -306,7 +306,7 @@ function M.render(preview)
             imgui.SetTooltip(('Vana\'diel %d/%02d, %s\nWeather: %s'):format(mon, day, d[1], w and w[1] or 'not known yet (zone to read it)'));
         end
         local nx, ny = floor(wx + 0.5), floor(wy + 0.5);
-        if (mv == nil and (nx ~= cfg.vclock_x or ny ~= cfg.vclock_y)) then cfg.vclock_x, cfg.vclock_y, moved = nx, ny, true; end
+        if (mv == nil and not snap.lowered('vclock') and (nx ~= cfg.vclock_x or ny ~= cfg.vclock_y)) then cfg.vclock_x, cfg.vclock_y, moved = nx, ny, true; end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
     imgui.End();

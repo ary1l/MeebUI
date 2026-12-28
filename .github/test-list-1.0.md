@@ -57,6 +57,7 @@ meeb menus, one by one
 40. Settings > Hotbars > Hide when idle > Until Ctrl / Alt: hidden, shown while Ctrl, Alt, L2 or R2 is held, keys still work.
 41. Right-click a buff on the self bar and in the buffs' box: it goes, and the camera doesn't turn. A left click does nothing. A food or debuff icon the game can't cancel does nothing. With two Marches up, see which one goes.
 42. Self bar on the Combat log, job ability recasts off (Settings > You): one line, a second only with many buffs, its bottom edge never moves.
+43. Minimap and gear grid attached to the hotbars' top edge (green line), Hide when idle on 10 s: both slide down when the bars hide, back up when they show. In Move windows they're at their normal place.
 
 ## For the chats
 

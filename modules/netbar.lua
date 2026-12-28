@@ -165,7 +165,7 @@ function M.render()
         end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
         last_x, last_y, last_w = nx, ny, ww;
-        if (nx ~= cfg.net_x or ny ~= cfg.net_y) then cfg.net_x, cfg.net_y, moved = nx, ny, true; end
+        if (not snap.lowered('netbar') and (nx ~= cfg.net_x or ny ~= cfg.net_y)) then cfg.net_x, cfg.net_y, moved = nx, ny, true; end
         if (moved and imgui.IsMouseReleased(0)) then
             moved = false;
             local gap = ds.x - (wx + ww);

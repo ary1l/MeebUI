@@ -393,6 +393,62 @@ function S.edge_width(id)
     return edge_w.w;
 end
 
+-- Hotbars hidden as idle (dev 12-27: the minimap and the gear grid on top of them stayed up in the air): a window on
+-- their top edge slides down by what is gone, and back up when they show. Straight from the hidden bar's own place,
+-- never kept: nothing saves it (S.lowered), Move windows shows every window at its normal place.
+local gone = {};             -- a hotbar's id -> true while it is hidden so
+local off, off_at, off_v = {}, {}, {};  -- window id -> how far down it is now, when that was worked out, px a second
+function S.gone(id, v) if (id ~= nil) then gone[id] = v and true or nil; end end
+-- the bottom of the hidden bars from this one down (bars stacked on each other)
+local function floor_of(id)
+    local r = rects[id];
+    local b = r.y + r.h;
+    for _ = 1, 10 do
+        local more = false;
+        for k in pairs(gone) do
+            local q = rects[k];
+            if (q ~= nil and q.y + q.h > b + 1 and abs(q.y - b) <= theme.px(14) and q.x < r.x + r.w and q.x + q.w > r.x) then
+                b, more = q.y + q.h, true;
+                break;
+            end
+        end
+        if (not more) then break; end
+    end
+    return b;
+end
+local function slide(id, to)
+    local c, now = off[id] or 0, os.clock();
+    if (S.all) then c = 0;
+    elseif (c ~= to) then
+        off_v[id] = off_v[id] or abs(to - c) / 0.15;   -- the whole way in 0.15 s
+        local step = off_v[id] * math.min(0.1, now - (off_at[id] or now));
+        if (c < to) then c = math.min(to, c + step); else c = math.max(to, c - step); end
+    end
+    if (c == to) then off_v[id] = nil; end
+    off[id], off_at[id] = (c ~= 0) and c or nil, now;
+    return c;
+end
+-- down now, itself or through what it is attached to: where it is drawn is not its own place, so it must not be saved
+function S.lowered(id)
+    if (next(off) == nil) then return false; end
+    local L = links();
+    for _ = 1, 16 do
+        if (off[id] ~= nil) then return true; end
+        local l = L and rawget(L, id);
+        if (type(l) ~= 'table') then return false; end
+        id = l.to;
+    end
+    return false;
+end
+-- a window that slid down is at x, y (so the mouse there is on it, not on the hidden bar's place)
+function S.lowered_at(x, y)
+    if (next(off) == nil) then return false; end
+    for id, r in pairs(rects) do
+        if (x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h and S.lowered(id)) then return true; end
+    end
+    return false;
+end
+
 -- an attached window's rect from what it is attached to (nil: not attached, or nothing seen of it yet)
 local function attached(id, r)
     local L = links();
@@ -408,7 +464,8 @@ local function attached(id, r)
     if (l.side == 'above' or l.side == 'below') then
         local x = (f and f.left and e ~= nil) and (o.x + o.w + e - r.w) or (o.x + d);
         if (S.edge_width(id) ~= nil) then x = o.x; end   -- as wide as it: from its left edge
-        return x, (l.side == 'above') and (o.y - r.h) or (o.y + o.h), o;
+        if (l.side == 'below') then return x, o.y + o.h, o; end
+        return x, o.y - r.h + slide(id, gone[l.to] and (floor_of(l.to) - o.y) or 0), o;
     elseif (l.side == 'left' or l.side == 'right') then
         -- beside a pinned group (the target bar: it sits on its hotbar and grows upward, its top moving as panels come
         -- and go) a window keeps its bottom's distance from the group's bottom, so it stays put (dev 12-17: the gear
@@ -679,7 +736,7 @@ function S.pin(g)
     -- that window hidden (not noted for STALE s: hotbars' Hide when idle, dev 12-21): the group drops into its room,
     -- its bottom where the window's bottom was; back up on it when the window shows again
     if (now - r.at > STALE and not check) then
-        local dy = floor((r.y + r.h) - y2 + 0.5);
+        local dy = floor((gone[pid] and floor_of(pid) or (r.y + r.h)) - y2 + 0.5);
         return (dy ~= 0) and dy or nil;
     end
     -- Move windows on: the green line on the edge it sits on (the target bar's own link draws it in S.pre)

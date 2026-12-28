@@ -2000,6 +2000,7 @@ local function bar_begin(b)
         b.force = nil;
     end
     if (BSNAP[b.id] == nil) then BSNAP[b.id] = 'hb_' .. b.id; end
+    snap.gone(BSNAP[b.id], false);   -- shown
     snap.pre(BSNAP[b.id], true);   -- while dragged: where it snaps; attached: on that edge
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, WPAD);
     p_open[1] = true;
@@ -2044,7 +2045,10 @@ end
 local function draw_bar(b, now)
     -- out of combat (b.calm): shown, dimmed or hidden; shown while editing, unlocked, dragging or binding
     local calm = (not F.fight) and b.calm or nil;
-    if (calm == 'hide' and locked(b) and not editing and drag == nil and not ui.library_open()) then return; end
+    if (calm == 'hide' and locked(b) and not editing and drag == nil and not ui.library_open()) then
+        snap.gone(BSNAP[b.id], true);   -- (what sits on it drops into its room)
+        return;
+    end
     local sc = tonumber(b.scale) or 1.0;
     local sz, gap = theme.px((b.size or 44) * sc), theme.px((b.gap or 4) * sc);
     local nr, nc = b.rows, b.cols;
@@ -2425,7 +2429,10 @@ function M.render(settings_open)
         if (not busy) then
             local mx, my = imgui.GetMousePos();
             for _, r in pairs(bar_rect) do
-                if (mx >= r[1] and my >= r[2] and mx <= r[3] and my <= r[4]) then busy = true; break; end
+                if (mx >= r[1] and my >= r[2] and mx <= r[3] and my <= r[4]) then
+                    busy = not snap.lowered_at(mx, my);   -- (a window that dropped there: the mouse is on that one)
+                    break;
+                end
             end
         end
         if (not busy) then
@@ -2434,6 +2441,7 @@ function M.render(settings_open)
         end
         if (busy or F.used_at == nil) then F.used_at = now; end   -- (first frame: counted from now)
         if (not busy and now - (F.used_at or 0) > idle_s) then
+            for _, b in ipairs(S.bars) do snap.gone(BSNAP[b.id], b.on); end
             if (not tip.seen) then tip.key = nil; end
             ui.draw();
             return;
@@ -2441,6 +2449,7 @@ function M.render(settings_open)
     end
     tip.seen = false;
     for _, b in ipairs(S.bars) do
+        if (not b.on) then snap.gone(BSNAP[b.id], false); end
         if (b.on) then if (b.cross) then draw_cross(b, now); else draw_bar(b, now); end end
     end
     H.start.draw(now, bar_rect, F.frame);

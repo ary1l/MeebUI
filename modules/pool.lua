@@ -1096,7 +1096,7 @@ function M.render(preview)
         if (not ok) then imgui.End(); imgui.PopStyleVar(); error(err, 0); end -- keep Begin / End paired
         if (tip ~= nil) then imgui.SetTooltip((tip:gsub('%%', '%%%%'))); tip = nil; end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
-        if (nx ~= cfg.pool_x or ny ~= cfg.pool_y) then
+        if (not snap.lowered('pool') and (nx ~= cfg.pool_x or ny ~= cfg.pool_y)) then
             cfg.pool_x, cfg.pool_y, moved = nx, ny, true;
         end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'bar'); end

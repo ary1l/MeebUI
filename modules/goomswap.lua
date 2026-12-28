@@ -105,7 +105,9 @@ function M.grid(snap)
         G.shown = false;
         snap.note('gsgrid', nil, x, y, w, h);
         local ax, ay = snap.attached_at('gsgrid');
-        if (ax ~= nil and (ax ~= x or ay ~= y)) then G.send(ax, ay); end
+        -- (sent once it stands still: each send is a file, and an edge may be sliding, snap.lua S.gone)
+        if (ax ~= nil and (ax ~= x or ay ~= y) and ax == G.ax and ay == G.ay) then G.send(ax, ay); end
+        G.ax, G.ay = ax, ay;
         return;
     end
     if (not G.shown or x ~= G.px or y ~= G.py) then

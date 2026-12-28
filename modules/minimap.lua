@@ -1282,7 +1282,7 @@ function M.render()
             end
         end
         local nx, ny = floor(wx + 0.5), floor(wy + 0.5);
-        if (nx ~= cfg.x or ny ~= cfg.y) then cfg.x, cfg.y, moved = nx, ny, true; end
+        if (not snap.lowered('map') and (nx ~= cfg.x or ny ~= cfg.y)) then cfg.x, cfg.y, moved = nx, ny, true; end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'minimap'); end
         if (not ok) then imgui.End(); imgui.PopStyleVar(1); error(err, 0); end
     end

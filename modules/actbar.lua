@@ -220,7 +220,7 @@ function M.render()
             imgui.SetTooltip('meeb action bar: your spells, items, weapon skills and abilities.\nDrag it where you like.');
         end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
-        if (nx ~= cfg.actbar_x or ny ~= cfg.actbar_y) then cfg.actbar_x, cfg.actbar_y, moved = nx, ny, true; end
+        if (not snap.lowered('actbar') and (nx ~= cfg.actbar_x or ny ~= cfg.actbar_y)) then cfg.actbar_x, cfg.actbar_y, moved = nx, ny, true; end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
     imgui.End();

@@ -299,7 +299,7 @@ function M.render()
             imgui.SetTooltip('Time left and the content\'s bars, from the game.\nDrag it where you like. /mui timer to hide.');
         end
         local nx, ny = math.floor(wx + 0.5), math.floor(wy + 0.5);
-        if (nx ~= cfg.ctimer_x or ny ~= cfg.ctimer_y) then cfg.ctimer_x, cfg.ctimer_y, moved = nx, ny, true; end
+        if (not snap.lowered('ctimer') and (nx ~= cfg.ctimer_x or ny ~= cfg.ctimer_y)) then cfg.ctimer_x, cfg.ctimer_y, moved = nx, ny, true; end
         if (moved and imgui.IsMouseReleased(0)) then moved = false; pcall(settings.save, 'bar'); end
     end
     imgui.End();
