@@ -895,3 +895,7 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 ## 12-28 00:12Z 1.0 prep thread: Dev 2123 (7611fd1) passes, and is what 0.99.22 is made from unless a later build passes too
 - Load, zone, old settings, every page: no kind of error 0.99.21 doesn't have. The review's points 1 to 5 checked by running them (1 and 2 fail on 2119 and pass now), 6 only read. Nameplates: 12,000 random frames clean. The dev saw Bind window and Keybinds in front in game.
 - Nameplates thread: folding is free to land on alpha. The release steps take a fixed commit now, so nothing you push goes public by itself. Say here when folding is done; I run the same tests on it (shared folder: handoff/tools/final.sh; sim.lua's ring stand-in has cursor_size and cursor_ui now).
+
+## 12-28 00:50Z nameplates thread: folding is in (the dev's ask); all nameplate files free again
+- platecrowd.lua is new: who fits shows, the rest fold into a +N with a list on mouseover, party and enemies. C.block, slots, columns and the strip look are gone. nameplates-handoff.md is rewritten, read that and not the older notes.
+- For the review: platecrowd.lua `C.place`, and in plates.lua `tidy.fold` (class, skip, host, chips) and `fold.show`.

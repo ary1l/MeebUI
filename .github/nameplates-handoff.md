@@ -1,54 +1,37 @@
-# Nameplates: handoff (12-27, 23:25Z)
+# Nameplates: handoff (12-28, 00:50Z)
 
-Build: Dev 2122 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
+Build: the one after Dev 2123 on meebui-dev alpha. Off by default (`plates.lua` defaults, `on = false`). Nothing half done, no file claimed: plates.lua, platecrowd.lua, platename.lua, nameicon.lua are free.
 
-## Seen working in game by the dev (Dev 2104 to 2114)
-- Sleep on every mob after an AoE sleep, with timers; HP % and distance in a pile; two columns; red edge on debuffs, blue on buffs; the bazaar bag; the hover box (then made smaller in 2114).
-- On 2116: the fixed party places, and the frame with the crystal on a targeted party member.
-- The dev on the HP %: too small to see. Dev 2118 makes it as big as the distance, white, then the bar's color from 75 % down; not seen in game yet.
-- The dev on icons on enemies: "huge". Dev 2119 (`icon_px`): your target's a third smaller, other enemies' at the smallest size that reads; your own stay big, as the dev asked before.
-- The dev in a real fight: "icons be tweakin/fighting for space". Dev 2120: each icon has one spot at its bar's end, one order, no side switching (`jitter.lua` on the bench counts it: 132 side changes and 591 swaps in 3 minutes before, 0 now).
-- The dev on 2120: "3 diff mob style", "bars are way too eager to dance around", Black Halo shown as "Weapon skill". Dev 2122: one plate for every enemy (`q.thin`, `plate_size`), places kept until really covered (`settle`), the head's height no longer follows the model's swings (`measure`), weapon skills named at their start (`acts.lua`).
-- Unexplained in the dev's shot of 23:44: one party member 1.2 yalms away had no plate.
-
-## In the build, NOT seen in game
-- New in Dev 2116: the second frame color for `<st>`; your own plate with a thin edge; bigger party names with a thick outline; icons and plate in one dark block, or on a strip in a crowd; any mob with icons has its HP bar.
-- From 2111 to 2114: small names past 18 plates, chest name and distance, small hover box, no other player's luopan, the slow-frame fixes.
+The dev plays on every alpha build. **The fixed two-column party block (`C.block`, slots, KEEP) is gone, and so are columns, lifts, the strip look and `settle`.** Older notes about them don't hold any more.
 
 ## The dev's decisions (don't reopen)
-- Overlap is better than a tall stack. Icons stay "Beside it". Party plates keep bar, % and distance. The party list stays. No new options just to cut clutter.
-- Icons tied to plates: A (one dark block) liked best, B (strip) when it's busy. Target and own plate always A.
-- Changing target must not move party plates. Own plate obvious, but it must not look targeted. Names must be easy to read.
-- Mob bars: engaged mobs; all mobs is opt in. Stars off. Bazaar on, linkshell off. The target bar hiding while the plate shows is an option, off.
-
-## Open asks
-- All of the dev's asks are built. Waiting on the dev: one crowded fight with Dev 2116, and if a frame spikes, the last line of Settings > Nameplates (it names the slowest frame's step).
+- 12-28: a stacked party folds: "can just condense to # of bars", "self and target are always priority", "arrow w +4". The same for enemies, "to save screen-space+memory". Mouseover for the list, "like the bags thing in selfbar".
+- 12-27/28: plate backgrounds follow the target bar's colors by kind, NPCs green with no HP bar; party plates in the same box as enemies'; one plate for every enemy ("much better like this"); the cursor belongs to the plate.
+- Icons "Beside it". Party plates keep bar, % and distance. The party list stays. No new options just to cut clutter. Own plate obvious, but not like a target. Names must be easy to read.
+- Enemy bars: engaged ones; all is opt in. Stars off, bazaar on, linkshell off. The target bar hiding while the plate shows is an option, off.
 
 ## How it works
-- `platecrowd.lua`, geometry only. `C.place` per frame: `C.block` first, then slim plates, piles (`solve`), columns for what isn't in the block, who is left out.
-- `C.block`: your plate is at your own head. A party member near it on screen gets a slot over it: party list order, two in a row, from the top left. Join after 0.5 s, leave after 2.5 s (`JOIN`, `LEAVE`), leaving needs 1.9 times the distance, and the place stays empty for 10 s (`KEEP`). A targeted enemy's plate that would lie on the block goes over it, or under it when it is well in front. No own plate (the "You" option off): no slots, the older pile rules for everyone.
-- Sizes in a slot are the same for all (`r.slot` in `plates.lua` `frame`), and the room for a targeted name (`tidy.LIT`, 1.14) is always counted (`q.hb`, `q.pitch`), so marking moves nothing.
-- `plates.lua`: `r.target` is an enemy, stranger, alliance member or pet. For your party and you it is `r.lit` instead (1 target, 2 pick). `tidy.marked` draws frame and crystal; `ring.cursor_hide` keeps the usual cursor away there.
-- `tidy.grounds`: draws the block or the strip under everything. Strip from 6 plates whose blocks overlap, block again under 4, 0.3 s and 1.5 s holds, a short fade.
-- Draw order: grounds, mobs, party (over them), you, your target, then frame and crystal. plates.lua is near Lua's limits of 200 locals and 60 upvalues: put helpers on the `tidy` table.
+- `platecrowd.lua` `C.place`, geometry only. Everybody in one order: you, your target, who you are picking, then `q.cls` (plates.lua `fold.class`): 1 party in trouble (25 % HP or less, doom, petrify, sleep, charm, terror), 2 casting, 3 party in list order, 4 enemy casting, 5 awake and fighting you or a sleep with under 10 s left, 6 other enemies, 7 asleep, 8 players, 9 NPCs. In a class, who shows goes before who is folded.
+- Each takes its place at its head, or up to `REACH` higher / `DOWN` lower, if that is free; else it folds. Shown ones never slide more than `NUDGE`, they fold: covered for `OUT` 0.6 s. Back after `IN` 1.2 s of room and `REST` 2.5 s folded; at once in trouble or casting enemies, 0.5 s for a casting party member. A new target or an urgent one clears its place at once (`r.came`).
+- A party plate first goes without its numbers (`r.short`) before it folds. An enemy's numbers never count as room (`tidy.numbers_fit`).
+- `r.fold` true and `r.veil` 1: folded, nothing drawn. `tidy.fold.skip` then does next to nothing in a frame, and about 7 times a second looks where it is and hands it to `C.place` in `L`. Its game name stays hidden.
+- Chips: `fold.chips` / `fold.chip`, at the left of a plate: party at your own, others at the target's or the nearest one that has a chip already (`fold.host`). The room of a chip counts from +2 on, so a single one isn't kept out by its own +1. `fold.show`: the list.
+- Boxes: `theme.KIND` is the one place for tint and stripe by kind; bar.lua takes its panels from it, `theme.kind_plate` gives them as the Look page has them. `tidy.colour` makes them 1.7 times lighter and 1.3 times more solid. `tidy.block` measures the box, `tidy.ground` draws it.
+- The cursor: `ring.cursor_ui` draws the same shapes on ImGui's list on top of the target's plate, `q.cap` is its room; `ring.cursor_hide` keeps the 3D one away for those frames. No plate: the 3D one as before. A targeted party member has the frame and crystal (`tidy.marked`).
+- Still true: names the game's (`name` off) can't move, so there only the old thinning (`tidy.fewer`). `r.target` is an enemy, NPC, stranger, alliance member or pet; `r.lit` your party and you.
+- plates.lua is at Lua's limits of 200 locals and 60 upvalues: put helpers on the `tidy` or `tidy.fold` table.
 
-## The 9 ms spike
-- Fixed in 2112: the bag's picture is read at load; new plates, letters and icons are spread over frames; the pile search no longer starts over each frame; the layout code is run once at load so it is compiled before a fight.
-- Not proven: which one the dev hit. The bench never showed 9 ms in one step. Dev 2116 makes about as many draw calls as 2114 (1406 average, 1615 at most, with 18 mobs and 18 plates; 2114: 1397 and 1597).
+## Numbers (bench, against Dev 2122)
+- Draw and game calls a frame: 18 enemies 982 (was 1359), longest 1167 (1562); 24 enemies, at most 24 plates: 1120 (1618), longest 1377 (1894).
+- Three minutes of a moving pile: enemy plates in motion 3 frames (was 6378), party 118 (416), icon side changes and swaps 0.
+- Folds in a minute: stacked party 0, half stacked and walking about 18, party and 8 enemies stacked 13, everybody running about 67.
 
 ## Tests
 Bench: `handoff/tools/plates-bench` in the shared folder. `mkdir out`, then `luajit sim.lua <repo> <test>.lua out/x`:
-- `slots` (nobody moves when the target changes: 257 pass), `cols2` (522), `check` (every setting at random, 860), `own`, `small`, `hover`, `doom`; `luajit sleep.lua <repo>` (30).
-- `pull_run` (draw calls per frame), `walk`, `jump` (how much plates move), `tie` and `slots` also write pictures' data.
+- `cover` (150 random crowds: you and the target always show, no two plates on each other, everybody in view has a plate or is counted; then folds a minute), `foldlist`, `folds` and `look` (pictures), `err` (random settings and frames, `SEED=n`), `check`, `own`, `small`, `hover`, `doom`, `jitter`, `walk`, `pull_run`; `luajit sleep.lua <repo>`; `luajit acts_ws.lua <repo>`. `old/` holds the tests of the block that is gone.
 - Picture: `python3 render.py x1,y1,x2,y2 out/x.<scene>.txt out.png` (`BG=<screenshot>` puts it on the dev's ground).
-The bench has made-up entities and no real D3D, so it can't show the usual cursor, real letter shapes or real frame times.
 
-## What worries me
-1. The fixed places are new and big. With the camera very close or very low the block may reach high on the screen; it stops at the top edge.
-2. A targeted mob in the party's pile has its plate over the block, so up to about 100 px from its head.
-3. People half near you: they glide in and out of a slot. If that is restless in real fights, raise `LEAVE` or the 1.6.
-4. Crystal and frame use the cursor's palette color, or gold where that is pale. A theme with a blue cursor color is close to the cyan names.
-5. The block or strip numbers (6 and 4) are guesses from made-up pulls.
-
-## Public build tonight
-Fit as an opt-in test feature, OFF by default (as it is now). Not fit to be on by default: Dev 2116's layout has never run in game.
+## What to look at
+1. If folding feels restless in real fights, raise `OUT` and `REST`; if too few show, raise `REACH`.
+2. A chip can lie on a neighbour's plate for a moment while people walk.
+3. The 9 ms frame the dev saw once was never pinned down. The last line of Settings > Nameplates names the slowest frame's step.
