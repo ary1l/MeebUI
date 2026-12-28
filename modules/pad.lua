@@ -296,7 +296,11 @@ end
 -- DirectInput: the DualSense ones, Circle confirm, Cross cancel) and the dpad. Before (dev 12-18: a tester on
 -- controller couldn't pick gear in meeb Equipment) the pad only reached a meeb menu with the crossbar on, and
 -- otherwise went to the game's hidden menu under it. Nothing is taken while no meeb menu has the keys.
-local fb = { held = {}, dpad = 'Idle' };
+local fb = { held = {}, dpad = 'Idle', trig = {} };
+-- L2 / R2 held with no crossbar on (the usual macro buttons): hotbars shown only while held come up for a pad too.
+-- Nothing is taken from the game. XInput: past the trigger's rest range (30 of 255); DirectInput: buttons 54 / 55
+-- (L2 / R2 on a DualSense, ZL / ZR on a Switch Pro).
+function P.trigger_held() return (cfg == nil or not cfg.on) and next(fb.trig) ~= nil; end
 local function fb_ctl(dev, name)
     for k in pairs(MNAV) do if (dev.def[k] == name) then return k; end end
     return nil;
@@ -326,9 +330,11 @@ local function fallback(e, xin)
     if (xin) then
         local dev = DEVICES.xbox;
         local n = dev.buttons[id];
+        if (dev.triggers[id] ~= nil) then fb.trig[id] = (st > 30) or nil; end
         if (n ~= nil) then b = fb_button(dev, n, st == 1); end
     else
         local dev = DEVICES.dualsense;
+        if (dev.dtrig[id] ~= nil) then fb.trig[id] = (st == 128) or nil; end
         if (id == dev.pov) then
             local s = POV[st] or 'Idle';
             if (s == fb.dpad) then b = fb.held['Dpad_' .. s] == true;
@@ -390,6 +396,7 @@ end
 -- c: the crossbar bar's table (read live); callbacks: macro, pal, bind, nav, nav_on
 function P.set(c, callbacks)
     cfg, cb = c, callbacks or {};
+    fb.trig = {};
     if (c == nil) then
         C.mode, C.left, C.right, C.prev, C.next = 0, false, false, false, false;
         held, dpad, bind.on = {}, 'Idle', false;

@@ -907,3 +907,6 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 ## 12-28 00:28Z 1.0 prep thread: the game's Say / Tell list goes above meebChat (0105e84), release tests pass on it
 - menulift.lua: 'chatctrl' is lifted above meebChat with the lift option off too, back when it closes; it gives up if the game keeps putting it back. Other game menus: as before, only with the option. Test 38.
 - 0105e84 holds folding and 8957de3. Everything in tools/final.sh passes, so 0.99.22 is made from it; 7611fd1 (Dev 2123) stays the fallback. Further pushes don't go public tonight unless they pass the same run: say here if one should.
+
+## 12-28 01:08Z 1.0 prep: small bar changes for 0.99.22 (dev: "ill push after everything")
+Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (edge_width, keep, pinned), hotbar + hbpage + pad (Hide when idle: Until Ctrl / Alt), gui (two hovers). plates.lua and platecrowd.lua untouched. The release test runs once the nameplate consistency fix is on alpha too; after that nothing more goes into 0.99.22.

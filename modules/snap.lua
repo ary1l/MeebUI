@@ -377,6 +377,22 @@ local function mark(x, y, w, h, o)
     DL.AddLine(dl, V1, V2, col, 3);
 end
 
+-- A window that takes the width of what it is attached to, on that window's top or bottom edge (the meeb action bar, dev
+-- 12-27: "match self bar"): that width, or nil (not attached so, or to something too narrow to read a cast in). The
+-- last one seen is kept, so it doesn't change size while the other is hidden for a moment.
+local EDGE_MIN, edge_w = 140, {};
+function S.edge_width(id)
+    if (id ~= 'actbar') then return nil; end
+    if (drag ~= nil and drag.id == id) then return edge_w.w; end   -- being dragged: the size it was picked up at
+    local L = links();
+    local l = L and rawget(L, id);
+    if (type(l) ~= 'table' or (l.side ~= 'above' and l.side ~= 'below')) then edge_w.w, edge_w.to = nil, nil; return nil; end
+    if (edge_w.to ~= l.to) then edge_w.w, edge_w.to = nil, l.to; end
+    local o = rect_of(l.to, os.clock());
+    if (o ~= nil and o.w > 0) then edge_w.w = (o.w >= theme.px(EDGE_MIN)) and floor(o.w + 0.5) or nil; end
+    return edge_w.w;
+end
+
 -- an attached window's rect from what it is attached to (nil: not attached, or nothing seen of it yet)
 local function attached(id, r)
     local L = links();
@@ -391,6 +407,7 @@ local function attached(id, r)
     -- grows upward beside another keeps its bottom on the other's, and one that grows leftward keeps its right edge)
     if (l.side == 'above' or l.side == 'below') then
         local x = (f and f.left and e ~= nil) and (o.x + o.w + e - r.w) or (o.x + d);
+        if (S.edge_width(id) ~= nil) then x = o.x; end   -- as wide as it: from its left edge
         return x, (l.side == 'above') and (o.y - r.h) or (o.y + o.h), o;
     elseif (l.side == 'left' or l.side == 'right') then
         -- beside a pinned group (the target bar: it sits on its hotbar and grows upward, its top moving as panels come
@@ -458,6 +475,16 @@ function S.pre_spot(id, can_follow, up, left)
             if (type(l) == 'table' and l.side == 'below' and PIN[l.to]) then   -- pinned: the green line only
                 o = rect_of(l.to, os.clock());
                 if (o ~= nil) then mark(r.x, r.y, r.w, r.h, o); end
+            end
+            l = links() and rawget(links(), id);
+            if (type(l) == 'table' and l.side == 'below' and PIN[l.to] and S.edge_width(id) ~= nil
+                and not (drag ~= nil and drag.g == l.to)) then   -- as wide as the bar on top of it: in line with it
+                o = rect_of(l.to, os.clock());
+                if (o ~= nil) then
+                    V1[1], V1[2] = floor(o.x + 0.5) + r.dx, r.y + r.dy;
+                    imgui.SetNextWindowPos(V1, ImGuiCond_Always);
+                    return true;
+                end
             end
             return false;
         end
@@ -605,6 +632,8 @@ local function pin_of(L, g)
     if (type(p) == 'table' and p.id ~= nil) then return p.id, '@pin:' .. g; end
     return nil, nil;
 end
+-- sits on a window, its bottom edge kept there
+function S.pinned(g) local L = links(); return L ~= nil and PIN[g] == true and pin_of(L, g) ~= nil; end
 local PB = { };
 function S.pin(g)
     local L = links();
@@ -681,6 +710,8 @@ end
 
 -- a key's rect as drawn: a group's box round its members (the target bar's stack), or one window's (nil: not seen)
 function S.box(key) return rect_of(key, os.clock()); end
+-- a part hidden for the moment keeps its place (hotbars shown only while Ctrl / Alt is held)
+function S.keep(id) local r = id and rects[id]; if (r ~= nil and r.at ~= nil) then r.at = os.clock(); end end
 -- one part's own rect as last noted (nil: not seen)
 function S.rect(id) return rects[id]; end
 

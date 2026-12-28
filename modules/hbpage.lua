@@ -197,11 +197,12 @@ local function page_look()
     imgui.SameLine();
     check('Pulse under 5 s##hb_rflash', S, 'recast_flash');
     W.hover('The recast time pulses in its last 5 seconds.');
-    local ipick = W.choice_row('Hide when idle', { { '0', 'Off' }, { '10', '10 s' }, { '30', '30 s' }, { '60', '1 min' } },
-        tostring(math.floor(tonumber(S.idle_hide) or 0)), 'hb_idle', x);
+    local ipick = W.choice_row('Hide when idle', { { '0', 'Off' }, { '10', '10 s' }, { '30', '30 s' }, { '60', '1 min' },
+        { '-1', 'Until Ctrl / Alt' } }, tostring(math.floor(tonumber(S.idle_hide) or 0)), 'hb_idle', x);
     W.hover('As meebChat\'s Hide when idle: the bars hide after this long unused, and come back as you use a slot (key, '
         .. 'click, controller), hold a crossbar trigger, Ctrl or Alt, move the mouse over where a bar is, or engage. Off: '
-        .. 'always shown.');
+        .. 'always shown. Until Ctrl / Alt: like the game\'s macro bar, shown only while you hold Ctrl, Alt or your '
+        .. 'controller\'s macro triggers. Every key still works while they are hidden.');
     if (ipick ~= nil) then S.idle_hide = tonumber(ipick) or 0; save(); end
 
     -- Text: sizes (% of the built-in) and colours, every bar (hotbar.lua H.text_look); Theme keeps the built-in

@@ -140,7 +140,8 @@ function M.render()
     place();
     snap.pre('actbar', true);
     local flags = snap.held() and bit.bor(FLAGS, ImGuiWindowFlags_NoMove) or FLAGS;
-    local w = theme.px(tonumber(cfg.actbar_w) or 260);
+    -- attached to a window's top or bottom edge: as wide as that window (dev 12-27)
+    local w = snap.edge_width('actbar') or theme.px(tonumber(cfg.actbar_w) or 260);
     imgui.SetNextWindowSize({ w, 0 }, ImGuiCond_Always);
     p_open[1] = true;
     -- slim (dev 12-18: "everything on 1 line"): one text line, the fill drawn behind it, little padding

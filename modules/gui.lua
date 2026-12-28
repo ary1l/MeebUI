@@ -466,7 +466,7 @@ local function tab_you(c, bar)
         W.hover('Most lines your box takes. More icons than fit: smaller icons, and the frame shows the time left.');
         check(c, 'bar', 'Fixed size##thud_selflock', 'self_lock');
         W.hover('Your box keeps one size, as in Move windows: buffs on the first line, your debuffs and recasts on the '
-            .. 'second, with room held when they are empty, so the bar never grows or shrinks. With Box rows at 1: '
+            .. 'second, with room held when they are empty, so the bar never grows or shrinks. Recasts off: one line, a second only while needed. With Box rows at 1: '
             .. 'all on one line, recasts at the right end (icons shrink when they don\'t all fit).');
         SH.hide_me('thud_yhideself');
     end
@@ -529,7 +529,8 @@ local function tab_tb_mobinfo(c)
     check(c, 'bar', 'meeb action bar##thud_actbar', 'actbar_on');
     W.hover('Your spell, item, weapon skill or ability in its own small panel: its name, who it\'s aimed at, a fill, then '
         .. 'done, the damage, missed or interrupted. Takes the place of the target bar\'s cast and ability panels. '
-        .. 'Drag it while Move windows is on. /mui actbar');
+        .. 'Drag it while Move windows is on: let go on the top or bottom edge of a window (your self bar, say), it takes '
+        .. 'that window\'s width. /mui actbar');
     if (c.actbar_on == true) then
         check(c, 'bar', 'Hide the game\'s cast bar##thud_actbar_hide', 'actbar_hide');
         W.hover('The game\'s own cast bar goes while the meeb action bar is on, and comes back when it\'s off.');

@@ -342,16 +342,67 @@ local function fmts(s)
     if (s >= 60) then return ('%dm'):fmt(math.floor(s / 60)); end
     return ('%ds'):fmt(math.ceil(s));
 end
--- hover tip for a row: full name and exact time, while the mouse is over the row (x1, y1, x2, y2)
-local tipn, tipt;
-local function hover(x1, y1, x2, y2, name, t)
+-- Click one of your buffs to cancel it (dev 12-27; HealsCodes/statustimers does it on a right click): the client's own
+-- request, C -> S 0x0F1 GP_CLI_COMMAND_BUFFCANCEL, 8 bytes, BuffNo (uint16) at 0x04 (atom0s/XiPackets
+-- world/client/0x00F1). It names the kind of buff only: with two of the same up, the server picks. Only one the client
+-- lets you cancel (CanCancel in its status icon data, as statustimers checks), and never a sample or a debuff.
+local ccan = {};    -- status id -> CanCancel
+local press = nil;  -- the icon the button went down on: { id, x, y }
+local cids, csecs = {}, {};
+local function can_cancel(r)
+    if (r == nil or snap.all or r.id == nil or r.id <= 0 or r.id >= 0x400 or r.id == 255) then return false; end
+    local mine = false;
+    for i = 1, #rows do if (rows[i] == r) then mine = true; break; end end
+    if (not mine) then return false; end
+    local c = ccan[r.id];
+    if (c == nil) then
+        local ok, v = pcall(function () return AshitaCore:GetResourceManager():GetStatusIconByIndex(r.id).CanCancel; end);
+        if (not ok or v == nil) then return false; end   -- (not known: asked again next time)
+        c = v ~= 0 and v ~= false;
+        ccan[r.id] = c;
+    end
+    return c;
+end
+local function send_cancel(id)
+    for i = 1, BT.readSelf(cids, csecs) do
+        if (cids[i] == id) then   -- still up
+            AshitaCore:GetPacketManager():AddOutgoingPacket(0x0F1, { 0x00, 0x00, 0x00, 0x00, bit.band(id, 0xFF), bit.rshift(id, 8), 0x00, 0x00 });
+            return true;
+        end
+    end
+    return false;
+end
+-- the mouse is on buff r's icon at x, y (its window takes the click): cancelled when the button goes down and up on it
+local function cancel_click(r, x, y)
+    x, y = math.floor(x), math.floor(y);
+    if (imgui.IsMouseClicked(0)) then press = { r.id, x, y };
+    elseif (imgui.IsMouseReleased(0) and press ~= nil) then
+        local p = press;
+        press = nil;
+        if (p[1] == r.id and p[2] == x and p[3] == y) then send_cancel(r.id); end
+    end
+end
+-- each frame: a press let go somewhere else is over
+local function press_tick()
+    if (press ~= nil and not imgui.IsMouseDown(0) and not imgui.IsMouseReleased(0)) then press = nil; end
+end
+local CANCEL = 'Click to cancel';
+
+-- hover tip for a row: full name and exact time, while the mouse is over the row (x1, y1, x2, y2). r: a buff of yours
+local tipn, tipt, tipc;
+local function hover(x1, y1, x2, y2, name, t, r)
     if (tipn ~= nil or not imgui.IsWindowHovered()) then return; end
     local mx, my = imgui.GetMousePos();
-    if (mx >= x1 and mx < x2 and my >= y1 and my < y2) then tipn, tipt = name, t; end
+    if (mx >= x1 and mx < x2 and my >= y1 and my < y2) then
+        tipn, tipt = name, t;
+        tipc = r ~= nil and (cfg.timers_locked ~= false or snap.held()) and can_cancel(r);   -- (unlocked: a click drags the box)
+        if (tipc) then cancel_click(r, x1, y1); end
+    end
 end
 local function show_tip()
     if (tipn == nil) then return; end
     local s = (tipt ~= nil and tipt ~= '') and (tipn .. '  ' .. tipt) or tipn;
+    if (tipc) then s = s .. '\n' .. CANCEL; end
     imgui.SetTooltip((s:gsub('%%', '%%%%')));
     tipn, tipt = nil, nil;
 end
@@ -663,7 +714,7 @@ local function strip(o, save_fn)
             local x = o.left and (x0 + bw - o.cw - col * (o.cw + gap)) or (x0 + col * (o.cw + gap));
             local y = y0 + (o.up and (nr - 1 - row) or row) * (o.ch + vgap);
             local name, t = o.cell(dl, r, x, y);
-            hover(x, y, x + o.cw, y + o.ch, name, t);
+            hover(x, y, x + o.cw, y + o.ch, name, t, (o.box == 'b') and r or nil);
         end
         show_tip();
     end
@@ -787,7 +838,7 @@ local function icon_list(now, save_fn, shown, o)
             end
             -- right-aligned in the column: on the bar, or over the icon's right side when the bar is too short for it
             theme.text_outlined(dl, math.max(x0, bx + bw - tw), ty, tcol, t);
-            hover(x0, y, x0 + w, y + rh + gap, name_of(r.id), (r.cycle or left == nil) and '' or fmt(left));
+            hover(x0, y, x0 + w, y + rh + gap, name_of(r.id), (r.cycle or left == nil) and '' or fmt(left), (o.box == 'b') and r or nil);
         end
         show_tip();
     end
@@ -1097,6 +1148,12 @@ function M.self_recasts(preview, tbtest)
     end
     return (#list > 0) and list or nil;
 end
+-- recasts come up there all the time (job abilities, or spells picked): your box with Fixed size keeps their line. Off,
+-- or only SP / pet ones: a line only while something needs it
+function M.self_rc_kept()
+    return cfg.timers_on ~= false and cfg.timers_rc ~= false and cfg.timers_rcmode == 'tbar' and (cfg.timers_rc_ja ~= false
+        or (cfg.timers_rc_spells == true and (cfg.timers_rc_spell_list or '|') ~= '|'));
+end
 -- One row of them at x0, y0 inside a target bar panel, laid out like the mob's debuff row (icon, its time beside it;
 -- more rows past width). Hover: name and exact time (the panels take no mouse input: modules/ui's mouse position).
 -- Returns the rows' height, for the panel's Dummy.
@@ -1118,6 +1175,26 @@ function M.self_gap(times_on) return times_on and theme.px(7) or 4; end
 function M.self_w(n, size, times_on) local g = M.self_gap(times_on); return math.max(0, n * (size + g) - g); end
 -- an icon's frame as a timer: a dim full frame, then `frac` of it in col, clockwise from the top centre
 local FRAME_DIM = 0x50FFFFFF;
+-- these panels take no mouse: while it is on a buff's icon, an empty window over that icon does, so the click cancels
+-- the buff (cancel_click) and never reaches the game. True while the mouse is really on it, no window over it.
+local Z_FLAGS = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoMove,
+    ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav,
+    ImGuiWindowFlags_NoBringToFrontOnFocus);
+local ZP, ZS, ZM = { 0, 0 }, { 0, 0 }, { 1, 1 };
+local function cancel_zone(x, y, w, h, r)
+    ZP[1], ZP[2], ZS[1], ZS[2] = x, y, w, h;
+    imgui.PushStyleVar(ImGuiStyleVar_WindowMinSize, ZM);   -- (imgui's 32 px minimum would cover the icons beside it)
+    imgui.SetNextWindowPos(ZP, ImGuiCond_Always);
+    imgui.SetNextWindowSize(ZS, ImGuiCond_Always);
+    local on = false;
+    if (imgui.Begin('##meebui_buffclick', true, Z_FLAGS)) then
+        on = imgui.IsWindowHovered();
+        if (on) then cancel_click(r, x, y); end
+    end
+    imgui.End();
+    imgui.PopStyleVar(1);
+    return on;
+end
 function M.frame_left(dl, x, y, s, frac, col)
     local x1, y1, x2, y2 = x - 1, y - 1, x + s + 1, y + s + 1;
     V1[1], V1[2], V2[1], V2[2] = x1, y1, x2, y2;
@@ -1223,6 +1300,9 @@ function M.draw_self_row(dl, list, x0, y0, width, size, times_on, kind)
         end
         if (ui.mouse_x ~= nil and ui.mouse_x >= x - gap / 2 and ui.mouse_x < x + s + gap / 2 and ui.mouse_y >= y0 and ui.mouse_y < y0 + size + th) then
             local nm = (kind == 'r') and (r.name or '') or name_of(r.id);
+            if (kind == 'b' and can_cancel(r)) then
+                if (cancel_zone(x - gap / 2, y0, s + gap, size + th, r)) then tip = ((tip and tip ~= '') and tip or '') .. '\n' .. CANCEL; end
+            end
             imgui.SetTooltip(((((tip and tip ~= '') and (nm .. '  ' .. tip) or nm)):gsub('%%', '%%%%')));
         end
     end
@@ -1246,6 +1326,7 @@ function M.render(save_fn, preview)
     local pl = AshitaCore:GetMemoryManager():GetPlayer();
     if (pl == nil or pl:GetLoginStatus() ~= 2) then return; end
     local now = os.clock();
+    press_tick();
     if (M.test and not preview) then M.test = false; end
     M.tb_preview = preview == true;
     if (now >= next_read) then

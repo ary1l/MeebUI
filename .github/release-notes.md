@@ -12,6 +12,10 @@ Everything:
 **New**
 - **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game. While a bar is empty the game keeps its keys, so your Ctrl and Alt macros still work until you put the first action on it.
 - Any hotbar or crossbar: right-click a slot to move and resize it, open its settings or turn it off. Settings > Hotbars now starts with your bars, each with an on/off tick. Or type `/mui hb off` and `/mui hb on`.
+- **Hotbars only while you hold Ctrl or Alt**, like the game's macro bar (off by default): Settings > Hotbars > Hide when idle > Until Ctrl / Alt. On a controller, hold L2 or R2. Every key still works while they are hidden.
+- **Click a buff to cancel it**: left-click its icon on your self bar or in your buffs' box. Point at it first: the last line says so if it can be cancelled.
+- The meeb action bar takes the width of the window it is attached to: with Move windows on, let it go on the top or bottom edge of your self bar.
+- Self bar with Fixed size: turn recasts (or just job abilities) off on Settings > You and the empty line under your buffs goes away. A second line comes only when it's needed, and the bar grows upward from the window it sits on.
 - A new character's hotbar starts left of your character, not over them. Bars you already have stay where they are.
 - Hotbars and crossbar: a bar with two palettes or more says which one is on and how to switch. On a hotbar, hold Ctrl or Alt: a small tag beside it names the palette (click `<` or `>`). The crossbar shows the button while you hold L2 or R2, and after a switch how to go back. Right-click a slot > Palette works on both.
 - **Palettes window**: right-click a slot > Palettes, click the name on the tag beside a bar, or `/mui hb pal`. See every palette of your job, use, make, rename, copy and delete them. It also says, with your own actions, what goes away and what stays on a bar when you change subjob.

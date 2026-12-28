@@ -102,7 +102,8 @@ local function defaults()
         slot_tips = true,    -- hover a slot: its details
         pal_tag = true,      -- a bar with several palettes shows which is on and how to switch (modules/hbpal.lua)
         hide_event = true,   -- bars hidden in events (cutscenes, NPC talk) and with the interface hidden
-        idle_hide = 0,       -- s with no use before the bars hide (0: never), as meebChat's Hide when idle (dev 12-20)
+        idle_hide = 0,       -- s with no use before the bars hide (0: never), as meebChat's Hide when idle (dev 12-20); -1: shown only
+                             -- while Ctrl, Alt or a crossbar trigger is held
         next_id = 2, next_macro = 1,
         bars = { new_bar(1, 'Main', 4, 10, true) },
         binds = {},          -- binds[main][bar id] = { pal, pals = { { name, slots } }, slots (main job layer), pets = { [pet] = { slots } } }
@@ -1397,6 +1398,17 @@ function H.keys_held()
     local io = imgui.GetIO();
     return io.KeyCtrl or io.KeyAlt or (pad.mode() ~= 0);
 end
+-- the same, and what shows the game's own macro bar on a controller with no crossbar: L2 / R2, or its Ctrl / Alt
+-- macro palette up (whatever button the player has it on)
+local PALLE, pal_out, pal_t, pal_up = { ['mcr1pall'] = true, ['mcr2pall'] = true, ['mcr1long'] = true, ['mcr2long'] = true }, {}, 0, false;
+function H.macro_held(now)
+    if (H.keys_held() or pad.trigger_held()) then return true; end
+    if (now >= pal_t) then
+        pal_t = now + 0.05;
+        pal_up = cui.warm() and cui.game_windows(PALLE, pal_out) > 0 or false;
+    end
+    return pal_up;
+end
 H.save = function () save(); end
 -- every bar and the crossbar back to the spot a new one starts at (new_bar / new_cross), then saved
 H.reset_spots = function ()
@@ -2397,7 +2409,17 @@ function M.render(settings_open)
     -- Hide when idle (S.idle_hide s; dev 12-20 'hide on idle like chatlog'): the bars go after that long with none of:
     -- the mouse over a bar (its last place), a slot used (key, click, controller), a crossbar trigger held, Ctrl or Alt
     -- held (the keyboard bars' pages), engaged, a drag, Move windows, the Hotbars page open
+    -- S.idle_hide -1 (dev 12-27: "only appear when pressing ctrl/alt like normal macro bar"): shown only while Ctrl, Alt
+    -- or a crossbar trigger is held, or while they are being set up. Their place stays taken, so a self bar or target
+    -- bar sitting on them doesn't drop and jump back at each press.
     local idle_s = tonumber(S.idle_hide) or 0;
+    if (idle_s < 0 and not (editing or snap.all or drag ~= nil or H.macro_held(now) or ui.library_open() or pad.bind_mode()
+        or H.palwin.is_open() or H.start.busy() or F.none)) then
+        for _, b in ipairs(S.bars) do if (b.on) then snap.keep(BSNAP[b.id]); end end
+        tip.key = nil;
+        ui.draw();
+        return;
+    end
     if (idle_s > 0) then
         local busy = editing or snap.all or drag ~= nil or H.keys_held() or H.palwin.is_open() or H.start.busy();
         if (not busy) then

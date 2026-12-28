@@ -53,6 +53,10 @@ meeb menus, one by one
 32. Status: Unity, Trust Ascension, Alter Ego Points. /primer: a topic shows its picture.
 33. Checking a player: gear, jobs and linkshell are right. Furnace: the item shows in a meeb box.
 34. Monstrosity: Species, Faculties and Naming open and match.
+39. Meeb action bar let go on the self bar's top edge: as wide as it, both edges flush, also after the self bar's width changes.
+40. Settings > Hotbars > Hide when idle > Until Ctrl / Alt: hidden, shown while Ctrl, Alt, L2 or R2 is held, keys still work.
+41. Left-click a buff on the self bar and in the buffs' box: it goes. A food or debuff icon the game can't cancel does nothing. With two Marches up, see which one goes.
+42. Self bar on the Combat log, job ability recasts off (Settings > You): one line, a second only with many buffs, its bottom edge never moves.
 
 ## For the chats
 

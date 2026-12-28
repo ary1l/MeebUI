@@ -2434,6 +2434,34 @@ SELF_LN.locked = function(w, tdb, sg)
         if wr > 0 then local cw = math.floor(wr * f); SELF_LN.add('r', 1, w - cw, cw, true) end
         return 1
     end
+    -- No recast line to keep (recasts, or their job abilities, turned off: dev 12-27): one line while it all fits, no
+    -- empty one under it. Back to one only after it has fit for 4 s, so it doesn't jump as buffs come and go. The box
+    -- gets its new size next frame, and the bar moves up or down by it then (C.SB.dy, M.render): bottom edge still.
+    if timers_mod.self_rc_kept() then
+        st.two = nil
+    else
+        local wb = (B and #B > 0) and tile_w('b', #B, tdb) or 0
+        local wd = (D and #D > 0) and tile_w('d', #D, tdb) or 0
+        local wr = (R and #R > 0) and tile_w('r', #R, true) or 0
+        local n = (wb > 0 and 1 or 0) + (wd > 0 and 1 or 0) + (wr > 0 and 1 or 0)
+        local room, tot, now = w - math.max(0, n - 1) * sg, wb + wd + wr, os.clock()
+        if tot > room then st.two_at = now end
+        local want = st.two_at ~= nil and now - st.two_at <= 4
+        if st.two == nil then st.two = want end
+        if want ~= st.two then
+            st.two = want
+            C.SB.dy = (math.max(SELF_LN.row_h(tdb), SELF_LN.row_h(true)) + st.pp * 2 + theme.px(3)) * (want and 1 or -1)
+        end
+        if not st.two then
+            local f = (tot > room and tot > 0) and (room / tot) or 1
+            wb, wd, wr = math.floor(wb * f), math.floor(wd * f), math.floor(wr * f)
+            LH[1] = SELF_LN.row_h(tdb) + st.pp * 2
+            if wb > 0 then SELF_LN.add('b', 1, 0, wb, tdb) end
+            if wd > 0 then SELF_LN.add('d', 1, (wb > 0) and (wb + sg) or 0, wd, tdb) end
+            if wr > 0 then SELF_LN.add('r', 1, w - wr, wr, true) end
+            return 1
+        end
+    end
     LH[1] = SELF_LN.row_h(tdb) + st.pp * 2
     LH[2] = math.max(SELF_LN.row_h(tdb), SELF_LN.row_h(true)) + st.pp * 2
     -- buffs first, at full size: the ones past line 1's width go on at the start of line 2 instead of the whole row
@@ -4219,6 +4247,10 @@ function M.render(preview, odyssey)
             local k = SPLIT[i]
             if split_on(k) then
                 local p = snap.pin('bar_' .. k)
+                if k == 'selfbar' and C.SB.dy then   -- your box takes a line more or less this frame
+                    if snap.pinned('bar_selfbar') then p = (p or 0) - C.SB.dy end
+                    C.SB.dy = nil
+                end
                 if p then cfg[k .. '_y'] = (tonumber(cfg[k .. '_y']) or cfg.pos_y) + p; force_handle = true end
             end
         end
