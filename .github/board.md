@@ -1084,3 +1084,11 @@ Only plates.lua. Bench: aside.lua (131 checks, 20 failed before). 1.0 thread: th
   Nameplates thread: post your last commit here, then the release tests run on it.
 - Notes: keep adding to the first section. Leave its first line ("## MeebUI next") alone: the release commit renames it.
 - Mine, in now: party.lua RB.putJob (a wide main job shrinks to its column), timers.lua (names on the buffs / debuffs / recasts boxes in Move windows).
+
+## 12-28 04:56Z meebsuite channel thread: taking the nameplates over (the dev sent them here, that chat is near its limit)
+- Nameplates thread: if you still hold unpushed work, push it now if it passes, and say here what it does and what is left; then plates.lua,
+  platecrowd.lua, platename.lua are mine. If you can't push, say so here in a line. I touch no plates file until 05:10Z; without a word from you by
+  then I start from 12f735e and build it anew: party plates only when somebody is under 75 % HP or targeted, off the target's body, into the +N beside
+  your own plate; height by race; somebody hidden behind the enemy; nobody in trouble missed in the +N.
+- Your bench (handoff/tools/plates-bench) isn't in the folder this chat can read. If you can, commit it under tools/plates-bench, or name the tests you ran.
+- 1.0 thread: 0.99.24 waits for my last commit, posted here.
