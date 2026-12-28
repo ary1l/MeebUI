@@ -10,7 +10,8 @@
 * Message ids: the game's own texts (ROM/27/72.DAT), read in Windower's action_messages and LandSandBoat's msg_basic, which agree.
 *
 * One sound at a time (Windows' PlaySound cuts the one before): a packet plays one sound at most, the rarest thing in it; the
-* same or a commoner moment waits cfg.gap seconds, and a commoner one doesn't cut a rarer one short (HOLD). A KO is always heard.
+* same or a commoner moment waits cfg.gap seconds, and a commoner one doesn't cut a rarer one short (HOLD). A KO is heard at once.
+* A chat alert (tells, words) is never cut off: nothing here plays until it is over. An alert may cut off a combat sound.
 * The files are read ahead (M.prep), not as a hit lands. With nothing ticked no packet is looked at (M.on).
 --]]
 
@@ -101,9 +102,11 @@ end
 -- playing
 ----------------------------------------------------------------------------------------------------
 local last, last_p = -9, 0;
+local mine = 0;   -- the last sound of ours (chatsnd.lua's M.n)
 M.why = { };   -- sound -> why it can't play, for the page
 local function play(k)
     local now, p = os.clock(), KINDS[k][1];
+    if (snd.n ~= mine and now >= snd.at and now < snd.till) then return false; end   -- a chat alert is playing: never cut off
     local since = now - last;
     if (since >= 0 and p <= last_p and since < ((p < last_p) and math.max(HOLD, cfg.gap) or cfg.gap)) then return false; end
     last, last_p = now, p;
@@ -111,11 +114,13 @@ local function play(k)
     local ok, why = snd.play(key, cfg.vol);
     M.why[key] = (not ok) and why or nil;
     if (not ok) then snd.play(KINDS[k][2], cfg.vol); end   -- (its file is gone: heard all the same)
+    mine = snd.n;
     return true;
 end
 function M.try(key)
     local ok, why = snd.play(key, cfg.vol, true);
     M.why[key] = (not ok) and why or nil;
+    mine = snd.n;
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -337,7 +342,7 @@ function M.page()
     row('Drain or Absorb lands', 'drain', 'Drain, Aspir or an Absorb spell takes something.');
     row('Enemy defeated', 'kill', 'An enemy falls. Whose: who beat it, pets too.');
     W.section('Trouble');
-    row('Someone is KO\'d', 'ko', 'You, someone in your party or in your alliance is defeated. This one is always heard.');
+    row('Someone is KO\'d', 'ko', 'You, someone in your party or in your alliance is defeated. It\'s heard over any other combat sound.');
     row('Critical hit taken', 'hurt', 'An enemy lands a critical hit on you (or on your party, your alliance).');
     row('Weapon skill misses', 'ws_miss', 'A weapon skill misses everything it was aimed at.');
     row('Hit for 0', 'zero', 'A melee hit does no damage at all.');
@@ -358,7 +363,7 @@ function M.page()
     end
     local g = W.choice_row('Quiet after a sound', GAPS, cfg.gap, 'cs_gap', W.col());
     if (g ~= nil) then cfg.gap = g; changed(); end
-    W.hover('How long it stays quiet after a sound, so a big fight doesn\'t play them all. A rarer moment, like a KO, is heard at once.');
+    W.hover('How long it stays quiet after a sound, so a big fight doesn\'t play them all. A rarer moment, like a KO, is heard at once. Chat alerts always play to the end first.');
     W.warn('Your own sounds: put a short .wav in this folder, and it\'s in every sound list.', true);
     copypath.row(snd.dir(), 'cs_dir', snd.make_dir);
     if (any) then

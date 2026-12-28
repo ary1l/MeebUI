@@ -49,6 +49,13 @@ function M.parse(s)
     end
     return nil;
 end
+-- how long it plays, seconds (its bytes by the header's bytes a second); 1 when the header doesn't say
+local function secs(s)
+    local _, n = M.parse(s);
+    local f = s:find('fmt ', 13, true);
+    local rate = (f ~= nil and f + 19 <= #s) and u32(s, f + 16) or 0;
+    return (n ~= nil and rate > 0) and math.min(n / rate, 30) or 1;
+end
 -- the same .wav at vol percent
 function M.quieter(s, vol)
     local at, n, w = M.parse(s);
@@ -73,6 +80,7 @@ function M.quieter(s, vol)
 end
 
 local function own(key) return (type(key) == 'string' and key:sub(1, #OWN) == OWN) and key:sub(#OWN + 1) or nil; end
+local len = { };     -- key -> seconds
 local ready = { };   -- key .. volume -> the file to play, or false (can't be played)
 local function find(key, vol)
     local mine = own(key);
@@ -81,6 +89,7 @@ local function find(key, vol)
     local s, why = read(src);
     if (s == nil) then return false, why; end
     if (M.parse(s) == nil) then return false, 'bad'; end
+    len[key] = secs(s);
     if (vol >= 100) then return src; end
     local sum = 0;   -- (two names that read alike once cleaned stay two files)
     for i = 1, #key do sum = (sum * 31 + key:byte(i)) % 1000003; end
@@ -106,9 +115,11 @@ function M.ready(key, vol, fresh)
     if (not ready[k]) then return false, why or 'bad'; end
     return true, nil, ready[k];
 end
+M.n, M.at, M.till = 0, -9, -9;   -- how many sounds so far, when the last one began and ends (combatsnd.lua waits for a chat alert)
 function M.play(key, vol, fresh)
     local ok, why, path = M.ready(key, vol, fresh);
     if (not ok) then return false, why; end
+    M.n, M.at, M.till = M.n + 1, os.clock(), os.clock() + (len[key] or 1);
     pcall(ashita.misc.play_sound, path);
     return true;
 end

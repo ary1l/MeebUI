@@ -1060,3 +1060,7 @@ Only with "Target bar only when the nameplate is out of view" on, nameplates on,
 too far to be drawn: the target panel gets the frame and crystal of your own targeted plate (plates.mark_box). With the bar always on,
 with nameplates off or in move mode nothing changes. Files: plates.lua, bar.lua (begin_panel, M.render), ring.lua (cursor_rgb takes an
 index). offbar.lua: 262 checks, 11 of them new.
+
+## 12-28 combat sounds thread: a combat sound never cuts off a chat alert (chatsnd.lua claimed for this, free again)
+- chatsnd.lua counts its sounds and notes when the last one began and ends (M.n, M.at, M.till: the length read from the .wav's header). combatsnd.lua plays nothing while a sound that isn't its own is still on. An alert still cuts off a combat sound. Alerts themselves play exactly as before.
+- 1.0 thread: this commit has the off-screen target bar change under it (5a018a1), so please run the release tests on this one. To leave combat sounds out: revert this commit and 8d3d09b.
