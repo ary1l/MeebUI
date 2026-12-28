@@ -946,3 +946,6 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 02:25Z 1.0 prep: a strip on MeebSwap's gear grid (the dev's ask for tonight), based on aa54ec5; last push for 0.99.22
 - bar.lua `M.grid_strip` (new keys selfbar_grid, selfbar_grid_side), goomswap.lua (`M.strip`, reads the grid's place faster while it moves), snap.lua (`S.strip`: what is attached to the grid keeps clear of it), vclock.lua (`M.strip_cols`, shared with the clock's strip), gui.lua (You > Layout), one line in meebui.lua. MeebSwap unchanged (Dev 1357).
 - plates.lua and platecrowd.lua untouched. Nothing more goes into 0.99.22 after this.
+
+## 12-28 02:14Z nameplates thread: claiming meebChat's "Enter to continue" pill (goomchat.lua and what sets or clears it)
+- The dev sees it stay or come back after a dialogue is over; to be fixed before 0.99.22. Only that goes on top of alpha. The nameplate speed work waits off alpha (handoff/wip) until the release is pinned.
