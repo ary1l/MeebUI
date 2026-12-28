@@ -1023,7 +1023,7 @@ render_lists = function ()
             if (okt and (nt or 0) > 0) then give_back(id); goto next_id; end
         end
         local ok, n = false, 0;
-        if (not (equip and id == 'inventor')) then ok, n = pcall(U.game_windows, { [id] = true }, out, false, true); end   -- true: still open while hidden
+        if (not (equip and id == 'inventor')) then ok, n = pcall(U.game_windows, U.only(id), out, false, true); end   -- true: still open while hidden
         local okl, page, top, count = pcall(U.game_window_list, id);
         if (ok and n > 0 and okl and page ~= nil) then
             local rows, title = nil, 0;

@@ -178,7 +178,7 @@ function M.render()
     end
     local shown = false;
     for _, id in ipairs(IDS) do
-        local ok, n = pcall(U.game_windows, { [id] = true }, out, false, true);   -- true: still open while hidden
+        local ok, n = pcall(U.game_windows, U.only(id), out, false, true);   -- true: still open while hidden
         local okq, text, win = false, nil, nil;
         if (ok and n > 0 and not shown) then okq, text, win = pcall(question, id); end
         if (okq and text ~= nil and win ~= nil) then
@@ -247,7 +247,7 @@ local function draw_dead(win, rect)
     theme.font_pop(fp);
 end
 render_dead = function ()
-    local ok, n = pcall(U.game_windows, { [DEAD] = true }, out, false, true);
+    local ok, n = pcall(U.game_windows, U.only(DEAD), out, false, true);
     local win = (ok and n > 0) and U.game_window_addr(DEAD) or nil;
     if (win ~= nil and not can_read(win, 0x50)) then win = nil; end
     if (win == nil) then

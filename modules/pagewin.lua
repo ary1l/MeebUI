@@ -452,7 +452,7 @@ end
 function M.restore() for id in pairs(hidden) do hide(id, false); end end
 
 local function place(id)
-    local ok, n = pcall(U.game_windows, { [id] = true }, out, false, true);
+    local ok, n = pcall(U.game_windows, U.only(id), out, false, true);
     if (not ok or (n or 0) == 0) then return nil; end
     local d = imgui.GetIO().DisplaySize;
     return math.floor(out[2] * d.x), math.floor(out[3] * d.y);

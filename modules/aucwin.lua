@@ -382,6 +382,7 @@ local function one(id)
     return true;
 end
 
+local GROUPS = { [BLK] = 'friends', [MON] = 'monstrosity' };
 function M.render()
     if (cfg == nil) then return; end
     local off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
@@ -389,7 +390,7 @@ function M.render()
     local a, b, c = false, false, false;
     if (not off.auction) then a, b = one(LIST), one(HIST); else give_back(LIST); give_back(HIST); end
     if (not off.synthesis) then c = one(SYN); else give_back(SYN); end
-    for id, g in pairs({ [BLK] = 'friends', [MON] = 'monstrosity' }) do
+    for id, g in pairs(GROUPS) do
         if (off[g]) then give_back(id); elseif (not one(id)) then anchor[KEY[id]] = nil; end
     end
     if (a or b or c) then hide(INFO); else give_back(INFO); end   -- (its item is under meeb's rows)

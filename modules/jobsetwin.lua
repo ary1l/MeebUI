@@ -403,12 +403,13 @@ local function draw(k, st, rect)
     theme.font_pop(fp);
 end
 
+local BOTH = { 'blu', 'pup' };
 function M.render()
     if (cfg == nil) then return; end
     tick();
     local k, rect = by_cmd, nil;
     if (cfg.jobset_replace == true) then
-        for _, id in ipairs({ 'blu', 'pup' }) do
+        for _, id in ipairs(BOTH) do
             local ok, n = pcall(U.game_windows, KIND[id].wins, out, false, true);
             if (ok and (n or 0) > 0) then
                 k, rect = id, { 0, 1 };

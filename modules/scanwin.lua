@@ -62,7 +62,7 @@ end
 local out = {};
 function M.render()
     if (cfg == nil or cfg.scan_on ~= true) then return; end
-    local ok, n = pcall(U.game_windows, { ['scanlist'] = true }, out, false, true);
+    local ok, n = pcall(U.game_windows, U.only('scanlist'), out, false, true);
     if (not (ok and (n or 0) > 0) and not snap.all) then return; end
     local d = imgui.GetIO().DisplaySize;
     local ex, ey = tonumber(cfg.scan_x), tonumber(cfg.scan_y);

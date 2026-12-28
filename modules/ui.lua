@@ -67,13 +67,73 @@ function U.menu()
     return ((ashita.memory.read_string(p + 0x46, 16) or ''):gsub('%z', ''));
 end
 
+local rd32, rd16, rd8 = ashita.memory.read_uint32, ashita.memory.read_int16, ashita.memory.read_uint8;
+-- Which windows are in the list, looked up once a frame: about 100 looks a frame asked for menus that were closed, each
+-- walking the whole list and reading every name (1.1 ms of a frame, a dev's recording 12-27). Only for "is it there at
+-- all": one that is there is still read from the list itself, as before. It holds only while one of MeebUI's draw
+-- handlers runs (U.drawing, meebui.lua guard) in the same ImGui frame: packets, keys and the mouse walk the list.
+local WL = { on = false, frame = nil, built = false, n = 0, ids = {}, has = {}, name = {}, names = 0 };
+local im = require('imgui');
+function U.drawing(on)
+    if (not on) then WL.on = false; return; end
+    local f = im.GetFrameCount and im.GetFrameCount() or nil;
+    if (f == nil) then return; end
+    if (f ~= WL.frame) then WL.frame, WL.built = f, false; end
+    WL.on = true;
+end
+-- a resource's window name, from its two halves as numbers (no text made each time); false: not a menu window
+local function res_id(res)
+    local a, b, c = rd32(res + 0x4E), rd32(res + 0x52), WL.name[res];
+    if (c ~= nil and c[1] == a and c[2] == b) then return c[3]; end
+    local name = ashita.memory.read_string(res + 0x46, 16);
+    local id = name ~= nil and name:sub(1, 8) == 'menu    ' and name:sub(9, 16);
+    if (c ~= nil) then c[1], c[2], c[3] = a, b, id; return id; end
+    if (WL.names >= 300) then WL.name, WL.names = {}, 0; end
+    WL.name[res], WL.names = { a, b, id }, WL.names + 1;
+    return id;
+end
+local function look()
+    for i = 1, WL.n do WL.has[WL.ids[i]] = nil; end
+    WL.n, WL.built = 0, true;
+    local p = find('list');
+    local list = (p ~= 0) and rd32(p + 3) or 0;
+    local node, seen = (list ~= 0) and rd32(list) or 0, 0;
+    while (node ~= 0 and seen < 256) do
+        seen = seen + 1;
+        local nxt, win = rd32(node), rd32(node + 0x10);
+        local res = (win ~= 0 and rd8(node + 0x14) == 0) and rd32(win + 4) or 0;
+        local id = (res ~= 0) and res_id(res);
+        if (id and not WL.has[id]) then WL.n = WL.n + 1; WL.ids[WL.n], WL.has[id] = id, true; end
+        if (nxt == node) then break; end
+        node = nxt;
+    end
+end
+-- { [id] = true }, one kept for each id (the every-frame questions made one each time)
+local ONLY = {};
+function U.only(id)
+    local t = ONLY[id];
+    if (t == nil) then t = { [id] = true }; ONLY[id] = t; end
+    return t;
+end
+local function none_of(want)
+    if (not WL.on) then return false; end
+    if (not WL.built) then look(); end
+    for i = 1, WL.n do if (want[WL.ids[i]]) then return false; end end
+    return true;
+end
+local function not_there(id)
+    if (not WL.on) then return false; end
+    if (not WL.built) then look(); end
+    return not WL.has[id];
+end
+
 -- Open game windows whose names (the 8 characters after 'menu    ', e.g. 'logwindo') are keys of want.
 -- Fills out with name, left, top, right, bottom per window as fractions of the screen; returns the count.
 -- A window also counts as gone while its two visibility bytes (+0x69, +0x6A: what Ashita's hideparty clears) read 0.
 -- Reads only on the game's own thread (render events), where the list isn't changing under us.
 -- dump: print every window named in want with its raw state (for /meebui ring cuts).
-local rd32, rd16, rd8 = ashita.memory.read_uint32, ashita.memory.read_int16, ashita.memory.read_uint8;
 function U.game_windows(want, out, dump, any_vis)   -- any_vis: count windows hidden by U.game_windows_vis too
+    if (not dump and none_of(want)) then return 0; end
     local p = find('list');
     if (p == 0) then return 0; end
     local list = rd32(p + 3);
@@ -87,9 +147,8 @@ function U.game_windows(want, out, dump, any_vis)   -- any_vis: count windows hi
         local nxt, win = rd32(node), rd32(node + 0x10);
         if (win ~= 0 and rd8(node + 0x14) == 0) then
             local res = rd32(win + 4);
-            local name = (res ~= 0) and ashita.memory.read_string(res + 0x46, 16) or nil;
-            if (name ~= nil and name:sub(1, 8) == 'menu    ') then
-                local id = name:sub(9, 16);
+            local id = (res ~= 0) and res_id(res);
+            if (id) then
                 if (want[id]) then
                     local l, t, r, b = rd16(win + 0x3A), rd16(win + 0x3C), rd16(win + 0x3E), rd16(win + 0x40);
                     local closed, v1, v2 = rd8(win + 0x70), rd8(win + 0x69), rd8(win + 0x6A);
@@ -126,9 +185,9 @@ function U.game_window_ids(out)
         local nxt, win = rd32(node), rd32(node + 0x10);
         if (win ~= 0 and rd8(node + 0x14) == 0) then
             local res = rd32(win + 4);
-            local name = (res ~= 0) and ashita.memory.read_string(res + 0x46, 16) or nil;
-            if (name ~= nil and name:sub(1, 8) == 'menu    ' and rd8(win + 0x70) == 0) then
-                out[name:sub(9, 16)] = true;
+            local id = (res ~= 0) and res_id(res);
+            if (id and rd8(win + 0x70) == 0) then
+                out[id] = true;
                 n = n + 1;
             end
         end
@@ -226,6 +285,7 @@ end
 -- raw/tk_menu_ctrl_data.h, MIT), and its button count (+0x58); nil when it isn't open. In game (dev's probe 12-14,
 -- main menu 'menuwind'): 1 for its first row, Magic = 3; count 15 with 12 rows shown.
 function U.game_window_addr(id, closed_ok)   -- closed_ok: also a closed window (+0x70) still in the list
+    if (not_there(id)) then return nil; end
     local p = find('list');
     if (p == 0) then return nil; end
     local list = rd32(p + 3);
@@ -236,8 +296,7 @@ function U.game_window_addr(id, closed_ok)   -- closed_ok: also a closed window 
         local nxt, win = rd32(node), rd32(node + 0x10);
         if (win ~= 0 and rd8(node + 0x14) == 0 and (closed_ok or rd8(win + 0x70) == 0)) then
             local res = rd32(win + 4);
-            local name = (res ~= 0) and ashita.memory.read_string(res + 0x46, 16) or nil;
-            if (name ~= nil and name:sub(1, 8) == 'menu    ' and name:sub(9, 16) == id) then return win; end
+            if (res ~= 0 and res_id(res) == id) then return win; end
         end
         if (nxt == node) then break; end
         node = nxt;
@@ -291,7 +350,7 @@ pcall(ffi.cdef, 'void* GetModuleHandleA(const char* name);');
 pcall(ffi.cdef, 'void* GetProcAddress(void* mod, const char* name);');
 local NH = { names = {}, mod = 0, fn = nil, frame = 0 };   -- names: id -> frame of the last hide asked
 local PRE;   -- pre-hide state (U.prehide, set below)
-local function nh_api()
+local function nh_look()
     local okl, loaded = pcall(function () return AshitaCore:GetPluginManager():IsLoaded('meebhide'); end);
     if (not okl or not loaded) then
         NH.mod, NH.fn, NH.names = 0, nil, {};   -- unloaded: its Release showed everything
@@ -318,6 +377,13 @@ local function nh_api()
     end
     if (NH.fn.ready() ~= 1) then return nil; end
     return NH.fn;
+end
+-- (asked for every hidden window: while MeebUI draws, once a frame)
+local function nh_api()
+    if (WL.on and NH.at == WL.frame) then return NH.got; end
+    local f = nh_look();
+    NH.at, NH.got = WL.on and WL.frame or nil, f;
+    return f;
 end
 
 -- Hide (true) or give back one game window by id through meebhide; false when the plugin isn't there.
@@ -405,7 +471,7 @@ end
 local nh_tick = 0;
 ashita.events.register('d3d_present', 'meebui_ui_nativehide', function ()
     NH.frame = NH.frame + 1;
-    if (PRE.on) then pcall(pre_tick); end
+    if (PRE.on) then U.drawing(true); pcall(pre_tick); U.drawing(false); end
     if (next(NH.names) == nil) then return; end
     nh_tick = nh_tick + 1;
     if (nh_tick < 15) then return; end

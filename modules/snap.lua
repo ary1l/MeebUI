@@ -160,6 +160,9 @@ end
 -- Commands; focusing it only when it opened was not enough in game). Call before its Begin: asks for focus each frame
 -- front_ok allows, as the MeebSwap grid does. The menus have NoNav, so ImGui takes no keys from the game for it.
 function S.raise(id)
+    -- Move windows with the settings open: what shows is a sample, and stays behind them (dev 12-27: Choose and Confirm over
+    -- Copy settings)
+    if (S.all and covers.gui ~= nil and os.clock() - covers.gui.at <= STALE) then return; end
     if (S.front_ok()) then imgui.SetNextWindowFocus(); end
 end
 function S.held() return cfg ~= nil and cfg.lock_all == true and not S.all; end

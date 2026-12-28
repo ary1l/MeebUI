@@ -9,6 +9,9 @@ The short version:
 - Off until you turn them on: Nameplates (a first test version, `/mui plates`: health, debuffs, casts and skillchains right over each enemy), meebChat and meeb menus.
 
 Everything:
+- meeb Check no longer turns itself off on players with some linkshell names (the name came without its color).
+- If a meeb menu ever turns itself off after an error, the game's own window comes back instead of an empty box.
+- MeebUI asks the game which windows are open once a frame, not about a hundred times. Vanish no longer looks at every place in the zone on every frame, and an empty blacklist costs nothing.
 
 **New**
 - **Your first hotbar is easy to move, set up or turn off**: a new character's empty bar has a box on it with Move and resize, Add actions and Turn it off. Turning it off says how to bring it back, and its keys go back to the game. While a bar is empty the game keeps its keys, so your Ctrl and Alt macros still work until you put the first action on it.

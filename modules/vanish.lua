@@ -59,13 +59,15 @@ V.defaults = T{
 };
 
 local HIDE_BIT = 0x1000;      -- Render.Flags1 (as the addon)
-local MAX_INDEX = 0x8FF;      -- last entity index swept (as the addon)
+local MAX_INDEX = 0x8FF;      -- last entity index looked at (as the addon)
+local FIRST, LAST = 0x400, 0x6FF;   -- the players' entity indexes (modules/cmdmenu.lua)
 local cfg, bar_cfg = nil, nil;
 local on, paused = false, false;   -- paused: /vanish off or Pause (not saved)
 local owned = { };            -- index -> { id, name }: this module set the bit
-local session = nil;          -- 'server id:zone' of you: a change drops ownership
+local session, session_zone = nil, nil;   -- your server id and zone: a change drops ownership
 local addon_on, addon_at = false, -10;   -- the standalone vanish addon is loaded (looked at once a second)
 local black, white, lists_of = { }, { }, nil;
+local low, lows = { }, 0;   -- a name in small letters, kept
 
 local function say(m) print(chat.header('vanish'):append(chat.message(m))); end
 
@@ -111,6 +113,36 @@ local function standalone()
     return addon_on;
 end
 
+local exempt, turn, none = { }, 0, false;
+local function hide_him(ent, i, name, vanishga)
+    if (exempt[i] or ent:GetType(i) ~= 0) then return false; end
+    local k = low[name];
+    if (k == nil) then
+        if (lows >= 2000) then low, lows = { }, 0; end
+        k = name:lower(); low[name], lows = k, lows + 1;
+    end
+    if (vanishga) then return not white[k]; end
+    return black[k] == true;
+end
+
+local function look(ent, a, b, by, vanishga)
+    for i = a, b, by do
+        if (owned[i] == nil) then
+            local id = ent:GetServerId(i);
+            if (id ~= nil and id ~= 0) then
+                local name = ent:GetName(i) or '';
+                if (hide_him(ent, i, name, vanishga)) then
+                    local f = ent:GetRenderFlags1(i) or 0;
+                    if (bit.band(f, HIDE_BIT) == 0) then
+                        ent:SetRenderFlags1(i, bit.bor(f, HIDE_BIT));
+                        owned[i] = { id = id, name = name };
+                    end
+                end
+            end
+        end
+    end
+end
+
 local function tick()
     if (cfg == nil or paused) then return; end
     if (standalone()) then if (next(owned) ~= nil) then restore_all(); end return; end
@@ -120,9 +152,9 @@ local function tick()
     local me, myid = party:GetMemberTargetIndex(0), party:GetMemberServerId(0);
     if (me == nil or me == 0 or myid == nil or myid == 0 or ent:GetServerId(me) ~= myid) then owned = { }; return; end
     local zone = party:GetMemberZone(0);
-    local key = tostring(myid) .. ':' .. tostring(zone);
-    if (session ~= key) then owned, session = { }, key; end
-    local exempt = { [me] = true };
+    if (session ~= myid or session_zone ~= zone) then owned, session, session_zone = { }, myid, zone; end
+    for i in pairs(exempt) do exempt[i] = nil; end
+    exempt[me] = true;
     for m = 1, 17 do
         if (party:GetMemberIsActive(m) ~= 0) then
             local i, id = party:GetMemberTargetIndex(m), party:GetMemberServerId(m);
@@ -130,33 +162,24 @@ local function tick()
                 and ent:GetServerId(i) == id) then exempt[i] = true; end
         end
     end
-    if (lists_of ~= cfg) then black, white, lists_of = set_of(cfg.blacklist), set_of(cfg.whitelist), cfg; end
+    if (lists_of ~= cfg) then black, white, lists_of, none = set_of(cfg.blacklist), set_of(cfg.whitelist), cfg, #(cfg.blacklist or { }) == 0; end
     local vanishga = (cfg.mode == 'vanishga');
-    for i = 1, MAX_INDEX do
-        local id = ent:GetServerId(i);
-        if (id ~= nil and id ~= 0) then
-            local name = ent:GetName(i) or '';
-            local o = owned[i];
-            if (o ~= nil and (o.id ~= id or o.name ~= name)) then owned[i] = nil; o = nil; end
-            local hide = false;
-            if (not exempt[i] and ent:GetType(i) == 0) then
-                local k = name:lower();
-                if (vanishga) then hide = not white[k]; else hide = black[k] == true; end
-            end
-            if (hide) then
-                local f = ent:GetRenderFlags1(i) or 0;
-                if (bit.band(f, HIDE_BIT) == 0) then
-                    ent:SetRenderFlags1(i, bit.bor(f, HIDE_BIT));
-                    owned[i] = { id = id, name = name };
-                end
-            elseif (o ~= nil) then
-                clear_bit(ent, i);
-                owned[i] = nil;
-            end
+    -- who is hidden now: every frame (the game puts the flag back)
+    for i, o in pairs(owned) do
+        if (ent:GetServerId(i) ~= o.id or ent:GetName(i) ~= o.name) then owned[i] = nil;
+        elseif (not hide_him(ent, i, o.name, vanishga)) then clear_bit(ent, i); owned[i] = nil;
         else
-            owned[i] = nil;
+            local f = ent:GetRenderFlags1(i) or 0;
+            if (bit.band(f, HIDE_BIT) == 0) then ent:SetRenderFlags1(i, bit.bor(f, HIDE_BIT)); end
         end
     end
+    if (not vanishga and none) then return; end   -- (an empty blacklist: nobody to look for)
+    -- anyone new: a quarter of the players' places a frame, and a sixteenth of all the others (looking at every one of
+    -- 2,303 places each frame was 0.5 ms, a dev's recording 12-27)
+    look(ent, FIRST + turn % 4, LAST, 4, vanishga);
+    look(ent, 1 + turn, FIRST - 1, 16, vanishga);
+    look(ent, LAST + 1 + turn, MAX_INDEX, 16, vanishga);
+    turn = (turn + 1) % 16;
 end
 
 function V.hidden_count()

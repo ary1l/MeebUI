@@ -245,7 +245,7 @@ local function ls_decode(x)
     if (x:byte(9) == 0) then return nil; end
     local e = #x;
     while (e > 10 and x:byte(e) == 0) do e = e - 1; end
-    local bits, nb, acc, out = 0, 0, 0, {};
+    local nb, acc, out, over = 0, 0, {}, false;
     for i = 10, e do
         acc = acc * 256 + x:byte(i);
         nb = nb + 8;
@@ -253,11 +253,11 @@ local function ls_decode(x)
             local v = math.floor(acc / 2 ^ (nb - 6)) % 64;
             nb = nb - 6;
             acc = acc % 2 ^ nb;
-            if (v > 52) then return (#out > 0) and table.concat(out) or nil; end
+            if (v > 52) then over = true; break; end   -- not a letter: the name ends here (its colour still comes back: meeb Check shut off on such a shell, dev 12-27)
             out[#out + 1] = LS_MAP:sub(v + 1, v + 1);
             if (#out >= 20) then break; end
         end
-        if (#out >= 20) then break; end
+        if (over or #out >= 20) then break; end
     end
     local nm = table.concat(out):gsub("'+$", '');   -- the padding past the name reads as 0 (')
     if (#nm < 1) then return nil; end
@@ -469,7 +469,7 @@ function M.render()
     local okf, focus = pcall(U.focus_id);
     local off = type(cfg.lists_off) == 'table' and cfg.lists_off or {};
     for _, id in ipairs(ORDER) do
-        local want = { [id] = true };
+        local want = U.only(id);
         if (off[GROUP[id]]) then give_back(id); goto continue; end
         -- Unity's pages use the quest windows (modules/pagewin.lua draws those)
         if ((id == 'quest00 ' or id == 'quest01 ') and U.game_window_addr('ut_menu ') ~= nil) then
