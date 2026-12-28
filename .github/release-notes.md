@@ -183,6 +183,7 @@ Everything:
 - meeb trade and Delivery Box summaries sit beside the game's bag list instead of over it.
 - meeb Inventory opens beside a storage bag's list instead of over it, and the moogle's panels clear both. Only the list you are in has the solid row. The game's help bar is hidden there; the list itself says where Enter moves the item.
 - meeb menus move out of the way while the game's gil or number entry box is up (an Auction House bid was typed under meeb's list).
+- meeb menus: when an NPC asks for a number, the game's "Enter number:" bar is hidden while meeb's box shows what you type. Typing, Enter and Escape work as before.
 - meeb Linkshell list: which shell is No.1 and No.2 is no longer swapped.
 - meeb trade and Delivery Box summaries show your Inventory room, and a trade says when what you're given won't fit.
 - meeb Abilities list: the Weapon Skills list is titled Weapon Skills; the game's help bar at the top no longer shows over the list (back while you pick a target); the target bar's menu box no longer says Ready for a weapon skill under 1000 TP.

@@ -16,6 +16,11 @@
 *                   docs/modlog/menus.md: up to 15, then 300 characters, typed on the game's own input line.
 *   typed text .... Ashita IChatManager:IsInputOpen / GetInputTextRaw (Ashita v4 SDK). Whether it holds this box's text
 *                   isn't seen in game yet, so the text shows only once it has changed since the box opened.
+*   game's bar .... passinpu is the "Enter number:" bar over the chat log (dev's /mui lists dump 12-28: its frame is that
+*                   bar's, it has the focus). Once this box shows what is typed, the bar's visibility bytes go to 0 (as
+*                   meeb Commands hides its menu: focus and keys stay the game's); given back the frame this box isn't
+*                   drawn with the text, for a friend's message (msgline), when meeb menus are off or this errors
+*                   (a watchdog below), and on unload.
 --]]
 
 require('common');
@@ -58,7 +63,16 @@ local function typed()
     return (type(s) == 'string') and s or nil;
 end
 
-local function closed() raw0, h0, M.top, M.reads = nil, 0, nil, false; end
+local BAR = { [ID] = true };
+local bar_hidden, hid_at = false, 0;
+local function bar_show(hide)
+    if (hide) then hid_at = os.clock(); end
+    if (hide == bar_hidden and not hide) then return; end   -- (hidden: written each frame, as the game may show it again)
+    bar_hidden = hide;
+    pcall(U.game_windows_vis, BAR, hide and 0 or 1);
+end
+
+local function closed() raw0, h0, M.top, M.reads = nil, 0, nil, false; bar_show(false); end
 
 function M.render()
     if (cfg == nil or cfg.choice_replace ~= true) then closed(); return; end
@@ -97,6 +111,7 @@ function M.render()
             if (msg) then imgui.PopTextWrapPos(); end
         end
         ML.soft('Escape cancels');
+        bar_show(not msg and M.reads and s ~= nil);   -- (this box shows the number: the game's bar is the same thing)
         h0 = wh;
         M.top, M.at = above and wy or nil, os.clock();
         M.x, M.y, M.w, M.h = wx, wy, ww, wh;   -- (menus stay clear of it: modules/room.lua)
@@ -104,6 +119,12 @@ function M.render()
     imgui.End();
     theme.font_pop(fp);
 end
+
+-- the game's bar back when render stopped (meeb menus off, its error guard, the switch) or the box went away
+ashita.events.register('d3d_present', 'meebui_ask_bar', function ()
+    if (bar_hidden and os.clock() - hid_at > 0.2) then bar_show(false); end
+end);
+ashita.events.register('unload', 'meebui_ask_bar_unload', function () if (bar_hidden) then bar_show(false); end end);
 
 function M.set_cfg(t) cfg = t; end
 

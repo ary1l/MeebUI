@@ -225,7 +225,7 @@ Use: probe / plan ids for meeb menus (U.game_window_*). An id here means the win
 | `armsort·` | Armor Categories | auction |  |
 | `comyn···` | Confirmation | other |  |
 | `resyn···` | Synthesis Confirmation | synthesis |  |
-| `passinpu` | Password Entry | other |  |
+| `passinpu` | Password Entry | other | Also the "Enter number:" bar over the chat log when an NPC asks for a number (dev's dump 12-28, has the focus); hidden by modules/askwin.lua while the meeb box shows the typed text |
 | `ranking·` | Rankings | other |  |
 | `faqsub··` | Help Details | guide |  |
 | `faqmain·` | Help Menu | guide |  |
