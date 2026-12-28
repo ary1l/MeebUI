@@ -2117,7 +2117,8 @@ function G.mascot_tex()
 end
 
 -- meebChat's tabs: its own two, then the battle log's (Battle log page folded in here)
-local GC_TABS = { 'Window', 'Tabs', 'Battle log', 'Filters', 'Colours' };
+local GC_TABS = { 'Window', 'Tabs', 'Battle log', 'Filters', 'Colours', 'Alerts' };
+local GC_ORDER = { 1, 2, 6, 3, 4, 5 };   -- (as shown: Alerts after Tabs)
 local function page_label(id)
     for _, p in ipairs(PAGES) do if (p[1] == id) then return p[2]; end end
     return 'Home';
@@ -2172,9 +2173,10 @@ local function top_strip(aaev, aaev_on, chat_on, party)
         tabs, cur, key = G.zonelines.tabs(), G.zl_page, 'zl_page';
     end
     if (tabs ~= nil) then
-        for i, n in ipairs(tabs) do
-            if (i > 1) then imgui.SameLine(0, fs * 0.35); end
-            if (W.choice(n, cur == i, 'gui_tab_' .. key .. i)) then G[key] = i; end
+        for k = 1, #tabs do
+            local i = (tabs == GC_TABS) and GC_ORDER[k] or k;
+            if (k > 1) then imgui.SameLine(0, fs * 0.35); end
+            if (W.choice(tabs[i], cur == i, 'gui_tab_' .. key .. i)) then G[key] = i; end
         end
     end
     imgui.Separator();
@@ -2791,7 +2793,7 @@ function G.render(cfg, bar, ring, aaev, party)
         elseif (p == 'autojoin' and G.autojoin ~= nil) then G.autojoin.page();
         elseif (p == 'tourist' and G.tourist ~= nil) then G.tourist.page();
         elseif (p == 'hivemind' and G.hivemind ~= nil) then G.hivemind.page();
-        elseif (p == 'goomchat' and G.gc_page >= 3) then
+        elseif (p == 'goomchat' and G.gc_page >= 3 and G.gc_page <= 5) then
             if (G.gc_page == 5 and G.goomchat ~= nil) then G.goomchat.page(3); W.section('Battle log colours'); end
             page_chat(bar_cfg, G.gc_page - 2);
         elseif (p == 'goomchat' and G.goomchat ~= nil) then G.goomchat.page(G.gc_page);

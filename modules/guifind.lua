@@ -23,6 +23,7 @@ local SRC = {
         offplate = { 'plates', nil, 'Enemies' },
         page_chars = { 'chars' } } },
     { 'goomchat.lua', { page_window = { 'goomchat', 1 }, page_window_more = { 'goomchat', 1 }, look_section = { 'goomchat', 1 }, page_tabs = { 'goomchat', 2 }, log_rows = { 'goomchat', 1 }, page_colours = { 'goomchat', 5 } } },
+    { 'chatalert.lua', { page = { 'goomchat', 6 } } },
     { 'party.lua', { draw_options = { 'party' }, draw_more = { 'party' }, filter_picker = { 'party' }, fontPicker = { 'party', nil, 'Size' } } },
     { 'hbpage.lua', { page = { 'hotbar' }, page_bars = { 'hotbar' }, page_bar = { 'hotbar' }, page_look = { 'hotbar' }, page_all_chars = { 'hotbar' } } },
     { 'aaev.lua', { tab_display = { 'aaev', 1 }, tab_layout = { 'aaev', 2 }, tab_stats = { 'aaev', 3 },
@@ -44,7 +45,7 @@ local SRC = {
 local CALLS = { 'W%.section', 'W%.row_label', 'W%.choice_row', 'W%.choice', 'imgui%.Checkbox', 'imgui%.SliderFloat',
     'imgui%.SliderInt', 'imgui%.Button', 'imgui%.RadioButton', 'imgui%.BeginCombo', 'imgui%.Combo', 'imgui%.InputInt',
     'imgui%.ColorEdit4', 'imgui%.ColorEdit3', 'check', 'slider', 'int_slider', 'float_slider', 'cursor_colour', 'edit_int', 'cfg_check_pair', 'cfg_check',
-    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number', 'num', 'rgba_pick', 'M%.snd_rows', 'row', 'pick', 'CF%.setting', 'FP%.setting',
+    'cfg_float', 'cfg_int', 'cfg_slider', 'sliderI', 'sliderF', 'W%.number', 'num', 'rgba_pick', 'row', 'pick', 'CF%.setting', 'FP%.setting',
     'W%.colour_opt', 'frame_col', 'SH%.tick', 'SH%.hide' };
 -- which text of the call is the label, where it isn't the first (SH.tick('bar', id, key, label ...))
 local LABEL_AT = { ['SH%.tick'] = 4, ['SH%.hide'] = 3 };

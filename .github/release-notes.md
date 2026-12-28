@@ -5,7 +5,7 @@ The short version:
 - **Hotbars are easier**: right-click a slot to move a bar, set it up or turn it off, and a window for your palettes. They can show only while you hold Ctrl, Alt or L2 / R2.
 - **Right-click a buff to cancel it**, on your self bar or in your buffs' box.
 - **One font for every window**, if you want another.
-- **meebChat**: search, word alerts, sounds, chat logs as text files, and it starts again by itself if it ever stops.
+- **meebChat**: search, alerts with a sound of their own for each word, chat logs as text files, and it starts again by itself if it ever stops.
 - Off until you turn them on: Nameplates (a first test version, `/mui plates`: health, debuffs, casts and skillchains right over each enemy), meebChat and meeb menus.
 
 Everything:
@@ -104,9 +104,9 @@ Everything:
 - **Chat logs** (off by default): Settings > meebChat > Window > Save my chat to text files. One plain text file a day for each character, with the time and channel of every line; battle lines only if you ask for them. Old files stay unless you pick Zip or Delete and after how long. They stay on your PC, and Open my chat logs shows the folder.
 - The game's list of chat modes (Commands > Chat: Say, Tell, Party...) opens just above meebChat instead of behind it.
 - **meebChat can't get stuck**: if it ever fails to draw, the game's own chat log comes back at once and meebChat restarts by itself. One odd line can't blank the window or go missing.
-- **Sounds** (off by default): right-click a chat window > Sound for tells or Sound for word alerts, and pick one; picking plays it. Volume and your own .wav files: Settings > meebChat > Tabs.
 - **Find a line**: point at a chat window and click the magnifier (or right-click > Find in this log, or type `/mchat find moonshade`). Type a name or an item and the tab shows only the lines with it; click another tab to look there. Escape or the x shows every line again.
-- **Word alerts** (off until you turn them on): a line lights up when someone says your character's name or a word you pick, like an item you're after. Right-click a chat window > Light up lines with my name, or Light up other words. The words are in Settings > meebChat > Tabs > Word alerts, with the light's colour. Your own lines and battle lines don't light up.
+- **Alerts** (none until you add one): Settings > meebChat > Alerts. Type a word, and a line with it lights up and plays a sound. Each word has its own sound, color and on/off, and where it listens. The game's own messages count (drops, buffs wearing off), and auto-translate phrases. Ready-made ones, a click each: your name, tells, party invites, a party member down, a buff of yours wearing off. Or right-click a line in meebChat > Make an alert from this line, or type `/mchat alert Kraken Club`. Your own lines don't set them off.
+- **Your own sounds, .mp3 too**: the last choice in every alert's sound list, Add your own, opens a folder. Put an .mp3 or .wav in it and it's picked by itself. The first 10 seconds play.
 - **Battle lines in your own colours**: Settings > meebChat > Colours > Battle lines has a colour each for Defeats, Effect wears off you, party (with alliance, other players, pets and trusts) and enemies, and Out of range / unable to. Names and effects keep theirs, lines already in the chat change too, and Default puts one back. Nothing changes until you pick one.
 - **New action glyphs**: all redrawn, one style. Lines that start a cast (hourglass), an enemy's move (!) and drains (drop) have their own now. "X defeats the Y" lines get a skull, in your Defeats colour if you picked one. Text edge (outline or shadow) covers the glyphs too. Your glyph colours and size stay as you set them.
 - Action glyphs match the line better: a kill, a dodge or lost shadow, a status move and a dispel no longer show the buff, slash or heal glyph.

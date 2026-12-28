@@ -23,8 +23,8 @@ meeb menus are off until you turn them on: Settings > Look & game UI > meeb menu
 meebChat
 13. Scroll up while lines come in: the button counts them ("3 new"), pink for a tell. A click goes to the newest.
 14. Find (magnifier or /mchat find words): only those lines. Escape brings all back.
-15. Word alerts (Settings > meebChat > Tabs): a line with your name lights up.
-16. Sounds: right-click the chat > Sound for tells, pick one, get a tell. At 25% volume it is clearly quieter.
+15. Alerts (Settings > meebChat > Alerts): add two words with different sounds; someone says each: its own sound and light. Right-click a drop's line > Make an alert from this line: the next one sounds.
+16. An alert's sound list > Add your own: put an .mp3 in the folder that opens; it's picked by itself and plays. At 25% volume it is clearly quieter. Add Tells, get a tell.
 17. Hivemind, both characters updated: a relayed line shows once.
 35. Chat logs (Settings > meebChat > Window): tick Save my chat to text files, talk, zone, then Open my chat logs: today's file has your lines once, with times.
 36. A busy zone, a cutscene and /addon reload meebui with meebChat on: lines keep coming and Enter still moves NPC talk along.

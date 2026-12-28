@@ -1010,3 +1010,10 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 03:20Z nameplates thread: two enemy plates half on each other fold at once (platecrowd.lua, 3 lines, on top of the tested 562a242)
 - The dev's shot right after a sleep on a big pull. One that is half covered folds after 0.12 s, was 0.6. Half covered pairs in a pull that walks in and is slept: 0.02 a frame, was 0.19; folds a pull 9.7, was 10.4; calls a frame the same or fewer.
 - all.sh passes but for the two old listspot reports. parts.lua settles 520 frames before its chain check, was 400. 1.0 thread: please take this commit into the next round of release tests. platecrowd.lua is free.
+
+## 12-28 03:25Z alerts thread: meebChat's alerts are on alpha (modules/chatalert.lua), for the build before the push
+- One list, cfg.alerts, sorted by channel when it changes; a line runs through its own channel's alerts only (0.8 microseconds a line with 20 on, no files, no game calls). Old keys (alert_name, alert_words, alert_col, alert_snd, alert_wav, tell_snd, tell_wav) turn into alerts on load and go away, also from a pasted or copied file. It's all in meebchat.lua, so Copy settings needs nothing.
+- goomchat.lua: M.alert.line in push, .invite (0x00DC) in chat_in, .tick in render, .popup in chat_menu, .command for /echo. M.by_addon now means "another addon's own print": lines the battle log puts back in the game's modes count as the game's.
+- chatsnd.lua: .mp3 through Windows' msacm32, once per file, to soundcache; M.play returns seconds or false, why. M.snd_rows, M.snd_menu, M.alert_line are gone.
+- gui.lua: GC_TABS has a 6th tab (Alerts), shown third by GC_ORDER; page numbers 1 to 5 are as before.
+- Tests: handoff/tools/editor-headless alerts.lua (60 checks), snd.lua (also in Wine, handoff/tools/wine); final.sh gives no kind of error alpha didn't have. 1.0 thread: please run the release tests on this commit. All files free again.

@@ -136,12 +136,9 @@ M.defaults = T{
     input_win = 'auto',    -- the window the typing bar sits in: 'auto' = the lowest one, '1'-'4' = that window
     text_edge = 'off',     -- 'off' | 'shadow' (dark copy 1 px down-right) | 'outline' (dark copies round it); dev 12-19
     glyphs    = true,      -- battle log lines: an action glyph in place of the mark (needs Send chat to meebChat only)
-    alert_name = false,    -- word alerts: a line someone says with your character's name in it lights up
-    alert_words = T{ },    -- and with any of these words
-    tell_snd = false,      -- a sound when someone sends you a tell
-    alert_snd = false,     -- and for a word alert
-    tell_wav = 'tell', alert_wav = 'word', snd_vol = 100,   -- which (modules/chatsnd.lua: built in, or 'my:<file>'), and how loud (%)
-    alert_col = T{ 255, 200, 60, 60 },   -- the light behind it: colour and opacity
+    alerts = T{ },         -- words and events that light a line up and play a sound (modules/chatalert.lua)
+    alert_mine = false,    -- your own lines set them off too
+    snd_vol = 100,         -- how loud (%)
     x = 20, y = 520, w = 620, h = 300,
     x2 = 660, y2 = 520, w2 = 460, h2 = 300,   -- window 2 (shown while a tab is in it)
     x3 = 20, y3 = 380, w3 = 460, h3 = 120,    -- windows 3 and 4 the same
@@ -556,68 +553,10 @@ function M.paint(l)
     l.key = nil;
 end
 
--- Word alerts (dev 12-27): a line someone says with your name or a word you picked in it gets a light behind it (l.lit,
--- draw_body). Told once, as the line comes, and again for every line when the setting changes. Only what people say, not
--- battle, system or NPC lines, never your own lines, and not the sender's name. Whole words, capitals don't matter, a
--- plural s or 's counts too ("earring" finds earrings, not "ring").
-M.SAID = { say = true, shout = true, tell = true, party = true, ls1 = true, ls2 = true, unity = true, emote = true };
--- who says it (nil: can't tell) and what, both in small letters: '<Name> ..', '(Name) ..', 'Name>> ..', 'Name[Area]: ..',
--- 'Name : ..', '[1]<Name> ..', Hivemind's '[Char][LS1] Name: ..'; an emote is 'Name waves ..'
-function M.who_what(ch, plain)
-    local t = plain:gsub('^%s*%[%d%d?:%d%d:?%d?%d?%]%s*', ''):lower();
-    while (t:find('^%[[^%]]*%]%s*%S')) do t = t:gsub('^%[[^%]]*%]%s*', ''); end
-    for _, pat in ipairs({ '^<(%a+)>%s*(.*)$', '^%((%a+)%)%s*(.*)$', '^(%a+)%s*>>%s*(.*)$', '^(%a+)%s*%[[^%]]*%]%s*:%s*(.*)$', '^(%a+)%s*:%s*(.*)$' }) do
-        local who, what = t:match(pat);
-        if (who ~= nil) then return who, what; end
-    end
-    if (ch == 'emote') then
-        local who, what = t:match('^(%a+)(.*)$');
-        if (who ~= nil) then return who, what; end
-    end
-    return nil, t;
-end
-function M.has_word(t, word)
-    local a, b = t:find(word, 1, true);
-    while (a ~= nil) do
-        if (not t:sub(a - 1, a - 1):find('%w') or a == 1) then
-            local after = t:sub(b + 1);
-            if (not after:find('^%w') or after:find('^s%f[%W]')) then return true; end
-        end
-        a, b = t:find(word, a + 1, true);
-    end
-    return false;
-end
-function M.alert_line(l)
-    l.lit = nil;
-    if (cfg == nil or l.mine or not M.SAID[l.ch] or (cfg.alert_name ~= true and #cfg.alert_words == 0)) then return; end
-    local okn, me = pcall(function () return AshitaCore:GetMemoryManager():GetParty():GetMemberName(0); end);
-    me = (okn and type(me) == 'string' and me ~= '') and me:lower() or nil;
-    local who, what = M.who_what(l.ch, l.plain or '');
-    if (who ~= nil and who == me) then return; end
-    if (cfg.alert_name == true and me ~= nil and M.has_word(what, me)) then l.lit = true; return; end
-    for _, w in ipairs(cfg.alert_words) do if (M.has_word(what, w:lower())) then l.lit = true; return; end end
-end
--- Sounds (dev 12-27, off until ticked): one for tells, one for word alerts, each its own pick (modules/chatsnd.lua). Only for a line the game itself just gave this
--- character: not one Hivemind relays (that box plays its own), not your own. One per SND_GAP s, but a word alert's never holds back a tell's.
-local SND_GAP = 2;
-M.snd = require('modules/chatsnd');
--- key: 'tell_wav' or 'alert_wav'. fresh: just picked or tried in the settings, so say why when it can't be played
-function M.play(key, fresh)
-    local ok, why = M.snd.play(cfg[key] or M.defaults[key], cfg.snd_vol, fresh);
-    if (fresh) then M.snd_why = (not ok) and { key, M.snd.WHY[why] or M.snd.WHY.bad } or nil; end
-end
-function M.sound_line(l, mode)
-    if (cfg == nil or mode == nil or M.by_addon or l.mine or l.ch == nil) then return; end
-    local s = (l.ch == 'tell' and cfg.tell_snd == true) and 'tell_wav' or ((l.lit == true and cfg.alert_snd == true) and 'alert_wav' or nil);
-    if (s == nil) then return; end
-    -- a tell only waits out another tell's sound; a word alert waits out both
-    local now, tell = os.clock(), s == 'tell_wav';
-    if (now - ((tell and M.tell_at or (not tell) and M.snd_at) or -SND_GAP) < SND_GAP) then return; end
-    M.snd_at = now;
-    if (tell) then M.tell_at = now; end
-    M.play(s);
-end
-function M.alert_all() for _, l in pairs(lines) do M.alert_line(l); end end
+-- Alerts (dev 12-28): modules/chatalert.lua. l.lit: the light behind the line { r, g, b, a } (draw_body)
+M.alert = require('modules/chatalert');
+M.alert.setup({ channels = M.CHANNELS, lines = function () return lines; end, on = function () return on; end,
+    save = function () pcall(settings.save, 'goomchat'); end });
 
 local function norm(t) return (t or ''):gsub('%s+', ''); end
 local function push(ch, p, plain, via, g, mode, raw, to)
@@ -657,7 +596,8 @@ local function push(ch, p, plain, via, g, mode, raw, to)
         end
         M.paint(l);
     end
-    if (M.SAID[ch]) then M.alert_line(lines[last]); M.sound_line(lines[last], mode); end
+    -- (a line of another addon's own, or one Hivemind relays: a light if someone says it, never a sound)
+    if (not M.by_addon or M.alert.SAID[ch]) then M.alert.line(lines[last], mode ~= nil and not M.by_addon); end
     if (cfg ~= nil and cfg.log_on == true and not M.testing and (ch ~= 'combat' or cfg.log_combat == true)) then
         pcall(M.file.add, lines[last].t, CH[ch].name, (via ~= nil and ('[' .. via .. '] ') or '') .. (plain or ''));
     end
@@ -670,6 +610,7 @@ end
 function M.add(ch, text, via)
     if (not on) then return false; end
     ch = CH[ch] and ch or 'system';
+    M.by_addon = nil;
     -- game bytes (Shift-JIS, auto-translate braces EF 27 / 28: Hivemind's relayed lines) -> UTF-8 pieces
     local p, plain = pieces(tostring(text or ''), u32(CH[ch].text));
     push(ch, p, plain, via);
@@ -683,6 +624,7 @@ local tell_from = nil;
 local function chat_in(e)
     if (e.id == 0x000B) then npc_wait = nil; pcall(M.file.flush); return; end
     if (e.id == 0x0052) then npc_go(e); return; end
+    if (e.id == 0x00DC) then M.alert.invite(e); return; end
     if (e.id ~= 0x0017 or e.size < 0x17) then return; end
     if (e.data:byte(0x04 + 1) ~= 0x03) then return; end
     local nm = e.data:sub(0x08 + 1, 0x08 + 15):match('^[^%z]*') or '';
@@ -728,7 +670,8 @@ local function text_in(e)
     local ch = channel_of(mode);
     -- an addon's own line (print, chat.header) comes in say's mode 1 with e.injected set: System, not Say
     if (e.injected and ch == 'say') then ch = 'system'; end
-    M.by_addon = e.injected == true;   -- (M.sound_line: silent)
+    -- another addon's: print and chat.header come in as say; the battle log puts the game's lines back in their own modes
+    M.by_addon = e.injected == true and M.alert.SAID[channel_of(mode)] == true;
     if (ch == 'say' and (msg:find('earns a merit point', 1, true) or msg:find('earns a job point', 1, true))) then ch = 'system'; end
     local base = u32(CH[ch].text);
     -- two warnings the game sends in mode 123 (System) go to Combat, where "wears off" and "is out of range" are (dev
@@ -763,6 +706,7 @@ function M.take_combat(mode, msg, g, to)
         local ok, at = pcall(function () return AshitaCore:GetChatManager():ParseAutoTranslate(msg, true); end);
         if (ok and type(at) == 'string') then msg = at; end
     end
+    M.by_addon = false;
     local ch = (mode == 131) and 'system' or 'combat';   -- battle log lines go to Combat, points and chains to System
     local base = u32(CH[channel_of(mode)].text);
     for part in (msg .. '\n'):gmatch('([^\r\n]*)\r?\n') do
@@ -1033,10 +977,6 @@ function M.set_cfg(s)
     if (type(cfg.colors) ~= 'table') then cfg.colors = T{ }; end
     if (type(cfg.glyph_col) ~= 'table') then cfg.glyph_col = T{ }; end
     if (type(cfg.line_col) ~= 'table') then cfg.line_col = T{ }; end
-    if (type(cfg.alert_words) ~= 'table') then cfg.alert_words = T{ }; end
-    for k = #cfg.alert_words, 1, -1 do
-        if (type(cfg.alert_words[k]) ~= 'string' or not cfg.alert_words[k]:find('%S')) then table.remove(cfg.alert_words, k); end
-    end
     if (type(cfg.line_col.wear) == 'table') then   -- (Dev 1970 had one colour for every wear-off line: now all three)
         local w = cfg.line_col.wear;
         for _, k in ipairs({ 'wear_self', 'wear_party', 'wear_enemy' }) do
@@ -1053,6 +993,7 @@ function M.set_cfg(s)
     end
     -- the old Fade (s) setting becomes Hide when idle
     if ((tonumber(cfg.fade) or 0) > 0) then cfg.idle_mode, cfg.idle, cfg.fade = 'hide', cfg.fade, 0; end
+    M.alert.set_cfg(cfg);
     seen = { };
     -- new settings (a character switch, a pasted layout): each window goes to its saved place again, so the old
     -- window's rect isn't written over the new one (dev 12-20: Shay's layout pasted on Muunch kept Muunch's chat spots)
@@ -1550,8 +1491,8 @@ local function draw_body(dl, x, y, w, h, fs, wn)
                 local top = by - l.h;
                 local ops = l.ops;
                 local ox = x;
-                if (l.lit) then   -- word alert: a light behind the line
-                    local ac = (type(cfg.alert_col) == 'table') and cfg.alert_col or M.defaults.alert_col;
+                local ac = l.lit;
+                if (ac) then   -- an alert: a light behind the line
                     V1[1], V1[2], V2[1], V2[2] = x, top - theme.px(1), x + w, by - theme.px(1);
                     DL.AddRectFilled(dl, V1, V2, A(theme.u32(ac[1], ac[2], ac[3], ac[4])), 0);
                 end
@@ -1850,6 +1791,7 @@ M.links_in = links_in;
 
 local function chat_menu(wn, big)
     local ws = WIN[wn];
+    M.alert.popup(wn);
     local pid = '##gc_menu' .. wn;
     if (not snap.all and imgui.IsMouseClicked(1) and imgui.IsWindowHovered()) then
         ws.menu_line, ws.menu_vis = ws.menu_hit, ws.vis;
@@ -1880,18 +1822,8 @@ local function chat_menu(wn, big)
     if (imgui.MenuItem('Save this tab\'s log')) then save_tab(wn); end
     if (cfg.log_on == true and imgui.MenuItem('Open my chat logs')) then M.file.open_dir(); end
     imgui.Separator();
-    if (imgui.MenuItem((cfg.alert_name == true) and 'Stop lighting up my name' or 'Light up lines with my name')) then
-        cfg.alert_name = cfg.alert_name ~= true;
-        M.alert_all();
-        pcall(settings.save, 'goomchat');
-    end
-    if (imgui.MenuItem('Light up other words...') and M.on_open) then
-        local g = package.loaded['modules/gui'];
-        if (type(g) == 'table') then g.gc_page, g.page = 2, nil; end   -- Settings > meebChat > Tabs, Word alerts
-        M.on_open();
-    end
-    M.snd_menu('Sound for tells', 'tell_snd', 'tell_wav');
-    M.snd_menu('Sound for word alerts', 'alert_snd', 'alert_wav');
+    if (ws.menu_line ~= nil and imgui.MenuItem('Make an alert from this line')) then M.alert.from_line(ws.menu_line, wn); end
+    if (imgui.MenuItem('Alerts and sounds')) then M.open_alerts(); end
     if (imgui.MenuItem('meebChat settings') and M.on_open) then M.on_open(); end
     imgui.EndPopup();
 end
@@ -2040,6 +1972,12 @@ function M.open_settings(wn)
         g.gc_page = (tab ~= nil and type(tab.ch) == 'table' and #tab.ch == 1 and tab.ch[1] == 'combat') and 3 or 1;
     end
     M.on_open();
+end
+-- Settings > meebChat > Alerts
+function M.open_alerts()
+    local g = package.loaded['modules/gui'];
+    if (type(g) == 'table') then g.gc_page, g.page = 6, nil; end
+    if (M.on_open ~= nil) then M.on_open(); end
 end
 function M.fold_show(wx, wy, ww, wh, wn)
     if (snap.all) then return true; end
@@ -2581,6 +2519,7 @@ function M.render_all()
         end
         npc_go();
     end
+    M.alert.tick();
     if (hidden) then return; end
     -- typing in the game's input line shows meebChat again when it has gone idle
     local cm = AshitaCore:GetChatManager();
@@ -2624,17 +2563,22 @@ local SAMPLES = {
     { 'combat', 'Goomy uses Savage Blade. Tonberry Stalker takes 2814 points of damage.' },
 };
 local function command(e)
-    if (e.command:sub(1, 1) == '/') then last_slash = os.clock(); end
+    if (e.command:sub(1, 1) == '/') then last_slash = os.clock(); M.alert.command(e.command); end
     local args = e.command:args();
     if (#args == 0 or (args[1] ~= '/mchat' and args[1] ~= '/meebchat')) then return; end
     e.blocked = true;
     local a = (args[2] or ''):lower();
     if (a == '' or a == 'settings') then
         if (M.on_open) then M.on_open(); end
+    elseif (a == 'alerts' or a == 'alert') then   -- /mchat alert <words>: on the list at once
+        local _, text = pieces(e.command:match('^%S+%s+%S+%s+(.-)%s*$') or '', 0);
+        if (a == 'alerts' or text == '' or cfg == nil) then M.open_alerts();
+        else say(M.alert.add_word(text)); end
     elseif (a == 'help') then
         say('/mchat: its settings page.  on | off: meebChat itself.  show | hide: its window.  game: hide or show the game\'s log.');
         say('expand [window]: see more of the log, again: back (bind a key: /bind <key> /mchat expand).');
         say('find [words]: only the lines with those words, in the lowest window; again (or Escape): every line.');
+        say('alert <words>: a sound and a light when they show up in the chat.  alerts: the list of them.');
         say('test: sample lines.  clear: empty the window.  probe: list game windows as they open.  hidewin <name>: hide one to test.  linelog: 3 min of lines with their modes to chatlines.txt.');
     elseif (a == 'indebug') then
         in_dbg, in_last = not in_dbg, nil;
@@ -3140,52 +3084,6 @@ function M.page_tabs()
         cfg.tabs, cfg.tab, cfg.tab2, cfg.tab3, cfg.tab4, tab_name, seen = M.defaults.tabs:copy(true), 1, 0, 0, 0, { }, { };
         save();
     end
-
-    W.section('Word alerts and sounds', 'A line lights up in every tab when someone says your name or a word you pick, in say, shout, '
-        .. 'yell, tell, party, linkshells, Unity or an emote. Your own lines don\'t. Lines already in the chat change too.');
-    local v = { cfg.alert_name == true };
-    if (imgui.Checkbox('Light up lines with my character\'s name##gc_alname', v)) then cfg.alert_name = v[1]; M.alert_all(); save(); end
-    W.hover('A line where someone else says this character\'s name. Also: right-click a chat window.');
-    M.word_buf = M.word_buf or { '' };
-    imgui.SetNextItemWidth(fs * 14);
-    local go = imgui.InputTextWithHint('##gc_alword', 'another word, like an item', M.word_buf, 64, ImGuiInputTextFlags_EnterReturnsTrue);
-    W.hover('Whole words; capitals don\'t matter. Several at once: put commas between them.');
-    imgui.SameLine();
-    if (imgui.Button('Add word##gc_aladd') or go) then
-        for word in M.word_buf[1]:gmatch('[^,]+') do
-            word = word:gsub('^%s+', ''):gsub('%s+$', '');
-            local have = word == '';
-            for _, w in ipairs(cfg.alert_words) do if (w:lower() == word:lower()) then have = true; end end
-            if (not have) then cfg.alert_words[#cfg.alert_words + 1] = word; end
-        end
-        M.word_buf[1] = '';
-        M.alert_all();
-        save();
-    end
-    local drop, used, room = nil, 0, imgui.GetContentRegionAvail() or 600;
-    for k, w in ipairs(cfg.alert_words) do
-        local bw = tw(w .. '  x') + theme.px(16);
-        if (used > 0 and used + bw < room) then imgui.SameLine(); else used = 0; end
-        used = used + bw + theme.px(8);
-        if (imgui.SmallButton(w .. '  x##gc_alw' .. k)) then drop = k; end
-        W.hover('Click to take it off the list.');
-    end
-    if (drop ~= nil) then table.remove(cfg.alert_words, drop); M.alert_all(); save(); end
-    M.snd_rows('Play a sound for tells', 'tell_snd', 'tell_wav', 'When someone sends you a tell. Ticking it plays it.');
-    M.snd_rows('Play a sound for word alerts', 'alert_snd', 'alert_wav', 'When a line lights up: your name or a word above. Ticking it plays it.');
-    if (cfg.tell_snd == true or cfg.alert_snd == true) then
-        local vol = W.choice_row('Volume', M.snd.VOLUMES, cfg.snd_vol, 'gc_sndv', W.col());
-        if (vol ~= nil) then
-            cfg.snd_vol = vol;
-            save();
-            M.play((cfg.tell_snd == true) and 'tell_wav' or 'alert_wav', true);
-        end
-        if (imgui.Button('Add your own sounds##gc_sndo')) then M.snd.open_dir(); end
-        W.hover('Opens your sounds folder. Put short .wav files in it (under 2 MB) and they show up above. Updates never touch it.');
-    end
-    if (cfg.alert_name == true or #cfg.alert_words > 0) then
-        rgba_pick('Colour of the light##gc_alcol', 'alert_col', 'The light behind the line: colour and opacity.');
-    end
 end
 -- Window tab > Chat logs
 function M.log_rows(num)
@@ -3214,42 +3112,12 @@ function M.log_rows(num)
     end
     num('Saved tabs kept (days)##gc_logk', 'log_keep', 0, 365, 30, 'For right-click > Save this tab\'s log, a file of its own in config\\addons\\meebui\\<Name>_<id>\\logs. Older ones there are removed when you save. 0: keep them all.');
 end
--- a sound's tick and, while on, its picks (one click picks and plays it)
-function M.snd_rows(label, on, key, tip)
-    local v = { cfg[on] == true };
-    if (imgui.Checkbox(label .. '##gc_' .. on, v)) then
-        cfg[on] = v[1];
-        pcall(settings.save, 'goomchat');
-        if (v[1]) then M.play(key, true); end
-    end
-    W.hover(tip);
-    if (cfg[on] ~= true) then return; end
-    local got = W.choice_row('Sound', M.snd.list(), cfg[key], 'gc_' .. key, W.col());
-    if (got ~= nil) then
-        cfg[key] = got;
-        pcall(settings.save, 'goomchat');
-        M.play(key, true);
-    end
-    if (M.snd_why ~= nil and M.snd_why[1] == key) then W.warn(M.snd_why[2]); end
-end
--- the same on a chat window's right-click menu: Off, or a sound (picking one turns it on and plays it)
-function M.snd_menu(label, on, key)
-    if (not imgui.BeginMenu(label .. '##gc_m' .. key)) then return; end
-    if (imgui.MenuItem('Off##gc_m0' .. key, nil, cfg[on] ~= true)) then cfg[on] = false; pcall(settings.save, 'goomchat'); end
-    for i, it in ipairs(M.snd.list()) do
-        if (imgui.MenuItem(('%s##gc_m%s%d'):format(it[2], key, i), nil, cfg[on] == true and cfg[key] == it[1])) then
-            cfg[on], cfg[key] = true, it[1];
-            pcall(settings.save, 'goomchat');
-            M.play(key, true);
-        end
-    end
-    imgui.EndMenu();
-end
--- pg: 1 Window, 2 Tabs, 3 the Colours tab's top (gui.lua draws the battle log tabs 3-5)
+-- pg: 1 Window, 2 Tabs, 3 the Colours tab's top (gui.lua draws the battle log tabs 3-5), 6 Alerts
 function M.page(pg)
     if ((pg or 1) == 1) then M.page_window();
     elseif (cfg ~= nil and pg == 3) then M.page_colours();
-    elseif (cfg ~= nil and pg == 2) then M.page_tabs(); end
+    elseif (cfg ~= nil and pg == 2) then M.page_tabs();
+    elseif (cfg ~= nil and pg == 6) then M.alert.page(); end
 end
 
 return M;
