@@ -688,6 +688,10 @@ end
 -- kx, krx, ky, kby (cfg keys: left edge, right edge, top, bottom), plate (colour), cell(dl, r, x, y) -> name, exact time,
 -- pre (cfg key start for Fixed size: timers_b / timers_rc).
 -- Returns the box's outer width and height (for the Grow upward / leftward ticks to keep it in place).
+local SMALL_T = 0.72;   -- the time under a small icon: this much of the text size
+-- (icons under 24 px: the time in the small text of the self bar's row, so '14m' and '57m' stay apart)
+local function small_time(sz) return (sz < theme.px(24)) and theme.time_push(SMALL_T, sz + theme.px(6) - 1) or false; end
+local function time_h(sz) local fp = small_time(sz); local h = imgui.GetFontSize(); theme.font_pop(fp); return h; end
 local function strip(o, save_fn)
     local list, n = o.list, #o.list;
     local gap, vgap = theme.px(6), theme.px(4);
@@ -713,7 +717,9 @@ local function strip(o, save_fn)
             local row, col = math.floor((k - 1) / perrow), (k - 1) % perrow;
             local x = o.left and (x0 + bw - o.cw - col * (o.cw + gap)) or (x0 + col * (o.cw + gap));
             local y = y0 + (o.up and (nr - 1 - row) or row) * (o.ch + vgap);
+            local fp = small_time(o.cw);
             local name, t = o.cell(dl, r, x, y);
+            theme.font_pop(fp);
             hover(x, y, x + o.cw, y + o.ch, name, t, (o.box == 'b') and r or nil);
         end
         show_tip();
@@ -724,7 +730,7 @@ end
 
 local function draw_buff_strip(now, save_fn, shown)
     local sz = theme.px(tonumber(cfg.timers_bsize) or 32);
-    local fs = imgui.GetFontSize();
+    local fs = time_h(sz);
     local warn = tonumber(cfg.timers_warn) or 10;
     M.b_w, M.b_h = strip({ id = '##meebui_timers', list = shown, cw = sz, ch = sz + fs + 2, pre = 'timers_b',
         perrow = math.floor(tonumber(cfg.timers_rows) or 0), up = cfg.timers_up == true, left = cfg.timers_bleft == true,
@@ -883,7 +889,7 @@ local function draw_debuffs(now, save_fn, preview)
     local acc = M.accent('d');
     local sz = theme.px(tonumber(cfg.timers_dsize) or 32);
     local gap, vgap = theme.px(6), theme.px(4);
-    local fs = imgui.GetFontSize();
+    local fs = time_h(sz);
     local ch = sz + fs + 2;   -- one icon with its time under it
     local n = #list;
     -- more icons than timers_drow (0: no limit) go on in another row; Grow upward: the first row at the bottom edge
@@ -926,8 +932,10 @@ local function draw_debuffs(now, save_fn, preview)
             -- the short time under it (none: no timer); the name and exact time on hover
             if (left ~= nil) then
                 local t = fmts(left);
+                local fp1 = small_time(sz);
                 local tw = imgui.CalcTextSize(t) or 0;
                 theme.text_outlined(dl, x + (sz - tw) / 2, y + sz + 1, (left <= 10) and C.warn or C.txt, t);
+                theme.font_pop(fp1);
             end
             hover(x, y, x + sz, y + ch, name_of(r.id), left and fmt(left) or '');
         end
@@ -939,8 +947,8 @@ end
 -- recasts as a row of icons (the hotbar's pictures, dimmed while on recast): a bar along the icon's bottom that
 -- fills back up, the short time under it; back: a green frame. No picture: the short name on a dark square.
 local function draw_recast_strip(now, save_fn, list)
-    local fs = imgui.GetFontSize();
     local sz = theme.px(tonumber(cfg.timers_rsize) or 32);
+    local fs = time_h(sz);
     local bh = theme.px(3);
     M.rc_w, M.rc_h = strip({ id = '##meebui_timers_rc', list = list, cw = sz, ch = sz + fs + 2, pre = 'timers_rc',
         perrow = math.floor(tonumber(cfg.timers_rc_rows) or 0), up = cfg.timers_rc_up == true, left = cfg.timers_rc_bleft == true,
@@ -1159,7 +1167,6 @@ end
 -- Returns the rows' height, for the panel's Dummy.
 local ui;
 -- times_on (Target bar > Debuffs > Timers under icons): the small time text's height added under the line
-local SMALL_T = 0.72;
 function M.self_row_h(n, width, size, times_on)
     if (not times_on) then return size; end -- one line, always (draw_self_row shrinks the icons instead)
     local fp = theme.time_push(SMALL_T, size + M.self_gap(times_on) - 1);

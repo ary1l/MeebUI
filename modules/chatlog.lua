@@ -61,12 +61,7 @@ local function boot(env)
     env.chat = require('chat');
     env.UTF8toSJIS = req('lib\\shift_jis');
     env.res_actmsg = req('lib\\res\\action_messages');
-    -- the 1.4 MB grammar table loads on first use (non-simplify item messages)
-    env.res_igramm = setmetatable({ }, { __index = function (t, k)
-        local data = req('lib\\res\\items_grammar');
-        setmetatable(t, { __index = data });
-        return data[k];
-    end });
+    env.item_an = req('lib\\res\\items_an');   -- (id): the item takes "an"
     env.res_skills = req('lib\\res\\skills');
     env.gDefaultSettings = req('configuration');
     env.gStatus = req('lib\\profilehandler');

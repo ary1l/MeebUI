@@ -3863,10 +3863,8 @@ function M.grid_strip(x, y, w, h)
             end
         end
         C.sb_btn(dl, b, 'Bags')
-        if cfg.selfbar_bag_fill ~= false then
-            local u, m = C.sb_inv()
-            if m > 0 then C.sb_fill(dl, b, u / m) end
-        end
+        local u, m = C.sb_inv()
+        if m > 0 then C.sb_fill(dl, b, u / m) end
     end
     imgui.End()
     imgui.PopStyleVar(2)

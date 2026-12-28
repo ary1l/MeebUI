@@ -1869,7 +1869,7 @@ local function tab_tm_buffs(c)
         SH.your_rows(c);
         W.section('Buffs shown');
     elseif (row) then
-        slider(c, 'bar', 'Icon size##tm_bsz', 'timers_bsize', 20, 64, '%.0f', true);
+        slider(c, 'bar', 'Icon size##tm_bsz', 'timers_bsize', 12, 64, '%.0f', true);
         slider(c, 'bar', 'Icons per row##tm_brows', 'timers_rows', 0, 20, '%.0f', true);
         W.hover('More buffs than this go on in another row. 0: one row.');
     else
@@ -1911,7 +1911,7 @@ local function tab_tm_debuffs(c)
         return;
     end
     if (row) then
-        slider(c, 'bar', 'Icon size##tm_dsz', 'timers_dsize', 20, 64, '%.0f', true);
+        slider(c, 'bar', 'Icon size##tm_dsz', 'timers_dsize', 12, 64, '%.0f', true);
         slider(c, 'bar', 'Icons per row##tm_drow', 'timers_drow', 0, 20, '%.0f', true);
         W.hover('More debuffs than this go on in another row. 0: one row.');
     else
@@ -1938,7 +1938,7 @@ local function tab_tm_recasts(c)
         if (c.timers_rc ~= false) then SH.your_rows(c); end
         W.section('Recasts shown');
     elseif (row) then
-        slider(c, 'bar', 'Icon size##tm_rsz', 'timers_rsize', 20, 64, '%.0f', true);
+        slider(c, 'bar', 'Icon size##tm_rsz', 'timers_rsize', 12, 64, '%.0f', true);
         W.hover('Each recast shows its hotbar picture, dimmed while on recast (from the hotbar icon pack).');
         slider(c, 'bar', 'Icons per row##tm_rcrows', 'timers_rc_rows', 0, 20, '%.0f', true);
         W.hover('More recasts than this go on in another row. 0: one row.');

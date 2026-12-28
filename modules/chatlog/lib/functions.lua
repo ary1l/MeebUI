@@ -571,16 +571,14 @@ end
 local ItemArticleFix = function (id, id2, msg)
 	if id then
 		if string.find(msg, ' a ${item}', 1, true) then
-			local article = res_igramm[id] and res_igramm[id].article -- Temporal, intention to remove dependecy
-			if article == 1 then
+			if item_an(id) then
 				msg = string.gsub(msg,' a ${item}',' an ${item}')
 			end
 		end
 	end
 	if id2 then
 		if string.find(msg, ' a ${item2}', 1, true) then
-			local article = res_igramm[id2] and res_igramm[id2].article
-			if article == 1 then
+			if item_an(id2) then
 				msg = string.gsub(msg,' a ${item2}',' an ${item2}')
 			end
 		end

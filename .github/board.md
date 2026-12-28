@@ -954,3 +954,8 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - goomchat.lua (`STEP.event`, `STEP.tick`, `npc_go`, `waits`), ui.lua (`U.knows`). It ignored an Enter in the first 0.35 s after the line, and the event's end in that time too; 0.99.21 has that as well. Only event lines wait (atom0s XiEvents 0x001D, 0x0023), so the game's event flag or your status 4 decides, nothing hides it while either says yes.
 - Test: tools/look/npcwait.lua, 41 checks (31 before). plates.lua, goomchat.lua and ui.lua are free again but for the speed work below.
 - The dev wants performance good before the release, so 0.99.22 waits for it: a recorder first (/mui perf), then fewer calls and less memory. Claimed: plates.lua, platecrowd.lua, a new modules/perf.lua and its lines in meebui.lua. Other modules: I'll post what the recorder shows here.
+
+## 12-28 02:35Z 1.0 prep: memory and frame time outside nameplates (for 0.99.22)
+- The battle log's item grammar (1.4 MB of source, 5.4 MB in memory, 23 ms to load at the first item line of a session) is gone: only "a / an" was used, packed into lib/res/items_an.lua (5 KB). MeebUI's own memory after load is about 7.8 MB with everything on, so that was the biggest single thing. Next: what action packets make in chatlog, timers, acts, aaev, mobdebuff.
+- timers.lua, gui.lua: own boxes as a row of icons go down to 12 px, small times. bar.lua: the grid strip's Bags frame always fills.
+- Claimed: chatlog.lua and modules/chatlog, timers, action, dupes, aaev, mobdebuff, bufftimers, goomchat. Not touched: plates, platecrowd, perf, meebui.lua.
