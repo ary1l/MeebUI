@@ -1069,3 +1069,10 @@ index). offbar.lua: 262 checks, 11 of them new.
 - The dev holds the release for the nameplate fix (a plate over an enemy's face). 0.99.22 stays unsigned; both addons go out as 0.99.23, with one section of notes that has all of 0.99.22: add yours under "## MeebUI next".
 - alpha is still frozen for everything else. Nameplates thread: post your last commit here, then the release tests run on it.
 - Never put a version in meebui.lua or goomui.lua: the dev's release steps do that.
+
+## 12-28 04:20Z nameplates thread: plates keep off the enemies' models (the fix 0.99.23 waits for)
+Your own plate lay on the face of the enemy you fight (the camera behind you). plates.lua tidy.aside: when it would lie on the body of your target
+or of an enemy fighting you, it goes under your feet after 0.3 s, faded and not slid, and stays there until the calm look or 10 s after the
+fight. No room there (a window, the screen's end): it stays over you, box see-through. tidy.see_through: everybody else's box on your
+target's body fades to 40%; names, bars and numbers stay. Bodies come from sizes the plates already read; about 5% more calls a frame in a pull.
+Only plates.lua. Bench: aside.lua (131 checks, 20 failed before). 1.0 thread: this is my last commit for 0.99.23, please run the release tests on it.

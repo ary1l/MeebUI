@@ -1108,7 +1108,7 @@ local function share(x1, y1, x2, y2, u1, v1, u2, v2)
     return (w <= 0 or h <= 0) and 0 or w * h / max(1, (x2 - x1) * (y2 - y1));
 end
 -- a choice kept for a moment, so nothing blinks: key's value changes only when `want` has differed for `wait` seconds
-local AT = { plain = 'plain_at', aside = 'aside_at', barred = 'barred_at', texted = 'texted_at' };
+local AT = { ghostly = 'ghostly_at', plain = 'plain_at', aside = 'aside_at', barred = 'barred_at', texted = 'texted_at' };
 function tidy.steady(r, key, want, now, wait)
     local at = AT[key];
     if (r[key] == nil or r[at] == nil or now < r[at]) then r[key], r[at] = want, now;
@@ -1448,7 +1448,7 @@ end
 function tidy.ground(dl, q)
     if (not q.tie) then return; end
     local r = q.r;
-    local a = strength(r);
+    local a = strength(r) * (1 - 0.6 * (r.ghost or 0));
     local c, stripe = tidy.colour(r);
     P1[1], P1[2], P2[1], P2[2] = q.g1, q.g2, q.g3, q.g4;
     DL.AddRectFilled(dl, P1, P2, theme.scale_alpha(c, a), 5);
@@ -1949,6 +1949,65 @@ end
 end
 
 function tidy.shows(q) return not q.out and not q.r.target and not q.r.pick and not q.own and (q.r.veil or 0) < 1 and q.ce == nil and not tidy.fold.under(q); end
+-- Plates and the enemies you look at (the dev, 12-28: "prob shouldnt cover models", their own plate on the face of the one they fought, the camera
+-- behind them). The body of your target, and of each enemy that fights you: from its head point down, by the size its plate goes by (measure)
+do
+local B, N, nb, nn = {}, {}, 0, 0;   -- x1, y1, x2, y2, whether your target's: last frame's, and this one's as they come
+function tidy.body(r, x, y, ppy, fx, fy)
+    local tall = r.tall or 1.7;
+    local half = 0.42 * min(r.wide or tall, tall * 1.6) * ppy * fx;
+    local o = nn * 5;
+    N[o + 1], N[o + 2], N[o + 3], N[o + 4], N[o + 5] = x - half, y + 0.15 * ppy * fy, x + half, y + tall * ppy * fy, r.target == true;
+    nn = nn + 1;
+end
+function tidy.on_body(x1, y1, x2, y2, only)   -- (only: your target's)
+    for o = 0, (nb - 1) * 5, 5 do
+        if ((B[o + 5] or not only) and min(x2, B[o + 3]) - max(x1, B[o + 1]) > 6 and min(y2, B[o + 4]) - max(y1, B[o + 2]) > 4) then return true; end
+    end
+    return false;
+end
+-- Yours: over your head it lies on whoever stands past you. So it goes under your feet once it does, and stays there until the fight is over: one
+-- change a fight, faded and not slid. Not where a window or the screen's end is in the way: then it stays over you, see-through
+local function since(r, key, is, now) if (not is) then r[key] = nil; return 0; end if (r[key] == nil or now < r[key]) then r[key] = now; end return now - r[key]; end
+function tidy.aside(ent, np, now, ring, fx, fy, sh)
+    B, N, nb, nn = N, B, nn, 0;
+    for k = 1, np do
+        local q = place[k];
+        local r = q.r;
+        if (q.i == self_i and not q.keep) then
+            local on = not r.plain and tidy.on_body(q.x - q.half, q.y - q.up_full, q.x + q.half, q.y + q.down);
+            local x, y, ok = nil, nil, false;
+            if (on or r.low or r.low_now) then
+                x, y = ring.body_at(ent, q.i, r.tall or 1.7);
+                if (x ~= nil) then
+                    x, y = x * fx, y * fy + theme.px(5) + q.up_full;
+                    ok = y + q.down + tidy.cast_h(FS) < sh - 2 and not covered(x - q.half, y - q.up_full, x + q.half, y + q.down);
+                end
+            end
+            local hit, clear, fits, not_ = since(r, 'low_hit', on, now), since(r, 'low_clear', not on, now), since(r, 'low_fits', ok, now), since(r, 'low_not', not ok, now);
+            if (r.plain) then r.low, r.low_now = false, false;   -- (the calm look comes back over your head: it fades in anyway)
+            elseif (not r.low) then if (hit > 0.3 and fits > (r.low_back and 3 or 0.3)) then r.low, r.low_at, r.low_back = true, now, nil; end
+            elseif (not_ > 0.5) then r.low, r.low_at, r.low_back = false, now, true;
+            elseif (clear > 3 and now - (turns.fight or -99) > tidy.CALM) then r.low, r.low_at = false, now; end
+            local t = now - (r.low_at or -9);
+            if (t > 0.12 or t < 0) then r.low_now = r.low; end
+            if (t >= 0 and t < 0.3) then r.dim = max(r.dim or 0, (t < 0.12) and t / 0.12 or (0.3 - t) / 0.18); end
+            if (r.low_now and y ~= nil) then q.x, q.y = x, y; end
+        end
+    end
+end
+-- everybody else's, your target's own apart: where one lies on your target its box is see-through (not gone: names lay bare on spells and snow, the dev, 12-28)
+function tidy.see_through(np, now, dt)
+    for k = 1, np do
+        local q = place[k];
+        local r = q.r;
+        local x, y = q.x + q.dx, q.y - q.lift;
+        local on = not r.target and not r.plain and not r.pick and (r.veil or 0) < 1 and tidy.on_body(x - q.half, y - q.up, x + q.half + q.iw, y + q.down, r.kind == 'mob');
+        on = tidy.steady(r, 'ghostly', on, now, 0.3);
+        r.ghost = (r.ghost == nil) and (on and 1 or 0) or max(0, min(1, r.ghost + (on and dt or -dt) * 5));
+    end
+end
+end
 -- the np plates in place[], where they were put
 local PARTS_IN = { 1, 3, 4, 2 };
 local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base, picked)
@@ -2238,6 +2297,7 @@ local function frame(ring)
                 np = np + 1;
                 local q = place[np];
                 if (q == nil) then q = {}; place[np] = q; end
+                if (kind == 'mob' and (r.target or r.engaged)) then tidy.body(r, sx * fx, sy * fy, ppy, fx, fy); end
                 -- up from y and down from it, full size and slim
                 r.boxed = join and not keep and kind ~= 'mob' and not r.plain;   -- (everybody else always has their box, icons or not: the dev, 12-27)
                 r.tie = join and besides() and (r.n > 0 or (kind == 'mob' and bar_on(r)));   -- (its icons and its name and bar are one block; every enemy with a bar has it)
@@ -2318,7 +2378,9 @@ local function frame(ring)
     tidy.size = one_size or tidy.size;   -- (for the next frame)
     slow.go('making room');
     if (cfg.apart ~= false) then
+        if (join) then tidy.aside(ent, np, now, ring, fx, fy, sh); end
         crowd.place(place, np, now, dt, theme.px, not join, fold.look, fold.m, sh); if (not join) then sides_for(np, fs, now); end
+        if (join) then tidy.see_through(np, now, dt); end
         for o = 1, np do local q = place[o]; local r = q.r; if (join) then r.lw, r.lk = q.w, q.k; r.fw, r.fr, r.fup, r.fdown = q.hl - q.chip, q.hr, q.up, q.down; end end
         if (join) then tidy.icons_fit(np, now, fs); else tidy.fewer(np, now, fs); end
     else for o = 1, np do local q = place[o]; q.lift, q.dx, q.slim, q.r.slim, q.r.fold, q.r.veil, q.tw = 0, 0, 0, 0, nil, 0, 0; q.half, q.iw = q.half1, q.iw1; q.hl, q.hr = q.half, q.half + q.iw; end end
