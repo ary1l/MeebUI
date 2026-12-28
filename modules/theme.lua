@@ -403,14 +403,23 @@ end
 local PV1, PV2 = { 0, 0 }, { 0, 0 };
 -- mod: the window's key in T.panel_fx; off for it = col, 4 px corners, no border (the look before these options).
 -- mul: an extra opacity for this plate (timers' Background), 1 if nil.
-function T.plate(dl, x1, y1, x2, y2, col, mod, mul)
+-- A meeb menu's plate (T.menu_w: one is drawing) stays dark enough to read on bright ground however faint the Look page has
+-- the panels (dev 12-28: Onyx glass at 40% on desert sand): least, MENU_LEAST when left out; never over the menus' own Panel
+-- opacity, which col carries.
+local MENU_LEAST = 0.6;
+function T.plate(dl, x1, y1, x2, y2, col, mod, mul, least)
     local on = T.panel_fx[mod] == true;
     local c, bg, round = col, on and T.panel_bg or nil, on and T.panel_round or 4.0;
     if (bg ~= nil) then
         c = (T.panel_style == 'clear') and T.scale_alpha(bg, 0.45) or bg;
     end
     PV1[1], PV1[2], PV2[1], PV2[2] = x1, y1, x2, y2;
-    DL.AddRectFilled(dl, PV1, PV2, T.scale_alpha(c, T.panel_alpha * (mul or 1)), round);
+    local k = T.panel_alpha;
+    if (T.menu_w and (mod == 'cmd' or mod == 'equip')) then
+        local a = floor(c / 0x1000000) / 255;
+        if (a > 0) then k = math.max(k, math.min(1, (least or MENU_LEAST) / a)); end
+    end
+    DL.AddRectFilled(dl, PV1, PV2, T.scale_alpha(c, k * (mul or 1)), round);
     local bc = (on and T.panel_border) or ((mod == 'cmd' or mod == 'equip') and T.menu_border) or nil;
     if (bc ~= nil) then
         local h = T.panel_border_w / 2;

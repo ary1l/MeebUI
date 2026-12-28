@@ -797,13 +797,29 @@ function S.front_ok()
 end
 local BAR_POS, BAR_PIV = { 0, 0 }, { 0.5, 0 };
 local BAR_FLAGS = nil;
+-- The bar's height on screen: near the top, or the first place down from there clear of every window (dev 12-28: the focus
+-- target's sample lay over its text). Looked at while no button is held, so it never runs from a window being dragged.
+local MB = { y = nil, w = 0, h = 0, at = 0 };
+local function bar_y(dw, dh)
+    local y0 = theme.px(44);
+    if (MB.w <= 0) then return y0; end
+    local now = os.clock();
+    if (now - MB.at < 0.25 or imgui.IsAnyMouseDown()) then return MB.y or y0; end
+    MB.at = now;
+    local x, g = (dw - MB.w) / 2, theme.px(6);
+    local function clear(y) return not S.taken(x - g, y - g, MB.w + 2 * g, MB.h + 2 * g); end
+    if (MB.y ~= nil and clear(MB.y) and not clear(y0)) then return MB.y; end   -- (stays where it is while that's clear)
+    MB.y = y0;
+    for y = y0, dh * 0.6, theme.px(8) do if (clear(y)) then MB.y = y; break; end end
+    return MB.y;
+end
 function S.move_bar()
-    if (not S.all) then return; end
+    if (not S.all) then MB.y, MB.w = nil, 0; return; end
     W = W or require('modules/widgets');
     BAR_FLAGS = BAR_FLAGS or bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize,
         ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoFocusOnAppearing);
     local d = imgui.GetIO().DisplaySize;
-    BAR_POS[1], BAR_POS[2] = ((d and d.x) or 1280) / 2, theme.px(44);
+    BAR_POS[1], BAR_POS[2] = ((d and d.x) or 1280) / 2, bar_y((d and d.x) or 1280, (d and d.y) or 720);
     imgui.SetNextWindowPos(BAR_POS, ImGuiCond_Always, BAR_PIV);
     if (S.front_ok()) then imgui.SetNextWindowFocus(); end
     local nc, nv = W.style_push();
@@ -825,6 +841,7 @@ function S.move_bar()
         local fdl = imgui.GetForegroundDrawList();
         local wx, wy = imgui.GetWindowPos();
         local ww, wh = imgui.GetWindowSize();
+        MB.w, MB.h = ww, wh;
         local t = math.max(2, theme.px(3));
         V1[1], V1[2], V2[1], V2[2] = wx - t, wy - t, wx + ww + t, wy + wh + t;
         DL.AddRect(fdl, V1, V2, col, 6, 0, t);

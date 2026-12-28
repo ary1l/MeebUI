@@ -887,6 +887,29 @@ local function dest_line(key, lit_e, blocked)
     if (not (keys_in == ((key == 'items') and 'inventor' or 'bank    ')) or lit_e == nil or blocked) then imgui.Text(' '); return; end
     ML.soft(('Enter: move to %s'):format(o[1]));
 end
+-- A shop's or bazaar's list: how wide its three columns are (name, how many, price; dev 12-28: "x3700,000g"), and the list
+-- as wide as its longest row needs, 280 px at least. Worked out again when the rows, the font or its size change.
+local cols = {};
+local function list_w(id, rows)
+    local w0 = theme.px(280);
+    if (not SHOP[id] or rows.empty) then return w0; end
+    local k = ('%d:%d:%d:%s:%d:%d'):format(#rows, baz.gen, imgui.GetFontSize() * 100, tostring(theme.face), (rows[1] or {}).id or 0, w0);
+    if (cols.k ~= k or cols.rows ~= rows) then
+        local nm, num, pr = 0, 0, 0;
+        for _, e in ipairs(rows) do
+            nm = math.max(nm, imgui.CalcTextSize((iname(e.id))) or 0);
+            if (rows.baz and e.n > 1) then num = math.max(num, imgui.CalcTextSize('x' .. e.n) or 0); end
+            pr = math.max(pr, imgui.CalcTextSize(gil(e.price or 0) .. 'g') or 0);
+        end
+        local st = imgui.GetStyle();
+        local gap = theme.px(10);
+        local icon = ML.icons_on() and (math.floor(imgui.GetFontSize() + 0.5) + theme.px(4)) or 0;
+        cols.k, cols.rows, cols.num, cols.pr, cols.gap = k, rows, num, pr, gap;
+        cols.w = math.ceil(icon + nm + ((num > 0) and (num + gap) or 0) + gap + pr + 2 * st.WindowPadding.x + (tonumber(st.ScrollbarSize) or theme.px(14)) + 2);
+    end
+    local d = imgui.GetIO().DisplaySize;
+    return math.max(w0, math.min(cols.w, math.floor(d.x * 0.45)));
+end
 local function draw(id, rows, title, row, rect)
     local d = imgui.GetIO().DisplaySize;
     local key = SHOP[id] and 'shopl' or ((id == 'bank    ') and 'bankl' or 'items');
@@ -914,7 +937,7 @@ local function draw(id, rows, title, row, rect)
             ey = b[2];
         end
     end
-    local w = theme.px(280);
+    local w = list_w(id, rows);
     snap.spot(ex, ey);
     snap.raise(key);
     snap.pre(key, true);
@@ -932,7 +955,7 @@ local function draw(id, rows, title, row, rect)
         end
         local ww, wh = imgui.GetWindowSize();
         drawn[key] = { wx, wy, ww, wh, os.clock() };
-        theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
+        theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd', nil, 0.8);   -- meeb Commands' look
         if (rows.baz) then
             ML.title(('Bazaar  (%d)   %s gil'):format(#rows, gil()));
             if (baz.tax > 0) then ML.soft(('Tax here: %g%%'):format(baz.tax / 100)); end
@@ -959,8 +982,16 @@ local function draw(id, rows, title, row, rect)
         local lh = theme.px(260);
         local mine = SHOP[id] and gil_n() or 0;
         if (SHOP[id]) then lh = math.min(lh, math.max(#rows, 3) * imgui.GetTextLineHeightWithSpacing() + 2 * imgui.GetStyle().WindowPadding.y); end
-        if (rows.empty) then lh = 3 * imgui.GetTextLineHeightWithSpacing(); end
+        if (rows.empty) then lh = 3 * imgui.GetTextLineHeightWithSpacing();
+        else   -- whole rows only (dev 12-28: the last one showing was cut in half)
+            -- (the space over and under the rows half a line gap, so no sliver of the next one shows either)
+            local rh = imgui.GetTextLineHeightWithSpacing();
+            lh = math.max(1, math.floor(lh / rh + 0.01)) * rh;
+        end
+        local st = imgui.GetStyle();
+        imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { st.WindowPadding.x, math.floor(st.ItemSpacing.y / 2) });
         imgui.BeginChild('##gitems_list_' .. key, { w, lh }, BORDER);
+        imgui.PopStyleVar(1);
         ML.child_pop();
         if (rows.empty) then imgui.TextDisabled('Nothing stored here.'); end
         local lit, lit_e, lit_no = nil, nil, false;
@@ -979,11 +1010,11 @@ local function draw(id, rows, title, row, rect)
             ML.sel_push();
             ML.lit(on, dim, w);
             local iw = ML.icon(nil, res);
-            if (rows.baz and e.n > 1) then nm = ('%s x%d'):format(nm, e.n); end
             if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL);   -- Temporary Items in orange, as the game
             elseif (e.stuck ~= nil or block ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
             -- the right column as wide as its text ('not gear' was cut to 'not g', dev 12-19)
             local rw = (right ~= '') and (imgui.CalcTextSize(right) + theme.px(6)) or 0;
+            if (SHOP[id]) then rw = cols.pr + cols.gap + ((cols.num > 0) and (cols.num + cols.gap) or 0); end
             rw = math.max(rw, math.min(theme.px(60), cw - iw - (imgui.CalcTextSize(nm) or 0) - theme.px(6)));   -- (a long name takes the spare)
             local picked = ML.selectable(nm .. '##gitem_' .. n, on, 0, { cw - rw - iw, 0 }, e.stuck ~= nil or block ~= nil);
             if (e.tmp or e.stuck ~= nil or block ~= nil) then imgui.PopStyleColor(1); end
@@ -999,9 +1030,13 @@ local function draw(id, rows, title, row, rect)
                         slot = e.slot, count = e.n, flags = it and it.Flags or 0, id = e.id, where = 'items' }, 'it' .. n);
                 end
             end
-            if (on and row ~= last_row[key]) then imgui.SetScrollHereY(0.5); end
             if (right ~= '') then
                 if (SHOP[id]) then   -- prices line up at the right; one you can't pay is red
+                    if (rows.baz and e.n > 1) then
+                        local num = 'x' .. e.n;
+                        imgui.SameLine(ix + cw - cols.pr - cols.gap - (imgui.CalcTextSize(num) or 0));
+                        imgui.TextColored(ML.ink(ML.SOFT), num);
+                    end
                     imgui.SameLine(ix + cw - (imgui.CalcTextSize(right) or 0));
                     imgui.TextColored(ML.ink(((rows.baz and with_tax(e.price) or e.price or 0) > mine) and NO_GIL or PRICE), right);
                 else
@@ -1009,6 +1044,14 @@ local function draw(id, rows, title, row, rect)
                     if (on) then imgui.TextColored(ML.ink(ML.SOFT), right); else imgui.TextDisabled(right); end
                 end
             end
+        end
+        -- the lit row in view, near the middle, and the list always at a whole row
+        if (not rows.empty and #rows > 0) then
+            local rh, sy = imgui.GetTextLineHeightWithSpacing(), imgui.GetScrollY() or 0;
+            local at = sy / rh;
+            if (row ~= nil and row ~= last_row[key]) then at = row - 1 - math.floor(lh / rh / 2); end
+            at = math.max(0, math.floor(at + 0.5)) * rh;
+            if (math.abs(at - sy) > 0.5) then imgui.SetScrollY(at); end
         end
         last_row[key] = row;
         imgui.EndChild();
@@ -1024,7 +1067,11 @@ local function draw(id, rows, title, row, rect)
         if (lit ~= nil and okn) then   -- a shop's item: icon, name, Rare / Ex, who can wear it, its text, how many you carry
             NI.body(lit, w);
             if (rows.baz) then baz.lit = lit_e; end
-            if (rows.baz and lit_e.n > 1) then ML.soft(('%s gil each, all %d%s: %s gil'):format(gil(lit_e.price), lit_e.n, (baz.tax > 0) and ' with tax' or '', gil(with_tax(lit_e.price * lit_e.n)))); end
+            if (rows.baz and lit_e.n > 1) then
+                imgui.PushTextWrapPos(imgui.GetCursorPosX() + w);
+                ML.soft(('%s gil each, all %d%s: %s gil'):format(gil(lit_e.price), lit_e.n, (baz.tax > 0) and ' with tax' or '', gil(with_tax(lit_e.price * lit_e.n))));
+                imgui.PopTextWrapPos();
+            end
             local have = carried(lit.Id);
             if (have > 0) then imgui.TextDisabled(('You carry %d'):format(have)); end
         elseif (lit ~= nil) then

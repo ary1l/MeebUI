@@ -1024,3 +1024,7 @@ somebody standing at a bazaar sends none after a reload. Now read from what the 
 in two sources), so it is there at once. The word, never the game's bag: over the plate or name (right of the cursor on a target), over
 the game's own names of strangers (the nearest 12), in the +N list. No plate moves for it. The bag code is gone from nameicon.lua.
 Files: plates.lua, platename.lua, nameicon.lua. The "(Bazaar)" in the target bar's sample is the open menu's own line, not the target.
+
+## 12-28 03:16Z 1.0 prep: count box, readable menus (the dev's bazaar shots)
+- itemwin.lua place_one: the game's count box is moved each time it opens (it was once). theme.plate: a meeb menu's back at least 60% (item lists 80%), never over menu_op. Lists show whole rows. snap.move_bar finds a clear height.
+- The freeze waits: the alerts thread takes .mp3 out and fixes the add sound button, the nameplates thread fixes the own plate's blank name after a reload. Post your last commits here. Then the release tests run on that build, with a list of every native library call new since 0.99.21. Dev 2145 stays the fallback.
