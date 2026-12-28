@@ -272,14 +272,23 @@ function W.lock_all_box(label)
     return true;
 end
 
+-- What is inside an open list or small window: closed again whatever goes wrong in it, then the error goes on to the caller.
+-- close: imgui.EndCombo, imgui.EndPopup
+function W.within(close, fn)
+    local ok, err = xpcall(fn, function (e) return debug.traceback(tostring(e), 1); end);
+    close();
+    if (not ok) then error(err, 0); end
+end
+
 function W.hover(text)
     if (box_hot) then box_hot = false; return; end
     if (not imgui.IsItemHovered(ImGuiHoveredFlags_DelayShort or 0)) then return; end
     imgui.BeginTooltip();
+    W.within(imgui.EndTooltip, function ()
     imgui.PushTextWrapPos(imgui.GetFontSize() * 28);
     imgui.Text(text);
     imgui.PopTextWrapPos();
-    imgui.EndTooltip();
+    end);
 end
 
 -- Commit an edit on release where the binding has IsItemDeactivatedAfterEdit, else on every change.

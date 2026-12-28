@@ -2136,15 +2136,14 @@ local function top_strip(aaev, aaev_on, chat_on, party)
     W.hover('Back to the page tiles.');
     imgui.SameLine();
     imgui.PushItemWidth(((imgui.GetContentRegionAvail() or 0) > fs * 36) and fs * 12.5 or fs * 11);
-    if (imgui.BeginCombo('##gui_pick', page_label(G.page), ImGuiComboFlags_HeightLarge or 8)) then
+    if (imgui.BeginCombo('##gui_pick', page_label(G.page), ImGuiComboFlags_HeightLarge or 8)) then W.within(imgui.EndCombo, function ()
         for _, p in ipairs(PAGES) do
             if ((p[1] ~= 'party' or party ~= nil) and p[1] ~= 'chat' and p[1] ~= 'cursor' and p[1] ~= 'geo') then
                 if (imgui.Selectable(p[2] .. '##gui_pick_' .. p[1], G.page == p[1])) then G.page, G.q[1] = p[1], ''; end
                 if (imgui.IsItemHovered()) then hilite.hover(p[1]); end
             end
         end
-        imgui.EndCombo();
-    end
+    end); end
     imgui.PopItemWidth();
     W.hover('Go straight to another page.');
     imgui.SameLine();
@@ -2740,7 +2739,10 @@ function G.render(cfg, bar, ring, aaev, party)
     if (G.page ~= G.test_at) then G.test_at, bar.test, timers.test = G.page, false, false; end   -- (Test mode is one page's own)
 
     local nc, nv = W.style_push();
-    if (imgui.Begin('meebui##gui_main', G.open, ImGuiWindowFlags_NoCollapse)) then
+    -- (an error in here: what this window opened is closed all the same, then it's reported as before. Left open, ImGui can fault
+    -- later: modules/copypath.lua. Groups, colours and ids left behind go with the window: ImGui's End clears them)
+    local shown, body, ok, err = imgui.Begin('meebui##gui_main', G.open, ImGuiWindowFlags_NoCollapse), false, true, nil;
+    if (shown) then ok, err = xpcall(function ()
         snap.cover('gui');   -- ground rings stay out of it (ring.lua LATE)
         W.keep_note(G.place);
         G.win_w, G.win_h = imgui.GetWindowSize();
@@ -2767,12 +2769,10 @@ function G.render(cfg, bar, ring, aaev, party)
         -- (room each side for the cards' edges: W.section)
         imgui.SetCursorPosX(imgui.GetCursorPosX() + fs * 0.5);
         imgui.BeginChild('##gui_body', { -fs * 0.5, 0 });
+        body = true;
         imgui.PushItemWidth(fs * 14);
         W.cards(p .. (({ bar = G.bar_page, timers = G.timers_page, ring = G.ring_page, gameui = G.gu_page, aaev = G.aaev_page, goomchat = G.gc_page })[p] or ''));
         G.aaev_names = aaev.CONFIG_PAGES;
-        -- (an error in a page: what this window opened is closed all the same, then it's reported as before. Left open, ImGui can
-        -- fault later: modules/copypath.lua)
-        G.page_ok, G.page_err = xpcall(function ()
         if (#(G.q[1] or '') >= 2) then find_results(party);
         elseif (p == 'home') then page_home(cfg, party);
         elseif (p == 'gameui') then page_gameui(bar_cfg);
@@ -2803,14 +2803,13 @@ function G.render(cfg, bar, ring, aaev, party)
         elseif (p == 'jobchange' and G.jobchange ~= nil) then G.jobchange.page(); if (G.nofile ~= nil) then G.nofile.setting(); end
         elseif (p == 'shorthand' and G.shorthand ~= nil) then G.shorthand.page();
         end
-        end, function (e) return debug.traceback(tostring(e), 1); end);
         W.cards_end();
         imgui.PopItemWidth();
-        imgui.EndChild();
-    end
+    end, function (e) return debug.traceback(tostring(e), 1); end); end
+    if (body) then imgui.EndChild(); end
     imgui.End();
     W.style_pop(nc, nv);
-    if (G.page_ok == false) then G.page_ok = nil; error(G.page_err, 0); end
+    if (not ok) then error(err, 0); end
 
     -- Closing with X: flush every block once; party setup (drag boxes) ends with the window.
     if (not G.open[1]) then

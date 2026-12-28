@@ -419,12 +419,7 @@ end
 -- drawing: the parts of a row, shared by the page and the small window
 ----------------------------------------------------------------------------------------------------
 local bufs = setmetatable({ }, { __mode = 'k' });
--- what is inside an open list or small window: closed again whatever goes wrong in it, then the error goes on to the caller
-local function within(close, fn)
-    local ok, err = xpcall(fn, function (e) return debug.traceback(tostring(e), 1); end);
-    close();
-    if (not ok) then error(err, 0); end
-end
+local function within(...) return W.within(...); end
 -- Your sounds folder: its path and a Copy button. MeebUI never opens a folder or a program from here (dev 12-28: Windows'
 -- ShellExecute in the middle of a frame stopped MeebUI, and the game crashed later): modules/copypath.lua
 local own_for = nil;    -- the alert whose list "Add your own" was picked in

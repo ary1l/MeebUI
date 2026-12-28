@@ -1798,6 +1798,7 @@ local function chat_menu(wn, big)
         imgui.OpenPopup(pid);
     end
     if (not imgui.BeginPopup(pid)) then return; end
+    W.within(imgui.EndPopup, function ()
     if (imgui.MenuItem(big and 'Back to its size' or 'Expand log')) then ws.big = not big; end
     if (ws.menu_line ~= nil and imgui.MenuItem('Copy line')) then pcall(imgui.SetClipboardText, ws.menu_line.plain or ''); end
     if (ws.menu_line ~= nil and ws.menu_line.from ~= nil and imgui.MenuItem('Reply to ' .. ws.menu_line.from)) then
@@ -1824,7 +1825,7 @@ local function chat_menu(wn, big)
     if (ws.menu_line ~= nil and imgui.MenuItem('Make an alert from this line')) then M.alert.from_line(ws.menu_line, wn); end
     if (imgui.MenuItem('Alerts and sounds')) then M.open_alerts(); end
     if (imgui.MenuItem('meebChat settings') and M.on_open) then M.on_open(); end
-    imgui.EndPopup();
+    end);
 end
 
 -- The game's auto-translate list ('fep     ', the dev's probe 12-15: opens over the chat's bottom left while typing).
