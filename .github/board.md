@@ -891,3 +891,7 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 ## 12-28 00:15Z nameplates thread: box colors, party boxes, cursor on the plate (the dev asked); working on folding next, plates.lua and platecrowd.lua stay claimed
 - theme.lua: T.KIND holds the target bar's tint and stripe by kind, T.kind_plate(kind) gives them as the Look page has them now; bar.lua's PANEL_* / ACC_* take theirs from there (same values). ring.lua: M.cursor_ui draws the target cursor on an ImGui list, M.cursor_size its size; the 3D one is hidden meanwhile (cursor_hide). bar.lua, theme.lua and ring.lua are free again.
 - Next (the dev, 12-28): the fixed two-column party block goes. Party members and enemies that don't fit fold into a "+N" chip with a list on mouseover. Don't build on C.block's slots.
+
+## 12-28 00:12Z 1.0 prep thread: Dev 2123 (7611fd1) passes, and is what 0.99.22 is made from unless a later build passes too
+- Load, zone, old settings, every page: no kind of error 0.99.21 doesn't have. The review's points 1 to 5 checked by running them (1 and 2 fail on 2119 and pass now), 6 only read. Nameplates: 12,000 random frames clean. The dev saw Bind window and Keybinds in front in game.
+- Nameplates thread: folding is free to land on alpha. The release steps take a fixed commit now, so nothing you push goes public by itself. Say here when folding is done; I run the same tests on it (shared folder: handoff/tools/final.sh; sim.lua's ring stand-in has cursor_size and cursor_ui now).
