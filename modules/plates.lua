@@ -30,7 +30,8 @@
 * Luopans: only your own has a plate (luopans: everyone's). The game shows no name on one (GordianXI issue 825, from retail;
 *   LandSandBoat petutils.cpp gives it the hide-name flag 0x08). It starts with a set HP that drains every tick (bg-wiki Luopan), so its
 *   bar always shows unless pets have none.
-* Your group's casts (pc_act): the spell and its bar over the name, beside the name in a crowd; abilities and weapon skills flash.
+* Your group's casts (pc_act): the spell and its bar in the plate's box, under the HP bar; abilities and weapon skills flash.
+* Skillchains (chain): what the target bar's skillchain window shows, from the same modules/mobmarks.lua.
 * Icons (icons): beside name and bar, one row level with them. Libra has them close under its bar,
 *   with the time beside each (Draylo's addon, looked at 12-27).
 * Your target among many (fade): full size and strength, in front; other enemies smaller and fainter.
@@ -92,6 +93,8 @@ M.defaults = T{
     rows     = 3,           -- rows at most; the rest is counted (+3)
     act      = true,        -- what an enemy is casting or readying
     pc_act   = true,        -- what your group casts or uses (not you)
+    th       = true,        -- Treasure Hunter on your target's plate, as the target bar has it
+    chain    = true,        -- skillchain and burst window: a strip under your target's plate, small tags at others'
     edge     = false,       -- a light border round your target's bar
     fade     = true,        -- with an enemy targeted, the other enemies' plates smaller and half as strong
     dist     = false,       -- distance beside the bar
@@ -159,6 +162,8 @@ local function set_view(sid, seen, now)
     view.at = now;
 end
 function M.want_debuffs() return M.on() and (cfg.debuffs ~= false or cfg.buffs ~= false); end
+function M.want_chain() return M.on() and cfg.chain ~= false; end
+function M.want_th() return M.on() and cfg.th ~= false; end
 function M.want_acts() return M.on() and (cfg.act ~= false or cfg.pc_act ~= false); end
 
 local function save() pcall(settings.save, 'plates'); end
@@ -709,7 +714,7 @@ local function doing(r, now)
     if (left <= 0) then return nil; end
     return e, min(1, left / 0.4);
 end
--- where an action goes. With meeb's names: always in its small box left of the plate (tidy.cast). Else picked as it starts (sides_for): over the
+-- where an action goes. With meeb's names: always in the plate's box under the HP bar (tidy.cast). Else picked as it starts (sides_for): over the
 -- plate (nil), or beside it in a crowd, 1 right, -1 left
 local function beside(r, e)
     if (turns.join) then return -1; end
@@ -1180,61 +1185,160 @@ function tidy.colour(r)
     return e.col, e.stripe;
 end
 tidy.LIGHT, tidy.SOLID, tidy.LEAST = 1.7, 1.3, 170;   -- (LEAST: whatever the Panels opacity is, or names and numbers lie bare on spells and snow: the dev's shot of 12-28)
-function tidy.grounds(n)
+function tidy.grounds(n, now)
     tidy.np = n;
     for k = 1, n do
         local q = place[k];
         q.g1 = nil;
         q.tie = (q.r.tie or q.r.lit or q.r.boxed) and not q.out and (q.r.veil or 0) < 1;
-        if (not q.out) then q.g1, q.g2, q.g3, q.g4 = tidy.block(q); end
+        if (not q.out) then
+            q.g1, q.g2, q.g3, q.g4 = tidy.block(q);
+            q.r3, q.r4 = q.g3, q.g4;   -- (with the chain's place)
+            if (q.wide ~= nil) then local w, h = tidy.strip_size(FS); q.r3, q.r4 = max(q.g3, q.g1 + w), q.g4 + h + ((cfg.act ~= false) and tidy.cast_h(FS) or 0); end
+        end
+        tidy.cast_look(q, now);
     end
 end
--- What someone casts: always in the same small box, right at the left end of the plate, level with its middle, its bar under the words. The box is as
--- wide as the words, no wider than there is room to the next plate
-function tidy.cast_words(r, q, fs, now)
+-- What someone casts or readies: in the plate's own box, right under the HP bar, as wide as name and bar, the words on a bar that fills; the box's edge has
+-- the same colour meanwhile (the dev, 12-28: "need to be better tied to the mob that is using that"). It moves no plate: it grows over what is under it,
+-- its plate drawn over its neighbours'; over yours that room is always kept, and under your target's
+tidy.ACT = 0.72;
+function tidy.cast_h(fs) return px_of(fs, tidy.ACT) + 4; end
+function tidy.cast_look(q, now)   -- what there is to draw of it: q.ce the action, nil: none
+    local r = q.r;
+    q.ce, q.c3 = nil, nil;
+    if (q.out or r.fold or (r.veil or 0) > 0.5 or q.g1 == nil) then return; end
     local e, left = doing(r, now);
-    if (e == nil) then return nil; end
-    local text = acts.label(e);
+    if (e == nil) then return; end
     local fl, ta = acts.tail(e, now);
     ta = left or ta;
-    if (text == nil or ta <= 0.02) then return nil; end
-    local th, fh, h = act_px(fs, 0.85);
-    return e, text, fl, ta, th, fh, h;
-end
-function tidy.cast_room(r, q, fs, now)
-    local e, text, _, _, th = tidy.cast_words(r, q, fs, now);
-    return (e ~= nil and e.state == 'go') and min(wide1(text) * th / fs, theme.px(110)) + 9 or 0;
+    if (acts.label(e) == nil or ta <= 0.02) then return; end
+    q.ce, q.cfl, q.cta = e, fl, ta;
 end
 function tidy.cast(dl, q, now)
-    q.c3 = nil;
+    local e, r = q.ce, q.r;
+    if (e == nil or tidy.fold.under(q)) then return; end
+    A = strength(r) * q.cta;
+    font(tidy.ACT);
+    local near, h = max(q.w / 2, q.nw), tidy.cast_h(FS);
+    local x1, x2 = q.g1, floor(q.cx + near + 5);
+    x2 = max(x2, min(q.g3, x1 + wide(acts.label(e)) + 14));   -- (a long name: wider, up to the box's own width)
+    local y1 = q.g4 - 2;
+    local c = (e.state == 'stop') and acts.COL.stop or (acts.COL[e.kind] or acts.COL.ws);
+    local col = (q.cfl == 1) and WHITE or theme.u32(c[1], c[2], c[3]);
+    q.c1, q.c2, q.c3, q.c4 = x1, y1, x2, y1 + h + 2;
+    P1[1], P1[2], P2[1], P2[2] = x1, y1, x2, q.c4;
+    DL.AddRectFilled(dl, P1, P2, theme.scale_alpha((tidy.colour(r)), A), 5);
+    local bx, bw = x1 + 4, x2 - x1 - 8;
+    local f = (e.state == 'go') and max(0, min(1, acts.frac(e, now))) or 1;
+    theme.frect(dl, bx, y1 + 1, bx + bw, y1 + h - 1, theme.scale_alpha(theme.U.TRACK, A * 0.8), 2);
+    if (f * bw >= 1) then theme.frect(dl, bx, y1 + 1, bx + floor(bw * f), y1 + h - 1, theme.scale_alpha(col, A * 0.5), 2); end
+    local s = fit(acts.label(e), bw - 4);
+    words_at(dl, floor(bx + (bw - wide(s)) / 2), y1 + 1, WHITE, s);
+    -- the edge: round the plate, and round this part of it
+    local edge = theme.scale_alpha(col, A);
+    P1[1], P1[2], P2[1], P2[2] = q.g1, q.g2, q.g3, q.g4;
+    DL.AddRect(dl, P1, P2, edge, 5, 0, 1.5);
+    P1[1], P1[2], P2[1], P2[2] = x1, y1, x2, q.c4;
+    DL.AddRect(dl, P1, P2, edge, 5, 0, 1.5);
+end
+-- Treasure Hunter on your target, as the target bar has it (bar.lua th_pill): a small tag over the plate, right of the cursor, in room that is always kept
+function tidy.th(dl, q)
+    if (cfg.th == false or not q.r.target or q.r.kind ~= 'mob' or q.out or q.g1 == nil) then return; end
+    local bar = package.loaded['modules/bar'];
+    local get = type(bar) == 'table' and bar.th_pill or nil;
+    if (get == nil) then return; end
+    local text, known = get(q.r.sid);
+    if (demo and text == nil) then text, known = 'TH 9', true; end
+    if (text == nil) then return; end
+    A = 1;
+    font(tidy.ACT);
+    if (not ready(text)) then return; end
+    local x1, y2 = floor(q.cx + max(theme.px(12), q.cap * 0.45) + 3), q.g2 - 2;
+    local y1, x2 = y2 - cur - 1, x1 + wide(text) + 6;
+    P1[1], P1[2], P2[1], P2[2] = x1, y1, x2, y2;
+    if (known) then DL.AddRectFilled(dl, P1, P2, theme.U.TP_MAX, 3); else DL.AddRectFilled(dl, P1, P2, tidy.GROUND, 3); DL.AddRect(dl, P1, P2, theme.U.TP_MAX, 3, 0, 1); end
+    TP[1], TP[2] = x1 + 3, y1;
+    DL.AddText(dl, TP, known and tidy.INK or theme.U.TP_MAX, text);
+end
+-- The skillchain open for bursts on an enemy, as the target bar's window has it (modules/mobmarks.lua, same time): under your target's plate a strip in
+-- the same box (its name, the elements to burst, seconds, a line that runs out), whose room is always kept, so nothing moves when a chain starts;
+-- at another enemy only elements and seconds, in a small box right of its plate. Such an enemy never folds
+tidy.marks, tidy.el, tidy.INK = require('modules/mobmarks'), {}, theme.u32(20, 18, 10);
+for name, c in pairs(theme.ELEMENT_RGB) do tidy.el[name] = theme.u32(c[1], c[2], c[3]); end
+tidy.URGENT, tidy.SHORT = theme.u32(240, 138, 60), { Fire = 'Fir', Ice = 'Ice', Wind = 'Wnd', Earth = 'Ear', Thunder = 'Thu', Water = 'Wat', Light = 'Lgt', Dark = 'Drk' };   -- (as in bar.lua)
+tidy.SECS = {}; for k = 0, 100 do tidy.SECS[k] = ('%.1fs'):format(k / 10); end
+function tidy.acting(r, now) if (r.kind ~= 'mob') then return false; end local e = doing(r, now); return e ~= nil and e.state == 'go'; end   -- (such an enemy never folds)
+function tidy.chain(sid, kind)
+    if (cfg.chain == false or kind ~= 'mob') then return nil; end
+    if (demo) then return 'Fusion', 2, 10 - os.clock() % 10; end
+    return tidy.marks.sc(sid);
+end
+tidy.CM = 0.72;                                  -- the size of its letters
+function tidy.strip_size(fs) return theme.px(176), px_of(fs, tidy.CM) + theme.px(4) + 7; end
+function tidy.tags_width(els, how)               -- how: 1 whole names, 2 short ones, 3 only their colour
+    local w = 0;
+    for k = 1, #els do w = w + 2 + ((how == 3) and theme.px(9) or wide((how == 1) and els[k] or tidy.SHORT[els[k]]) + 6); end
+    return w;
+end
+function tidy.tags(dl, x, y, els, how)
+    for k = 1, #els do
+        local t = (how == 1) and els[k] or tidy.SHORT[els[k]];
+        local w = (how == 3) and theme.px(9) or wide(t) + 6;
+        P1[1], P1[2], P2[1], P2[2] = x, y, x + w, y + cur + 1;
+        DL.AddRectFilled(dl, P1, P2, tidy.el[els[k]], 3);
+        if (how < 3 and ready(t)) then TP[1], TP[2] = x + 3, y; DL.AddText(dl, TP, tidy.INK, t); end
+        x = x + w + 2;
+    end
+    return x;
+end
+function tidy.tag_room(r, fs)
+    if (r.sc == nil or (r.target and turns.join)) then return 0; end
+    local w = wide1('8.8s') * px_of(fs, tidy.CM) / fs + 9;
+    local els = tidy.marks.ELEMENTS[r.sc] or {};
+    for k = 1, #els do w = w + 8 + wide1(tidy.SHORT[els[k]]) * px_of(fs, tidy.CM) / fs; end
+    return w + 3;
+end
+function tidy.chains(dl, q, dt)
+    q.t3 = nil;
     local r = q.r;
-    if (q.out or r.fold or (r.veil or 0) > 0.5 or q.g1 == nil or tidy.fold.under(q)) then return; end
-    local e, text, fl, ta, th, fh, h = tidy.cast_words(r, q, FS, now);
-    if (e == nil) then return; end
-    A = strength(r);
-    font(0.82 * 0.85);
-    local x2 = q.g1 - 3 - (r.chip_w or 0) - ((r.lit and r.bold) and max(9, theme.px(9)) + 5 or 0);   -- (the crystal that points at it, tidy.marked)
-    local mid = (q.g2 + q.g4) / 2;
-    local top = floor(mid - (h + 4) / 2);
-    local s = fit(text, theme.px(110));
-    local tw = wide(s);
+    if (r.sc == nil or q.out or r.fold or (r.veil or 0) > 0.5) then r.strip = nil; return; end
+    local els, left = tidy.marks.ELEMENTS[r.sc] or {}, r.sc_left;
+    local soon = left < 3;
+    local secs = tidy.SECS[floor(max(0, min(10, left)) * 10)];
+    A = 1;
+    font(tidy.CM);
+    if (r.target and turns.join) then
+        local w, h = tidy.strip_size(FS);
+        -- (under what it casts while it casts: both in the kept room)
+        local low = (q.ce ~= nil) and tidy.cast_h(FS) or 0;
+        r.strip = (r.strip == nil) and low or r.strip + (low - r.strip) * min(1, dt * 16);
+        w = q.r3 - q.g1;
+        local x1, y1, x2, y2 = q.g1, floor(q.g4 + r.strip + 0.5), q.r3, floor(q.g4 + r.strip + 0.5) + h;
+        P1[1], P1[2], P2[1], P2[2] = x1, y1, x2, y2;
+        DL.AddRectFilled(dl, P1, P2, (tidy.colour(r)), 5);
+        local x, y, sw = x1 + 5, y1 + 1, wide(secs);
+        words_at(dl, x, y, tidy.el[els[1]] or WHITE, r.sc);
+        x = x + wide(r.sc) + 6;
+        local room = x2 - 6 - wide('10.0s') - 3 - x;
+        tidy.tags(dl, x, y, els, (tidy.tags_width(els, 1) <= room) and 1 or ((tidy.tags_width(els, 2) <= room) and 2 or 3));
+        words_at(dl, x2 - 5 - sw, y, soon and tidy.URGENT or WHITE, secs);
+        theme.bar(dl, x1 + 5, y2 - 3 - theme.px(4), w - 10, theme.px(4), max(0, min(1, left / tidy.marks.WINDOW)), soon and tidy.URGENT or tidy.el[els[1]] or WHITE);
+        return;
+    end
+    if (tidy.fold.under(q)) then return; end
+    local x1, mid = (q.g3 or (q.cx + q.half + q.iw)) + 3, q.g2 and (q.g2 + q.g4) / 2 or q.at - cur / 2;
+    local top, sw, room = floor(mid - (cur + 4) / 2), wide('8.8s') + 9, 1e9;
     for k = 1, tidy.np do   -- (up to the next plate)
         local o = place[k];
-        if (o ~= q and tidy.fold.shown(o) and o.g1 < q.g1 and o.g3 > x2 - tw - 6 and o.g4 > top and o.g2 < top + h + 4) then
-            local room = x2 - o.g3 - 8;
-            if (room < tw and room > theme.px(30)) then s = fit(text, room); tw = wide(s); end
-        end
+        if (o ~= q and o.g1 ~= nil and tidy.fold.shown(o) and o.g1 > (q.g1 or q.cx) and o.r3 > x1 and o.r4 > top and o.g2 < top + cur + 4) then room = min(room, o.g1 - 3 - x1); end
     end
-    local tx, y = floor(x2 - tw - 3), top + 1;
-    local c = (e.state == 'stop') and acts.COL.stop or (acts.COL[e.kind] or acts.COL.ws);
-    local col = (fl == 1) and WHITE or theme.u32(c[1], c[2], c[3]);
-    q.c1, q.c2, q.c3, q.c4 = tx - 3, top, tx + tw + 3, top + h + 4;
-    P1[1], P1[2], P2[1], P2[2] = q.c1, q.c2, q.c3, q.c4;
-    DL.AddRectFilled(dl, P1, P2, theme.scale_alpha((tidy.colour(r)), A * ta), 4);
-    if (ta < 1) then col = theme.scale_alpha(col, ta); end
-    if (ta > 0.6) then words_at(dl, tx, y, col, s);   -- (faded: no outline, which stays black)
-    else P1[1], P1[2] = tx, y; DL.AddText(dl, P1, (A < 1) and theme.scale_alpha(col, A) or col, s); end
-    if (e.state == 'go') then bar_at(dl, tx, y + th + 1, tw, fh, acts.frac(e, now), col); end
+    local how = (tidy.tags_width(els, 2) + sw <= room) and 2 or 3;
+    q.t1, q.t2, q.t3, q.t4 = x1, top, x1 + tidy.tags_width(els, how) + sw, top + cur + 5;
+    P1[1], P1[2], P2[1], P2[2] = q.t1, q.t2, q.t3, q.t4;
+    DL.AddRectFilled(dl, P1, P2, (tidy.colour(r)), 4);
+    local x = tidy.tags(dl, x1 + 3, top + 2, els, how);
+    words_at(dl, x + 2, top + 2, soon and tidy.URGENT or WHITE, secs);
 end
 -- one plate's, before its words
 function tidy.ground(dl, q)
@@ -1262,6 +1366,12 @@ function fold.trouble(r)
     for k = 1, r.n do if (fold.OUT[r.id[k]] and not r.buff[k]) then return true; end end
     return false;
 end
+-- an enemy that counts for less than before (asleep, or no longer about to wake) keeps its place in the order a moment, so plates don't change hands
+-- each time a sleep lands or drops
+function fold.held(r, c, now)
+    if (r.cls_was == nil or c <= r.cls_was or r.cls_at == nil or now - r.cls_at > 2.5 or now < r.cls_at) then r.cls_was, r.cls_at = c, now; elseif (c > r.cls_was) then return r.cls_was; end
+    return c;
+end
 function fold.class(r, i, now)
     local e = doing(r, now);
     if (e ~= nil and e.state == 'go') then r.busy_at = now; end
@@ -1269,7 +1379,7 @@ function fold.class(r, i, now)
     if (at ~= nil or group_pet[i]) then
         r.trouble = at ~= nil and fold.trouble(r);
         if (r.trouble) then return 1, true, at; end
-        return (at == nil) and 3.5 or ((r.busy_at ~= nil and now - r.busy_at < 5) and 2 or 3), false, at or i;
+        return (at == nil) and ((r.luopan and i == my_pet) and 2.5 or 3.5) or ((r.busy_at ~= nil and now - r.busy_at < 5) and 2 or 3), false, at or i;
     end
     r.trouble = false;
     local far = r.fold and (r.dist2 or 0) or (r.on_at or 0);   -- (who shows keeps its place: the one that has it longest first)
@@ -1278,11 +1388,11 @@ function fold.class(r, i, now)
         local wakes = false;
         if (r.asleep) then
             for k = 1, r.n do if (mobdebuff.IS_SLEEP[r.id[k]]) then local left = r.secs[k]; wakes = left ~= false and left >= 0 and left - (now - r.at) < fold.SOON; break; end end
-            if (not wakes) then r.slept = true; return 7, false, far; end
+            if (not wakes) then r.slept = true; return fold.held(r, 7, now), false, far; end
         end
         local woke = r.slept and not r.asleep;   -- (it was asleep when it folded)
         if (woke and not r.fold) then r.slept = false; end
-        return (wakes or r.engaged) and 5 or 6, woke == true, far;
+        return fold.held(r, wakes and 5.5 or (r.engaged and 5 or 6), now), woke == true, far;
     end
     return (r.kind == 'npc') and 9 or (group_i[i] and 7.5 or 8), false, far;
 end
@@ -1290,7 +1400,7 @@ end
 -- stands, how it is, and whether there is room (platecrowd.lua)
 function fold.skip(ent, i, sid, kind, now, ring, fx, fy, sw, sh)
     local r = rec[i];
-    if (r == nil or r.sid ~= sid or r.fold ~= true or (r.veil or 0) < 1 or r.fw == nil or r.at_tick ~= tick - 1) then return false; end
+    if (r == nil or r.sid ~= sid or r.fold ~= true or tidy.chain(sid, kind) ~= nil or tidy.acting(r, now) or (r.veil or 0) < 1 or r.fw == nil or r.at_tick ~= tick - 1) then return false; end
     if (owned[i] == sid) then mark[i] = tick; else take_name(ent, i, sid); end
     r.seen, r.at_tick, r.kind, r.target, r.lit, r.pick = now, tick, kind, false, nil, false;
     fold.n = fold.n + 1; fold.list[fold.n] = r;
@@ -1366,7 +1476,7 @@ function fold.free(x1, y1, x2, y2)   -- (else the top and bottom of what is ther
     return x1 >= 2 and x2 <= fold.sw - 2 and y1 >= 2 and y2 <= fold.sh - 2;
 end
 local function at_side(g, q, side)   -- the place left (-1) or right (1) of that plate
-    local x = (side < 0) and q.g1 - 3 - g.w or q.g3 + 3;
+    local x = (side < 0) and q.g1 - 3 - g.w or q.r3 + 3;
     local y = max(q.g2, q.g4 - g.h);
     if (fold.free(x, y, x + g.w, y + g.h)) then g.x1, g.y1 = x, y; return true; end
     return false;
@@ -1444,7 +1554,7 @@ function fold.chip(dl, g, np, now)
     local o = fold.hit[fold.hits + 1];
     if (o == nil) then o = {}; fold.hit[fold.hits + 1] = o; end
     fold.hits = fold.hits + 1;
-    o.x1, o.y1, o.x2, o.y2, o.g, o.turn, o.past = x1, y1, x2, y2, g, turn, (g.side < 0) and g.q.g3 or x2;
+    o.x1, o.y1, o.x2, o.y2, o.g, o.turn, o.past = x1, y1, x2, y2, g, turn, (g.side < 0) and g.q.r3 or x2;
 end
 function fold.chips(dl, np, sw, sh, now)
     fold.hits, fold.np, fold.sw, fold.sh, fold.tn = 0, np, sw, sh, 0;
@@ -1457,7 +1567,7 @@ function fold.chips(dl, np, sw, sh, now)
         local q = place[k];
         q.r.chip_w = 0;
         if (q.r.fold and (q.r.veil or 0) > 0.3) then q.r.fx, q.r.fy = q.cx, q.at; fold.n = fold.n + 1; fold.list[fold.n] = q.r; fold.count(q.r); end
-        if (fold.shown(q)) then fold.take(q.g1, q.g2 - (((q.cap or 0) > 0) and q.cap or 0), q.g3, q.g4); if (q.c3 ~= nil) then fold.take(q.c1, q.c2, q.c3, q.c4); end end
+        if (fold.shown(q)) then fold.take(q.g1, q.g2 - (q.head or 0), q.r3, q.r4); if (q.c3 ~= nil) then fold.take(q.c1, q.c2, q.c3, q.c4); end if (q.t3 ~= nil) then fold.take(q.t1, q.t2, q.t3, q.t4); end end
     end
     -- (never a "+1": that one has a place of its own, platecrowd.lua)
     if (mine.n > 1) then fold.chip(dl, mine, np, now); end
@@ -1670,10 +1780,10 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
         end
     end
     if (join) then mini.draw(ent, dl, np, now, dt, ring, fx, fy, sw, sh, base); end
-    if (join) then tidy.grounds(np); end
+    if (join) then tidy.grounds(np, now); end
     -- enemies: all boxes, all bars, all numbers, all names, so each of them reads; everybody else one plate after the other, the near ones over the
     -- far ones: their boxes are solid; first strangers, then your group; you; who you are picking; then your target
-    local function shown(q) return not q.out and not q.r.target and not q.r.pick and not q.own and (q.r.veil or 0) < 1 and not tidy.fold.under(q); end
+    local function shown(q) return not q.out and not q.r.target and not q.r.pick and not q.own and (q.r.veil or 0) < 1 and q.ce == nil and not tidy.fold.under(q); end
     if (join) then
         for o = np, 1, -1 do local q = place[o]; if (q.r.kind == 'mob' and shown(q)) then tidy.ground(dl, q); end end
     end
@@ -1691,12 +1801,21 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
             end
         end
     end
+    if (join) then   -- who casts: over the others
+        for o = np, 1, -1 do
+            local q = place[o];
+            if (q.ce ~= nil and not q.own and not q.r.target and not q.r.pick and not tidy.fold.under(q)) then
+                tidy.ground(dl, q); draw_plate(dl, q, dir, q.name, now, q.slim); tidy.cast(dl, q, now);
+            end
+        end
+    end
     for step = 1, 2 do
         for o = 1, np do
             local q = place[o];
             if (not q.out and not q.r.target and ((step == 1) and q.own or (step == 2 and q.r.pick and not q.own))) then
                 if (join) then tidy.ground(dl, q); end
                 q.peak = draw_plate(dl, q, dir, q.name, now, q.slim);
+                if (join) then tidy.cast(dl, q, now); end
             end
         end
     end
@@ -1709,9 +1828,10 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
     if (np > 0 and q.r.target and not q.out) then
         if (join) then tidy.ground(dl, q); end
         q.peak = draw_plate(dl, q, dir, q.name, now, join and q.slim or 0);
+        if (join) then tidy.cast(dl, q, now); tidy.th(dl, q); end
     end
+    for o = np, 1, -1 do tidy.chains(dl, place[o], dt); end
     if (join) then
-        for o = np, 1, -1 do tidy.cast(dl, place[o], now); end
         tidy.fold.chips(dl, np, sw, sh, now);
         tidy.marked(dl, np, ring);
         -- the target cursor stands on its plate and goes where that goes, over everything (the dev, 12-27: "integration w cursor is kinda poor")
@@ -1724,7 +1844,7 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
 end
 
 -- who has a plate this frame, in order[1..n], and who only a name; also the target's kind
-function mini.choose(ent, t1)
+function mini.choose(ent, t1, now)
     -- the target first, then your party, none of them counted, then up to the limit of the others (nearer)
     local n, cap = 0, max(1, floor(tonumber(cfg.max) or 18));
     local tk = (t1 ~= 0 and t1 <= MAX_INDEX) and kind_of(ent, t1) or nil;
@@ -1735,7 +1855,7 @@ function mini.choose(ent, t1)
         local i, p = cand[c].i, cand[c].p;
         if (i ~= t1) then
             local r = rec[i];
-            if (p == 0 or (r ~= nil and r.fold == true)) then cap = cap + 1; end   -- (a folded one takes nobody's place)
+            if (p == 0 or (r ~= nil and (r.fold == true or tidy.chain(r.sid, r.kind) ~= nil or tidy.acting(r, now)))) then cap = cap + 1; end   -- (a folded one takes nobody's place)
             if (p < 6 and n < cap) then n = n + 1; order[n] = i;
             elseif (cfg.name == false or mini.n >= mini.MOST) then break;
             elseif ((p < 6 or view.at_i ~= nil) and (p > 5 or not luopan(ent, i))) then mini.n = mini.n + 1; mini[mini.n] = (p < 6) and i or -i; end
@@ -1777,7 +1897,7 @@ local function frame(ring)
     if (sub == t1 or sub == 0) then sub, picking = -1, sub ~= 0; end
     if (not two) then local f = tg:GetSubTargetFlags(); picking = f == 512 or f == 18 or f == 525; end
 
-    local n, tk = mini.choose(ent, t1);
+    local n, tk = mini.choose(ent, t1, now);
     if (n == 0) then return; end
 
     local vw, vh = ring.head_begin();
@@ -1815,6 +1935,7 @@ local function frame(ring)
             and (i == t1 or i == sub or not folds or not fold.skip(ent, i, sid, kind, now, ring, fx, fy, sw, sh))) then
             local r = record(ent, i, sid, kind);
             r.seen, r.hpp, r.target, r.kind = now, min(100, max(0, floor(ent:GetHPPercent(i) or 0))), i == t1, kind;
+            local _; r.sc, _, r.sc_left = tidy.chain(sid, kind);
             -- one of your party, or you: the plate stays as and where it is, and is marked (tidy.marked)
             r.bold, r.lit = join and in_party[sid] ~= nil, nil;
             if (r.bold and r.target) then r.target, r.lit = false, picking and 2 or 1; elseif (join and i == sub) then r.lit = 2; end
@@ -1824,7 +1945,7 @@ local function frame(ring)
                 if (now - (r.eng_at or -9) > 0.25) then r.eng_at, r.engaged = now, engaged(ent, i, now); end
                 -- (one that casts or readies something isn't faded)
                 local e = foe and not r.target and doing(r, now) or nil;
-                local want = (foe and not r.target and not r.pick and not (e ~= nil and e.state == 'go')) and 1 or 0;
+                local want = (foe and not r.target and not r.pick and r.sc == nil and not (e ~= nil and e.state == 'go')) and 1 or 0;
                 r.fade = (r.fade == nil) and want or (r.fade + (want - r.fade) * min(1, dt * 8));
             else r.fade = 0; end
             measure(r, ring, ent, i, now);
@@ -1893,7 +2014,9 @@ local function frame(ring)
                 if (below ~= nil) then q.down = q.down + below; end
                 if (r.boxed or r.tie) then q.up_full, q.up_slim = q.up_full + 3, q.up_slim + 3; end   -- (the box round it)
                 q.cap = (join and (r.target or r.pick)) and cap or 0;
-                if (q.cap > 0) then q.up_full, q.up_slim = q.up_full + q.cap, q.up_slim + q.cap; end
+                q.head = (join and r.target and kind == 'mob' and cfg.th ~= false) and max(q.cap, tidy.cast_h(fs)) or q.cap;   -- (the cursor's, and the TH tag's)
+                q.up_full, q.up_slim = q.up_full + q.head, q.up_slim + q.head;
+                if (join and i == self_i) then q.head = tidy.cast_h(fs) + 4; end
                 if (not join) then   -- (the game's name is in the way too)
                     if (dir > 0) then q.up_full, q.up_slim = letters * lk, letters * lk; else q.down = letters * lk; end
                 end
@@ -1930,12 +2053,19 @@ local function frame(ring)
                 q.fix, q.spare = r.target, not r.target and i ~= self_i and not in_party[sid] and group_pet[i] ~= true;
                 q.boxed = r.boxed or r.tie;
                 q.thin = join and i ~= self_i;   -- (one look for all)
-                q.must = r.lit ~= nil and not q.own;
+                q.act = tidy.acting(r, now) and not r.target and join and tidy.cast_h(fs) or 0;
+                q.must = (r.lit ~= nil or r.sc ~= nil or q.act > 0 or tidy.acting(r, now)) and not q.own;
+                q.tag = tidy.tag_room(r, fs);
+                q.wide = nil;
+                if (join and r.target and kind == 'mob' and cfg.chain ~= false) then   -- (the chain's place under your target's plate is always kept)
+                    local w, h = tidy.strip_size(fs);
+                    q.wide, q.down = w - max(q.w / 2, q.nw) - 5, q.down + h + ((cfg.act ~= false) and tidy.cast_h(fs) or 0);
+                end
                 q.chip = q.own and r.chip_w or 0;
                 q.g = i ~= self_i and join and fold.pile(r, cx, y) or nil;
-                q.act = join and tidy.cast_room(r, q, fs, now) or 0;
                 r.dist2 = ent:GetDistance(i) or 0;
-                if (q.fix) then q.cls, q.now, q.far = 0.1, true, 0; elseif (q.own) then q.cls, q.now, q.far = 0, true, 0; elseif (q.must) then q.cls, q.now, q.far = 0.2, true, 0;
+                if (q.fix) then q.cls, q.now, q.far = 0.1, true, 0; elseif (q.own) then q.cls, q.now, q.far = 0, true, 0; elseif (r.lit ~= nil) then q.cls, q.now, q.far = 0.2, true, 0;
+                elseif (r.sc ~= nil) then q.cls, q.now, q.far = 3.9, true, 0;   -- (after your party, before the other enemies)
                 else q.cls, q.now, q.far = fold.class(r, i, now); end
                 r.foff = y - sy * fy;   -- (what a folded one is looked at with: how it was when it last showed)
                 if (r.at_tick ~= tick - 1) then r.seen_crowd = nil; end   -- (new, or back: where it belongs at once)
@@ -2033,7 +2163,7 @@ end
 local function hits(x1, y1, x2, y2)   -- what it would lie on: that plate's left and right end; nil: nothing
     for k = 1, fold.np or 0 do
         local q = place[k];
-        if (fold.safe(q) and q.tie and x1 < q.g3 + 2 and x2 > q.g1 - 2 and y1 < q.g4 + 1 and y2 > q.g2 - 1 - ((q.cap or 0) > 0 and q.cap or 0)) then return q.g1, q.g3; end
+        if (fold.safe(q) and q.tie and x1 < q.r3 + 2 and x2 > q.g1 - 2 and y1 < q.r4 + 1 and y2 > q.g2 - 1 - (q.head or 0)) then return q.g1, q.r3; end
     end
     return nil;
 end
@@ -2046,8 +2176,8 @@ local function spot(o, w, h, sw, sh)
             for t = 0, 1 do
                 local side = (t == 0) and first or -first;
                 local x = (side < 0) and o.x1 - 3 - w or o.past + 3;
-                for _ = 1, 4 do
-                    if (x < 2 or x + w > sw - 2 or math.abs(x - ((side < 0) and o.x1 - w or o.past)) > theme.px(180)) then break; end
+                for _ = 1, 9 do
+                    if (x < 2 or x + w > sw - 2 or math.abs(x - ((side < 0) and o.x1 - w or o.past)) > theme.px(420)) then break; end
                     local a, b = hits(x, y, x + w, y + h);
                     if (a == nil) then return x, y, side; end
                     x = (side < 0) and a - 3 - w or b + 3;
@@ -2117,7 +2247,7 @@ function fold.show(now)
         if (q == nil) then q = {}; lines[k] = q; end
         local r = rows[k];
         q.r, q.i, q.w, q.k, q.nw, q.half, q.tw, q.iw, q.slim = r, r.i, w, k0, nw, max(w / 2 + 2, nw + 1), tw, tw + ww + 7, 1;
-        q.cx, q.at, q.hl, q.hr, q.own, q.tie, q.nobar, q.notext, q.aside, q.cap = 0, 0, q.half, q.half + q.iw, false, true, false, false, false, 0;
+        q.cx, q.at, q.hl, q.hr, q.own, q.tie, q.nobar, q.notext, q.aside, q.head = 0, 0, q.half, q.half + q.iw, false, true, false, false, false, 0;
         local _, _, high = height(r, k0, w, fs, now, true);
         q.blkh = high;
         q.g1, q.g2, q.g3, q.g4 = tidy.block(q);
@@ -2237,11 +2367,11 @@ end
 local NAMES = { wide = { 'letters', 'wide', 'wide letters' }, close = { 'letters', 'close', 'close letters' }, thin = { 'outline', 'thin', 'thin outline' },
     thick = { 'outline', 'thick', 'thick outline' }, game = { 'name_col', 'game', 'the game\'s colours' }, meeb = { 'name_col', 'meeb', 'meeb\'s colours' } };
 local PARTS = { percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' }, buffs = { 'buffs', 'Buffs' },
-    times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, distance = { 'dist', 'Distance' }, border = { 'edge', 'Border round your target\'s bar' }, name = { 'name', 'meeb draws the name' },
+    times = { 'times', 'Time left' }, action = { 'act', 'Action bar' }, th = { 'th', 'Treasure Hunter on your target' }, chain = { 'chain', 'Skillchain and burst window' }, distance = { 'dist', 'Distance' }, border = { 'edge', 'Border round your target\'s bar' }, name = { 'name', 'meeb draws the name' },
     bysize = { 'by_size', 'Size by enemy' },
     apart = { 'apart', 'Tidy crowds' }, fade = { 'fade', 'Other enemies faded' }, crowds = { 'apart', 'Tidy crowds' }, luopans = { 'luopans', 'Other players\' luopans' }, partyaction = { 'pc_act', 'What your party casts or uses' }, me = { 'you', 'Over your own name' }, othershp = { 'bar_all', 'HP bar on everyone else with a plate' }, bazaar = { 'bazaar', 'Bazaar bag' }, linkshell = { 'linkshell', 'Linkshell pearl' }, stars = { 'stars', 'Stars of a mastered job' } };
 
--- /mui plates [on|off | target|engaged|all | up|down [px] | beside|above|under | name|bysize|percent|debuffs|buffs|times|action|distance|border|fade|crowds|partyaction|luopans|me|bazaar|linkshell|stars|othershp|names [...] |
+-- /mui plates [on|off | target|engaged|all | up|down [px] | beside|above|under | name|bysize|percent|debuffs|buffs|times|action|chain|th|distance|border|fade|crowds|partyaction|luopans|me|bazaar|linkshell|stars|othershp|names [...] |
 --   players|trusts|npcs off|target|group|all | hp target|engaged|all|off | partyhp|pethp always|hurt|target|off | cost | probe | demo]
 function M.command(a, b)
     if (cfg == nil) then return nil; end
@@ -2301,7 +2431,7 @@ function M.command(a, b)
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | beside | above | under | name | bysize | percent | debuffs | buffs | times | action | distance | border | fade | crowds | partyaction | luopans | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/engaged/all/off | partyhp, pethp always/hurt/target/off | othershp | me | bazaar | linkshell | stars | names 100/wide/close/big/small/thin/thick/game/meeb | cost | probe | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | beside | above | under | name | bysize | percent | debuffs | buffs | times | action | chain | th | distance | border | fade | crowds | partyaction | luopans | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/engaged/all/off | partyhp, pethp always/hurt/target/off | othershp | me | bazaar | linkshell | stars | names 100/wide/close/big/small/thin/thick/game/meeb | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -2340,6 +2470,10 @@ local function page_more(names)
     check('Buffs##plates_buffs', 'buffs');
     check('Border on your target##plates_edge', 'edge');
     check('Action bar while it casts or readies a skill##plates_act', 'act');
+    check('Treasure Hunter on your target##plates_th', 'th');
+    W.hover('The level once a proc has shown it. Just TH: tagged by you, on THF or with MeebSwap\'s /th on. The same as on the target bar.');
+    check('Skillchain and burst window##plates_chain', 'chain');
+    W.hover('Under your target\'s plate: the skillchain, the elements to burst and the time left. At other enemies: elements and time. The target bar\'s own window stays as set there.');
     require('modules/gui').SH.offplate('np');
 
     W.section('Party and players');
@@ -2348,7 +2482,7 @@ local function page_more(names)
     W.hover('Alliance, other players and their trusts. Off: only on your target.');
     check('On yourself too##plates_me', 'you');
     check('What your party casts or uses##plates_pcact', 'pc_act');
-    W.hover('Spells with a bar, a short flash for abilities and weapon skills. In a crowd it goes beside the name. Alliance too, not on yourself.');
+    W.hover('Spells with a bar, a short flash for abilities and weapon skills. In the plate\'s box, under the HP bar. Alliance too, not on yourself.');
 
     W.section('Trusts, pets and NPCs');
     pick('Trusts, pets', KIND_ITEMS, 'pals', 'plates_pal');

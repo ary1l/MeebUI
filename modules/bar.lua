@@ -1850,6 +1850,7 @@ local function th_pill(sid)
     if tagged and th_wanted() then return 'TH', false end
     return nil
 end
+M.th_pill = th_pill   -- (your target's nameplate shows the same: plates.lua)
 
 local function th_tip(sid)
     local tagged, level, ago = mobmarks.th(sid)

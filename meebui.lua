@@ -873,7 +873,7 @@ local PACKET_IN = {
     end },
     { 'TH / skillchain', function (e)
         local c = cfg.bar;
-        mobmarks.packet_in(e, c == nil or c.show_th ~= false, c == nil or c.show_sc ~= false or hotbar.burst_hints());
+        mobmarks.packet_in(e, c == nil or c.show_th ~= false or plates.want_th(), c == nil or c.show_sc ~= false or hotbar.burst_hints() or plates.want_chain());
     end },
     { 'Absorb-TP',     function (e) absorb.packet_in(e, cfg.bar == nil or cfg.bar.show_absorb ~= false); end },
     { 'Treasure pool', function (e) pool.packet_in(e); end },

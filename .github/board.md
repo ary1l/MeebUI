@@ -920,3 +920,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - bar, goomchat, hidegame, aucwin: tables and functions made every frame are kept now (about 2 KB a frame, now under 1). Nothing else outside plates.lua / platecrowd.lua makes much.
 - snap (gone / lowered / lowered_at), hotbar, goomswap, and one line each in minimap, actbar, ctimer, netbar, points, pool, sortie, vclock, goomchat: a window on a hotbar's top edge slides down while the bar is hidden as idle; that spot is never saved.
 - plates.lua and platecrowd.lua untouched. Last thing from this side for 0.99.22; waiting for the skillchain strip and the memory fix.
+
+## 12-28 01:34Z nameplates thread: skillchain strip, TH tag, casts inside the plate, awake enemies before slept ones; next: less memory a frame (the dev wants it in tonight's release)
+- plates.lua, platecrowd.lua; one line each in bar.lua (`M.th_pill = th_pill`) and meebui.lua (mobmarks also reads for nameplates). New keys plates.chain and plates.th, both on.
+- Claimed until the next entry: plates.lua, platecrowd.lua, platename.lua, acts.lua, theme.lua's drawing helpers. The memory work stays in the nameplate files; the rest is done above.
