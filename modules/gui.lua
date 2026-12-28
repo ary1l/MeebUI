@@ -1229,7 +1229,7 @@ local GU_MENUS = {
     { 'stat_replace', 'Status', 'stat_fs', '/mui status', 'Your character page drawn where the game\'s is, while the '
         .. 'game\'s Status menu is open.' },
     { 'items_replace', 'Items and shop list', 'items_fs', '/mui items', 'In place of the game\'s Items window and a '
-        .. 'shop\'s buy list: the same rows, lit by the game\'s cursor, with the item\'s description. The game keeps the keys.' },
+        .. 'shop\'s buy list or another player\'s bazaar: the same rows, lit by the game\'s cursor, with the item\'s description. The game keeps the keys.' },
     { 'ki_replace', 'Key items', 'ki_fs', '/mui ki', 'Every key item you have, by name, with a Find box; a click shows '
         .. 'its description. Read only. /mui ki open: without the game\'s window.' },
     { 'yesno_replace', 'Yes / No', 'yesno_fs', '/mui yesno', 'In place of the game\'s yes/no questions (shop buy / sell, '
