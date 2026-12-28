@@ -27,6 +27,8 @@ local HOLD  = 1.5;              -- (the game's names:) seconds a plate stays sli
 local FAR   = 400;              -- px at normal size: how far away the only one left over may stand
 local FAST  = 170;              -- px a second at normal size: no plate goes faster against its owner
 
+C.B, C.bn = {}, 0;              -- bodies that plates with q.off keep clear of: 1 the enemy you look at, 2 yours (only for those with q.mode over 0)
+local PB = {};                  -- which of the rects are those
 local PA = {};                  -- the room under that rect for what it casts: only another one that casts minds it
 local all, P, PR, np = {}, {}, {}, 0;   -- everybody in their order; the rects that are taken: x1, y1, x2, y2, and whose
 
@@ -36,11 +38,12 @@ local function order(a, b)
     if (a.far ~= b.far) then return a.far < b.far; end
     return a.i < b.i;
 end
+C.NONE = {};
 local function take(q, lift)
     local o = np * 4;
     P[o + 1], P[o + 2], P[o + 3], P[o + 4] = q.x - q.hl, q.y - lift - q.up, q.x + q.hr + (q.tag or 0), q.y - lift + q.down;
     np = np + 1;
-    PR[np], PA[np] = q.r, q.act or 0;
+    PR[np], PA[np], PB[np] = q.r, q.act or 0, nil;
 end
 -- the rect that is most in the way of q at that lift, mx and my px of light wanted between them (under 0: so much may lie on each other); nil: free
 local function blocked(q, lift, mx, my)
@@ -48,7 +51,11 @@ local function blocked(q, lift, mx, my)
     local most, at, act = 0, nil, q.act or 0;
     if (act > 0) then y2 = y2 + act; end
     for o = 0, (np - 1) * 4, 4 do
-        local w, h = min(x2, P[o + 3]) - max(x1, P[o + 1]), min(y2, P[o + 4] + ((act > 0) and PA[o / 4 + 1] or 0)) - max(y1, P[o + 2]);
+        local b = PB[o / 4 + 1];
+        local w, h = 0, 0;
+        if (b == nil or (q.off and (b == 1 or (q.mode or 0) > 0))) then
+        w, h = min(x2, P[o + 3]) - max(x1, P[o + 1]), min(y2, P[o + 4] + ((act > 0) and PA[o / 4 + 1] or 0)) - max(y1, P[o + 2]);
+        end
         if (w > 0 and h > 0 and w * h > most) then most, at = w * h, o; end
     end
     return at;
@@ -103,6 +110,7 @@ local function clear_of(t, me)
     return to;
 end
 
+-- (mode, off: how it stands to the bodies, plates.lua tidy.aside: 1 under its owner's feet, 2 beside the enemy; off: keeps clear of C.B)
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' and numbers'
 --   beside that, half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how
 --   far under y, chip = the room of the +N on your own's left, reach = how far up it may go, where that isn't REACH (a plain name), act = an enemy's room under it while it casts, head = the room over yours for what the one above it casts, tag = of its skillchain on its right,
@@ -148,13 +156,22 @@ function C.place(Q, n, now, dt, px, still, L, m, sh)
     table.sort(all, order);
     np = 0;
     if (me ~= nil) then me.y = me.y + max(0, 4 - (me.y - me.up)); take(me, 0); P[2] = P[2] - (me.head or 0); me.r.fold, me.r.veil, me.r.lift = false, 0, 0; end   -- (not off the top of the screen)
-    local most, down = px(FAST) * dt, px(DOWN);
+    for k = 1, C.bn do
+        local o, b = np * 4, (k - 1) * 4;
+        P[o + 1], P[o + 2], P[o + 3], P[o + 4] = C.B[b + 1], C.B[b + 2], C.B[b + 3], C.B[b + 4];
+        np = np + 1;
+        PR[np], PA[np], PB[np] = C.NONE, 0, k;
+    end
+    C.bn = 0;
+    local most = px(FAST) * dt;
     for k = 1, c do local g = all[k].g; if (g ~= nil) then g.out, g.fars = g.rest or 0, 0; end end
     for k = 1, c do
         local q = all[k];
         local r = q.r;
         if (not q.own) then
             local new, up = r.seen_crowd == nil, q.reach or px(REACH) * ((q.cls == 5 and 2) or (q.now and 1.25) or 1);   -- (an awake enemy rather far up than folded: a slept one makes room)
+            local down = px(DOWN);
+            if (q.mode == 1) then up, down = px(4), px(REACH) * 1.2; elseif (q.mode == 2) then up, down = px(REACH), px(REACH); end   -- (under the feet: only further down; beside a body: either way)
             q.new = new;
             if (q.fix) then
                 if (r.fix_tick == nil or now - r.fix_tick > 0.2) then r.came = now; end   -- (your target since now)
@@ -166,18 +183,20 @@ function C.place(Q, n, now, dt, px, still, L, m, sh)
                 if (r.fold or new or r.goal == nil or blocked(q, r.goal, -px(4), -px(4)) ~= nil) then
                     if (r.bad == nil or now < r.bad) then r.bad = now; end
                     if (r.fold or new or r.goal == nil or now - r.bad > 0.3) then
-                        r.goal, r.goal_at, r.bad = free(q, 1e4, down, 0, 40) or 0, now, nil;
+                        r.goal, r.goal_at, r.bad = free(q, (q.mode == 1) and up or 1e4, (q.mode == 1) and 1e4 or down, 0, 40) or 0, now, nil;
                         if (r.fold or abs(r.goal - (r.lift or r.goal)) > px(NUDGE) * 2) then r.lift, r.veil = r.goal, 1; end   -- (faded in there)
                     end
                 else r.bad = nil; end
                 r.fold = false;
             elseif (new or r.fold == nil) then
-                local l = free(q, up, down, 2);
+                local l = nil;
+                if (not q.tuck or q.now) then l = free(q, up, down, 2); end
                 r.goal, r.goal_at, r.bad, r.good, r.far = l or 0, now, nil, nil, nil;
                 r.fold, r.fold_at, r.on_at = l == nil, now, now;
             elseif (not r.fold) then
                 local by = blocked(q, r.goal, -px(5), -px(3));
-                if (by ~= nil) then
+                if (q.tuck and not q.now and not r.far and now - (r.came or -9) > REST) then r.fold, r.fold_at, r.good = true, now, nil;   -- (it would lie on the enemy you look at)
+                elseif (by ~= nil) then
                     if (r.bad == nil or now < r.bad) then r.bad = now; end
                     local other = PR[by / 4 + 1];
                     if (other.came ~= nil and now - other.came < 0.3) then r.fold, r.fold_at, r.good = true, now, nil;   -- (it makes room for that one at once)
@@ -203,7 +222,7 @@ function C.place(Q, n, now, dt, px, still, L, m, sh)
                 end
             else
                 local l = free(q, up, down, px(5));
-                if (l == nil or (not q.now and (on_chip(q, l) or on_shown(q, l, c)))) then r.good = nil;
+                if (l == nil or (q.tuck and not q.now) or (not q.now and (on_chip(q, l) or on_shown(q, l, c)))) then r.good = nil;
                 else
                     if (r.good == nil or now < r.good) then r.good = now; end
                     if (q.now or (now - r.good > (q.soon and 0.5 or IN) and now - r.fold_at > (q.soon and 0.8 or REST))) then
@@ -224,7 +243,7 @@ function C.place(Q, n, now, dt, px, still, L, m, sh)
         if (g ~= nil and not q.own) then
             if (r.far and not r.fold and g.out + g.fars > 1) then r.fold, r.far, r.fold_at, r.good = true, nil, now, nil;
             elseif (r.fold and g.out + g.fars == 1) then
-                local up, low = min(px(FAR), q.y - q.up - 4), min(px(FAR), (sh or 1e4) - q.y - q.down - 4);
+                local up, low = min((q.mode == 1) and px(4) or px(FAR), q.y - q.up - 4), min(px(FAR), (sh or 1e4) - q.y - q.down - 4);
                 local l = free(q, up, low, 2, 30) or free(q, 1e4, 1e4, 0, 60) or 0;
                 if ((r.veil or 1) > 0.9 or r.lift == nil or abs(l - r.lift) > px(NUDGE) * 2) then r.lift, r.veil = l, 1; end   -- (not across the others: faded in there)
                 r.fold, r.far, r.goal, r.goal_at, r.bad, r.good, r.on_at = false, true, l, now, nil, nil, r.on_at or now;

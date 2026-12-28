@@ -1,0 +1,14 @@
+-- a fight as in the dev's shot of 12-28: party half stacked, eight enemies, two asleep, casts, a target
+dofile('crowd.lua'); local th = require('modules/theme'); th.set_ui_scale(1.04); th.set_panel('tinted', 0.5); BASE, FONT = 17, 17; CURCFG.cursor_style = 'crystal'; CURCFG.cursor_color = 'tp';
+cfg.look, cfg.letters, cfg.outline, cfg.name_col, cfg.icons, cfg.width = 'small', 'close', 'thin', 'meeb', 'beside', 96; cfg.show, cfg.mob_bar, cfg.max = 'all', 'engaged', 18;
+for i in pairs(E) do E[i] = nil; end DEB = {}; NOW = NOW + 40; SCENES.spot(); E[300] = nil; CAM.z = -13;
+for k, v in ipairs({ {0,0},{-2.2,0.6},{1.5,-1.4},{0.3,1.2},{0.2,0.2},{0.1,-0.1} }) do E[1023 + k].x, E[1023 + k].z = v[1], v[2]; end
+local N = { 'Apollyon Raptor', 'Apollyon Bugard', 'Apollyon Peiste' }; for j, v in ipairs({ {3.6,1.2},{-3,2.5},{-2.6,4.8},{1.5,5},{3.4,4.6},{0.8,4.7},{1.9,4.4},{-3.2,4.6},{-2.8,2.7} }) do E[400 + j] = { name = N[j % 3 + 1], kind = 'mob', x = v[1], z = v[2], hp = 100 - j * 6, sid = 0x1000000 + 400 + j, type = 2, tall = 1.9, wide = 1.4, claim = 2024 }; end
+DEB[E[402].sid] = { { 2 }, { 57 } }; DEB[E[409].sid] = { { 2 }, { 57 } }; DEB[E[401].sid] = { { 13, 134 }, { 97, 45 } }; TARGET = 401; step(300);
+for i, n in pairs({ [1025] = 'Haste II', [1026] = 'Protect V' }) do acts.list[E[i].sid] = { kind = 'ma', name = n, state = 'go', t0 = NOW - 1.2, len = 5 }; end acts.list[E[404].sid] = { kind = 'ws', name = 'Awful Eye', state = 'go', t0 = NOW - 1, len = 4 }; step(70); shot('fight');
+local ui = require('modules/ui'); imgui.IsAnyMouseDown = function () return false; end; require('modules/clock').now = function () return NOW; end; REC, CMDS = true, {}; step(1); REC = false; for _, m in ipairs(CMDS) do if (m[1] == 'T' and m[4] == 0xFFFFFFFF and m[6]:match('^%+')) then print(m[6], m[2], m[3]); ui.mouse_x, ui.mouse_y = m[2] + 4, m[3] + 6; end end step(20); shot('list');
+local MK = require('modules/mobmarks'); local SC = { [E[401].sid] = { 'Fusion', 8.4 }, [E[404].sid] = { 'Light', 5.1 } }; MK.sc = function (sid) local w = SC[sid]; if (w) then return w[1], 2, w[2]; end end; ui.mouse_x, ui.mouse_y = 3, 3; for _, a in pairs(acts.list) do a.t0, a.len = NOW - 1, 6; end acts.list[E[401].sid] = { kind = 'ma', name = 'Sleepga', state = 'go', t0 = NOW - 1, len = 6 }; package.loaded['modules/bar'] = { th_pill = function () return 'TH 9', true; end }; step(120); shot('chain');
+SC[E[401].sid] = { 'Light', 2.3 }; SC[E[404].sid] = { 'Distortion', 9.9 }; step(10); shot('chain2');
+
+SC = {}; for sid in pairs(acts.list) do acts.list[sid] = nil; end   -- the shot of 12-28: three casts at once, one of them your party's
+for i, n in pairs({ [404] = 'Hex Eye', [406] = 'Blind', [1025] = 'Savage Blade' }) do acts.list[E[i].sid] = { kind = (n == 'Blind') and 'ma' or 'ws', name = n, state = 'go', t0 = NOW - 1, len = 6 }; end step(120); shot('three');

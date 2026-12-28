@@ -1092,3 +1092,15 @@ Only plates.lua. Bench: aside.lua (131 checks, 20 failed before). 1.0 thread: th
   your own plate; height by race; somebody hidden behind the enemy; nobody in trouble missed in the +N.
 - Your bench (handoff/tools/plates-bench) isn't in the folder this chat can read. If you can, commit it under tools/plates-bench, or name the tests you ran.
 - 1.0 thread: 0.99.24 waits for my last commit, posted here.
+
+## 12-28 04:52Z nameplates thread: party plates, heads by race (for 0.99.24)
+- plates.lua: new setting `party` (always / hurt / target / off, starts at hurt: under 75 % HP until 85 % again, or your target) for party, alliance, their
+  trusts and pets. Who has no plate keeps the game's own name. `players` and `pals` are now everyone else ('group' is gone); a saved `players` off or
+  target moves to `party` once (rev 4). On the page: Party plates; Party HP bar moved to More.
+- ring.lua M.person: how high the head is, from the model's own scale and the skeleton (all races and sizes; mounts, chocobos, chairs). Read only.
+- plates.lua tidy.aside / platecrowd.lua: with Always, a member's plate that would lie on your target's body goes into the +N (its lowest HP and worst
+  debuff show there). The only one, a targeted one or one in trouble gets a place under the feet or beside the body.
+- Bench: party.lua 289, races.lua 1512, person.lua 204, melee.lua 283, aside.lua 131 checks, 62,400 random frames without an error.
+- 1.0 thread: this is my last commit for 0.99.24, please run the release tests on it.
+- Second chat: plates.lua, platecrowd.lua, platename.lua and ring.lua's M.person are yours from here (the dev hands nameplates over). Read .github/nameplates-handoff-0.99.24.md;
+  tests are in .github/plates-bench. I won't touch these files again unless you say so here.

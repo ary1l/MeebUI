@@ -1,0 +1,10 @@
+-- where slow frames come from: GC=stop, JIT=off. Prints the longest frames, what was freed in them, traces made
+local src = io.open('mem.lua'):read('*a'); src = src:gsub('jit%.off%(%);', '', 1):gsub("collectgarbage%(%); collectgarbage%('stop'%); local sum = 0;.*$", '');
+CLK = REAL; assert(loadstring(src .. [[
+  if (os.getenv('JIT') == 'off') then jit.off(); jit.flush(); end
+  local tr = 0; pcall(function () jit.attach(function (w, n, fn, pc, o, ox) tr = tr + 1; if (w == 'start') then ST = ST or {}; local i = require('jit.util').funcinfo(fn, pc); NM = (i.loc or '?'):gsub('^.*/', ''); ST[NM] = (ST[NM] or 0) + 1; elseif (w == 'abort') then AB = AB or {}; local i = require('jit.util').funcinfo(fn, pc); local V = require('jit.vmdef').traceerr[o] or o; local k = tostring(V) .. ' @' .. (i.loc or '?'):gsub('^.*/', '') .. ' from ' .. NM; AB[k] = (AB[k] or 0) + 1; elseif (w == 'flush') then FL = (FL or 0) + 1; elseif (w == 'stop') then OKK = (OKK or 0) + 1; end end, 'trace'); end);
+  if (os.getenv('GC') == 'stop') then collectgarbage(); collectgarbage('stop'); end
+  local L = {}; for k = 1, 6000 do FRAME, NOW = FRAME + 1, NOW + 1 / 60; casts(); for i, e in pairs(E) do if (i ~= 1024) then e.x = e.x + math.sin(k / 50 + i) * 0.01; end end local a, t0, tk = collectgarbage('count'), CLK(), tr; plates.scene(); plates.render(RING); L[k] = { (CLK() - t0) * 1000, a - collectgarbage('count'), tr - tk, k }; end
+  table.sort(L, function (a, b) return a[1] > b[1]; end); io.write(('median %.3f, 99 %% %.3f ms; longest: '):format(L[3000][1], L[60][1])); for k = 1, 8 do io.write(('%.2f (freed %.0f KB, %d trace events, frame %d) '):format(L[k][1], L[k][2], L[k][3], L[k][4])); end print();
+  if (os.getenv('WHO')) then print('flushes', FL, 'made', OKK); for _, S in ipairs({ ST or {}, AB or {} }) do local a = {}; for k, v in pairs(S) do a[#a + 1] = { k, v }; end table.sort(a, function (x, y) return x[2] > y[2]; end); for k = 1, 25 do if (a[k]) then print(a[k][2], a[k][1]); end end print('--'); end end
+]]))();

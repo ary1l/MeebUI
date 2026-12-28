@@ -109,7 +109,8 @@
 | `/meebui plates bysize` | plates as big as each enemy looks, or all the same |
 | `/meebui plates percent\|debuffs\|buffs\|times\|action\|distance\|border` | one part on / off |
 | `/meebui plates cost` | how many show and what they take per frame; `demo`: sample icons on every plate; `probe`: what was read for your target, to report a plate that sits wrong |
-| `/meebui plates players off\|target\|group\|all` | plates on players; `trusts` (trusts and pets) the same; `npcs off\|target\|all` |
+| `/meebui plates party always\|hurt\|target\|off` | plates on your party and alliance: all, only hurt (under 75 % HP) or targeted, only your target, none |
+| `/meebui plates players off\|target\|all` | plates on other players; `trusts` (trusts and pets) the same; `npcs off\|target\|all` |
 | `/meebui plates hp engaged\|target\|all\|off` | the HP bar on enemies: your target and those fighting your group, only your target, all, none |
 | `/meebui plates fade` | with an enemy targeted, the other enemies' plates smaller and fainter |
 | `/meebui plates partyhp always\|hurt\|target\|off` | on you, your party and its trusts; `pethp` on pets; `othershp`: everyone else with a plate, not only your target |

@@ -2272,15 +2272,61 @@ function M.size_of(ent, index)
     if (not (fight > 0.2 and fight < 60)) then fight = nil; end
     return h, w, idle, fight;
 end
--- grown: the head point's height times this (1: as the target cursor has it). Fourth result: px a yalm takes there.
-function M.head_at(ent, index, grown)
+-- How high the game holds somebody's name: the skeleton's point 2 times the model's own scale (a player's body size is in it), and higher for who
+-- rides or sits on a chair. person(ent, index): that scale; how high the head reaches, for the playable races' skeletons (nil: a costume, a pet, a
+-- mob; and then the height of the skeleton's box); how much higher the seat has it (all in yalms, scaled). Read only.
+-- From the client's own code as others wrote it up (XIClient ModelInstance.cpp GetLocatorWorldPosition, SkeletalMeshActor.cpp GetElem, KzCibCollect;
+-- kuluu-ffxi's notes of 2026-10-05): the model is at actor + 0x674, its scale at + 0x24 (the height last), its first part at + 0x44 (0x6B8, as
+-- above). Point 12: as high as the model is. Names / heads: Hume 2.0 / 1.81 and 1.68, Mithra 2.0 / 1.68, Elvaan 2.4 / 2.09 and 1.97, Tarutaru 1.3 /
+-- 1.00, Galka 2.6 / 2.30; the box is a little higher (hair, ears, helmets): the head's end is taken halfway
+do
+local PERSON = { [2.0] = true, [2.4] = true, [2.6] = true, [1.3] = true };
+local SEAT_1D = { [0] = 0, 0.5, 0.5, 0.5, 1.1, -0.7, -0.7, 0.5, 0.05 };       -- (mounts 0x1D and 0x25: by race; down is plus, as there)
+local SEAT_25 = { [0] = 0, 0.4, 0.4, 0.4, 0.4, -0.8, -0.8, 0.4, 0.4 };
+function M.person(ent, index)
+    local a = ent:GetActorPointer(index);
+    if (a == nil or a == 0) then return nil; end
+    local f, u16, u32, u8 = ashita.memory.read_float, ashita.memory.read_uint16, ashita.memory.read_uint32, ashita.memory.read_uint8;
+    local s = f(a + 0x6A0);
+    if (not (s > 0.2 and s < 6)) then s = 1; end
+    local seat, status = 0, ent:GetStatus(index);
+    if (status == 5) then seat = 1.3;
+    elseif (status >= 63 and status <= 83) then seat = 0.5;
+    elseif (status == 85) then
+        local race, mount = ent:GetRace(index) or 0, u32(a + 0x768);
+        if (race < 0 or race > 8) then race = 0; end
+        local way = (mount ~= 0) and u8(mount + 0x878 + 0x1C + math.max(0, race - 1)) or 0;
+        seat = 1.3;
+        if (way ~= 0 and way ~= 6 and way ~= 0xFF) then
+            local id = ent:GetMountId(index);
+            seat = (id == 0x1D) and -SEAT_1D[race] or (id == 0x25) and -SEAT_25[race] or 0.5;
+        end
+    end
+    local p = u32(a + 0x6B8);
+    if (p ~= 0) then p = u32(p + 0x0C); end
+    if (p ~= 0) then p = u32(p); end
+    if (p == 0) then return s, nil, seat * s, nil; end
+    local bones = u16(p + 0x32);
+    if (bones == 0 or bones > 1024) then return s, nil, seat * s, nil; end
+    local points = p + 0x30 + 0x04 + 0x1E * bones;
+    local n = u16(points);
+    if (n < 13 or n > 1024) then return s, nil, seat * s, nil; end
+    local name, own, box = -f(points + 0x04 + 2 * 0x1A + 0x12), -f(points + 0x04 + 12 * 0x1A + 0x12), -f(points + 0x04 + 0x1A * n);
+    if (not (box > 0.2 and box < 60)) then box = nil; end
+    if (u16(points + 0x04 + 12 * 0x1A) ~= 0 or not PERSON[math.floor(name * 100 + 0.5) / 100] or not (own > name * 0.7 and own < name)) then return s, nil, seat * s, box and box * s; end
+    if (box ~= nil and box > own and box < name) then own = (own + box) / 2; end
+    return s, own * s, seat * s, box and box * s;
+end
+end
+-- grown: the head point's height times this (1: as the target cursor has it); seat: so many yalms higher. Fourth result: px a yalm takes there.
+function M.head_at(ent, index, grown, seat)
     if (not is_rendered(ent, index)) then return nil; end   -- (no actor: nothing to read)
     local x, h, z = ring_position(ent, index);
     if (x == nil) then return nil; end
     local dx, dh, dz = head_offset(ent, index);
     if (dx == nil) then return nil; end
     grown = grown or 1;
-    local sx, sy, _, rhw = project(x + dx * grown, h + dh * grown, z + dz * grown);
+    local sx, sy, _, rhw = project(x + dx * grown, h + dh * grown - (seat or 0), z + dz * grown);
     if (sx == nil) then return nil; end
     return sx - tr.vx, sy - tr.vy, 1 / (rhw * (tr.persp and tr.pk or 1)), math.abs(DV.mp[5]) * tr.vh * 0.5 * rhw;
 end
@@ -2316,7 +2362,7 @@ function M.cursor_rgb(sub, index)
     return theme.P[key];
 end
 function M.cursor_h() return (cfg.cursor ~= false) and (CUR_H * 1.5 * (cfg.cursor_size or 1.0) + 4) or 0; end
-if (jit ~= nil and jit.off ~= nil) then jit.off(M.size_of); jit.off(M.head_at); end
+if (jit ~= nil and jit.off ~= nil) then jit.off(M.size_of); jit.off(M.head_at); jit.off(M.person); end
 M.ui_blocks = ui_blocks_rings;
 
 -- Drawing in box px: bx, by the box's top left on screen, s the size.

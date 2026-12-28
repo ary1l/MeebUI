@@ -72,13 +72,14 @@ local M = {};
 M.defaults = T{
     on       = false,       -- the whole thing
     show     = 'engaged',   -- 'target' | 'engaged' | 'all'
-    players  = 'group',     -- 'off' | 'target' | 'group' (party and alliance) | 'all'
-    pals     = 'group',     -- trusts and pets: the same (group: your group's)
+    party    = 'hurt',      -- your party and alliance, their trusts and pets: 'always' | 'hurt' (low on HP, or your target) | 'target' | 'off'
+    players  = 'target',    -- everyone else: 'off' | 'target' | 'all'
+    pals     = 'target',    -- their trusts and pets: the same ('off': your group's too)
     luopans  = false,       -- everyone's luopan too (else only your own)
     npcs     = 'target',    -- 'off' | 'target' | 'all'
     -- the HP bar. Your target has one unless its kind says 'off'
     mob_bar  = 'engaged',   -- enemies: 'target' | 'engaged' (as show) | 'all' | 'off'
-    rev      = 0,           -- which defaults these settings have seen (set_cfg)
+    rev      = 4,           -- which defaults these settings have seen (set_cfg)
     pc_bar   = 'always',    -- you, your party and its trusts: 'always' | 'hurt' (below 100 %) | 'target' | 'off'
     pet_bar  = 'target',    -- your group's pets: the same
     bar_all  = false,       -- everyone else with a plate: true: always, false: only as your target
@@ -249,6 +250,13 @@ function M.set_cfg(t)
     -- a move saved from before would put it on someone else's)
     if (t ~= nil and (tonumber(t.rev) or 0) < 2) then t.rev = 2; t.icons_ls = nil; t.bazaar, t.linkshell, t.lift = true, false, 0; end
     if (t ~= nil and (tonumber(t.rev) or 0) < 3) then t.rev = 3; if (t.max == 12) then t.max = 18; end end   -- (12-27: they cost less, and the names past it stood over the plates)
+    -- (12-28: your group has a choice of its own, "party only on target": 'group' there is no more, and who had players off or only as target keeps that)
+    if (t ~= nil and (tonumber(t.rev) or 0) < 4) then
+        t.rev = 4;
+        if (t.players == 'off' or t.players == 'target') then t.party = t.players; end
+    end
+    if (t ~= nil and t.players == 'group') then t.players = 'target'; end
+    if (t ~= nil and t.pals == 'group') then t.pals = 'target'; end
     if (t ~= nil and t.hp == false) then t.mob_bar, t.hp = 'off', nil; end   -- the old on/off for the bar, turned off
 end
 
@@ -332,19 +340,37 @@ local function engaged(ent, i, now)
     local h = hit[ent:GetServerId(i) or 0];
     return h ~= nil and now - h <= ENGAGED_S;
 end
+-- one of your group (your own luopan has a rule of its own), and low on HP: under 75 %, until 85 % again, so nothing blinks while it is cured
+function sweep.mate(ent, i, kind)
+    if (kind == 'pc') then return i ~= self_i and (group_i[i] == true or in_party[ent:GetServerId(i) or 0] ~= nil); end
+    return kind == 'pal' and (group_pet[i] == true or group_i[i] == true or in_party[ent:GetServerId(i) or 0] ~= nil or group_i[ent:GetTrustOwnerTargetIndex(i) or 0] == true);
+end
+sweep.hurt = {};
+function sweep.low(ent, i)
+    local hp = ent:GetHPPercent(i) or 0;
+    if (hp <= 0 or hp >= 85) then sweep.hurt[i] = nil; elseif (hp < 75) then sweep.hurt[i] = ent:GetServerId(i); end
+    return sweep.hurt[i] ~= nil and sweep.hurt[i] == ent:GetServerId(i);
+end
 -- has a plate when it isn't the target
 local function wanted(ent, i, kind, now)
     if (kind == 'mob') then
         if (cfg.show == 'all') then return true; elseif (cfg.show == 'target') then return false; end
         return engaged(ent, i, now);
     elseif (i == self_i) then return cfg.you == true;
-    elseif (kind == 'pc') then return cfg.players == 'all' or (cfg.players == 'group' and group_i[i] == true);
-    elseif (kind == 'pal') then
-        return cfg.pals == 'all' or (cfg.pals == 'group' and (group_pet[i] or group_i[i] or group_i[ent:GetTrustOwnerTargetIndex(i) or 0]) == true);
+    elseif (sweep.mate(ent, i, kind)) then
+        if (kind == 'pal' and cfg.pals == 'off') then return false; end
+        if (i == my_pet and luopan(ent, i)) then return cfg.party ~= 'off'; end
+        return cfg.party == 'always' or (cfg.party == 'hurt' and sweep.low(ent, i));
+    elseif (kind == 'pc') then return cfg.players == 'all';
+    elseif (kind == 'pal') then return cfg.pals == 'all';
     end
     return cfg.npcs == 'all' and (ent:GetName(i) or '') ~= '' and (owned[i] ~= nil or band(ent:GetRenderFlags2(i) or 0, NAME_BIT) == 0);
 end
-local function off(kind, i) return i ~= self_i and ((kind == 'pc' and cfg.players == 'off') or (kind == 'pal' and cfg.pals == 'off') or (kind == 'npc' and cfg.npcs == 'off')); end
+local function off(ent, kind, i)
+    if (i == self_i or kind == 'mob') then return false; elseif (kind == 'npc') then return cfg.npcs == 'off'; elseif (kind == 'pal' and cfg.pals == 'off') then return true; end
+    if (sweep.mate(ent, i, kind)) then return cfg.party == 'off'; end
+    return kind == 'pc' and cfg.players == 'off';
+end
 
 -- Most of the table's 2304 places are empty, and each look is a call into the game, which was over half of what a few plates cost (0.77 ms a frame
 -- in the dev's game, 12-28). So who is drawn is kept in a list and gone through 4 times a second; the whole table takes ROUND seconds, for who is new.
@@ -384,7 +410,7 @@ local function step_sweep(ent, now)
                 if (c == nil) then c = {}; s.bnew[s.bm] = c; end
                 c.i, c.d = i, d;
             end
-            if (d <= far and (want or (d <= NEAR and view.at_i ~= nil and cfg.name ~= false and i ~= self_i and kind ~= 'npc' and not luopan(ent, i)))) then
+            if (d <= far and (want or (d <= NEAR and view.at_i ~= nil and cfg.name ~= false and i ~= self_i and kind ~= 'npc' and not luopan(ent, i) and not s.mate(ent, i, kind)))) then   -- (your group without a plate: always the game's name)
                 s.n = s.n + 1;
                 local c = s.list[s.n];
                 if (c == nil) then c = {}; s.list[s.n] = c; end
@@ -594,10 +620,20 @@ local function measure(r, ring, ent, i, now)
     if (r.sized > 0 and turns.size >= 2 and now - r.sized < 0.8 and now >= r.sized) then return; end
     turns.size = turns.size + 1;
     r.sized, r.name = now, ent:GetName(i) or '';
+    r.who, r.seat = false, 0;
+    if (r.kind ~= 'mob') then
+        -- people, and trusts built like them: where the head ends (ring.lua M.person; the dev, 12-28: "nameplates sit on elvaan face too")
+        local s, top, seat, box = ring.person(ent, i);
+        if (s ~= nil and (top ~= nil or ent:GetType(i) ~= 2)) then
+            r.grown, r.seat, r.who, r.tall = s, seat, top ~= nil, top or (box ~= nil and box * 1.18 or nil);
+            local h, w = ring.size_of(ent, i);
+            if (h ~= nil) then w = w or h * 0.5; if (r.wide == nil or math.abs(w - r.wide) > r.wide * 0.25) then r.wide = (r.wide == nil) and w or r.wide + (w - r.wide) * 0.15; end end
+            return;
+        end
+    end
     local h, w, idle, fight = ring.size_of(ent, i);
     if (h == nil) then return; end
     w = w or h * 0.5;
-    if (r.kind ~= 'mob' and ent:GetType(i) ~= 2) then idle, fight = nil, nil; end   -- (people: a body and gear, no box of its own)
     local own = (ent:GetStatus(i) == 1 and fight) or idle;
     local g = (own ~= nil) and (h / own) or 1;
     if (g < 0.25 or g > 6 or math.abs(g - 1) < 0.02) then g = 1; end
@@ -1513,7 +1549,7 @@ function fold.skip(ent, i, sid, kind, now, ring, fx, fy, sw, sh)
         return true;
     end
     r.look_at = now + 0.12 + (i % 7) * 0.01;
-    local sx, sy = ring.head_at(ent, i, r.grown);
+    local sx, sy = ring.head_at(ent, i, r.grown, r.seat);
     if (sx == nil or sx * fx < 0 or sx * fx > sw or sy * fy < 0 or sy * fy > sh) then r.fx = nil; return true; end   -- (out of view: not in a chip either)
     r.fx, r.fy = sx * fx, sy * fy + (r.foff or 0);
     r.hpp, r.dist2 = min(100, max(0, floor(ent:GetHPPercent(i) or 0))), ent:GetDistance(i) or 0;
@@ -1570,7 +1606,12 @@ function fold.count(r)
     local g = r.g;
     if (r.fx == nil or g == nil) then return; end
     g.n = g.n + 1;
-    if (g.mine) then g.bad = g.bad or r.trouble; else if (r.asleep) then g.zz = g.zz + 1; end g.kind = g.kind or r; end
+    if (g.mine) then
+        g.bad = g.bad or r.trouble;
+        -- (what the +N says of them: the lowest HP, under 75 %, and the worst there is to take off)
+        if (r.hpp < ((r.chip_hp and 80) or 75)) then r.chip_hp = true; g.low = min(g.low or 100, r.hpp); else r.chip_hp = false; end
+        for k = 1, r.n do local b = not r.buff[k] and BAD[r.id[k]] or nil; if (b ~= nil and b < (g.ill_n or 99)) then g.ill, g.ill_n = r.id[k], b; end end
+    else if (r.asleep) then g.zz = g.zz + 1; end g.kind = g.kind or r; end
 end
 fold.PLUS = {}; for k = 1, 99 do fold.PLUS[k] = '+' .. k; end
 fold.RED = theme.u32(110, 20, 20, 225);
@@ -1632,8 +1673,10 @@ function fold.chip(dl, g, np, now)
     font(0.86);
     local pad, tri_w, w = theme.px(5), theme.px(5), wide(text);
     local s = (zz > 0) and max(14, theme.px(14)) or 0;
+    local ill = g.mine and g.ill and sicon.get(g.ill) or nil;
+    local hp, is = g.mine and g.low and PCT[g.low] or nil, max(16, theme.px(17));
     local zt = (zz > 0 and zz < n) and tostring(zz) or nil;   -- (all of them: only the picture)
-    g.w, g.h = pad * 2 + tri_w + 4 + w + ((zz > 0) and s + pad + (zt and wide(zt) + 2 or 0) or 0), theme.px(24);
+    g.w, g.h = pad * 2 + tri_w + 4 + w + ((zz > 0) and s + pad + (zt and wide(zt) + 2 or 0) or 0) + (ill and is + pad or 0) + (hp and wide('88%') + pad or 0), theme.px(24);
     if (not fold.place_chip(g, np, now)) then return; end
     local x1, y1, x2, y2 = floor(g.x1), floor(g.y1), floor(g.x1) + g.w, floor(g.y1) + g.h;
     if (g.side < 0 and g.host ~= nil) then g.q.r.chip_w = g.w + 3; end
@@ -1658,6 +1701,13 @@ function fold.chip(dl, g, np, now)
         if (ic ~= nil) then P1[1], P1[2], P2[1], P2[2] = ix, iy, ix + s, iy + s; DL.AddImage(dl, ic.ptr, P1, P2, UV0, UV1, 0xFFFFFFFF); end
         if (zt) then words_at(dl, ix + s + 2, floor(mid - cur / 2), WHITE, zt); end
     end
+    local ex = floor(tx + tri_w + 4 + w + pad);
+    if (ill ~= nil) then
+        P1[1], P1[2] = ex, floor(mid - is / 2); P2[1], P2[2] = ex + is, P1[2] + is;
+        DL.AddImage(dl, ill.ptr, P1, P2, UV0, UV1, 0xFFFFFFFF); DL.AddRect(dl, P1, P2, BAD_C, 2, 0, 1);
+        ex = ex + is + pad;
+    end
+    if (hp ~= nil) then words_at(dl, ex, floor(mid - cur / 2), theme.HP_U32[g.low] or WHITE, hp); end
     local o = fold.hit[fold.hits + 1];
     if (o == nil) then o = {}; fold.hit[fold.hits + 1] = o; end
     fold.hits = fold.hits + 1;
@@ -1667,7 +1717,7 @@ function fold.chips(dl, np, sw, sh, now)
     fold.hits, fold.np, fold.sw, fold.sh, fold.tn = 0, np, sw, sh, 0;
     crowd.kn = 0;
     local mine = fold.mine;
-    mine.n, mine.bad = 0, false;
+    mine.n, mine.bad, mine.low, mine.ill, mine.ill_n = 0, false, nil, nil, nil;
     for k = 1, #fold.piles do local g = fold.piles[k]; g.n, g.zz, g.kind = 0, 0, nil; end
     for k = 1, fold.n do fold.count(fold.list[k]); end
     for k = 1, np do
@@ -1807,7 +1857,7 @@ function mini.draw(ent, dl, np, now, dt, ring, fx, fy, sw, sh, base)
         if (sid ~= 0 and kind ~= nil and alive(ent, i, kind)) then
             local r = record(ent, i, sid, kind);
             r.seen, r.kind = now, kind;
-            local sx, sy, _, ppy = ring.head_at(ent, i, r.grown or 1);
+            local sx, sy, _, ppy = ring.head_at(ent, i, r.grown or 1, r.seat);
             if (sx ~= nil and sx * fx > -60 and sx * fx < sw + 60 and sy * fy > -40 and sy * fy < sh + 40 and r.name ~= '') then
                 local x, y = sx * fx, sy * fy + ((kind == 'pc') and 0.22 * ppy * fy or 0) + h * 0.5;
                 local hw = wide(r.name) / 2 + 2;
@@ -1952,28 +2002,93 @@ function tidy.shows(q) return not q.out and not q.r.target and not q.r.pick and 
 -- Plates and the enemies you look at (the dev, 12-28: "prob shouldnt cover models", their own plate on the face of the one they fought, the camera
 -- behind them). The body of your target, and of each enemy that fights you: from its head point down, by the size its plate goes by (measure)
 do
-local B, N, nb, nn = {}, {}, 0, 0;   -- x1, y1, x2, y2, whether your target's: last frame's, and this one's as they come
+local B, N, nb, nn = {}, {}, 0, 0;   -- x1, y1, x2, y2, whether your target's, whose: last frame's, and this one's as they come
 function tidy.body(r, x, y, ppy, fx, fy)
     local tall = r.tall or 1.7;
     local half = 0.42 * min(r.wide or tall, tall * 1.6) * ppy * fx;
-    local o = nn * 5;
-    N[o + 1], N[o + 2], N[o + 3], N[o + 4], N[o + 5] = x - half, y + 0.15 * ppy * fy, x + half, y + tall * ppy * fy, r.target == true;
+    local o = nn * 6;
+    N[o + 1], N[o + 2], N[o + 3], N[o + 4], N[o + 5], N[o + 6] = x - half, y + 0.15 * ppy * fy, x + half, y + tall * ppy * fy, r.target == true, r.i;
     nn = nn + 1;
 end
-function tidy.on_body(x1, y1, x2, y2, only)   -- (only: your target's)
-    for o = 0, (nb - 1) * 5, 5 do
-        if ((B[o + 5] or not only) and min(x2, B[o + 3]) - max(x1, B[o + 1]) > 6 and min(y2, B[o + 4]) - max(y1, B[o + 2]) > 4) then return true; end
+function tidy.on_body(x1, y1, x2, y2, only)   -- (only: the main one, below)
+    for o = 0, (nb - 1) * 6, 6 do
+        if ((o == tidy.main or not only) and min(x2, B[o + 3]) - max(x1, B[o + 1]) > 6 and min(y2, B[o + 4]) - max(y1, B[o + 2]) > 4) then return true; end
     end
     return false;
 end
 -- Yours: over your head it lies on whoever stands past you. So it goes under your feet once it does, and stays there until the fight is over: one
 -- change a fight, faded and not slid. Not where a window or the screen's end is in the way: then it stays over you, see-through
 local function since(r, key, is, now) if (not is) then r[key] = nil; return 0; end if (r[key] == nil or now < r[key]) then r[key] = now; end return now - r[key]; end
-function tidy.aside(ent, np, now, ring, fx, fy, sh)
+-- Your party's (and its trusts' and pets'): one that would lie on the main body, your target's or else the biggest of those that fight you, goes into
+-- the +N at your own plate (q.tuck; the dev's shots of 12-28), and is back over its owner's head once that has been clear for a while.
+-- Who has to show has a place off the body: in trouble, targeted, or the only one ("never a +1"). r.mode: 1 under the feet, 2 beside the body, where
+-- the feet are behind it too (somebody hidden behind the target); the side is the nearer one and stays. Each change waits a moment and is faded
+local PAD = 8;
+local function member(q, hl, hr, up, down, ent, now, ring, fx, fy, sw)
+    local r, o = q.r, tidy.main;
+    local mode, want = r.mode or 0, nil;
+    local m = (mode > 0) and theme.px(8) or 0;
+    local on = o ~= nil and not r.plain and tidy.on_body(q.x - hl - m, q.y - up - m, q.x + hr + m, q.y + down + m, true);
+    q.mode, q.off, q.tuck = 0, false, mode > 0;
+    if (mode == 0 and not on) then r.md_want = nil; q.off = o ~= nil; return; end
+    if (r.plain) then r.mode, r.mode_now, r.md_want, r.side, q.tuck = 0, 0, nil, nil, false; return; end
+    -- where the feet are (beside the body: a few times a second, only for whether they are clear of it)
+    local x, y = r.ft_x, r.ft_y;
+    if (mode ~= 2 or r.mode_now ~= 2 or r.ft_at == nil or now - r.ft_at > 0.2 or now < r.ft_at) then
+        x, y = ring.body_at(ent, q.i, r.tall or 1.7);
+        if (x ~= nil) then x, y = x * fx, y * fy + theme.px(4) + up; end
+        r.ft_x, r.ft_y, r.ft_at = x, y, now;
+    end
+    local low = x ~= nil and (o == nil or not tidy.on_body(x - hl, y - up, x + hr, y + down, true));
+    if (mode == 0) then want = low and 1 or 2;
+    elseif (not on) then want = 0;
+    else want = low and 1 or 2; end
+    if (want == mode) then r.md_want = nil;
+    else
+        if (r.md_want ~= want or now < r.md_at) then r.md_want, r.md_at = want, now; end
+        if (now - r.md_at > ((mode == 0) and 0.3 or (want == 0) and (r.fold and 2 or 5) or (want == 2) and 0.8 or 2.5)) then
+            r.mode, r.md_want, r.hop_at = want, nil, now;
+            if (r.seen_crowd == nil or r.fold) then r.hop_at = -9; end   -- (nothing of it to fade)
+        end
+    end
+    local t = now - (r.hop_at or -9);
+    if (t > 0.12 or t < 0) then
+        if (r.mode_now ~= r.mode) then r.mode_now = r.mode; if (not r.fold) then r.seen_crowd = nil; end end
+    end
+    if (t >= 0 and t < 0.3) then r.dim = max(r.dim or 0, (t < 0.12) and t / 0.12 or (0.3 - t) / 0.18); end
+    local m = r.mode_now or 0;
+    if (m == 1 and x ~= nil) then q.x, q.y, q.mode, q.off = x, y, 1, low;
+    elseif (m == 2 and o ~= nil) then
+        local x1, x2 = B[o + 1], B[o + 3];
+        local l, w = x1 - PAD - hr, x2 + PAD + hl;
+        if (r.side == nil or r.side_of ~= tidy.main_i) then r.side, r.side_of = (q.x < (x1 + x2) / 2) and -1 or 1, tidy.main_i; end
+        if (r.side < 0 and l - hl < 2 and w + hr < sw - 2) then r.side = 1; elseif (r.side > 0 and w + hr > sw - 2 and l - hl > 2) then r.side = -1; end
+        q.x, q.y, q.mode, q.off = (r.side < 0) and l or w, max(B[o + 2] + up, min(q.y, B[o + 4] - down)), 2, true;
+    end
+end
+function tidy.aside(ent, np, now, ring, fx, fy, sw, sh)
     B, N, nb, nn = N, B, nn, 0;
+    local most = 0;
+    tidy.main = nil;
+    for o = 0, (nb - 1) * 6, 6 do
+        local a = (B[o + 5] and 1e9 or 0) + (B[o + 3] - B[o + 1]) * (B[o + 4] - B[o + 2]) * ((B[o + 6] == tidy.main_i) and 1.5 or 1);
+        if (a > most) then most, tidy.main = a, o; end
+    end
+    if (tidy.main ~= nil) then tidy.main_i = B[tidy.main + 6]; end
+    local own = nil;
+    for k = 1, tidy.fold.m do
+        local q = tidy.fold.look[k];
+        q.mode, q.off, q.tuck = 0, false, false;
+        if (not q.spare and q.r.kind ~= 'mob') then member(q, q.hl, q.hr, q.up, q.down, ent, now, ring, fx, fy, sw); end
+    end
     for k = 1, np do
         local q = place[k];
         local r = q.r;
+        q.mode, q.off, q.tuck = 0, false, false;
+        if (q.i ~= self_i and not q.spare and not q.fix and r.kind ~= 'mob' and not q.keep) then
+            member(q, q.half + 3, q.half + q.iw + 3, q.up_slim, q.down, ent, now, ring, fx, fy, sw);
+        end
+        if (q.i == self_i) then own = q; own.hx, own.hy = q.x, q.y; end
         if (q.i == self_i and not q.keep) then
             local on = not r.plain and tidy.on_body(q.x - q.half, q.y - q.up_full, q.x + q.half, q.y + q.down);
             local x, y, ok = nil, nil, false;
@@ -1994,6 +2109,14 @@ function tidy.aside(ent, np, now, ring, fx, fy, sh)
             if (t >= 0 and t < 0.3) then r.dim = max(r.dim or 0, (t < 0.12) and t / 0.12 or (0.3 - t) / 0.18); end
             if (r.low_now and y ~= nil) then q.x, q.y = x, y; end
         end
+    end
+    -- what the crowd keeps your party's plates off: that body, and your own for those that aren't over a head
+    local o, K = tidy.main, crowd.B;
+    crowd.bn = 0;
+    if (o ~= nil) then K[1], K[2], K[3], K[4], crowd.bn = B[o + 1], B[o + 2], B[o + 3], B[o + 4], 1; end
+    if (own ~= nil and own.r.low_now and own.r.tall ~= nil) then
+        local h = own.y - own.up_full - own.hy;
+        if (h > 4) then K[5], K[6], K[7], K[8], crowd.bn = own.x - h * 0.22, own.hy, own.x + h * 0.22, own.hy + h, 2; if (o == nil) then K[1], K[2], K[3], K[4] = 0, 0, 0, 0; end end
     end
 end
 -- everybody else's, your target's own apart: where one lies on your target its box is see-through (not gone: names lay bare on spells and snow, the dev, 12-28)
@@ -2108,7 +2231,7 @@ function mini.choose(ent, t1, now)
     -- the target first, then your party, none of them counted, then up to the limit of the others (nearer)
     local n, cap = 0, max(1, floor(tonumber(cfg.max) or 18));
     local tk = (t1 ~= 0 and t1 <= MAX_INDEX) and kind_of(ent, t1) or nil;
-    if (tk ~= nil and not off(tk, t1) and alive(ent, t1, tk)) then n, cap = 1, cap + 1; order[1] = t1; end
+    if (tk ~= nil and not off(ent, tk, t1) and alive(ent, t1, tk)) then n, cap = 1, cap + 1; order[1] = t1; end
     view.at_i = (n == 1) and t1 or nil;
     mini.n = 0;
     for c = 1, ncand do
@@ -2141,7 +2264,7 @@ function view.look(ent, ring)
     local sid, k = ent:GetServerId(i) or 0, (i == self_i) and 'pc' or kind_of(ent, i);
     view.edge = (view.on or view.sid ~= sid) and 0 or theme.px(50);
     if (sid ~= 0 and k == nil and band(ent:GetRenderFlags0(i) or 0, 0x200) == 0) then set_view(sid, false); view.away = true; return; end   -- (too far, not drawn)
-    if (sid == 0 or k == nil or off(k, i) or not alive(ent, i, k) or (k == 'npc' and (ent:GetName(i) or '') == '')) then set_view(sid, false); return; end
+    if (sid == 0 or k == nil or off(ent, k, i) or not alive(ent, i, k) or (k == 'npc' and (ent:GetName(i) or '') == '')) then set_view(sid, false); return; end
     local r, vw, vh = rec[i], ring.head_begin();
     if (vw == nil) then return; end
     local ds = imgui.GetIO().DisplaySize;
@@ -2174,7 +2297,7 @@ local function frame(ring)
     slow.go('your group');
     read_group(now);
     slow.go('who is near');
-    if (cfg.show ~= 'target' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.you == true or cfg.bazaar ~= false) then
+    if (cfg.show ~= 'target' or cfg.party == 'always' or cfg.party == 'hurt' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.you == true or cfg.bazaar ~= false) then
         step_sweep(ent, now);
     else ncand = 0; end
 
@@ -2243,7 +2366,7 @@ local function frame(ring)
                 r.fade = (r.fade == nil) and want or (r.fade + (want - r.fade) * min(1, dt * 8));
             else r.fade = 0; end
             measure(r, ring, ent, i, now);
-            local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown);
+            local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown, r.seat);
             r.depth = depth or r.depth;
             if (sx ~= nil and sx * fx > -60 and sx * fx < sw + 60 and sy * fy > -40 and sy * fy < sh + 40) then
                 if (cfg.dist == true) then r.dist = sqrt(max(0, ent:GetDistance(i) or 0)); r.dcol = (i == t1 and i ~= self_i) and tidy.range(ent, r, i) or nil; end
@@ -2279,10 +2402,11 @@ local function frame(ring)
                     y = y + 0.22 * ppy * fy - letters * (starry and 1.36 or 0.2) * lk - 3 - (tonumber(cfg.up) or 0);
                 elseif (join) then
                     -- people: down to where the game's name ends, right over the head
-                    if (kind == 'pc' or (kind == 'pal' and ent:GetType(i) ~= 2)) then y = y + 0.22 * ppy * fy + letters * 0.45 * lk; else y = y + 3; end
+                    if ((r.who and kind ~= 'npc') or kind == 'pc' or (kind == 'pal' and ent:GetType(i) ~= 2)) then y = y + 0.22 * ppy * fy + letters * 0.45 * lk; else y = y + 3; end
                     -- clear of the head where the point lies close over it, at most a little (some models' boxes are far off)
-                    local head = (r.tall ~= nil) and ring.top_at(ent, i, r.tall) or nil;
-                    if (head ~= nil and not r.plain) then y = max(y - theme.px(24), min(y, head * fy - theme.px(14))); end
+                    local head = (r.tall ~= nil) and ring.top_at(ent, i, r.tall + (r.seat or 0)) or nil;
+                    if (r.who and kind ~= 'npc') then if (head ~= nil) then y = min(y, head * fy - theme.px(5)); end   -- (somebody of a playable race: never on the face)
+                    elseif (head ~= nil and not r.plain) then y = max(y - theme.px(24), min(y, head * fy - theme.px(14))); end
                     if (not r.plain) then y = y - (tonumber(cfg.up) or 0); end
                 else
                     y = y - (tonumber(cfg.lift) or 0);
@@ -2378,7 +2502,7 @@ local function frame(ring)
     tidy.size = one_size or tidy.size;   -- (for the next frame)
     slow.go('making room');
     if (cfg.apart ~= false) then
-        if (join) then tidy.aside(ent, np, now, ring, fx, fy, sh); end
+        if (join) then tidy.aside(ent, np, now, ring, fx, fy, sw, sh); end
         crowd.place(place, np, now, dt, theme.px, not join, fold.look, fold.m, sh); if (not join) then sides_for(np, fs, now); end
         if (join) then tidy.see_through(np, now, dt); end
         for o = 1, np do local q = place[o]; local r = q.r; if (join) then r.lw, r.lk = q.w, q.k; r.fw, r.fr, r.fup, r.fdown = q.hl - q.chip, q.hr, q.up, q.down; end end
@@ -2402,7 +2526,7 @@ function M.render(ring)
     hov.look(t0);
     turns.icons, turns.size, turns.new, turns.ink, turns.fresh = 0, 0, 0, 0, 0;
     tidy.fold.hits = 0;
-    mobdebuff.follow = cfg.debuffs ~= false and (cfg.players ~= 'off' or cfg.pals ~= 'off');
+    mobdebuff.follow = cfg.debuffs ~= false and (cfg.players ~= 'off' or cfg.pals ~= 'off' or cfg.party ~= 'off');
     ring.cursor_room(nil);
     local ok, err = pcall(frame, ring);
     font_end();
@@ -2656,7 +2780,7 @@ function M.probe()
     if (i == 0 or kind_of(ent, i) == nil or ring.head_begin() == nil) then return 'Nameplates: target something first, not yourself.'; end
     local r = rec[i] or {};
     local h, w, idle, fight = ring.size_of(ent, i);
-    local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown);
+    local sx, sy, depth, ppy = ring.head_at(ent, i, r.grown, r.seat);
     local _, cy = ring.head_at(ent, i, 1);
     local function n(v) return (v ~= nil) and ('%.2f'):format(v) or '?'; end
     return ('Nameplates probe: %s box %s x %s, model %s / %s, size %s, depth %s, px a yalm %s, point %s (%s), bar %s, name flags %X%s.'):format(
@@ -2665,8 +2789,9 @@ function M.probe()
 end
 
 local SHOW = { target = 'your target only', engaged = 'your target and enemies fighting your group', all = 'every enemy in range' };
-local KINDS = { players = { 'players', 'Players' }, trusts = { 'pals', 'Trusts and pets' }, pets = { 'pals', 'Trusts and pets' }, npcs = { 'npcs', 'NPCs' } };
-local KIND_SHOW = { off = 'no plates', target = 'only your target', group = 'your group\'s', all = 'all in range' };
+local KINDS = { players = { 'players', 'Other players' }, trusts = { 'pals', 'Other players\' trusts and pets' }, pets = { 'pals', 'Other players\' trusts and pets' }, npcs = { 'npcs', 'NPCs' } };
+local KIND_SHOW = { off = 'no plates', target = 'only your target', all = 'all in range' };
+M.PARTY_SAY = { always = 'always', hurt = 'when hurt or targeted', target = 'only your target', off = 'off' };
 local BARS = { hp = { 'mob_bar', 'enemies' }, partyhp = { 'pc_bar', 'you, party and trusts' }, pethp = { 'pet_bar', 'pets' } };
 local BAR_SAY = { target = 'only your target', engaged = 'your target and those fighting your group', all = 'all with a plate', always = 'always', hurt = 'when hurt', off = 'off' };
 -- a whole look at once: 'game', or 'small', plain in meeb's colours
@@ -2684,7 +2809,7 @@ local PARTS = { percent = { 'pct', 'HP %' }, debuffs = { 'debuffs', 'Debuffs' },
     apart = { 'apart', 'Tidy crowds' }, fade = { 'fade', 'Other enemies faded' }, crowds = { 'apart', 'Tidy crowds' }, luopans = { 'luopans', 'Other players\' luopans' }, partyaction = { 'pc_act', 'What your party casts or uses' }, me = { 'you', 'Over your own name' }, othershp = { 'bar_all', 'HP bar on everyone else with a plate' }, bazaar = { 'bazaar', 'The word Bazaar at players who have one' }, linkshell = { 'linkshell', 'Linkshell pearl' }, stars = { 'stars', 'Stars of a mastered job' } };
 
 -- /mui plates [on|off | target|engaged|all | up|down [px] | beside|above|under | name|bysize|percent|debuffs|buffs|times|action|chain|th|distance|border|fade|crowds|partyaction|luopans|me|bazaar|linkshell|stars|othershp|names [...] |
---   players|trusts|npcs off|target|group|all | hp target|engaged|all|off | partyhp|pethp always|hurt|target|off | cost | probe | demo]
+--   party always|hurt|target|off | players|trusts|npcs off|target|all | hp target|engaged|all|off | partyhp|pethp always|hurt|target|off | cost | probe | demo]
 function M.command(a, b)
     if (cfg == nil) then return nil; end
     if (a == nil or a == 'on' or a == 'off') then
@@ -2715,10 +2840,15 @@ function M.command(a, b)
         end
         cfg[p[1]] = v; save();
         return ('Nameplates: HP bar on %s, %s.'):format(p[2], say);
+    elseif (a == 'party') then
+        local v = b and tostring(b):lower() or '';
+        if (M.PARTY_SAY[v] == nil) then return ('/mui plates party always | hurt | target | off (now: %s)'):format(M.PARTY_SAY[cfg.party] or cfg.party); end
+        cfg.party = v; save();
+        return ('Nameplates: party plates %s.'):format(M.PARTY_SAY[v]);
     elseif (KINDS[a] ~= nil) then
         local p, v = KINDS[a], b and tostring(b):lower() or nil;
         if (v == nil or v == 'on') then v = (v == nil and cfg[p[1]] ~= 'off') and 'off' or M.defaults[p[1]]; end
-        if (KIND_SHOW[v] == nil or (p[1] == 'npcs' and v == 'group')) then return '/mui plates ' .. a .. ' off | target' .. ((p[1] == 'npcs') and '' or ' | group') .. ' | all'; end
+        if (KIND_SHOW[v] == nil) then return '/mui plates ' .. a .. ' off | target | all'; end
         cfg[p[1]] = v; save();
         return ('Nameplates: %s, %s.'):format(p[2], KIND_SHOW[v]);
     elseif (a == 'names') then
@@ -2743,7 +2873,7 @@ function M.command(a, b)
         demo = not demo;
         return 'Nameplates: sample icons and action ' .. (demo and 'on every plate shown. Again to stop.' or 'off.');
     end
-    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | beside | above | under | name | bysize | percent | debuffs | buffs | times | action | chain | th | distance | border | fade | crowds | partyaction | luopans | players off/target/group/all | trusts (the same) | npcs off/target/all | hp target/engaged/all/off | partyhp, pethp always/hurt/target/off | othershp | me | bazaar | linkshell | stars | names 100/wide/close/big/small/thin/thick/game/meeb | cost | probe | demo';
+    return '/mui plates: on | off | target | engaged | all | up 5 | down 5 | beside | above | under | name | bysize | percent | debuffs | buffs | times | action | chain | th | distance | border | fade | crowds | partyaction | luopans | party always/hurt/target/off | players off/target/all | trusts (the same) | npcs off/target/all | hp target/engaged/all/off | partyhp, pethp always/hurt/target/off | othershp | me | bazaar | linkshell | stars | names 100/wide/close/big/small/thin/thick/game/meeb | cost | probe | demo';
 end
 
 local function check(label, key)
@@ -2757,8 +2887,8 @@ local function num(label, key, lo, hi, o)
 end
 local WHOSE_ITEMS = { { 'meeb', 'meeb\'s' }, { 'game', 'The game\'s' } };
 local SHOW_ITEMS = { { 'target', 'Target' }, { 'engaged', 'Fighting you' }, { 'all', 'All nearby' } };
-local KIND_ITEMS = { { 'off', 'Off' }, { 'target', 'Target' }, { 'group', 'Your group' }, { 'all', 'All nearby' } };
-local NPC_ITEMS = { KIND_ITEMS[1], KIND_ITEMS[2], KIND_ITEMS[4] };
+local KIND_ITEMS = { { 'off', 'Off' }, { 'target', 'Target' }, { 'all', 'All nearby' } };
+M.PARTY_ITEMS = { { 'always', 'Always' }, { 'hurt', 'Hurt or targeted' }, { 'target', 'Only your target' }, { 'off', 'Off' } };
 local ICON_ITEMS = { { 'beside', 'Beside it' }, { 'above', 'Above the name' }, { 'under', 'Under the bar' } };
 local SIDE_ITEMS = { { 'under', 'Under the name' }, { 'above', 'Above the name' } };
 
@@ -2789,7 +2919,8 @@ local function page_more(names)
     require('modules/gui').SH.offplate('np');
 
     W.section('Party and players');
-    pick('Players', KIND_ITEMS, 'players', 'plates_pc', 'Your group: party and alliance.');
+    pick('Party HP bar', BAR_ITEMS, 'pc_bar', 'plates_pcbar', 'On the plates of your party and its trusts, and your own. Always: at 100 % too.');
+    pick('Other players', KIND_ITEMS, 'players', 'plates_pc', 'Not in your party or alliance.');
     check('HP bar on everyone else too##plates_barall', 'bar_all');
     W.hover('Alliance, other players and their trusts. Off: only on your target.');
     check('On yourself too##plates_me', 'you');
@@ -2797,9 +2928,9 @@ local function page_more(names)
     W.hover('Spells with a bar, a short flash for abilities and weapon skills. In the plate\'s box, under the HP bar. Alliance too, not on yourself.');
 
     W.section('Trusts, pets and NPCs');
-    pick('Trusts, pets', KIND_ITEMS, 'pals', 'plates_pal');
+    pick('Trusts, pets', KIND_ITEMS, 'pals', 'plates_pal', 'Other players\'. Your group\'s go with Party plates; Off: none of them has one either.');
     pick('Pet HP bar', BAR_ITEMS, 'pet_bar', 'plates_petbar', 'Your group\'s pets. A luopan\'s always shows, unless this is Off.');
-    pick('NPCs', NPC_ITEMS, 'npcs', 'plates_npc', 'Name and debuffs, no HP bar.');
+    pick('NPCs', KIND_ITEMS, 'npcs', 'plates_npc', 'Name and debuffs, no HP bar.');
     check('Other players\' luopans too##plates_luopans', 'luopans');
     W.hover('Your own has a plate on GEO, with its HP.');
 
@@ -2866,8 +2997,9 @@ local function page()
     end
     num('Size %##plates_size', 'size', 50, 200, { step = 5 });
     if (names) then pick('Icons go', ICON_ITEMS, 'icons', 'plates_side'); else pick('Bar goes', SIDE_ITEMS, 'side', 'plates_side'); end
+    pick('Party plates', M.PARTY_ITEMS, 'party', 'plates_party', 'Your party and alliance, with trusts and pets. Everyone without a plate keeps the game\'s own name.\n'
+        .. 'Hurt or targeted: under 75 % HP, until it is back over 85 %, and the one you target.\nYour own plate has its own switch: More > On yourself too.');
     pick('Enemy HP bar', MOB_BAR_ITEMS, 'mob_bar', 'plates_mobbar', 'Your target always has one, unless this is Off.');
-    pick('Party HP bar', BAR_ITEMS, 'pc_bar', 'plates_pcbar', 'You, your party and its trusts. Always: at 100 % too.');
     check('Bazaar##plates_bazaar', 'bazaar');
     W.hover('The word at every player who has a bazaar, as soon as you see them. No need to check them first.');
     if (W.more('plates')) then page_more(names); end

@@ -1,0 +1,2 @@
+local n, by = 0, {}; jit.attach(function (what, tr, func, pc, otr, oex) if (what == 'start') then local i = debug.getinfo(func, 'S'); local k = i.short_src:match('[^/]+$') .. ':' .. i.linedefined; by[k] = (by[k] or 0) + 1; n = n + 1; end end, 'trace');
+dofile('cold.lua'); local l = {}; for k, v in pairs(by) do l[#l + 1] = { k, v }; end table.sort(l, function (a, b) return a[2] > b[2]; end); print('traces', n); for k = 1, 16 do io.write(l[k][1], ' ', l[k][2], ' | '); end print();

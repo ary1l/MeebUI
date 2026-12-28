@@ -1,0 +1,18 @@
+-- ring.lua M.person against a made-up actor laid out as the client's code has it
+local ffi = require('ffi'); local s = io.open(arg[1] .. '/modules/ring.lua'):read('*a'); local a = s:find('local PERSON = ', 1, true); local b = s:find('\nend\n-- grown: the head point', a, true);
+local mem = {}; local function b4(v, t) local x = ffi.new(t .. '[1]', v); local p = ffi.cast('uint8_t*', x); return p; end
+local function put(at, v, t) local p = b4(v, t); for k = 0, ffi.sizeof(t) - 1 do mem[at + k] = p[k]; end end
+local function get(t) return function (at) local x = ffi.new(t .. '[1]'); local p = ffi.cast('uint8_t*', x); for k = 0, ffi.sizeof(t) - 1 do p[k] = mem[at + k] or error('read outside at ' .. at); end return tonumber(x[0]); end; end
+local env = setmetatable({ M = {}, ashita = { memory = { read_float = get('float'), read_uint16 = get('uint16_t'), read_uint32 = get('uint32_t'), read_uint8 = get('uint8_t') } } }, { __index = _G });
+local f = loadstring(s:sub(a, b)); setfenv(f, env)(); local person = env.M.person;
+local A, P1, P2, S, MT = 0x1000, 0x5000, 0x6000, 0x7000, 0x9000; local st, race, mount = 0, 1, 0;
+local ent = { GetActorPointer = function () return A; end, GetStatus = function () return st; end, GetRace = function () return race; end, GetMountId = function () return mount; end };
+local function make(name, own, box, scale, bones) mem = {}; put(A + 0x6A0, scale, 'float'); put(A + 0x6B8, P1, 'uint32_t'); put(P1 + 0x0C, P2, 'uint32_t'); put(P2, S, 'uint32_t'); put(A + 0x768, 0, 'uint32_t'); put(S + 0x32, bones, 'uint16_t');
+    local pt = S + 0x30 + 4 + 0x1E * bones; put(pt, 128, 'uint16_t'); for k = 0, 127 do local r = pt + 4 + k * 0x1A; put(r, (k == 1) and 25 or 0, 'uint16_t'); for j = 0, 5 do put(r + 2 + j * 4, 0, 'float'); end end
+    put(pt + 4 + 2 * 0x1A + 0x12, -name, 'float'); put(pt + 4 + 12 * 0x1A + 0x12, -own, 'float'); put(pt + 4 + 128 * 0x1A, -box, 'float'); put(pt + 8 + 128 * 0x1A, 0, 'float'); end
+local ok, bad = 0, 0; local function near(x, y, w) if ((x == nil and y == nil) or (x ~= nil and y ~= nil and math.abs(x - y) < 0.002)) then ok = ok + 1; else bad = bad + 1; print('FAIL', w, x, y); end end
+for _, R in ipairs({ { 2, 1.81, 1.9 }, { 2, 1.68, 1.995 }, { 2.4, 2.09, 2.26 }, { 2.4, 1.97, 2.26 }, { 1.3, 1, 1.045 }, { 2.6, 2.3, 2.51 } }) do for _, sc in ipairs({ 0.9, 1, 1.1 }) do st = 0; make(R[1], R[2], R[3], sc, 95); local s, t, seat = person(ent, 5); near(s, sc, 'scale'); near(t, (R[2] + R[3]) / 2 * sc, 'top'); near(seat, 0, 'seat');
+    st = 5; _, _, seat = person(ent, 5); near(seat, 1.3 * sc, 'chocobo'); st = 63; _, _, seat = person(ent, 5); near(seat, 0.5 * sc, 'chair'); st = 33; _, _, seat = person(ent, 5); near(seat, 0, 'resting'); st = 85; _, _, seat = person(ent, 5); near(seat, 1.3 * sc, 'mount, none');
+    put(A + 0x768, MT, 'uint32_t'); for k = 0, 7 do put(MT + 0x878 + 0x1C + k, 2, 'uint8_t'); end mount = 3; race = 4; _, _, seat = person(ent, 5); near(seat, 0.5 * sc, 'mount'); mount = 0x1D; race = 5; _, _, seat = person(ent, 5); near(seat, 0.7 * sc, 'mount 1D, small'); mount = 0x25; race = 1; _, _, seat = person(ent, 5); near(seat, -0.4 * sc, 'mount 25'); put(MT + 0x878 + 0x1C, 6, 'uint8_t'); _, _, seat = person(ent, 5); near(seat, 1.3 * sc, 'seat 6'); end end
+st = 0; make(3.5, 2, 3, 1, 40); local s, t, seat, box = person(ent, 5); near(t, nil, 'costume'); near(box, 3, 'its box'); make(2, 1.81, 1.9, -1, 40); s, t = person(ent, 5); near(s, 1, 'no scale'); make(2, 1.81, 1.9, 0 / 0, 40); s, t = person(ent, 5); near(s, 1, 'not a number'); near(t, 1.855, 'still its head'); put(A + 0x6B8, 0, 'uint32_t'); s, t = person(ent, 5); near(t, nil, 'no model');
+print(ok .. ' checks passed, ' .. bad .. ' failed');
