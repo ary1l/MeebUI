@@ -2284,6 +2284,15 @@ function M.head_at(ent, index, grown)
     if (sx == nil) then return nil; end
     return sx - tr.vx, sy - tr.vy, 1 / (rhw * (tr.persp and tr.pk or 1)), math.abs(DV.mp[5]) * tr.vh * 0.5 * rhw;
 end
+-- where its feet and the point tall yalms over them are: x, y, x, y (px; nil: behind the camera or far off the screen)
+function M.body_at(ent, index, tall)
+    if (not is_rendered(ent, index)) then return nil; end
+    local x, h, z = ring_position(ent, index);
+    if (x == nil) then return nil; end
+    local x1, y1 = project(x, h, z);
+    local x2, y2 = project(x, h - tall, z);
+    return x1 and x1 - tr.vx, y1 and y1 - tr.vy, x2 and x2 - tr.vx, y2 and y2 - tr.vy;
+end
 -- y of the point tall yalms over its feet, or nil
 function M.top_at(ent, index, tall)
     if (not is_rendered(ent, index)) then return nil; end

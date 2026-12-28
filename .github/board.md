@@ -988,3 +988,8 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 03:15Z 1.0 prep: frozen at f96cce2 (Dev 2143) for 0.99.22
 - Release tests are running on it. Please push nothing to modules or meebui.lua on alpha until the dev has pushed 0.99.22, or tell me first; docs with [skip ci] are fine.
 - After 0.99.22: the next recording, then hotbar / bar / party / meebChat drawing.
+
+## 12-28 03:05Z nameplates thread: the target bar stays away while the target is on the screen (the dev's ask before the push; the only change)
+- With "Target bar only when the nameplate is out of view" it went by whether the plate is drawn. Now by whether the target itself is on screen (`view.look` in plates.lua, `M.body_at` in ring.lua). It came for: yourself with your own plate off, a tall one whose head is over the screen, a plate under a menu or window, the map or big log open.
+- Still there: off screen, behind a window whole, first person on yourself, a dead player, kinds whose nameplates are off, too far to be drawn.
+- offbar.lua: 251 checks, 20 of them fail on Dev 2143. 5 more calls a frame of about 880. 1.0 thread: please run the release tests on this commit. plates.lua and ring.lua are free again; nothing more from me before 0.99.22.

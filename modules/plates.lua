@@ -157,11 +157,12 @@ local fails, demo = 0, false;
 local plugin = { at = -100, font = nil };         -- the Nameplate plugin's letter height, nil: not loaded
 
 function M.on() return cfg ~= nil and cfg.on == true; end
--- Your target's plate and the target bar (bar.lua's bar_offplate). view.on: it is drawn and on the screen; it counts as back a little further in
--- than where it left (draw_all's edge), so the bar doesn't blink at the screen's edge.
--- M.shows, asked each frame by the bar: true, and it stays away: while the plate is in view, and until it has been out of view for OUT seconds
+-- Your target and the target bar (bar.lua's bar_offplate). view.on: your target is on the screen, whatever its plate does (a plain name, folded, your
+-- own switched off, its head over the screen's top: the dev, 12-28, saw the bar with the target in plain sight), or its plate is. It counts as back
+-- a little further in than where it left (view.edge), so the bar doesn't blink at the screen's edge.
+-- M.shows, asked each frame by the bar: true, and it stays away: while the target is in view, and until it has been out of view for OUT seconds
 -- since this target came. Counted in frames of 0.1 s at most: a frame that hangs is not time out of view.
-local view = { sid = 0, on = false, n = 0, key = nil, asked = -10, out = 0, OUT = 0.5 };   -- (n: frames the last look holds for)
+local view = { sid = 0, on = false, n = 0, key = nil, asked = -10, out = 0, OUT = 0.5, edge = 0 };   -- (n: frames the last look holds for)
 function M.shows(sid)
     if (not M.on()) then return false; end
     local now = os.clock();
@@ -1907,9 +1908,9 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
     end
     local q = place[1];
     if (np > 0 and (q.r.target or q.r.lit == 1)) then
-        local edge = (view.on or view.sid ~= q.r.sid) and 0 or theme.px(50);
+        local edge = view.edge;
         -- (only when there is something of it to see)
-        set_view(q.r.sid, not q.out and (bar_on(q.r) or q.keep or not join or (q.name or '') ~= '') and q.cx > edge and q.cx < sw - edge and q.at > edge and q.at - q.up_full < sh - edge);
+        if (not q.out and (bar_on(q.r) or q.keep or not join or (q.name or '') ~= '') and q.cx > edge and q.cx < sw - edge and q.at > edge and q.at - q.up_full < sh - edge) then set_view(q.r.sid, true); end
     end
     if (np > 0 and q.r.target and not q.out) then
         if (join) then tidy.ground(dl, q); end
@@ -1956,15 +1957,43 @@ function mini.known(i, sid)   -- (new ones a few a frame)
     return turns.fresh <= 5;
 end
 
+-- is your target on the screen: a part of it, from its feet to its head, that no window lies over. Not for a kind whose nameplates are off (nothing
+-- else would show it), nor for a dead player (Raise). Your own character counts with its plate off too: you are on the party list and the self bar.
+function view.look(ent, ring)
+    local tg = AshitaCore:GetMemoryManager():GetTarget();
+    local i = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;
+    if (i == 0 or i > MAX_INDEX) then return; end
+    local sid, k = ent:GetServerId(i) or 0, (i == self_i) and 'pc' or kind_of(ent, i);
+    view.edge = (view.on or view.sid ~= sid) and 0 or theme.px(50);
+    if (sid == 0 or k == nil or off(k, i) or not alive(ent, i, k) or (k == 'npc' and (ent:GetName(i) or '') == '')) then set_view(sid, false); return; end
+    local r, vw, vh = rec[i], ring.head_begin();
+    if (vw == nil) then return; end
+    local ds = imgui.GetIO().DisplaySize;
+    local sw, sh = ds.x, ds.y;
+    read_cuts(os.clock(), sw, sh);
+    local x1, y1, x2, y2 = ring.body_at(ent, i, r ~= nil and r.sid == sid and r.tall or 1.7);
+    local seen, e = false, view.edge;
+    if (x1 ~= nil or x2 ~= nil) then
+        if (x1 == nil) then x1, y1 = x2, y2; elseif (x2 == nil) then x2, y2 = x1, y1; end
+        x1, y1, x2, y2 = x1 * sw / vw, y1 * sh / vh, x2 * sw / vw, y2 * sh / vh;
+        for part = 0, 8 do
+            local x, y = x1 + (x2 - x1) * part / 8, y1 + (y2 - y1) * part / 8;
+            if (x > e and x < sw - e and y > e and y < sh - e and not covered(x, y, x, y)) then seen = true; break; end
+        end
+    end
+    set_view(sid, seen);
+end
+
 local function frame(ring)
     local mm = AshitaCore:GetMemoryManager();
     local player = mm:GetPlayer();
     if (player == nil or player:GetIsZoning() ~= 0) then return; end
     if (mm:GetParty():GetMemberTargetIndex(0) == 0) then return; end
-    if (ring.ui_blocks() or ui.event()) then return; end   -- the interface hidden, a cutscene, the map or the big log
-
     local now = os.clock();
     local ent = mm:GetEntity();
+    view.look(ent, ring);
+    if (ring.ui_blocks() or ui.event()) then return; end   -- the interface hidden, a cutscene, the map or the big log
+
     slow.go('your group');
     read_group(now);
     slow.go('who is near');
