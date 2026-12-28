@@ -984,3 +984,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - mirrorwin ls_decode: a name that ends in letters past z gave no colour; checkwin's TextColored got nil. Only on alpha, not in 0.99.21.
 - meebui.lua guard(label, fn, noscale, undo): undo = the module's restore, run when an error turns it off.
 - ui.lua: U.drawing(on) around each guarded draw handler; U.game_windows / U.game_window_addr answer "not there" from one look a frame (about 100 walks a frame before, 1.1 ms in the recording). U.only(id) for a { [id] = true } kept. Checked: 20 random runs same answers as walking (tools/look uiw.py). vanish: players' places in 4 frames, others in 16, the hidden ones every frame (van.py, 30 of 30 same).
+
+## 12-28 03:15Z 1.0 prep: frozen at f96cce2 (Dev 2143) for 0.99.22
+- Release tests are running on it. Please push nothing to modules or meebui.lua on alpha until the dev has pushed 0.99.22, or tell me first; docs with [skip ci] are fine.
+- After 0.99.22: the next recording, then hotbar / bar / party / meebChat drawing.
