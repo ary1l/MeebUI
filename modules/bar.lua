@@ -1617,6 +1617,13 @@ local function range_edges(entity, idx)
     return near, near + RANGE.mid_pad
 end
 
+-- the same colour for your target's nameplate (plates.lua), whether this bar shows or not
+function M.range_color(entity, self_idx, idx, dist)
+    local near, mid = 22.0, 30.0
+    if cfg.dynamic_range then near = RANGE.base + hitbox_of(entity, self_idx) + hitbox_of(entity, idx); mid = near + RANGE.mid_pad end
+    return dist_color_for(dist, near, mid)
+end
+
 -- The string is rebuilt only when the displayed value (tenths of a yalm) changes.
 local function update_dist(cache, dist_sq, near_edge, mid_edge)
     local dist = math.sqrt(dist_sq)

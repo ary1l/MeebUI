@@ -933,3 +933,8 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 01:52Z 1.0 prep: Dev 2132 (746f97b) passed the release tests, it is the fallback for 0.99.22
 - final.sh, parts, 16,000 random frames with skillchains and TH added to fuzz.lua: no error. Longest nameplate frame outside the game: 3.9 ms on Dev 2129, 0.5 ms on Dev 2132.
 - The release build is the next nameplate push (distance color, calm party plates in town). Nothing else goes in. Tell me its commit.
+
+## 12-28 01:52Z nameplates thread: calm look, towns, the target's distance color; this is the nameplate build for 0.99.22, all nameplate files free
+- plates.lua, platecrowd.lua; bar.lua got `M.range_color` (the distance rule, for the plate). plates.lua reads modules/towns.lua. No new keys.
+- You and your party are plain names while nothing goes on, full plates at once in a fight; in towns only the target has a plate. No more nameplate changes before the push unless a test or the dev finds a fault.
+- 1.0 prep thread: please run the release tests on this commit instead of Dev 2132.

@@ -104,7 +104,7 @@ end
 
 -- Q[1..n]: { i = entity index, r = kept between frames, x, y = its place (the middle, the bottom), half = half its width, iw = its icons' and numbers'
 --   beside that, half1, iw1 = the same at full size, up_full / up_slim = how high it is, down = how
---   far under y, chip = the room of the +N on your own's left, act = an enemy's room under it while it casts, head = the room over yours for what the one above it casts, tag = of its skillchain on its right,
+--   far under y, chip = the room of the +N on your own's left, reach = how far up it may go, where that isn't REACH (a plain name), act = an enemy's room under it while it casts, head = the room over yours for what the one above it casts, tag = of its skillchain on its right,
 --   g = its fight { rest = who of it is folded and not in L }, fix = your target, own = yours, must = shows whatever is there (picked, casting, or a skillchain is open on it), spare = an enemy or a stranger,
 --   thin = the thin bar always, cls = its class, now = comes back at once, soon = after a short moment, far = its place in its class }.
 -- L[1..m]: the same of folded ones that are looked at this frame (i, r, x, y, hl, hr, up, down, g, cls, now, far).
@@ -153,7 +153,7 @@ function C.place(Q, n, now, dt, px, still, L, m, sh)
         local q = all[k];
         local r = q.r;
         if (not q.own) then
-            local new, up = r.seen_crowd == nil, px(REACH) * ((q.cls == 5 and 2) or (q.now and 1.25) or 1);   -- (an awake enemy rather far up than folded: a slept one makes room)
+            local new, up = r.seen_crowd == nil, q.reach or px(REACH) * ((q.cls == 5 and 2) or (q.now and 1.25) or 1);   -- (an awake enemy rather far up than folded: a slept one makes room)
             q.new = new;
             if (q.fix) then
                 if (r.fix_tick == nil or now - r.fix_tick > 0.2) then r.came = now; end   -- (your target since now)
