@@ -28,6 +28,7 @@ meebChat
 17. Hivemind, both characters updated: a relayed line shows once.
 35. Chat logs (Settings > meebChat > Window): tick Save my chat to text files, talk, zone, then Open my chat logs: today's file has your lines once, with times.
 36. A busy zone, a cutscene and /addon reload meebui with meebChat on: lines keep coming and Enter still moves NPC talk along.
+38. Commands > Chat with meebChat on: the list with Say, Tell and Party stands just above meebChat, and goes back when you close it.
 
 MeebSwap
 18. Low ammo warning (Settings > Weapon skills): one line and a red count at 20 left, none for Hauksbok, Animikii or Bayeux.

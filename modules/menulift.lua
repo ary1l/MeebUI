@@ -6,6 +6,8 @@
 * same columns) is moved up to just above it; menus resting on one another move together (one lift for all). Each
 * goes back where the game had it when it closes, when meebChat goes away, when this is switched off, or on unload.
 * Keys, pad and clicks stay the game's: only the place changes.
+* The chat mode menu (Say, Tell, Party...: Commands > Chat) goes above meebChat with this off too: it is what meebChat's
+* typing bar follows, and it opens right where the log was, so meebChat always covered it (dev's shot 12-28).
 *
 * Sources:
 *   idea .......... XIUI+ "Keep menus above chat" (Team-XIUI/XIUIplus, GPL-3.0: src/host/native_menu_controller.cpp
@@ -32,6 +34,8 @@ local SKIP = {
     ['equip   '] = true, ['inspect '] = true, ['menuwind'] = true, ['socialme'] = true,
 };
 
+local ALWAYS = { ['chatctrl'] = true };   -- moved with the option off too
+
 local cfg = nil;
 local chat = nil;         -- modules/goomchat, set by meebui.lua (M.set_chat)
 local moved = {};         -- moved[win] = { x, y (the game's place), ay (where we put it) }
@@ -46,13 +50,10 @@ end
 
 function M.render()
     if (cfg == nil) then return; end
-    if (cfg.lift_menus ~= true) then
-        if (next(moved) ~= nil) then restore_all(); end
-        return;
-    end
     local now = os.clock();
-    if (now - last < 0.05) then return; end
+    if (now - last < 0.05 and now >= last) then return; end
     last = now;
+    local all = cfg.lift_menus == true;
     local okc, cx, cy, cw, ch = false, nil, nil, nil, nil;
     if (chat ~= nil and chat.rect ~= nil) then okc, cx, cy, cw, ch = pcall(chat.rect); end
     local okr, rw, rh = pcall(U.game_ref);
@@ -84,15 +85,21 @@ function M.render()
     -- the open windows, each with its frame where the game had it (undoing our own lift)
     for k in pairs(seen) do seen[k] = nil; end
     for k in pairs(open) do open[k] = nil; end
-    local lift = 0;
+    local lift, keep = 0, {};
     U.each_window(function (win, id, closed)
         seen[win] = true;
-        if (closed or SKIP[id]) then return; end
+        if (closed or SKIP[id] or not (all or ALWAYS[id])) then return; end
         local okf, ok2, l, t, r, b = pcall(U.game_window_frame, win);
         local okp, px, py = pcall(U.game_window_pos, win);
         if (not okf or not ok2 or r <= l or b <= t or not okp or px == nil) then return; end
         local m = moved[win];
-        if (m ~= nil and py ~= m.ay) then m.x, m.y = px, py; end   -- the game put it somewhere new: that's its place now
+        if (m ~= nil and py ~= m.ay) then   -- the game put it somewhere new: that's its place now
+            m.x, m.y = px, py;
+            if (m.at == nil or now - m.at > 1) then m.at, m.n = now, 0; end
+            m.n = m.n + 1;
+            if (m.n > 5) then m.stop = true; end   -- (it puts it back every time: left there, or it would flicker)
+        end
+        if (m ~= nil and m.stop) then m.ay = py; keep[win] = true; return; end
         local dy = (m ~= nil) and (m.y - py) or 0;
         t, b = t + dy, b + dy;
         if (b <= rh * 0.5 or r <= cl or l >= cr) then return; end
@@ -104,7 +111,6 @@ function M.render()
     for win, m in pairs(moved) do
         if (not seen[win]) then moved[win] = nil; end
     end
-    local keep = {};
     if (lift > 0) then
         for _, w in ipairs(open) do
             local shift = math.min(math.ceil(lift), math.max(0, w.top));   -- never above the screen's top
@@ -131,7 +137,7 @@ function M.set_chat(c) chat = c; end
 function M.command(arg)
     if (cfg == nil) then return nil; end
     cfg.lift_menus = (cfg.lift_menus ~= true);
-    if (not cfg.lift_menus) then restore_all(); end
+    if (not cfg.lift_menus) then restore_all(); end   -- (the chat mode menu goes up again at the next look)
     pcall(settings.save, 'bar');
     return 'Game menus above meebChat ' .. (cfg.lift_menus and 'on: the game\'s menus that meebChat covers move up above it.' or 'off.');
 end
