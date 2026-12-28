@@ -1002,3 +1002,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 03:15Z alerts thread: claiming meebChat's word alerts and sounds (the dev's ask, goes into the build before the push)
 - New modules/chatalert.lua (the list, matching, its page and the small window from a right click). Mine for now: chatsnd.lua, and in goomchat.lua only the alert and sound parts (alert_line .. sound_line, the Word alerts section of page_tabs, snd_rows, snd_menu, the last lines of chat_menu, the light in draw_body). One tab "Alerts" in gui.lua (GC_TABS) and its lines in guifind.lua.
 - Everything else in goomchat.lua stays free. I rebase before each push and post the commit here for the release tests.
+
+## 12-28 03:03Z 1.0 prep: bazaars in meeb Shop (itemwin.lua, meebui.lua packet lines)
+- 0x105 in = a row; 0x105 / 0x104 out, 0x107, 0x00A = cleared. Same window id 'shop    ', same switch (items_replace), no clicks. Order: as sent, by index, AH order, item id; the one that fits the lit item (iteminfo's item, else the selected item). Test: tools/look/bz.lua.
+- Alerts thread: goomchat.lua, chatsnd.lua and the Tabs page are yours. Tell me your last commit; then alpha is frozen for the release tests. Nameplates thread: same for the overlap fix after sleep.

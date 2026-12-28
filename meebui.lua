@@ -902,7 +902,7 @@ local PACKET_IN = {
         if (e.id == 0x00A) then acts.clear(); elseif (e.id == 0x028 and (actbar.tracking() or plates.want_acts())) then acts.packet_in(e); end
     end },
     { 'Nameplates',    function (e) if (e.id == 0x028 or e.id == 0x00A or e.id == 0x00D or e.id == 0x037) then plates.packet_in(e); end end },
-    { 'meeb Items',    function (e) if (e.id == 0x03C) then itemwin.packet_in(e); end end },
+    { 'meeb Items',    function (e) if (e.id == 0x03C or e.id == 0x105 or e.id == 0x107 or e.id == 0x00A) then itemwin.packet_in(e); end end },
     { 'meeb Check',    function (e) if (e.id == 0x0C9) then checkwin.packet_in(e); end end },
     { 'meeb Status',   function (e) if (e.id == 0x01B or e.id == 0x063 or e.id == 0x113 or e.id == 0x118) then statwin.packet_in(e); end end },
     { 'meeb Network bar', function (e) netbar.packet_in(e); end },
@@ -918,6 +918,7 @@ local PACKET_OUT = {
     { 'Rings',      function (e) ring.packet_out(e); end },
     { 'meeb Network bar', function (e) netbar.packet_out(e); end },
     { 'Treasure pool', function (e) pool.packet_out(e); end },
+    { 'meeb Items', function (e) if (e.id == 0x105 or e.id == 0x104) then itemwin.packet_out(e); end end },
 };
 local function packet_handler(list, kind)
     local off = {};

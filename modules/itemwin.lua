@@ -95,6 +95,9 @@ local SHOPMAIN = { ['shopmain'] = true };
 local main_hidden = false;
 local EQUIP = { ['equip   '] = true };
 local shop = {};          -- [row from 1] = { id, price }, from 0x03C
+-- Another player's bazaar (dev 12-28): one 0x105 an item (XiPackets GP_SERV_BAZAAR_LIST), kept by the item's index there.
+-- rows: in the order the game shows them, found as the item lists' is (baz_rows). gen: changes with the list.
+local baz = { at = {}, seen = 0, gen = 0, tax = 0, on = false, order = 1 };
 local cache = { count = -1, t = -10 };   -- the bag rows last found
 local cfg = nil;
 local hidden = {};        -- ids hidden now
@@ -214,8 +217,10 @@ local function bazaar_rows(count)
     return nil;
 end
 
+local baz_rows;
 local function rows_for(id, count)
     if (SHOP[id]) then
+        if (baz.on) then return baz_rows(count), 'Bazaar'; end
         if (#shop == count) then return shop, 'Shop'; end
         -- another player's bazaar (View Wares; dev 12-19: the check line repeated as its list filled): never ours
         local okt, other = pcall(function ()
@@ -332,6 +337,7 @@ local function gil_n()
     pcall(function () g = AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(0, 0).Count or 0; end);   -- slot 0 holds gil
     return g;
 end
+local function with_tax(p) return p + math.floor(p * baz.tax / 10000); end   -- (XiPackets: TaxRate 100 = 1%)
 local function gil(n)   -- n (your gil when left out) as 1,234,567
     local t = tostring(n or gil_n());
     while true do local n; t, n = t:gsub('^(%d+)(%d%d%d)', '%1,%2'); if (n == 0) then break; end end
@@ -550,6 +556,51 @@ local function ordered_rows(rows, row, id)
     end
     return fix_ties(by(use_order), nil, id, nil);
 end
+-- What the game has lit in a bazaar: the item in its own item box (npcitem.lua reads it, hidden too), else its selected
+-- item, whose slot can tell two stacks apart.
+local function baz_lit()
+    local okn, NI = pcall(require, 'modules/npcitem');
+    local res = okn and NI.read() or nil;
+    local inv = AshitaCore:GetMemoryManager():GetInventory();
+    local oks, sel = pcall(function () return inv:GetSelectedItemId(); end);
+    local okx, sx = pcall(function () return inv:GetSelectedItemIndex(); end);
+    if (not oks or sel == 0 or sel == 65535) then sel = nil; end
+    if (res ~= nil) then return res.Id, (sel == res.Id and okx) and sx or nil; end
+    return sel, (sel ~= nil and okx) and sx or nil;
+end
+-- The bazaar's rows, nil unless there are as many as the game shows. Their order isn't known for sure: as they came, by
+-- index, as the auction house sorts, by item id; the one whose row under the game's cursor is the lit item is used.
+baz_rows = function (count)
+    if (baz.made ~= baz.gen) then
+        local l = {};
+        for _, r in pairs(baz.at) do l[#l + 1] = r; end
+        table.sort(l, function (a, b) return a.seq < b.seq; end);
+        baz.lists = { l, sorted_by(l, function (v) return v.slot; end), sorted_by(l, function (v) return rid(v.id); end),
+            sorted_by(l, function (v) return v.id; end) };
+        for _, x in ipairs(baz.lists) do x.baz = true; end
+        baz.made = baz.gen;
+    end
+    if (#baz.lists[1] ~= count) then return nil; end
+    local okf, f = pcall(U.focus_id);
+    local okr, row = pcall(U.game_window_row, 'shop    ');
+    if (okf and f == 'shop    ' and okr and row ~= nil) then
+        local sel = baz_lit();
+        for i = 0, #baz.lists - 1 do
+            local n = (baz.order - 1 + i) % #baz.lists + 1;
+            local r = baz.lists[n][row];
+            if (sel ~= nil and r ~= nil and r.id == sel) then baz.order = n; break; end
+        end
+    end
+    return baz.lists[baz.order];
+end
+-- two stacks of the lit item that differ in price or number, and no slot to tell which one is lit
+local function baz_unsure(rows, r, sx)
+    if (sx ~= nil and sx == r.slot) then return false; end
+    for _, v in ipairs(rows) do
+        if (v.id == r.id and (v.price ~= r.price or v.n ~= r.n)) then return true; end
+    end
+    return false;
+end
 -- the first rows in resource id order, for the chat line when no order matches
 local function rid_preview(rows)
     local r, t = ORDERS[1](rows), {};
@@ -590,12 +641,15 @@ local function inv_matches(rows, row, lid, read)
     local okx, sx = pcall(function () return inv:GetSelectedItemIndex(); end);
     sel = oks and sel or nil;
     sx = okx and sx or nil;
+    if (rows.baz) then sel, sx = baz_lit(); end
     local r = row and rows[row] or nil;
     local ok;
     if (sel == nil or sel == 0 or sel == 65535 or r == nil) then
         ok = not SHOP[lid];   -- nothing selected: a bag list is fine (empty / closing); a shop list can't be checked
     elseif (r.id ~= sel) then
         ok = false;
+    elseif (rows.baz) then
+        ok = not baz_unsure(rows, r, sx);
     else
         ok = true;
         for i, v in ipairs(rows) do
@@ -614,16 +668,53 @@ local function inv_matches(rows, row, lid, read)
     if (now - bad_t[lid] < 0.3) then return true; end
     bad[lid] = true;
     local k = ('%s:%s:%s:%s'):format(lid, tostring(sel), tostring(sx), r and tostring(r.id) .. '@' .. tostring(r.slot) or '-');
+    if (rows.baz) then k = 'bazaar'; end   -- (once a session)
     if (not inv_told[k]) then
         inv_told[k] = true;
-        print(('[MeebUI] meeb Items: the game\'s item is %s (slot %s), MeebUI\'s lit row %s is %s (slot %s); the game\'s window stays.')
-            :format((sel and sel ~= 0 and sel ~= 65535) and item_name(sel) or 'none', tostring(sx), tostring(row),
+        print(('[MeebUI] meeb %s: the game\'s item is %s (slot %s), MeebUI\'s lit row %s is %s (slot %s); the game\'s window stays.')
+            :format(rows.baz and 'Bazaar' or 'Items', (sel and sel ~= 0 and sel ~= 65535) and item_name(sel) or 'none', tostring(sx), tostring(row),
                 r and item_name(r.id) or '-', r and tostring(r.slot) or '-'));
     end
     return false;
 end
 
-local function shop_extras(on)
+-- A bazaar's gear with data of its own (augments, a signature, charges): only the game's item box shows those, so it
+-- stays, beside meeb's list (right of it, or at the nearest clear place). Its place is put back when it isn't needed.
+local MONEY, own_box = { ['money   '] = true }, { on = false, win = nil, x = nil, y = nil };
+local function own_box_back()
+    if (own_box.win ~= nil and own_box.x ~= nil) then
+        pcall(U.game_window_move, own_box.win, own_box.x, own_box.y);   -- (closed too; it does nothing once the game freed it)
+    end
+    own_box.win, own_box.x, own_box.y, own_box.key = nil, nil, nil, nil;
+end
+local function own_box_place(r)   -- r: meeb's list as drawn { x, y, w, h }
+    local okw, win = pcall(U.game_window_addr, 'iteminfo');
+    if (not okw or win == nil or r == nil) then return; end
+    local okr, rw, rh = pcall(U.game_ref);
+    local d = imgui.GetIO().DisplaySize;
+    if (not okr or (rw or 0) <= 0 or (rh or 0) <= 0 or d.x <= 0 or d.y <= 0) then return; end
+    local okf, ok2, l, t, rt, b = pcall(U.game_window_frame, win);
+    local okp, x, y = pcall(U.game_window_pos, win);
+    if (not okf or not ok2 or l == nil or rt <= l or b <= t or not okp or x == nil) then return; end
+    if (own_box.win ~= win) then own_box.win, own_box.x, own_box.y, own_box.key = win, x, y, nil; end
+    local w, h = (rt - l) * d.x / rw, (b - t) * d.y / rh;
+    local key = ('%d,%d,%d,%d,%d'):format(r[1] + r[3], r[2], w, h, snap.gen());
+    if (own_box.key ~= key) then
+        own_box.key, own_box.px, own_box.py = key, snap.free(r[1] + r[3] + theme.px(6), r[2], w, h);
+    end
+    local tl, tt = math.floor(own_box.px * rw / d.x), math.floor(own_box.py * rh / d.y);
+    if (l ~= tl or t ~= tt) then pcall(U.game_window_move, win, x + (tl - l), y + (tt - t)); end
+end
+local function shop_extras(on, box)   -- box: meeb's list's place while the game's item box stays beside it
+    if (on and box ~= nil) then
+        if (own_box.on ~= true) then own_box.on = true; pcall(U.game_windows_vis, SHOP_HIDE, 1); end
+        pcall(U.game_windows_vis, MONEY, 0);
+        pcall(U.help_bar, 'shop', true);
+        own_box_place(box);
+        shop_extra = true;
+        return;
+    end
+    if (own_box.on) then own_box.on = false; own_box_back(); end
     if (on) then
         pcall(U.game_windows_vis, SHOP_HIDE, 0);   -- each frame: they may open after the list
         pcall(U.help_bar, 'shop', true);
@@ -831,7 +922,10 @@ local function draw(id, rows, title, row, rect)
         local ww, wh = imgui.GetWindowSize();
         drawn[key] = { wx, wy, ww, wh, os.clock() };
         theme.plate(imgui.GetWindowDrawList(), wx, wy, wx + ww, wy + wh, ML.bg(), 'cmd');   -- meeb Commands' look
-        if (SHOP[id] and title == 'Shop') then ML.title(('%s  (%d)   %s gil'):format(title, #rows, gil()));
+        if (rows.baz) then
+            ML.title(('Bazaar  (%d)   %s gil'):format(#rows, gil()));
+            if (baz.tax > 0) then ML.soft(('Tax here: %g%%'):format(baz.tax / 100)); end
+        elseif (SHOP[id] and title == 'Shop') then ML.title(('%s  (%d)   %s gil'):format(title, #rows, gil()));
         elseif (rows.empty) then
             local okm, mx = pcall(function () return AshitaCore:GetMemoryManager():GetInventory():GetContainerCountMax(rows.bag); end);
             ML.title((rows.bag ~= nil and okm and (mx or 0) > 0) and ('%s  0/%d'):format(title, mx) or title);
@@ -874,6 +968,7 @@ local function draw(id, rows, title, row, rect)
             ML.sel_push();
             ML.lit(on, dim, w);
             local iw = ML.icon(nil, res);
+            if (rows.baz and e.n > 1) then nm = ('%s x%d'):format(nm, e.n); end
             if (e.tmp) then imgui.PushStyleColor(ImGuiCol_Text, TEMP_COL);   -- Temporary Items in orange, as the game
             elseif (e.stuck ~= nil or block ~= nil) then imgui.PushStyleColor(ImGuiCol_Text, STUCK_COL); end
             -- the right column as wide as its text ('not gear' was cut to 'not g', dev 12-19)
@@ -897,7 +992,7 @@ local function draw(id, rows, title, row, rect)
             if (right ~= '') then
                 if (SHOP[id]) then   -- prices line up at the right; one you can't pay is red
                     imgui.SameLine(ix + cw - (imgui.CalcTextSize(right) or 0));
-                    imgui.TextColored(ML.ink(((e.price or 0) > mine) and NO_GIL or PRICE), right);
+                    imgui.TextColored(ML.ink(((rows.baz and with_tax(e.price) or e.price or 0) > mine) and NO_GIL or PRICE), right);
                 else
                     imgui.SameLine(ix + cw - rw + theme.px(6));
                     if (on) then imgui.TextColored(ML.ink(ML.SOFT), right); else imgui.TextDisabled(right); end
@@ -917,6 +1012,8 @@ local function draw(id, rows, title, row, rect)
         if (SHOP[id]) then okn, NI = pcall(require, 'modules/npcitem'); end
         if (lit ~= nil and okn) then   -- a shop's item: icon, name, Rare / Ex, who can wear it, its text, how many you carry
             NI.body(lit, w);
+            if (rows.baz) then baz.lit = lit_e; end
+            if (rows.baz and lit_e.n > 1) then ML.soft(('%s gil each, all %d%s: %s gil'):format(gil(lit_e.price), lit_e.n, (baz.tax > 0) and ' with tax' or '', gil(with_tax(lit_e.price * lit_e.n)))); end
             local have = carried(lit.Id);
             if (have > 0) then imgui.TextDisabled(('You carry %d'):format(have)); end
         elseif (lit ~= nil) then
@@ -972,7 +1069,9 @@ function M.render()
         return;
     end
     render_lists();
-    shop_extras(hidden['shop    '] == true);
+    baz.box = nil;
+    if (hidden['shop    '] and baz.lit ~= nil and baz.lit.extra and drawn.shopl ~= nil and os.clock() - drawn.shopl[5] < 0.1) then baz.box = drawn.shopl; end
+    shop_extras(hidden['shop    '] == true, baz.box);
     inv_extras(hidden['inventor'] == true);
     pcall(U.help_bar, 'bank', hidden['bank    '] == true);   -- a storage bag's list: no help bar (dev 12-27)
     -- the Buy / Sell box: meeb while the game's is open; hidden, not drawn, while meeb Shop's list is up
@@ -991,6 +1090,7 @@ function M.render()
 end
 
 render_lists = function ()
+    baz.lit = nil;
     local okk, kf = pcall(U.focus_id);
     keys_in = okk and kf or nil;
     local okbo, nbo = pcall(U.game_windows, BANK_OUT, bank_out, false, true);
@@ -1155,9 +1255,35 @@ render_lists = function ()
     pcall(place_count);
 end
 
--- 0x03C: a shop's items (XiPackets GP_SERV_SHOP_LIST); a new list when its offset is 0
+local function baz_clear(on)
+    for k in pairs(baz.at) do baz.at[k] = nil; end
+    baz.on, baz.gen, baz.seen, baz.tax, baz.order = on, baz.gen + 1, 0, 0, 1;
+end
+-- 0x105 out: a bazaar asked for; 0x104: left (XiPackets GP_CLI_BAZAAR_LIST / _EXIT)
+function M.packet_out(e)
+    if (e.id == 0x105) then baz_clear(true); elseif (e.id == 0x104) then baz_clear(false); end
+end
+-- 0x105: one item of the bazaar, sent again when its number changes; none left: gone from the list
+local function baz_item(d)
+    if (d == nil or #d < 0x11) then return; end
+    local price, n = struct.unpack('I', d, 0x04 + 1), struct.unpack('I', d, 0x08 + 1);
+    local tax, id, ix = struct.unpack('H', d, 0x0C + 1), struct.unpack('H', d, 0x0E + 1), struct.unpack('B', d, 0x10 + 1);
+    baz.on, baz.gen = true, baz.gen + 1;
+    if (id == 0 or id == 65535 or n == 0 or price == 0) then baz.at[ix] = nil; return; end
+    baz.tax = tax;
+    local r = baz.at[ix];
+    if (r == nil or r.id ~= id) then baz.seen = baz.seen + 1; r = { seq = baz.seen, slot = ix, id = id }; baz.at[ix] = r; end
+    r.price, r.n = price, n;
+    local res = rm():GetItemById(id);
+    r.extra = res ~= nil and (res.Slots or 0) ~= 0 and d:sub(0x11 + 1, 0x11 + 24):find('[^%z]') ~= nil;
+end
+-- 0x03C: a shop's items (XiPackets GP_SERV_SHOP_LIST); a new list when its offset is 0. 0x105 / 0x107: a bazaar's item,
+-- the bazaar closed. 0x00A: another zone
 function M.packet_in(e)
+    if (e.id == 0x105) then baz_item(e.data); return; end
+    if (e.id == 0x107 or e.id == 0x00A) then baz_clear(false); return; end
     if (e.id ~= 0x03C) then return; end
+    if (baz.on) then baz_clear(false); end
     local d = e.data;   -- each e.data read copies the packet: once
     if (d == nil or #d < 8) then return; end
     local base = struct.unpack('H', d, 0x04 + 1);
