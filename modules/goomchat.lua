@@ -1270,6 +1270,7 @@ local function draw_tabs(dl, x, y, fs, wn)
             cx = cx + w + theme.px(4);
         end
     end
+    ws.tabs_r = cx;   -- where the tabs end (M.top_row)
     return h;
 end
 
@@ -2004,8 +2005,41 @@ function M.top_row(dl, wx, wy, ww, pad, fs, wn, ws, big)
         DL.AddCircle(dl, V1, bs * 0.2, col, 16, math.max(1.5, bs * 0.08));
         V1[1], V1[2], V2[1], V2[2] = bx + bs * 0.57, by + bs * 0.57, bx + bs * 0.76, by + bs * 0.76;
         DL.AddLine(dl, V1, V2, col, math.max(2, bs * 0.12));
+        -- Settings: a gear, left of that (dev 12-28); not over the tabs in a narrow window (right-click has it too)
+        bx = bx - bs - theme.px(4);
+        if (bx >= (ws.tabs_r or 0)) then
+            imgui.SetCursorScreenPos({ bx, by });
+            if (imgui.InvisibleButton('##gc_set' .. wn, { bs, bs }) and not snap.all) then M.open_settings(wn); end
+            hot = imgui.IsItemHovered();
+            if (hot) then imgui.SetTooltip('meebChat\'s settings (/mchat)'); end
+            local bg = A(hot and theme.u32(255, 255, 255, 255) or theme.u32(201, 209, 216, 230));
+            V1[1], V1[2], V2[1], V2[2] = bx, by, bx + bs, by + bs;
+            DL.AddRectFilled(dl, V1, V2, bg, 4);
+            DL.AddRect(dl, V1, V2, A(theme.u32(16, 20, 24, 200)), 4, 0, theme.px(1));
+            cx, cy = bx + bs / 2, by + bs / 2;
+            for i = 0, 3 do   -- four bars through the middle: eight teeth
+                local a = i * math.pi / 4;
+                local tx, ty = math.cos(a) * bs * 0.33, math.sin(a) * bs * 0.33;
+                V1[1], V1[2], V2[1], V2[2] = cx - tx, cy - ty, cx + tx, cy + ty;
+                DL.AddLine(dl, V1, V2, col, math.max(2, bs * 0.13));
+            end
+            V1[1], V1[2] = cx, cy;
+            DL.AddCircleFilled(dl, V1, bs * 0.23, col, 16);
+            DL.AddCircleFilled(dl, V1, bs * 0.1, bg, 12);
+        end
     end
     return th;
+end
+-- the gear: settings on meebChat's page, Battle log for a tab with nothing but combat in it, else Window; open there
+-- already: closed
+function M.open_settings(wn)
+    if (M.on_open == nil) then return; end
+    local g = package.loaded['modules/gui'];
+    if (type(g) == 'table' and not (g.open[1] and g.page == 'goomchat')) then
+        local tab = cfg.tabs[cur_tab(wn) or 0];
+        g.gc_page = (tab ~= nil and type(tab.ch) == 'table' and #tab.ch == 1 and tab.ch[1] == 'combat') and 3 or 1;
+    end
+    M.on_open();
 end
 function M.fold_show(wx, wy, ww, wh, wn)
     if (snap.all) then return true; end

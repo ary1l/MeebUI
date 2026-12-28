@@ -27,6 +27,8 @@ local d3d8     = require('d3d8');
 
 -- the settings files a copy can take (meebui.lua ALIASES): alias, label, checkbox buffer, what is in it
 local COPY_PARTS = {
+    { 'spots', 'Window positions##cp_spots', { true }, 'Where every window is, its size, lock and what it is attached to: meeb '
+        .. 'menus, bars, party list, minimap, meebChat, hotbars and the MeebSwap gear grid. Unticked: they keep their own.' },
     { 'bar', 'Look & target bar##cp_bar', { true }, 'bar.lua: look, panels, target bar, timers, recasts, treasure pool, '
         .. 'Sortie radar, game UI hiding, UI scale.' },
     { 'settings', 'Party list##cp_party', { true }, 'settings.lua: the party list.' },
@@ -1053,7 +1055,7 @@ local function page_chars()
         if (nbox > 0 and npart > 0) then
             if (imgui.Button(('Copy to %d character(s)##gui_all'):fmt(nbox))) then G.confirm_all = true; end
             W.hover('The ticked parts of this character\'s settings over the ticked characters\' (their files in '
-                .. 'config/addons/meebui/). Logged-in boxes reload via /mss.');
+                .. 'config/addons/meebui/). Logged-in ones take them within 2 seconds. The files before go to each one\'s backup folder.');
         end
     else
         imgui.TextColored(WARN, ('Overwrite those parts on %d character(s)?'):fmt(nbox));
@@ -1088,7 +1090,7 @@ local function page_chars()
         if (G.copy_src ~= nil and npart > 0) then
             imgui.SameLine();
             if (W.confirm('Copy here', 'gui_from_go')) then G.on_copy_from(G.copy_src, parts); end
-            W.hover('The ticked parts (above) of that character\'s settings over this character\'s. Undo cannot bring them back.');
+            W.hover('The ticked parts (above) of that character\'s settings over this character\'s. The files before go to its backup folder.');
         end
     end
 

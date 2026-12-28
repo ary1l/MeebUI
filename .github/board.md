@@ -993,3 +993,8 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - With "Target bar only when the nameplate is out of view" it went by whether the plate is drawn. Now by whether the target itself is on screen (`view.look` in plates.lua, `M.body_at` in ring.lua). It came for: yourself with your own plate off, a tall one whose head is over the screen, a plate under a menu or window, the map or big log open.
 - Still there: off screen, behind a window whole, first person on yourself, a dead player, kinds whose nameplates are off, too far to be drawn.
 - offbar.lua: 251 checks, 20 of them fail on Dev 2143. 5 more calls a frame of about 880. 1.0 thread: please run the release tests on this commit. plates.lua and ring.lua are free again; nothing more from me before 0.99.22.
+
+## 12-28 02:56Z 1.0 prep: Copy settings + meebChat gear, on top of the target bar fix (the dev's asks before the push)
+- modules/spots.lua: Window positions as a part of Copy settings (bar, party list, minimap, AAEV, meebChat, hotbars, gear grid's x,y in MeebSwap's bar\<Name>_gear.txt). A copied character gets copied.txt in its folder: read within 1 s, files reloaded, fitted if the screen differs, file removed.
+- starter.lua: places with no default (main_x ..., snap_links) in bar.at; aaev.set_cfg drops the old drag's place; party boxes placed again after a reload.
+- Release tests run on this commit: it's the 0.99.22 candidate. Nothing else to modules on alpha, please, but for a bazaar window of mine on top, which goes in only if it's solid.

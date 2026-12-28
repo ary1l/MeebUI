@@ -356,6 +356,40 @@ local function refresh()
     end
 end
 
+-- Places with no default (every meeb menu's main_x, stat_x ..., the panels', what is attached to what: bar.lua keys):
+-- not in the defaults table, as the settings lib would fill them in on characters that have their files (dev 12-28: a
+-- starter left them out). bar.at in the starter; put on a character's settings by M.first and M.put.
+local spots = require('modules/spots');
+local function at_of(s)
+    local t = { };
+    for k, v in pairs(s) do
+        if (spots.is('bar', k) and rawget(pristine.bar, k) == nil and k ~= 'menu_room_ok') then t[k] = copy(v); end
+    end
+    return t;
+end
+local function put_at(s)
+    local at = data ~= nil and type(data.bar) == 'table' and data.bar.at or nil;
+    if (type(at) ~= 'table') then return; end   -- (a starter from before: the character's own stay)
+    for k in pairs(at_of(s)) do s[k] = nil; end
+    for k, v in pairs(at) do if (spots.is('bar', k)) then s[k] = copy(v); end end
+    local f = factors(data);
+    if (not f.known) then return; end
+    for k, v in pairs(at) do
+        if (type(k) == 'string' and k:sub(-1) == 'x' and spots.is_bar_xy(k) and type(v) == 'number' and v >= 0) then
+            local ky = k:sub(1, -2) .. 'y';
+            local y = at[ky];
+            s[k] = place(v, side(v + 100, f.W0, f.W1, f.k), f.k, 200, f.W0, f.W1);
+            if (type(y) == 'number' and y >= 0) then s[ky] = place(y, side(y + 60, f.H0, f.H1, f.k), f.k, 120, f.H0, f.H1); end
+        end
+    end
+end
+-- A character's bar settings as just loaded: a new one's (nothing in them differs from the defaults) get those places.
+function M.first(s)
+    local d = defs.bar;
+    if (d == nil or data == nil or next(at_of(s)) ~= nil or diff(s, d, nil) ~= nil) then return; end
+    put_at(s);
+end
+
 -------------------------------------------------------------------------------
 -- writing a starter: /meebui starter save
 -------------------------------------------------------------------------------
@@ -425,6 +459,7 @@ function M.save(get)
                 local v = rawget(s, key);
                 if (v ~= nil and type(v) == type(p[key])) then t[key] = copy(v); end
             end
+            if (alias == 'bar') then t.at = at_of(s); end
             if (next(t) ~= nil) then
                 out[alias] = t;
                 n = n + count(t);
@@ -481,6 +516,7 @@ function M.put(get, folder)
             for k, v in pairs(d) do
                 if (not skip[k]) then s[k] = copy(v); end
             end
+            if (alias == 'bar') then put_at(s); end
         end
     end
     return bak;

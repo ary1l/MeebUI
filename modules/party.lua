@@ -2817,6 +2817,8 @@ end
 -------------------------------------------------------------------------------
 settings.register('settings', 'goomui_settings_update', function (s)
     if (s ~= nil) then S = s; end
+    for li = 0, 2 do dragInit[li] = false; end   -- (Move windows on: each box goes to its new place, never the other way)
+    dragInit.moved = false;
     ensurePositions();
     syncBufs();
     applyFont();

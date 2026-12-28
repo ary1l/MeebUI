@@ -2325,6 +2325,8 @@ function M.set_cfg(t)
     load_settings();
     state.applied_pos[TYPE_PLAYER] = false;
     state.applied_pos[TYPE_PET] = false;
+    -- a drag's place is the old settings': it went back over a copied one on lock or unload (dev 12-28)
+    state['pos_' .. TYPE_PLAYER], state['pos_' .. TYPE_PET], state.pos_strip, state.strip_applied = nil, nil, nil, false;
 end
 
 function M.enabled() return settings.enabled == true; end

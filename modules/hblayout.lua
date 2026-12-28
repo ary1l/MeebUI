@@ -11,9 +11,20 @@ local mm = AshitaCore:GetMemoryManager();
 local H = nil;
 local L = {};   -- put on hotbar's M by init
 
+-- to's bars where from's of the same id are (Copy settings > Window positions)
+local function places(to, from)
+    local by = { };
+    for _, b in ipairs(type(from.bars) == 'table' and from.bars or { }) do by[b.id] = b; end
+    for _, b in ipairs(type(to.bars) == 'table' and to.bars or { }) do
+        local o = by[b.id];
+        if (o ~= nil) then b.x, b.y = o.x, o.y; end
+    end
+end
 -- Copy hotbar layout to all characters: this file's bars and look over every other <Name>_<id> folder's hotbar.lua;
 -- each keeps its own binds and macros. Logged-in boxes reload it on their 2 s disk check.
-function L.layout_apply_all(targets, actions)   -- targets: folder -> true (modules/boxpick.lua), nil = all; actions: theirs replaced too
+-- targets: folder -> true (modules/boxpick.lua), nil = all; actions: theirs replaced too; spots: 'only' the bars' places
+-- go along, 'keep' everything but them
+function L.layout_apply_all(targets, actions, spots)
     H.save();
     local S = H.store();
     local path = settings.settings_path();
@@ -33,6 +44,7 @@ function L.layout_apply_all(targets, actions)   -- targets: folder -> true (modu
                 print(chat.header(addon.name):append(chat.error(('Hotbar layout not copied to %s: its hotbar.lua does not read.'):fmt(dir))));
                 goto next_dir;
             end
+            if (theirs == nil and spots == 'only') then goto next_dir; end
             theirs = theirs or { };
             local t = H.deep_copy(S);   -- (was parse_text(ser_text(S)): no "return", so it read nil and the copy failed)
             if (not actions) then   -- (with actions: this character's binds and macros, as S has them)
@@ -40,6 +52,7 @@ function L.layout_apply_all(targets, actions)   -- targets: folder -> true (modu
                 t.next_macro = theirs.next_macro or 1;
             end
             t.next_id = math.max(S.next_id or 2, theirs.next_id or 2);
+            if (spots == 'keep') then places(t, theirs); elseif (spots == 'only') then t = theirs; places(t, S); end
             local out = { '-- MeebUI hotbars (written by MeebUI; edit in game: /meebui > Hotbars)\nreturn ' };
             H.ser(t, '', out);
             out[#out + 1] = ';\n';
@@ -48,13 +61,14 @@ function L.layout_apply_all(targets, actions)   -- targets: folder -> true (modu
         end
         ::next_dir::
     end
+    if (spots == 'only') then return; end
     print(chat.header(addon.name):append(chat.message(((actions and 'Hotbars, actions and macros' or 'Hotbar layout')
         .. ' copied from %s to %d character(s).'):fmt(src, n))));
 end
 
 -- The other way (Look > Copy settings > From, dev 12-20): that character's bars and look over this one's hotbar.lua;
 -- this character keeps its own binds and macros. Read back by the 2 s disk check (H's M.render). Returns ok, why.
-function L.layout_from(dir)
+function L.layout_from(dir, spots)
     H.save();
     local S = H.store();
     local path = settings.settings_path();
@@ -63,7 +77,22 @@ function L.layout_from(dir)
     local txt = H.read_text(('%s%s\\hotbar.lua'):fmt(root, dir));
     local theirs = (txt ~= nil and txt ~= '') and H.parse_text(txt) or nil;
     if (theirs == nil) then return false, 'its hotbar.lua is missing or does not read'; end
+    if (spots == 'only') then
+        places(S, theirs);
+        H.save();
+        for _, b in ipairs(S.bars) do b.force = true; end
+        return true;
+    end
+    if (spots == 'keep') then places(theirs, S); end
     return L.layout_put(theirs);
+end
+-- the bars' places changed by move(list of { bar, 'x', 'y', w, h }): they move as one (modules/spots.lua, another screen)
+function L.refit(move)
+    local l = { };
+    for _, b in ipairs(H.store().bars) do l[#l + 1] = { b, 'x', 'y', 400, 50 }; end
+    move(l);
+    H.save();
+    for _, b in ipairs(H.store().bars) do b.force = true; end
 end
 -- A layout (another character's hotbar.lua, or a pasted settings text's) over this character's: its bars and look,
 -- this character's binds and macros kept. Returns ok, why.

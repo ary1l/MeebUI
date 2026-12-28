@@ -283,6 +283,7 @@ end
 
 -- One-time import of the old addon's file for the same character folder.
 local function migrate(alias, s, defaults, old_addon)
+    if (alias == 'bar') then starter.first(s); end   -- (a new character: the starter's window places)
     if (s.migrated) then return; end
     s.migrated = true;
     if (not from_targethud(alias, s, defaults)) then
@@ -504,42 +505,64 @@ local function keep_lowfi(body, old)
     return out;
 end
 
+local spots = require('modules/spots');
+-- One character's files from another's (src, folders under root): parts whole; Window positions (parts.spots) from src's
+-- too, else dst keeps its own places. get(alias): src's file text. The files as they were go to dst's backup folder.
+-- Returns how many files changed.
+local function copy_files(root, dst, get, parts)
+    local n, bak = 0, ('%s%s\\backup\\'):fmt(root, dst);
+    for _, a in ipairs(ALIASES) do
+        local whole, place = (parts == nil or parts[a] == true), (parts == nil or parts.spots == true);
+        local has = false;
+        for _, x in ipairs(spots.ALIASES) do has = has or x == a; end
+        local body = (whole or (place and has)) and get(a) or nil;
+        if (body ~= nil and body ~= '') then
+            local path = ('%s%s\\%s.lua'):fmt(root, dst, a);
+            local old = spots.read(path);
+            if (whole) then
+                if (a == 'settings') then body = keep_lowfi(body, old); end
+                if (has and not place and old ~= nil) then body = spots.with(a, body, old) or body; end
+            else
+                body = spots.with(a, old, body);   -- (nil: a file that does not read is left alone)
+            end
+            if (body ~= nil and body ~= old) then
+                if (old ~= nil) then ashita.fs.create_directory(bak); spots.write(bak .. a .. '.lua', old); end
+                if (spots.write(path, body)) then n = n + 1; end
+            end
+        end
+    end
+    return n;
+end
+
 local function apply_all(targets, parts)
     local src = char_folder();
     if (src == 'defaults') then say('Log in first: nothing to copy from.'); return; end
     for _, a in ipairs(ALIASES) do settings.save(a); end
 
+    if (parts ~= nil and next(parts) == nil) then say('Nothing picked to copy.'); return; end
     local data = { };
-    for _, a in ipairs(ALIASES) do
-        if (parts ~= nil and not parts[a]) then goto skip; end
-        local f = io.open(('%s%s.lua'):fmt(settings.settings_path(), a), 'rb');
-        if (f ~= nil) then data[a] = f:read('*a'); f:close(); end
-        ::skip::
-    end
-    local chat_too = (parts == nil or parts.chatlog);
-    if (next(data) == nil and not chat_too) then say('Nothing picked to copy.'); return; end
+    for _, a in ipairs(ALIASES) do data[a] = spots.read(('%s%s.lua'):fmt(settings.settings_path(), a)); end
+    local function get(a) return data[a]; end
+    local chat_too, place = (parts == nil or parts.chatlog), (parts == nil or parts.spots);
 
     local root = ('%s\\config\\addons\\%s\\'):fmt(AshitaCore:GetInstallPath(), addon.name);
-    local n = 0;
+    local n, dirs = 0, { };
     for _, dir in ipairs(ashita.fs.get_directory(root) or { }) do
         if (dir ~= src and dir:match('^%a+_%d+$') and (targets == nil or targets[dir])) then
-            for a, body in pairs(data) do
-                local path = ('%s%s\\%s.lua'):fmt(root, dir, a);
-                if (a == 'settings') then
-                    local o = io.open(path, 'rb');
-                    if (o ~= nil) then body = keep_lowfi(body, o:read('*a')); o:close(); end
-                end
-                local f = io.open(path, 'wb');
-                if (f ~= nil) then f:write(body); f:close(); end
-            end
+            copy_files(root, dir, get, parts);
             if (chat_too) then copy_chatlog(root, src, dir); end
+            if (place) then pcall(spots.grid, src, dir); end
             n = n + 1;
+            dirs[n] = dir;
         end
     end
     -- the hotbar layout (Look > Copy settings > Hotbar layout, dev 12-20): bars, places and look; their actions stay
-    if ((parts == nil or parts.hotbar) and hotbar.layout_apply_all ~= nil) then pcall(hotbar.layout_apply_all, targets, false); end
+    if ((parts == nil or parts.hotbar or parts.spots) and hotbar.layout_apply_all ~= nil) then
+        pcall(hotbar.layout_apply_all, targets, false, (parts ~= nil and not parts.hotbar) and 'only' or (not place) and 'keep' or nil);
+    end
+    for _, dir in ipairs(dirs) do spots.stamp(root .. dir .. '\\'); end   -- (last: whoever finds it reads whole files)
     AshitaCore:GetChatManager():QueueCommand(-1, '/mss /meebui reloadcfg');
-    say(('Copied %s settings to %d character(s). Logged-in boxes reload via /mss.'):fmt(src, n));
+    say(('Copied %s settings to %d character(s). Logged-in ones take them within 2 seconds.'):fmt(src, n));
 end
 
 -- The other character folders (<Name>_<id>) under config/addons/meebui/, sorted.
@@ -559,26 +582,13 @@ local function copy_from(from, parts)
     local me = char_folder();
     if (me == 'defaults') then say('Log in first: nothing to copy into.'); return; end
     local root = ('%s\\config\\addons\\%s\\'):fmt(AshitaCore:GetInstallPath(), addon.name);
-    local n = 0;
-    for _, a in ipairs(ALIASES) do
-        if (parts[a]) then
-            local f = io.open(('%s%s\\%s.lua'):fmt(root, from, a), 'rb');
-            local body = f and f:read('*a');
-            if (f) then f:close(); end
-            if (body ~= nil and body ~= '') then
-                local mine = ('%s%s.lua'):fmt(settings.settings_path(), a);
-                if (a == 'settings') then
-                    local c = io.open(mine, 'rb');
-                    if (c ~= nil) then body = keep_lowfi(body, c:read('*a')); c:close(); end
-                end
-                local o = io.open(mine, 'wb');
-                if (o ~= nil) then o:write(body); o:close(); n = n + 1; settings.reload(a); end
-            end
-        end
-    end
+    for _, a in ipairs(ALIASES) do settings.save(a); end
+    local n = copy_files(root, me, function (a) return spots.read(('%s%s\\%s.lua'):fmt(root, from, a)); end, parts);
+    if (n > 0) then for _, a in ipairs(ALIASES) do settings.reload(a); end end
+    if (parts.spots) then pcall(spots.grid, from, me); end
     if (parts.chatlog and copy_chatlog(root, from, me) > 0) then n = n + 1; chatlog.reload(); end
-    if (parts.hotbar and hotbar.layout_from ~= nil) then
-        local ok, done, why = pcall(hotbar.layout_from, from);
+    if ((parts.hotbar or parts.spots) and hotbar.layout_from ~= nil) then
+        local ok, done, why = pcall(hotbar.layout_from, from, (not parts.hotbar) and 'only' or (not parts.spots) and 'keep' or nil);
         if (ok and done) then n = n + 1; else say('Hotbar layout not copied: ' .. tostring(ok and why or done)); end
     end
     say((n > 0) and ('Copied %d part(s) from %s.'):fmt(n, from) or ('%s has none of those parts saved.'):fmt(from));
@@ -587,6 +597,10 @@ end
 local function reload_all()
     for _, a in ipairs(ALIASES) do settings.reload(a); end
     chatlog.reload();
+end
+-- another character copied its settings to this one: its files read again (modules/spots.lua)
+local function take_copy()
+    if (spots.poll(reload_all, hotbar)) then say('Settings copied from another character are on.'); end
 end
 
 -- /meebui starter [save|apply]: the settings new characters start with (modules/starter.lua).
@@ -616,7 +630,7 @@ end
 local SPOT_CFG = {};
 local function is_spot(k)
     if (type(k) ~= 'string') then return false; end
-    return k == 'x' or k == 'y' or k:match("^[xy]%d$") ~= nil or k:match('_d?[xy]$') ~= nil or k:match('Start[XY]$') ~= nil or k:match('^StripFree[XY]$') ~= nil;
+    return k == 'x' or k == 'y' or k:match("^[xy]%d$") ~= nil or k:match('_d?[xy]$') ~= nil or k:match('^timers_%l*[xy]$') ~= nil or k:match('Start[XY]$') ~= nil or k:match('^StripFree[XY]$') ~= nil;
 end
 local function reset_table(t, d)
     if (type(t) ~= 'table') then return 0; end
@@ -981,6 +995,7 @@ end);
 ashita.events.register('d3d_present', 'meeb_carry_note', function ()
     if (carry_note ~= nil and char_folder() ~= 'defaults') then print(carry_note); carry_note = nil; end
 end);
+ashita.events.register('d3d_present', 'meeb_copied', guard('Copied settings', take_copy, true));
 ashita.events.register('d3d_present', 'thud_ring_draw', guard('Rings', function () ring.render(); end, true)); -- world-space, no ImGui text
 ashita.events.register('d3d_present', 'meebui_plates_draw', guard('Nameplates', function ()
     if (not plates.on()) then return; end
