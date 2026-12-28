@@ -84,7 +84,7 @@ M.defaults = T{
     pet_bar  = 'target',    -- your group's pets: the same
     bar_all  = false,       -- everyone else with a plate: true: always, false: only as your target
     you      = true,        -- a plate for yourself too
-    bazaar   = true,        -- the word Bazaar at players who have one, on plates, small names and the game's own names (tidy.shops)
+    bazaar   = true,        -- the word Bazaar at players who have one, on plates and small names; the game's own names have the game's bag (tidy.shop)
     linkshell = false,      -- the game's linkshell pearl there, in the shell's colour
     stars    = false,       -- the three stars over a player whose job is mastered; off: the game's names have none either
     apart    = true,        -- a crowd: who fits shows, the rest fold into a +N
@@ -125,7 +125,7 @@ local ENGAGED_S = 20;
 local floor, max, min, sqrt, band = math.floor, math.max, math.min, math.sqrt, bit.band;
 
 local cand, ncand = {}, 0;          -- the last whole sweep: { i, d } (d: yalms squared), nearest first
-local sweep = { bn = 0, bm = 0, blist = {}, bnew = {}, i = 1, n = 0, list = {}, known = {}, has = {}, nk = 0, at = 1, t = 0, began = 0, per = 1 };
+local sweep = { i = 1, n = 0, list = {}, known = {}, has = {}, nk = 0, at = 1, t = 0, began = 0, per = 1 };
 function sweep.know(i) if (i ~= nil and i > 0 and i <= MAX_INDEX and not sweep.has[i]) then sweep.has[i] = true; sweep.nk = sweep.nk + 1; sweep.known[sweep.nk] = i; end end
 local bare = { n = 0, m = 0, list = {}, new = {}, under = {}, seen = {}, at = -10, k = 0, cuts = 0 };   -- near you without a plate: their game names (hide_under)
 local rec = {};                     -- entity index -> what its plate shows
@@ -404,12 +404,6 @@ local function step_sweep(ent, now)
             local d = ent:GetDistance(i) or 9999;
             if (d <= 2500 and bare.m < 60) then bare.m = bare.m + 1; bare.new[bare.m] = i; end
             local want = d <= far and wanted(ent, i, kind, now) and not no_luopan(ent, i, kind);
-            if (kind == 'pc' and not want and d <= far and i ~= self_i and cfg.bazaar ~= false and pname.shop(ent, i)) then   -- (the game's name stays, with the word over it)
-                s.bm = s.bm + 1;
-                local c = s.bnew[s.bm];
-                if (c == nil) then c = {}; s.bnew[s.bm] = c; end
-                c.i, c.d = i, d;
-            end
             if (d <= far and (want or (d <= NEAR and view.at_i ~= nil and cfg.name ~= false and i ~= self_i and kind ~= 'npc' and not luopan(ent, i) and not s.mate(ent, i, kind)))) then   -- (your group without a plate: always the game's name)
                 s.n = s.n + 1;
                 local c = s.list[s.n];
@@ -438,9 +432,6 @@ local function step_sweep(ent, now)
     for k = #s.list, s.n + 1, -1 do s.list[k] = nil; end
     table.sort(s.list, nearer);
     cand, s.list, ncand = s.list, cand, s.n;
-    for k = #s.bnew, s.bm + 1, -1 do s.bnew[k] = nil; end
-    table.sort(s.bnew, function (a, b) return a.d < b.d; end);
-    s.blist, s.bnew, s.bn, s.bm = s.bnew, s.blist, s.bm, 0;
     s.i, s.n = 1, 0;
     bare.list, bare.new, bare.n, bare.m = bare.new, bare.list, bare.m, 0;
     for id, t in pairs(hit) do if (now - t > ENGAGED_S or now < t) then hit[id] = nil; end end
@@ -1913,10 +1904,10 @@ end
 
 -- Who has a bazaar: the word, small, in the color the target bar writes your menu's line in, never the game's bag (the dev, 12-28: "still no
 -- indicator there is a bazaar til i check someone", "do not send that cursed bazaar icon again"). It takes no room of its own, so no plate moves for
--- it: over the plate or the name, else right, left or under it, wherever nothing else is; right of the cursor on your target. Someone whose name the
--- game writes has it over that name, the nearest MOST of them; the names themselves stay the game's
+-- it: over the plate or the name, else right, left or under it, wherever nothing else is; right of the cursor on your target. Only where the name is
+-- ours: at the game's own names the game has its bag from the same flag, and the word lay across the name of somebody near (the dev's shot, 12-28)
 do
-local shop = { WORD = 'Bazaar', COL = theme.u32(140, 204, 255), MOST = 12, n = 0 };
+local shop = { WORD = 'Bazaar', COL = theme.u32(140, 204, 255), n = 0 };
 tidy.shop = shop;
 local rects = {};
 local function clash(x1, y1, x2, y2, np, own)
@@ -1951,7 +1942,7 @@ function shop.draw(dl, ent, np, now, ring, fx, fy, sw, sh)
     for o = 1, np do
         local q = place[o];
         local r = q.r;
-        if (r.marks ~= nil and r.marks.shop and not q.out and (r.veil or 0) < 0.5 and (r.target or q.own or r.lit ~= nil or not tidy.fold.under(q))) then
+        if (r.marks ~= nil and r.marks.shop and turns.join and (q.name or '') ~= '' and not q.out and (r.veil or 0) < 0.5 and (r.target or q.own or r.lit ~= nil or not tidy.fold.under(q))) then
             if (w == nil) then w, h = shop.size(); end
             A = strength(r);
             local x1, y1, x2, y2 = q.g1, q.g2, q.g3, q.g4;
@@ -1976,25 +1967,6 @@ function shop.draw(dl, ent, np, now, ring, fx, fy, sw, sh)
         end
     end
     A = 1;
-    local letters, shown = turns.letters, 0;
-    for k = 1, sweep.bn do
-        if (shown >= shop.MOST) then break; end
-        local i = sweep.blist[k].i;
-        if (owned[i] == nil and band(ent:GetRenderFlags0(i) or 0, 0x200) ~= 0) then   -- (owned: it has a plate or a small name)
-            local x, y, depth, ppy = ring.head_at(ent, i, 1);
-            if (x ~= nil) then
-                if (w == nil) then w, h = shop.size(); end
-                -- over the game's name, as a bar would stand there (frame, r.keep)
-                local lk = max(0.15, min((plugin.font ~= nil) and 1 or 3, 12 / max(depth, 1)));
-                x = floor(x * fx - w / 2);
-                y = floor((y + 0.22 * ppy) * fy - letters * ((cfg.stars == true and not plugin.no_stars) and 1.36 or 0.2) * lk - 1 - h);
-                if (x + w > 0 and x < sw and y + h > 0 and y < sh) then
-                    shown = shown + 1;
-                    if (not clash(x, y, x + w, y + h, np, nil)) then put(dl, x, y, w, h); end
-                end
-            end
-        end
-    end
 end
 end
 
@@ -2297,7 +2269,7 @@ local function frame(ring)
     slow.go('your group');
     read_group(now);
     slow.go('who is near');
-    if (cfg.show ~= 'target' or cfg.party == 'always' or cfg.party == 'hurt' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.you == true or cfg.bazaar ~= false) then
+    if (cfg.show ~= 'target' or cfg.party == 'always' or cfg.party == 'hurt' or (cfg.players ~= 'off' and cfg.players ~= 'target') or (cfg.pals ~= 'off' and cfg.pals ~= 'target') or cfg.npcs == 'all' or cfg.you == true or cfg.name ~= false) then   -- (name: hide_under goes by its list)
         step_sweep(ent, now);
     else ncand = 0; end
 
@@ -2313,7 +2285,7 @@ local function frame(ring)
     if (not two) then local f = tg:GetSubTargetFlags(); picking = f == 512 or f == 18 or f == 525; end
 
     local n, tk = mini.choose(ent, t1, now);
-    if (n == 0 and (sweep.bn == 0 or cfg.bazaar == false)) then return; end
+    if (n == 0) then return; end
 
     local vw, vh = ring.head_begin();
     if (vw == nil) then return; end
@@ -3001,7 +2973,7 @@ local function page()
         .. 'Hurt or targeted: under 75 % HP, until it is back over 85 %, and the one you target.\nYour own plate has its own switch: More > On yourself too.');
     pick('Enemy HP bar', MOB_BAR_ITEMS, 'mob_bar', 'plates_mobbar', 'Your target always has one, unless this is Off.');
     check('Bazaar##plates_bazaar', 'bazaar');
-    W.hover('The word at every player who has a bazaar, as soon as you see them. No need to check them first.');
+    W.hover('The word on the plate of a player who has a bazaar. Where the game writes the name, the game\'s own bag shows it.');
     if (W.more('plates')) then page_more(names); end
 
     W.section('Reset');

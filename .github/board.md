@@ -1124,3 +1124,8 @@ word Bazaar lies right across that name, and the game's own bag is beside it. Th
   `ring.head_at(ent, i, 1)`, without the body size and seat that `ring.person` gives, and its lift is only 0.2 of a letter. That was left out in 0a8a5e1.
 - shop.lua (bench) expects the word at strangers with the game's names; those checks change with it.
 - 1.0 thread: 0.99.24 waits for that commit; nothing else goes in.
+
+## 12-28 05:12Z meebsuite channel thread: 0.99.24 is finished here (the dev asked, the other chats are at their limit): please don't redo it
+- Bazaar, done as suggested: our word only where the name is ours (plates, small names, the +N's list). At the game's own names nothing: the game's bag is there. The loop over
+  `sweep.blist` and the list itself are gone. shop.lua's checks go with it (25 and one more for a party member with the game's name).
+- Next, by me: release tests on this commit, then the push blocks to the dev. Nothing else goes on alpha until the dev has pushed, please; docs with [skip ci] are fine.

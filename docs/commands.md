@@ -115,7 +115,7 @@
 | `/meebui plates fade` | with an enemy targeted, the other enemies' plates smaller and fainter |
 | `/meebui plates partyhp always\|hurt\|target\|off` | on you, your party and its trusts; `pethp` on pets; `othershp`: everyone else with a plate, not only your target |
 | `/meebui plates me` | a plate for yourself too |
-| `/meebui plates bazaar` / `linkshell` | the word Bazaar at every player who has one (on), or the game's linkshell pearl before players' names (off, meeb's names) |
+| `/meebui plates bazaar` / `linkshell` | the word Bazaar on the plate of a player who has one (on; the game's own names keep the game's bag), or the game's linkshell pearl before players' names (off, meeb's names) |
 | `/meebui plates stars` | the three stars over a player whose job is mastered (off: hidden on the game's names too) |
 | `/meebui plates names big\|small` | meeb's names close to the game's, or small and plain in meeb's colours; one by one: `100` (size in %), `wide` / `close` letters, `thin` / `thick` outline, `game` / `meeb` colours |
 | `/meebui plates crowds` | plates that touch get slim and move a little off each other (on), or lie on each other at full size (off) |
