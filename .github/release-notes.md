@@ -11,6 +11,8 @@ The short version:
 Everything:
 - meeb Check no longer turns itself off on players with some linkshell names (the name came without its color).
 - If a meeb menu ever turns itself off after an error, the game's own window comes back instead of an empty box.
+- **The Bags box** (point at Bags on the self bar or the gear grid's strip) is half as tall: free slots of the four bags on top, wardrobes under them in two columns, in the meeb menus' look.
+- Move windows: samples stay behind the settings window.
 - MeebUI asks the game which windows are open once a frame, not about a hundred times. Vanish no longer looks at every place in the zone on every frame, and an empty blacklist costs nothing.
 
 **New**

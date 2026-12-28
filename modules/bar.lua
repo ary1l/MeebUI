@@ -3391,65 +3391,92 @@ function C.sb_inv()
         for _, b in ipairs(C.SB_BAGS) do
             local okb, bu = pcall(function () return inv:GetContainerCount(b[1]) end)
             local okc, bm = pcall(function () return inv:GetContainerCountMax(b[1]) end)
+            bu = okb and bu or 0
             if okb and okc and (bm or 0) > 0 then
-                rows[#rows + 1] = { b[2], bu or 0, bm, ('%d / %d'):format(bu or 0, bm) }
+                rows[#rows + 1] = { b[2], bu or 0, bm, (bu >= bm) and 'Full' or ('%d free'):format(bm - bu), b[1] < 8 }
             end
         end
         v.rows = rows
     end
     return v.used, v.max
 end
--- The Bags hover (dev 12-17: "could look better"): title and free slots, then a row per bag: name, a fill bar in
--- the button frame's colours (C.SB_FILL: normal, 90%+, full), used / max right-aligned; a full bag's text in the
--- full colour. Drawn in the tooltip's own draw list, the rows' room kept with a Dummy.
-C.SBT = { pad = { 0, 0 }, sp = { 0, 0 }, p1 = { 0, 0 }, p2 = { 0, 0 }, sz = { 0, 0 } }
+-- The Bags hover (dev 12-27: "maybe make this menu look better too"): the meeb menus' panel, the four bags anything
+-- goes in on top, the wardrobes under a line, two columns, each with a fill bar and its free slots. A wardrobe is meant
+-- to be full, so that is only dimmed; the four turn amber at 90% and a soft red when full. Its own draw list, room kept
+-- with a Dummy; nothing runs while it isn't open.
+C.SBT = { pad = { 0, 0 }, sp = { 0, 0 }, p1 = { 0, 0 }, p2 = { 0, 0 }, sz = { 0, 0 }, none = { 0, 0, 0, 0 },
+    text = 0xFFF0F0F0, dim = 0xFFA0A0A4, warn = 0xFF6CC4F0, full = 0xFF8080E8 }   -- (ABGR)
+function C.sb_bag_cell(dl, r, x, y, name_w, bar_w, cnt_w, gap, fs, main, acc)
+    local T = C.SBT
+    local frac = (r[3] > 0) and math.min(1, r[2] / r[3]) or 0
+    local full = frac >= 1
+    local col = main and ((full and T.full) or ((frac >= 0.9) and T.warn)) or nil   -- only the four bags warn
+    T.p1[1], T.p1[2] = x, y
+    DL.AddText(dl, T.p1, (full and not main) and T.dim or T.text, r[1])
+    local bx, bh = x + name_w + gap, math.max(3, math.floor(fs * 0.3))
+    local by = y + math.floor((fs - bh) / 2) + 1
+    T.p1[1], T.p1[2], T.p2[1], T.p2[2] = bx, by, bx + bar_w, by + bh
+    DL.AddRectFilled(dl, T.p1, T.p2, 0x26FFFFFF, bh / 2)
+    if frac > 0 then
+        T.p2[1] = bx + math.max(bh, bar_w * frac)
+        DL.AddRectFilled(dl, T.p1, T.p2, col or theme.scale_alpha(acc, (full and not main) and 0.40 or 0.85), bh / 2)
+    end
+    T.p1[1], T.p1[2] = bx + bar_w + gap + cnt_w - text_w(r[4]), y
+    DL.AddText(dl, T.p1, col or ((full or r[2] == 0) and T.dim) or T.text, r[4])
+end
 function C.sb_bags_tip()
     C.sb_inv()
     local rows = C.SB_INV.rows or {}
+    if #rows == 0 then return end
     local T = C.SBT
-    local W = require('modules/widgets')
-    T.pad[1], T.pad[2], T.sp[1], T.sp[2] = theme.px(8), theme.px(6), theme.px(6), theme.px(3)
+    local ML = require('modules/menulook')
+    local fs = imgui.GetFontSize()
+    local px, py = theme.px(12), theme.px(9)
+    local name_w, cnt_w, nm, nw = 0, 0, 0, 0
+    for _, r in ipairs(rows) do
+        name_w, cnt_w = math.max(name_w, text_w(r[1])), math.max(cnt_w, text_w(r[4]))
+        if r[5] then nm = nm + 1 else nw = nw + 1 end
+    end
+    local gap, bar_w, between, row_h = theme.px(8), math.floor(fs * 4), theme.px(20), fs + theme.px(5)
+    local cell = name_w + gap + bar_w + gap + cnt_w
+    local two = (nm > 1 or nw > 1)
+    local rm, rw = math.ceil(nm / 2), math.ceil(nw / 2)
+    local rule = (nm > 0 and nw > 0) and theme.px(9) or 0
+    local head = math.floor(fs * 1.35 + 0.5) + theme.px(5)
+    local w, h = two and (cell * 2 + between) or cell, head + (rm + rw) * row_h - theme.px(5) + rule
+    T.pad[1], T.pad[2], T.sp[1], T.sp[2] = px, py, 0, 0
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, T.pad)
     imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, T.sp)
+    imgui.PushStyleColor(ImGuiCol_PopupBg, T.none)
+    imgui.PushStyleColor(ImGuiCol_Border, T.none)
     imgui.BeginTooltip()
-    local fs = imgui.GetFontSize()
-    local free, name_w, cnt_w = 0, 0, 0
-    for _, r in ipairs(rows) do
-        free = free + math.max(0, r[3] - r[2])
-        name_w = math.max(name_w, text_w(r[1]))
-        cnt_w = math.max(cnt_w, text_w(r[4]))
-    end
-    imgui.TextColored(W.accent(), 'Bags')
-    imgui.SameLine()
-    imgui.TextDisabled(('%d free'):format(free))
-    local gap, bar_w = theme.px(8), fs * 5
-    local row_h = fs + theme.px(3)
     local dl = imgui.GetWindowDrawList()
+    local wx, wy = imgui.GetWindowPos()
+    theme.plate(dl, wx, wy, wx + w + px * 2, wy + h + py * 2, ML.bg(), 'cmd')
     local x, y = imgui.GetCursorScreenPos()
-    local text_col = 0xFFE6E6E6 -- light grey (ABGR, as C.SB_FILL)
-    for i, r in ipairs(rows) do
-        local ry = y + (i - 1) * row_h
-        local frac = (r[3] > 0) and math.min(1, r[2] / r[3]) or 0
-        local col = (frac >= 1) and C.SB_FILL[3] or ((frac >= 0.9) and C.SB_FILL[2] or C.SB_FILL[1])
-        T.p1[1], T.p1[2] = x, ry
-        DL.AddText(dl, T.p1, (frac >= 1) and col or text_col, r[1])
-        local bx, bh = x + name_w + gap, math.max(2, math.floor(fs * 0.35))
-        local by = ry + math.floor((fs - bh) / 2)
-        T.p1[1], T.p1[2], T.p2[1], T.p2[2] = bx, by, bx + bar_w, by + bh
-        DL.AddRectFilled(dl, T.p1, T.p2, theme.U.TRACK, bh / 2) -- the theme's bar track
-        if frac > 0 then
-            T.p2[1] = bx + math.max(bh, bar_w * frac)
-            DL.AddRectFilled(dl, T.p1, T.p2, col, bh / 2)
-        end
-        T.p1[1], T.p1[2] = bx + bar_w + gap + cnt_w - text_w(r[4]), ry
-        DL.AddText(dl, T.p1, (frac >= 0.9) and col or text_col, r[4])
+    ML.title('Bags')
+    local a = ML.accent()
+    local acc = theme.u32(math.floor(a[1] * 255), math.floor(a[2] * 255), math.floor(a[3] * 255), 255)
+    local ry, im, iw = y + head, 0, 0
+    for _, r in ipairs(rows) do   -- (down the left column, then the right)
+        local i, n, top
+        if r[5] then i, n, top = im, rm, ry; im = im + 1 else i, n, top = iw, rw, ry + rm * row_h + rule; iw = iw + 1 end
+        C.sb_bag_cell(dl, r, x + ((i >= n) and (cell + between) or 0), top + (i % n) * row_h, name_w, bar_w, cnt_w, gap, fs, r[5], acc)
     end
-    T.sz[1], T.sz[2] = name_w + gap + bar_w + gap + cnt_w, math.max(0, #rows * row_h - theme.px(3))
+    if rule > 0 then
+        local ly = ry + rm * row_h - theme.px(5) + math.floor((rule + theme.px(5)) / 2)
+        T.p1[1], T.p1[2], T.p2[1], T.p2[2] = x, ly, x + w, ly
+        DL.AddLine(dl, T.p1, T.p2, 0x30FFFFFF, 1)
+    end
+    T.p1[1], T.p1[2] = x, y
+    imgui.SetCursorScreenPos(T.p1)
+    T.sz[1], T.sz[2] = w, h
     imgui.Dummy(T.sz)
     imgui.EndTooltip()
+    imgui.PopStyleColor(2)
     imgui.PopStyleVar(2)
 end
-C.SB_BAGS = { { 0, 'Inventory' }, { 5, 'Satchel' }, { 6, 'Sack' }, { 7, 'Case' }, { 8, 'Wardrobe' },
+C.SB_BAGS = { { 0, 'Inventory' }, { 5, 'Satchel' }, { 6, 'Sack' }, { 7, 'Case' }, { 8, 'Wardrobe 1' },
     { 10, 'Wardrobe 2' }, { 11, 'Wardrobe 3' }, { 12, 'Wardrobe 4' }, { 13, 'Wardrobe 5' }, { 14, 'Wardrobe 6' },
     { 15, 'Wardrobe 7' }, { 16, 'Wardrobe 8' } }
 -- the frame drawn clockwise from the top left corner, frac of the way round; full: red, 90%+: amber
