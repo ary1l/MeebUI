@@ -342,7 +342,7 @@ local function fmts(s)
     if (s >= 60) then return ('%dm'):fmt(math.floor(s / 60)); end
     return ('%ds'):fmt(math.ceil(s));
 end
--- Click one of your buffs to cancel it (dev 12-27; HealsCodes/statustimers does it on a right click): the client's own
+-- Right-click one of your buffs to cancel it (dev 12-27, as HealsCodes/statustimers): the client's own
 -- request, C -> S 0x0F1 GP_CLI_COMMAND_BUFFCANCEL, 8 bytes, BuffNo (uint16) at 0x04 (atom0s/XiPackets
 -- world/client/0x00F1). It names the kind of buff only: with two of the same up, the server picks. Only one the client
 -- lets you cancel (CanCancel in its status icon data, as statustimers checks), and never a sample or a debuff.
@@ -375,8 +375,8 @@ end
 -- the mouse is on buff r's icon at x, y (its window takes the click): cancelled when the button goes down and up on it
 local function cancel_click(r, x, y)
     x, y = math.floor(x), math.floor(y);
-    if (imgui.IsMouseClicked(0)) then press = { r.id, x, y };
-    elseif (imgui.IsMouseReleased(0) and press ~= nil) then
+    if (imgui.IsMouseClicked(1)) then press = { r.id, x, y };
+    elseif (imgui.IsMouseReleased(1) and press ~= nil) then
         local p = press;
         press = nil;
         if (p[1] == r.id and p[2] == x and p[3] == y) then send_cancel(r.id); end
@@ -384,9 +384,9 @@ local function cancel_click(r, x, y)
 end
 -- each frame: a press let go somewhere else is over
 local function press_tick()
-    if (press ~= nil and not imgui.IsMouseDown(0) and not imgui.IsMouseReleased(0)) then press = nil; end
+    if (press ~= nil and not imgui.IsMouseDown(1) and not imgui.IsMouseReleased(1)) then press = nil; end
 end
-local CANCEL = 'Click to cancel';
+local CANCEL = 'Right-click to cancel';
 
 -- hover tip for a row: full name and exact time, while the mouse is over the row (x1, y1, x2, y2). r: a buff of yours
 local tipn, tipt, tipc;
@@ -395,7 +395,7 @@ local function hover(x1, y1, x2, y2, name, t, r)
     local mx, my = imgui.GetMousePos();
     if (mx >= x1 and mx < x2 and my >= y1 and my < y2) then
         tipn, tipt = name, t;
-        tipc = r ~= nil and (cfg.timers_locked ~= false or snap.held()) and can_cancel(r);   -- (unlocked: a click drags the box)
+        tipc = r ~= nil and can_cancel(r);
         if (tipc) then cancel_click(r, x1, y1); end
     end
 end
