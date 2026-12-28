@@ -93,11 +93,33 @@ function G.send(x, y)
     G.sx, G.sy, G.till, G.fx, G.fy = x, y, os.clock() + 2, G.x, G.y;
 end
 
+-- every 0.25 s; every 0.05 s while the grid moves or is about to, with the strip on it (so it keeps up)
+function G.poll(snap, now)
+    if (now < G.at and G.at - now < 1) then return; end
+    local x, y = G.x, G.y;
+    G.read(snap);
+    if (G.x ~= x or G.y ~= y) then G.fast = now + 1; end
+    G.at = now + ((G.strip and (now < G.till or now < (G.fast or 0))) and 0.05 or 0.25);
+end
+
+-- The strip on the grid (Settings > You > Layout; drawn by bar.lua M.grid_strip): where MeebSwap last drew the grid,
+-- not where it was asked to go. Nothing without MeebSwap or with the grid off.
+function M.strip(snap, bar)
+    G.strip = bar.grid_strip_on();
+    if (not G.strip) then snap.strip(0, 0); return; end
+    local now = os.clock();
+    G.poll(snap, now);
+    if (G.ok) then G.seen = now; end
+    if (now - (G.seen or -9) > 0.6) then snap.strip(0, 0); return; end   -- (one look can fall in the middle of MeebSwap's writing)
+    bar.grid_strip(G.x, G.y, G.w, G.h);
+end
+function M.grid_seen() return G.ok; end
+
 -- every frame (meebui.lua, with the Move windows bar): snap is modules/snap
 function M.grid(snap)
     if (not snap.all and not snap.wanted()) then G.shown = false; return; end
     local now = os.clock();
-    if (now >= G.at) then G.at = now + 0.25; G.read(snap); end
+    G.poll(snap, now);
     if (not G.ok) then G.shown = false; return; end
     local x, y, w, h = G.x, G.y, G.w, G.h;
     if (G.sx ~= nil and now < G.till and (x ~= G.sx or y ~= G.sy)) then x, y = G.sx, G.sy; end

@@ -120,6 +120,8 @@ local default_cfg = T{
     selfbar_btn_bags = false, -- the self bar: a Bags button (meeb Bags); opt in
     selfbar_oneline = false,  -- the self bar: job, role icons and Bags at the right end of the bars' line (dev 12-20)
     selfbar_bag_fill = true,  -- that button's frame fills as your inventory fills (dev 12-16)
+    selfbar_grid  = false,    -- a strip on MeebSwap's gear grid: your job, party signs and Bags (dev 12-28), with or without the self bar
+    selfbar_grid_side = 'above', -- over the grid's top edge or 'below' its bottom one, as the clock on the minimap
     selfbar_compact = true,   -- the self bar: HP/MP/TP numbers inside their bars (one row), not over them
     selfbar_height = 10,      -- the self bar's HP/MP/TP bar height (px at 100%); 0: as the target bar (dev 12-17: "less thicc")
     focus_buffs   = true,     -- the focus panel: a party member's buffs / debuffs under it (from the party list)
@@ -3519,9 +3521,9 @@ function C.st_self()
     return ui.party_pick() == 0
 end
 C.SB_ROLE = { al = { 1, 0.70, 0.10, 1 }, l = { 1, 0.93, 0.30, 1 }, aq = { 1, 0.70, 0.10, 1 }, q = { 0.30, 0.85, 0.35, 1 } }
-function C.sb_roles(party)
+function C.sb_roles(party, always)   -- always: also while the party list has your row (the strip on the gear grid)
     local P = package.loaded['modules/party']
-    if P == nil or P.hide_self == nil or not P.hide_self() then return nil end
+    if not always and (P == nil or P.hide_self == nil or not P.hide_self()) then return nil end
     if (party:GetAlliancePartyMemberCount1() or 0) <= 1 then return nil end
     local fl = party:GetMemberFlagMask(0) or 0
     local sid = party:GetMemberServerId(0) or 0
@@ -3783,6 +3785,93 @@ function C.draw_selfbar(sx, sy)
     local b = C.SB.b
     if opened and b.on then C.click_zone(b.x, b.y, b.w, b.h, '##thud_sbbags', C.sb_bags, C.sb_bags_tip) end
     rcache.join_up, rcache.join_dn = ju, jd
+end
+
+-- The strip on MeebSwap's gear grid (dev 12-28: "little things on top of the gear grid", "like the strip above/below
+-- minimap"): job, party signs and Bags, as wide as the grid, in the look of the clock's strip on the minimap (vclock.lua
+-- docked). x, y, w, h: the grid as MeebSwap last drew it (goomswap.lua M.strip). What doesn't fit: the levels go first,
+-- then the sub job, then the job. No room on that side of the screen: the other side.
+function M.grid_strip_on() return cfg ~= nil and cfg.selfbar_grid == true end
+C.GS = { b = { x = 0, y = 0, w = 0, h = 0 }, p = { 0, 0 }, s = { 0, 0 }, one = { 1, 1 },
+    flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav,
+        ImGuiWindowFlags_NoBackground, ImGuiWindowFlags_NoMove, ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoInputs) }
+function C.gs_wide(a, s, slash) return imgui.CalcTextSize(a) + ((s ~= '') and (slash + imgui.CalcTextSize(s)) or 0) end
+function M.grid_strip(x, y, w, h)
+    local party = mgr.party
+    if not party or not is_game_active() or ui.hidden() then snap.strip(0, 0) return end
+    local G = C.GS
+    local fp = theme.font_push(0.9)
+    local lh, pad = math.ceil(imgui.GetTextLineHeight()), theme.px(2)
+    local H = lh + pad * 2
+    local below = cfg.selfbar_grid_side == 'below'
+    if below and y + h + H > imgui.GetIO().DisplaySize.y then below = false elseif not below and y < H then below = true end
+    local sy = below and (y + h - 1) or (y - H + 1)   -- (1 px over the edge, as the clock's strip on the map: the two line up)
+    snap.strip(below and 0 or (H - 1), below and (H - 1) or 0, x, sy, w, H)
+    local mj, ml = party:GetMemberMainJob(0) or 0, party:GetMemberMainJobLevel(0) or 0
+    local sj, sl = party:GetMemberSubJob(0) or 0, party:GetMemberSubJobLevel(0) or 0
+    local a = (mj > 0 and ml > 0) and C.sb_job(mj) or ''
+    local s = (a ~= '' and sj > 0 and sj ~= 23 and sl > 0) and C.sb_job(sj) or ''
+    local roles = C.sb_roles(party, true)
+    local ih = math.floor(lh * 0.78 + 0.5)
+    local b = G.b
+    b.w, b.h = imgui.CalcTextSize('Bags') + theme.px(10), lh + theme.px(2)
+    b.x, b.y = x + w - b.w - theme.px(1), sy + theme.px(1)
+    local x0 = x + theme.px(5)
+    local room = b.x - theme.px(4) - x0 - (roles and (#roles * (ih + theme.px(3)) + theme.px(1)) or 0)
+    local slash = imgui.CalcTextSize('/')
+    local at, st = a, s
+    if a ~= '' then
+        at = a .. ml
+        if s ~= '' then st = s .. sl end
+        if C.gs_wide(at, st, slash) > room then at, st = a, s end
+        if C.gs_wide(at, st, slash) > room then st = '' end
+        if C.gs_wide(at, st, slash) > room then at = '' end
+    end
+    G.p[1], G.p[2], G.s[1], G.s[2] = x, sy, w, H
+    imgui.SetNextWindowPos(G.p, ImGuiCond_Always)
+    imgui.SetNextWindowSize(G.s, ImGuiCond_Always)
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, C.FC.zero)
+    imgui.PushStyleVar(ImGuiStyleVar_WindowMinSize, G.one)   -- (imgui's own least height, 32 px, is taller than it)
+    if imgui.Begin('##meebui_gridstrip', true, G.flags) then
+        local dl = imgui.GetWindowDrawList()
+        local bg, fr = require('modules/vclock').strip_cols(require('modules/minimap').COL)
+        v_p1[1], v_p1[2], v_p2[1], v_p2[2] = x, sy, x + w, sy + H
+        DL.AddRectFilled(dl, v_p1, v_p2, bg, 2)
+        if fr ~= nil then DL.AddRect(dl, v_p1, v_p2, fr, 2) end
+        local tx = x0
+        if at ~= '' then
+            theme.text_outlined(dl, tx, sy + pad, imgui.GetColorU32(theme.JOB_F4[a] or theme.TXT_LABEL), at)
+            tx = tx + imgui.CalcTextSize(at)
+            if st ~= '' then
+                theme.text_outlined(dl, tx, sy + pad, imgui.GetColorU32(theme.TXT_LABEL), '/')
+                tx = tx + slash
+                theme.text_outlined(dl, tx, sy + pad, imgui.GetColorU32(theme.JOB_F4[s] or theme.TXT_LABEL), st)
+                tx = tx + imgui.CalcTextSize(st)
+            end
+            tx = tx + theme.px(4)
+        end
+        if roles then
+            for _, r in ipairs(roles) do
+                G.p[1], G.p[2] = tx, sy + pad
+                imgui.SetCursorScreenPos(G.p)
+                C.sb_role_icon(r)
+                -- (this window takes no mouse, so the sign's own hover never fires)
+                if ui.mouse_x ~= nil and ui.mouse_x >= tx and ui.mouse_x < tx + ih and ui.mouse_y >= sy and ui.mouse_y < sy + H then
+                    imgui.SetTooltip(r[1])
+                end
+                tx = tx + ih + theme.px(3)
+            end
+        end
+        C.sb_btn(dl, b, 'Bags')
+        if cfg.selfbar_bag_fill ~= false then
+            local u, m = C.sb_inv()
+            if m > 0 then C.sb_fill(dl, b, u / m) end
+        end
+    end
+    imgui.End()
+    imgui.PopStyleVar(2)
+    theme.font_pop(fp)
+    C.click_zone(b.x, b.y, b.w, b.h, '##meebui_gridbags', C.sb_bags, C.sb_bags_tip)
 end
 
 -- Focus target (Target bar > Debuffs > Focus target: cfg.split_focus, off by default): one player or mob you pick with

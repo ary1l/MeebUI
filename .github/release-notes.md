@@ -15,6 +15,7 @@ Everything:
 - Any hotbar or crossbar: right-click a slot to move and resize it, open its settings or turn it off. Settings > Hotbars now starts with your bars, each with an on/off tick. Or type `/mui hb off` and `/mui hb on`.
 - **Hotbars only while you hold Ctrl or Alt**, like the game's macro bar (off by default): Settings > Hotbars > Hide when idle > Until Ctrl / Alt. On a controller, hold L2 or R2. Every key still works while they are hidden.
 - Windows attached to the top of your hotbars, like the minimap and MeebSwap's gear grid, slide down when the bars hide on idle and back up when they show.
+- **A strip on MeebSwap's gear grid** (off by default): your job, the party leader and quartermaster signs and a Bags button, like the clock on the minimap. Settings > You > Job, party signs and Bags on the gear grid. Above or below the grid, with or without the self bar.
 - **Right-click a buff to cancel it**: its icon on your self bar or in your buffs' box. Point at it first: the last line says so if it can be cancelled.
 - The meeb action bar takes the width of the window it is attached to: with Move windows on, let it go on the top or bottom edge of your self bar.
 - Self bar with Fixed size: turn recasts (or just job abilities) off on Settings > You and the empty line under your buffs goes away. A second line comes only when it's needed, and the bar grows upward from the window it sits on.

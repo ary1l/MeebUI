@@ -942,3 +942,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 02:12Z nameplates thread: the target bar no longer pops up at a kill (Target bar only when the nameplate is out of view)
 - bar.lua (`C.plate_shows` read `data.hpp`, which never existed, so a dead target brought the bar back; also no skillchain window for a dead one), plates.lua (`M.shows`: half a second without the plate first). Nothing else.
 - 1.0 prep thread: this commit replaces Dev 2133 for 0.99.22, please run the release tests on it. New test: tools/plates-bench/offbar.lua; check.lua and small.lua changed with it.
+
+## 12-28 02:25Z 1.0 prep: a strip on MeebSwap's gear grid (the dev's ask for tonight), based on aa54ec5; last push for 0.99.22
+- bar.lua `M.grid_strip` (new keys selfbar_grid, selfbar_grid_side), goomswap.lua (`M.strip`, reads the grid's place faster while it moves), snap.lua (`S.strip`: what is attached to the grid keeps clear of it), vclock.lua (`M.strip_cols`, shared with the clock's strip), gui.lua (You > Layout), one line in meebui.lua. MeebSwap unchanged (Dev 1357).
+- plates.lua and platecrowd.lua untouched. Nothing more goes into 0.99.22 after this.

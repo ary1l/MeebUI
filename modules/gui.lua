@@ -470,6 +470,16 @@ local function tab_you(c, bar)
             .. 'all on one line, recasts at the right end (icons shrink when they don\'t all fit).');
         SH.hide_me('thud_yhideself');
     end
+    W.section('Strip on the gear grid', 'Your job, party signs and Bags on MeebSwap\'s gear grid, as the clock on the minimap.');
+    check(c, 'bar', 'Job, party signs and Bags on the gear grid##thud_gstrip', 'selfbar_grid');
+    W.hover('With or without the self bar. Signs: party leader, alliance leader, quartermaster, while you are one. Bags opens '
+        .. 'and closes meeb Bags, its frame fills as your inventory fills. It goes where the grid goes.');
+    if (c.selfbar_grid == true) then
+        local pick = W.choice_row('Strip', SIDE_ITEMS, (c.selfbar_grid_side == 'below') and 'below' or 'above', 'thud_gstrip_side', W.col());
+        if (pick ~= nil) then c.selfbar_grid_side = pick; settings.save('bar'); end
+        W.hover('Over the top edge of the gear grid or under its bottom edge.');
+        if (not require('modules/goomswap').grid_seen()) then imgui.TextDisabled('The gear grid is not up: type /meeb grid (MeebSwap).'); end
+    end
     if (any) then SH.your_rows(c); end
 end
 

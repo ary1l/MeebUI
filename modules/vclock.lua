@@ -146,6 +146,13 @@ end
 local DAY_DOT = { Fire = { 235, 60, 40 }, Earth = { 215, 170, 60 }, Water = { 50, 110, 255 }, Wind = { 60, 205, 90 },
     Ice = { 150, 225, 255 }, Thunder = { 215, 90, 245 }, Light = { 255, 255, 255 }, Dark = { 45, 35, 60 } };
 local function pct(v) return math.max(0, math.min(100, tonumber(v) or 100)) / 100; end
+-- the strip's background and frame (nil: none), as set for the map's strip; COL: the map's own colours
+function M.strip_cols(COL)
+    local fr = u32f(cfg and cfg.vclock_frame, COL and COL.rim or nil);
+    local fo = pct(cfg and cfg.vclock_frame_op);
+    return theme.scale_alpha(u32f(cfg and cfg.vclock_bg, COL and COL.plate or PANEL_BG), pct(cfg and cfg.vclock_bg_op)),
+        (fr ~= nil and fo > 0) and theme.scale_alpha(fr, fo) or nil;
+end
 -- On meebMinimap: a thin framed strip flush under it (or over it, vclock_map_top). Short (vclock_icons, default):
 -- a dot in the day's colour, the time, and the weather as its storm status icon(s), one or two for single / double
 -- weather (Windower Resources buffs.lua 178-185; a dot in its colour if the icon isn't loaded; nothing for weather
@@ -184,11 +191,10 @@ local function docked(mv, COL, t1, d, w, mon, day)
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, ZERO);
     if (imgui.Begin('##meebui_vclock_map', p_open, DOCK_FLAGS)) then
         local dl = imgui.GetWindowDrawList();
-        local bg = theme.scale_alpha(u32f(cfg.vclock_bg, COL and COL.plate or PANEL_BG), pct(cfg.vclock_bg_op));
-        local fr = u32f(cfg.vclock_frame, COL and COL.rim or nil);
+        local bg, fr = M.strip_cols(COL);
         A[1], A[2], B[1], B[2] = x, y, x + W_, y + H;
         DL.AddRectFilled(dl, A, B, bg, 2);
-        if (fr ~= nil and pct(cfg.vclock_frame_op) > 0) then DL.AddRect(dl, A, B, theme.scale_alpha(fr, pct(cfg.vclock_frame_op)), 2); end
+        if (fr ~= nil) then DL.AddRect(dl, A, B, fr, 2); end
         local dd = DAY_DOT[d[2]];
         local dc = dd and theme.u32(dd[1], dd[2], dd[3]) or WHITE;
         local ix = x + W_ - ((wtxt ~= nil) and theme.px(5) or theme.px(4)) - ww;

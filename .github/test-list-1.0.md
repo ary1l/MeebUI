@@ -58,6 +58,7 @@ meeb menus, one by one
 41. Right-click a buff on the self bar and in the buffs' box: it goes, and the camera doesn't turn. A left click does nothing. A food or debuff icon the game can't cancel does nothing. With two Marches up, see which one goes.
 42. Self bar on the Combat log, job ability recasts off (Settings > You): one line, a second only with many buffs, its bottom edge never moves.
 43. Minimap and gear grid attached to the hotbars' top edge (green line), Hide when idle on 10 s: both slide down when the bars hide, back up when they show. In Move windows they're at their normal place.
+44. Settings > You > Job, party signs and Bags on the gear grid (`/meeb grid` up): the strip sits on the grid, as wide as it, in line with the minimap's clock. Bags opens and closes meeb Bags, its hover lists the bags. It goes down and up with the grid when the hotbars hide, and away with `/meeb grid` (up to 3 s). Strip: Below puts it under.
 
 ## For the chats
 

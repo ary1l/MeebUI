@@ -1050,6 +1050,7 @@ ashita.events.register('d3d_present', 'thud_exp_draw', guard('Experimental opt-i
 ashita.events.register('d3d_present', 'thud_aaev_draw', guard('AAEV', function () aaev.render(); end));
 ashita.events.register('d3d_present', 'thud_gui_draw',  guard('Settings window', function () gui.render(cfg, bar, ring, aaev, party); end));
 ashita.events.register('d3d_present', 'thud_report_draw', guard('Bug report window', function () report.render(); end));
+ashita.events.register('d3d_present', 'thud_gridstrip_draw', guard('Gear grid strip', function () goomswap.strip(snap, bar); end));
 ashita.events.register('d3d_present', 'thud_move_draw', guard('Move windows bar', function () goomswap.grid(snap); snap.move_bar(); end));
 ashita.events.register('d3d_present', 'thud_hidegame',  guard('Game UI hiding', function () hidegame.apply(cfg.bar); end, true));
 

@@ -440,13 +440,17 @@ function S.lowered(id)
     end
     return false;
 end
+-- The strip on MeebSwap's gear grid (bar.lua M.grid_strip): its height over the grid and under it (0: none), so what
+-- is attached to that edge keeps clear of it, and its rect, which moves with the grid.
+local strip = { up = 0, down = 0, x = 0, y = 0, w = 0, h = 0 };
+function S.strip(up, down, x, y, w, h) strip.up, strip.down, strip.x, strip.y, strip.w, strip.h = up, down, x or 0, y or 0, w or 0, h or 0; end
 -- a window that slid down is at x, y (so the mouse there is on it, not on the hidden bar's place)
 function S.lowered_at(x, y)
     if (next(off) == nil) then return false; end
     for id, r in pairs(rects) do
         if (x >= r.x and y >= r.y and x < r.x + r.w and y < r.y + r.h and S.lowered(id)) then return true; end
     end
-    return false;
+    return x >= strip.x and y >= strip.y and x < strip.x + strip.w and y < strip.y + strip.h and S.lowered('gsgrid');
 end
 
 -- an attached window's rect from what it is attached to (nil: not attached, or nothing seen of it yet)
@@ -464,8 +468,8 @@ local function attached(id, r)
     if (l.side == 'above' or l.side == 'below') then
         local x = (f and f.left and e ~= nil) and (o.x + o.w + e - r.w) or (o.x + d);
         if (S.edge_width(id) ~= nil) then x = o.x; end   -- as wide as it: from its left edge
-        if (l.side == 'below') then return x, o.y + o.h, o; end
-        return x, o.y - r.h + slide(id, gone[l.to] and (floor_of(l.to) - o.y) or 0), o;
+        if (l.side == 'below') then return x, o.y + o.h + ((l.to == 'gsgrid') and strip.down or 0) + ((id == 'gsgrid') and strip.up or 0), o; end
+        return x, o.y - r.h - ((l.to == 'gsgrid') and strip.up or 0) - ((id == 'gsgrid') and strip.down or 0) + slide(id, gone[l.to] and (floor_of(l.to) - o.y) or 0), o;
     elseif (l.side == 'left' or l.side == 'right') then
         -- beside a pinned group (the target bar: it sits on its hotbar and grows upward, its top moving as panels come
         -- and go) a window keeps its bottom's distance from the group's bottom, so it stays put (dev 12-17: the gear
@@ -708,7 +712,7 @@ function S.pin(g)
     -- shrank; the old link was dropped after the check, so nothing new was looked for)
     if (check and pid ~= nil) then
         local r = rects[pid];
-        if (r ~= nil and abs(r.y - y2) > lim and not (drag ~= nil and drag.id == pid)) then
+        if (r ~= nil and abs(r.y - ((pid == 'gsgrid') and strip.up or 0) - y2) > lim and not (drag ~= nil and drag.id == pid)) then
             L[lkey] = nil;
             pcall(settings.save, 'bar');
             pid, lkey = nil, nil;
@@ -744,7 +748,8 @@ function S.pin(g)
         PB.x, PB.y, PB.w, PB.h = x1, y1, x2 - x1, y2 - y1;
         mark(r.x, r.y, r.w, r.h, PB);
     end
-    return ((r.y - y2) ~= 0) and floor(r.y - y2 + 0.5) or nil;
+    local top = r.y - ((pid == 'gsgrid') and strip.up or 0);
+    return ((top - y2) ~= 0) and floor(top - y2 + 0.5) or nil;
 end
 
 function S.dragging(id) return drag ~= nil and (id == nil or drag.id == id); end
