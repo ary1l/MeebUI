@@ -40,7 +40,7 @@
 *   of you or that one of you acted on in the last ENGAGED_S seconds; 'all' = every mob in range.
 * Under everything: drawn on ImGui's background list (below every ImGui window). The game's own windows are drawn
 *   before that, so a plate that would lie on one, or on a MeebUI window, is left out.
-* Cost: the entity table is swept in slices (SWEEP a frame); only the plates shown are read and drawn each frame; icons
+* Cost: who is drawn is looked at 4 times a second, the whole entity table in slices for who is new (step_sweep); only the plates shown are read and drawn each frame; icons
 *   and times are gathered 4 times a second. /mui plates cost prints the measured time.
 --]]
 
@@ -119,12 +119,13 @@ M.defaults = T{
 
 local cfg = nil;
 local NEAR = 20 ^ 2;   -- yalms: a name of the game's can lie on your target's plate from here
-local SWEEP, MAX_INDEX = 144, 0x8FF;
+local ROUND, MAX_INDEX = 0.8, 0x8FF;   -- (seconds for one look at every place in the entity table)
 local ENGAGED_S = 20;
 local floor, max, min, sqrt, band = math.floor, math.max, math.min, math.sqrt, bit.band;
 
 local cand, ncand = {}, 0;          -- the last whole sweep: { i, d } (d: yalms squared), nearest first
-local sweep = { i = 1, n = 0, list = {} };
+local sweep = { i = 1, n = 0, list = {}, known = {}, has = {}, nk = 0, at = 1, t = 0, began = 0, per = 1 };
+function sweep.know(i) if (i ~= nil and i > 0 and i <= MAX_INDEX and not sweep.has[i]) then sweep.has[i] = true; sweep.nk = sweep.nk + 1; sweep.known[sweep.nk] = i; end end
 local bare = { n = 0, m = 0, list = {}, new = {}, under = {}, seen = {}, at = -10, k = 0, cuts = 0 };   -- near you without a plate: their game names (hide_under)
 local rec = {};                     -- entity index -> what its plate shows
 local hit = {};                     -- mob server id -> os.clock() of the last action between it and your group
@@ -136,7 +137,9 @@ local shown_n, cost = 0, { sum = 0, n = 0, worst = 0, avg = 0, top = 0, at = 0 }
 -- The slowest frame since loading and what it was at, for one line on the page (the dev, 12-27: 9 ms once, in a pull). go(name): the
 -- work from here on counts as that
 local slow = { ms = 0, at = 0, step = nil, t = 0, long = 0, name = '', worst = nil };
+slow.rec = require('modules/perf');   -- (the recorder: /mui perf)
 function slow.go(name)
+    if (slow.rec.on) then slow.rec.step(name); end
     local t = clock.now();
     if (slow.step ~= nil and t - slow.t > slow.long) then slow.long, slow.name = t - slow.t, slow.step; end
     slow.step, slow.t = name, t;
@@ -262,10 +265,10 @@ local function read_group(now)
         if (pt:GetMemberIsActive(m) ~= 0) then
             local at = pt:GetMemberTargetIndex(m) or 0;
             if (at ~= 0 and at <= MAX_INDEX and ent:GetServerId(at) == pt:GetMemberServerId(m)) then
-                group_i[at] = true;
+                group_i[at] = true; sweep.know(at);
                 local pet, fellow = ent:GetPetTargetIndex(at) or 0, ent:GetFellowTargetIndex(at) or 0;
-                if (pet ~= 0) then group_pet[pet] = true; end
-                if (fellow ~= 0) then group_pet[fellow] = true; end
+                if (pet ~= 0) then group_pet[pet] = true; sweep.know(pet); end
+                if (fellow ~= 0) then group_pet[fellow] = true; sweep.know(fellow); end
             end
             local id = pt:GetMemberServerId(m);
             if (id ~= nil and id ~= 0) then
@@ -278,16 +281,16 @@ end
 
 -- 0x028: a group member acting on something, or something acting on one, marks it as engaged. Zone (0x00A): all over.
 function M.packet_in(e)
-    if (e.id == 0x00A) then turns.fight = nil; hit, rec, cand, ncand, sweep.i, sweep.n, owned = {}, {}, {}, 0, 1, 0, {}; bare.n, bare.m, bare.under = 0, 0, {}; return; end
+    if (e.id == 0x00A) then turns.fight = nil; hit, rec, cand, ncand, sweep.i, sweep.n, owned = {}, {}, {}, 0, 1, 0, {}; sweep.known, sweep.has, sweep.nk, sweep.at, sweep.began = {}, {}, 0, 1, 0; bare.n, bare.m, bare.under = 0, 0, {}; return; end
     if (e.id == 0x00D or e.id == 0x037) then if (M.on()) then pname.packet(e, cfg.stars ~= true); end return; end
     if (e.id ~= 0x028 or not M.on()) then return; end
     local a = parse_action(e);
     if (a == nil) then return; end
     local now = os.clock();
     if (group[a.actor]) then
-        for _, t in ipairs(a.targets) do if (not group[t.id]) then hit[t.id] = now; if (t.id >= 0x1000000) then turns.fight = now; end end end
+        for _, t in ipairs(a.targets) do if (not group[t.id]) then hit[t.id] = now; if (t.id >= 0x1000000) then turns.fight = now; sweep.know(band(t.id, 0xFFF)); end end end
     else
-        for _, t in ipairs(a.targets) do if (group[t.id]) then hit[a.actor] = now; if (a.actor >= 0x1000000) then turns.fight = now; end break; end end
+        for _, t in ipairs(a.targets) do if (group[t.id]) then hit[a.actor] = now; if (a.actor >= 0x1000000) then turns.fight = now; sweep.know(band(a.actor, 0xFFF)); end break; end end
     end
 end
 
@@ -336,20 +339,38 @@ local function wanted(ent, i, kind, now)
 end
 local function off(kind, i) return i ~= self_i and ((kind == 'pc' and cfg.players == 'off') or (kind == 'pal' and cfg.pals == 'off') or (kind == 'npc' and cfg.npcs == 'off')); end
 
--- One slice of the entity table a frame; a finished sweep becomes the list.
+-- Most of the table's 2304 places are empty, and each look is a call into the game, which was over half of what a few plates cost (0.77 ms a frame
+-- in the dev's game, 12-28). So who is drawn is kept in a list and gone through 4 times a second; the whole table takes ROUND seconds, for who is new.
+-- One of your group, and an enemy in a fight with it, goes into the list at once (sweep.know).
+function sweep.scan(ent, now)
+    local s = sweep;
+    local n = min(400, max(24, math.ceil((MAX_INDEX + 1) * min(0.2, max(0, now - s.t)) / ROUND)));
+    s.t = now;
+    for i = s.at, min(s.at + n - 1, MAX_INDEX) do
+        if (not s.has[i] and band(ent:GetRenderFlags0(i) or 0, 0x200) ~= 0) then s.know(i); end
+        s.at = i + 1;
+    end
+    if (s.at > MAX_INDEX) then s.at = 1; end
+end
 local function step_sweep(ent, now)
+    sweep.scan(ent, now);
     local far = (tonumber(cfg.range) or 30) ^ 2;
     local s = sweep;
-    local last, busy = min(s.i + SWEEP - 1, MAX_INDEX), 0;
-    for i = s.i, last do
+    if (s.i == 1) then   -- (about 4 rounds a second; not all of a big area in one frame)
+        if (now - s.began < 0.25 and now >= s.began) then return; end
+        s.began, s.per = now, min(8, math.ceil(s.nk / 15));
+    end
+    local last = min(s.i + s.per - 1, s.nk);
+    for k = s.i, last do
+        local i = s.known[k];
         local kind = kind_of(ent, i);
-        if (kind ~= nil) then busy = busy + 1; if (busy >= 16) then last = i; end end   -- (enemies of an area stand side by side in the table: not all in one frame)
+        if (kind == nil) then s.known[k] = 0; s.has[i] = nil; end
         if (kind == 'mob' and cfg.show == 'target' and alive(ent, i, kind)) then engaged(ent, i, now); end   -- (for tidy.calm)
         if (kind == 'mob' and not alive(ent, i, kind) and bare.m < 60) then bare.m = bare.m + 1; bare.new[bare.m] = i; end
         if (kind ~= nil and alive(ent, i, kind)) then
             local d = ent:GetDistance(i) or 9999;
             if (d <= 2500 and bare.m < 60) then bare.m = bare.m + 1; bare.new[bare.m] = i; end
-            local want = wanted(ent, i, kind, now) and not no_luopan(ent, i, kind);
+            local want = d <= far and wanted(ent, i, kind, now) and not no_luopan(ent, i, kind);
             if (d <= far and (want or (d <= NEAR and view.at_i ~= nil and cfg.name ~= false and i ~= self_i and kind ~= 'npc' and not luopan(ent, i)))) then
                 s.n = s.n + 1;
                 local c = s.list[s.n];
@@ -369,10 +390,12 @@ local function step_sweep(ent, now)
                 c.i, c.d, c.p = i, d, p;
             end
         end
-        if (i == last) then break; end
     end
     s.i = last + 1;
-    if (s.i <= MAX_INDEX) then return; end
+    if (s.i <= s.nk) then return; end
+    local m = 0;   -- (who is gone leaves the list)
+    for k = 1, s.nk do local i = s.known[k]; s.known[k] = nil; if (i ~= 0) then m = m + 1; s.known[m] = i; end end
+    s.nk = m;
     for k = #s.list, s.n + 1, -1 do s.list[k] = nil; end
     table.sort(s.list, nearer);
     cand, s.list, ncand = s.list, cand, s.n;
@@ -2163,6 +2186,7 @@ function M.render(ring)
     if (tick == 1 and cfg.bazaar ~= false) then pcall(nicon.ready); end   -- (the game's bag, read from its file now and not in the first fight)
     local t0, kb = clock.now(), collectgarbage('count');
     slow.step, slow.t, slow.long = 'the start', t0, 0;
+    if (slow.rec.on) then slow.rec.step('the start'); end
     shown_n, mini.shown, tick = 0, 0, tick + 1;
     nicon.left = 1;
     hov.look(t0);
@@ -2399,6 +2423,7 @@ function hov.show()
     theme.text_outlined(dl, x + pad * 5 + pic + nw, ty, (left and left >= 0 and left <= 10) and UNSURE or GREY, text);
 end
 
+function M.counts() return shown_n, mini.shown, tidy.fold.m or 0; end   -- (for the recorder)
 function M.slow_line()
     local w = slow.worst;
     if (w == nil) then return nil; end

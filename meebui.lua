@@ -153,6 +153,8 @@ jit.on();
 -- 4000 still flushed (owner's combat perf 20, build .121: 'highest trace number 4000'); moonjit caps it at 65535
 -- (lj_trace.c trace_findfree). Machine code doubled with it (no mcode flush seen at 8192).
 pcall(jit.opt.start, 'maxtrace=16000', 'maxmcode=16384');
+local perf     = require('modules/perf');   -- /mui perf: every handler registered from here on can be timed
+perf.wrap(); perf.start_events();
 local chat     = require('chat');
 local settings = require('settings');
 local bar      = require('modules/bar');
@@ -811,6 +813,7 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
 end, true));
 
 ashita.events.register('unload', 'thud_unload', function ()
+    pcall(perf.stop, true);  -- a recording still running is written
     pcall(hidegame.restore);
     pcall(plates.restore);   -- the enemies' own names show again
     pcall(cmdmenu.restore);  -- the game's command menu shows again
@@ -1122,6 +1125,7 @@ local HELP = {
     '/meebui  (or /mui)              toggle settings window',
     '/meebui help [word]             the Commands page, searched for the word (/meebui help chat: this list)',
     '/meebui bug                     send a bug report to the dev (data collected on the press; no GitHub account or email)',
+    '/meebui perf on | off           record what each part of MeebUI costs a frame, for a bug report (a text file in config\\addons\\meebui\\perf)',
     '/meebui setup                   party list setup: drag lists, list options (again = save)',
     '/meebui move                    move windows: unlock every MeebUI window, dragged ones snap together (again = done)',
     '/meebui lowfi | crew            party: low-fi toggle / crew link status',
@@ -1244,6 +1248,9 @@ ashita.events.register('command', 'thud_command', report.wrap('Command', functio
         say(NO_CMD:fmt(sub));
     elseif (sub == nil) then
         gui.toggle();
+    elseif (sub == 'perf') then
+        local v = args[3] and args[3]:lower() or (perf.on and 'off' or 'on');
+        say((v == 'off' or v == 'stop') and perf.stop() or perf.start(plates.counts));
     elseif (party.command(sub)) then
         return;
     elseif (sub == 'focus') then

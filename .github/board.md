@@ -959,3 +959,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - The battle log's item grammar (1.4 MB of source, 5.4 MB in memory, 23 ms to load at the first item line of a session) is gone: only "a / an" was used, packed into lib/res/items_an.lua (5 KB). MeebUI's own memory after load is about 7.8 MB with everything on, so that was the biggest single thing. Next: what action packets make in chatlog, timers, acts, aaev, mobdebuff.
 - timers.lua, gui.lua: own boxes as a row of icons go down to 12 px, small times. bar.lua: the grid strip's Bags frame always fills.
 - Claimed: chatlog.lua and modules/chatlog, timers, action, dupes, aaev, mobdebuff, bufftimers, goomchat. Not touched: plates, platecrowd, perf, meebui.lua.
+
+## 12-28 02:30Z nameplates thread: /mui perf, a recorder for all of MeebUI; fewer looks into the entity table
+- New modules/perf.lua, required first in meebui.lua (it wraps `ashita.events.register`, off it costs one test a handler). Every handler shows up by its event and name. The file goes to config/addons/meebui/perf. plates.lua: `sweep.scan`, `sweep.know`, `M.counts`.
+- Once the dev has sent a recording I post here what other modules cost; whoever owns them takes those.

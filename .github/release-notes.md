@@ -4,7 +4,10 @@ The short version:
 - **Settings are tidier**: every page looks the same, the common options come first, and your own bars, buffs and recasts have a page called You. Your settings stay as they are.
 - **Hotbars are easier**: right-click a slot to move a bar, set it up or turn it off, and a window for your palettes. They can show only while you hold Ctrl, Alt or L2 / R2.
 - **Right-click a buff to cancel it**, on your self bar or in your buffs' box.
-- **One font for every window**, if you want another.
+- 
+- `/mui perf on` records what each part of MeebUI costs a frame, `/mui perf off` writes it to a text file (config\addons\meebui\perf). For when something feels slow. No names are in it.
+
+**One font for every window**, if you want another.
 - **meebChat**: search, word alerts, sounds, chat logs as text files, and it starts again by itself if it ever stops.
 - Off until you turn them on: Nameplates (a first test version, `/mui plates`: health, debuffs, casts and skillchains right over each enemy), meebChat and meeb menus.
 
@@ -82,6 +85,7 @@ Everything:
 - **The box for a member's gear and recasts, and the one for a buff's time left**, look like the list now: its font, outline and job colors on a rounded panel. They open beside the list, level with that member, so they no longer cover anyone's row.
 
 **meebChat**
+- meebChat: "Enter to continue" no longer stays after a talk is over. It was missed when you pressed Enter right away; now it only shows while the game is in a talk that waits for you.
 - **Pick your own font**: Settings > meebChat > Window > Font, above Text size. Any font installed in Windows; point at one in the list to see it, then press Reload MeebUI now. It's for every character on this PC, and Back to default undoes it. Japanese text and symbols still show with any font.
 - The arrow keys scroll an expanded chat window however you expanded it: left / right a page, up / down a line. Until now only numpad + gave it the keys. They don't turn the camera until the window is back to its size (Escape).
 - Escape brings the log back to its newest line after scrolling, with numpad + and the arrows or with the mouse wheel, expanded or not. With a game menu or the chat line open, Escape closes that first. Until now it stayed on the older lines.
@@ -175,7 +179,6 @@ The last big step before 1.0. The big changes are a gentler start for new player
 - Action bars: a mob's auto-attack with a garbled name shows as "Attack".
 
 **Fixed**
-- meebChat: "Enter to continue" no longer stays after a talk is over. It was missed when you pressed Enter right away; now it only shows while the game is in a talk that waits for you.
 - Reset target bar defaults keeps the choices of other pages: the Blue Magic list's text size, numpad 5 and the meebhide plugin.
 - Numpad 5 doesn't switch to first person (off by default): press it twice quickly to switch anyway, so you can always get back out.
 - Treasure pool: a lot or pass the server doesn't answer is sent again, 3 tries at most. Hiding the game's pool also hides its lot box.
