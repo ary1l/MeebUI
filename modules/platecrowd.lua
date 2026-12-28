@@ -21,6 +21,7 @@ local REACH = 80;               -- px at normal size: how far up from its owner'
 local DOWN  = 16;               -- and how far down
 local NUDGE = 14;               -- a line: how far one that shows may move rather than fold
 local OUT, IN, REST = 0.6, 1.2, 2.5;   -- seconds: covered until it folds; free until it comes back; and folded at least
+local SOON  = 0.12;             -- the same for one that is half covered
 local STAY  = 2.5;              -- seconds a place is kept at least
 local HOLD  = 1.5;              -- (the game's names:) seconds a plate stays slim after the last touch
 local FAR   = 400;              -- px at normal size: how far away the only one left over may stand
@@ -180,6 +181,8 @@ function C.place(Q, n, now, dt, px, still, L, m, sh)
                     if (r.bad == nil or now < r.bad) then r.bad = now; end
                     local other = PR[by / 4 + 1];
                     if (other.came ~= nil and now - other.came < 0.3) then r.fold, r.fold_at, r.good = true, now, nil;   -- (it makes room for that one at once)
+                    -- (half of it under the other: at once, those two can't be read; the dev's shot of a sleep on a big pull, 12-28)
+                    elseif (q.spare and now - r.bad > SOON and now - r.bad <= OUT * 0.5 and blocked(q, r.goal, -(q.hl + q.hr) * 0.25, -(q.up + q.down) * 0.25) ~= nil) then r.fold, r.fold_at, r.good = true, now, nil;
                     elseif (now - r.bad > OUT * 0.5) then
                         local l = (now - r.goal_at > STAY) and free(q, up, down, 0) or nil;
                         if (l ~= nil and abs(l - r.goal) < px(NUDGE)) then r.goal, r.goal_at, r.bad = l, now, nil;

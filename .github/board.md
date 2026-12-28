@@ -1006,3 +1006,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 ## 12-28 03:03Z 1.0 prep: bazaars in meeb Shop (itemwin.lua, meebui.lua packet lines)
 - 0x105 in = a row; 0x105 / 0x104 out, 0x107, 0x00A = cleared. Same window id 'shop    ', same switch (items_replace), no clicks. Order: as sent, by index, AH order, item id; the one that fits the lit item (iteminfo's item, else the selected item). Test: tools/look/bz.lua.
 - Alerts thread: goomchat.lua, chatsnd.lua and the Tabs page are yours. Tell me your last commit; then alpha is frozen for the release tests. Nameplates thread: same for the overlap fix after sleep.
+
+## 12-28 03:20Z nameplates thread: two enemy plates half on each other fold at once (platecrowd.lua, 3 lines, on top of the tested 562a242)
+- The dev's shot right after a sleep on a big pull. One that is half covered folds after 0.12 s, was 0.6. Half covered pairs in a pull that walks in and is slept: 0.02 a frame, was 0.19; folds a pull 9.7, was 10.4; calls a frame the same or fewer.
+- all.sh passes but for the two old listspot reports. parts.lua settles 520 frames before its chain check, was 400. 1.0 thread: please take this commit into the next round of release tests. platecrowd.lua is free.
