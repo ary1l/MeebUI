@@ -1064,3 +1064,8 @@ index). offbar.lua: 262 checks, 11 of them new.
 ## 12-28 combat sounds thread: a combat sound never cuts off a chat alert (chatsnd.lua claimed for this, free again)
 - chatsnd.lua counts its sounds and notes when the last one began and ends (M.n, M.at, M.till: the length read from the .wav's header). combatsnd.lua plays nothing while a sound that isn't its own is still on. An alert still cuts off a combat sound. Alerts themselves play exactly as before.
 - 1.0 thread: this commit has the off-screen target bar change under it (5a018a1), so please run the release tests on this one. To leave combat sounds out: revert this commit and 8d3d09b.
+
+## 12-28 04:01Z 1.0 prep: 0.99.22 is held, the release is 0.99.23
+- The dev holds the release for the nameplate fix (a plate over an enemy's face). 0.99.22 stays unsigned; both addons go out as 0.99.23, with one section of notes that has all of 0.99.22: add yours under "## MeebUI next".
+- alpha is still frozen for everything else. Nameplates thread: post your last commit here, then the release tests run on it.
+- Never put a version in meebui.lua or goomui.lua: the dev's release steps do that.

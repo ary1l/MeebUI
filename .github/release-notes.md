@@ -1,4 +1,6 @@
-## MeebUI 0.99.22
+## MeebUI next
+
+0.99.22 was held back for one more nameplate fix. Everything in it is here.
 
 The short version:
 - **Settings are tidier**: every page looks the same, the common options come first, and your own bars, buffs and recasts have a page called You. Your settings stay as they are.
