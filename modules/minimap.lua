@@ -55,6 +55,7 @@ local textload = require('modules/textload');
 local crumb    = require('modules/crumb');
 local clock    = require('modules/clock'); -- now(): the load budget's clock (os.clock counts whole ms in the game)
 local mapdat   = require('modules/mapdat');
+local buffer   = require('modules/gcpace').buffer;
 local zonemesh = require('modules/zonemesh'); -- drawn maps where the client has none
 local sheolmap = require('modules/sheolmap'); -- Odyssey's Sheol floors: sheolhelper's pictures
 local d3d8     = require('d3d8');
@@ -433,7 +434,7 @@ end
 -- (allocated and zeroed) made the map's first frame a long one.
 local work = { buf = nil, n = 0 };
 local function work_buf(n)
-    if (work.n < n) then work.buf, work.n = nil, 0; work.buf, work.n = ffi.new('uint32_t[?]', n), n; end
+    if (work.n < n) then work.buf, work.n = nil, 0; work.buf, work.n = buffer('uint32_t[?]', n), n; end
     return work.buf;
 end
 
@@ -538,7 +539,7 @@ local function load_override(key, path)
         if (hr2 == ffi.C.S_OK and lr ~= nil) then
             local pitch = tonumber(lr.Pitch) or 0;
             if (pitch >= w * 4) then
-                j.buf = ffi.new('uint32_t[?]', w * h);
+                j.buf = buffer('uint32_t[?]', w * h);
                 local dst, src = ffi.cast('uint8_t*', j.buf), ffi.cast('uint8_t*', lr.pBits);
                 for y = 0, h - 1 do ffi.copy(dst + y * w * 4, src + y * pitch, w * 4); end
             end
@@ -647,7 +648,7 @@ local function image(r)
         -- a map under UP_W wide (the game's own: 512) is decoded into a buffer of its own, then enlarged into the work
         -- buffer (mapdat.upscale)
         local up = (info.w == info.h and info.w >= 128 and info.w < UP_W and UP_W % info.w == 0) and (UP_W / info.w) or nil;
-        job = { key = key, s = s, info = info, buf = up and ffi.new('uint32_t[?]', info.w * info.h) or work_buf(info.w * info.h),
+        job = { key = key, s = s, info = info, buf = up and buffer('uint32_t[?]', info.w * info.h) or work_buf(info.w * info.h),
                 up_s = up, row = 0, frow = 0, hrow = 0, w = info.w, h = info.h, lv = {},
                 src = ('%s (%dx%d %s)%s'):fmt(path, info.w, info.h, info.kind,
                 art_bad[key] and ('; full colour art not read: ' .. art_bad[key]) or '') };

@@ -36,6 +36,8 @@ Everything:
 - Settings > Nameplates starts with the few options most people change. The rest are under More.
 - Sample bars and the meebChat typing bar no longer cover the settings window.
 - You > Buffs asks for whole kinds once: with Only ticked, one tick per kind (All songs ...). A buff that a whole kind already shows or hides is ticked and grey, so every tick says what you will see. Ticking Maneuvers now shows them even with Other off.
+- **Fewer short freezes**: with meebChat on, some lines stopped the game for about 30 ms (it looked up the game's chat colors from scratch every 10 seconds). MeebUI also tidies its memory in small steps all the time now, not a lot at once.
+- `/mui perf on` records what each part of MeebUI costs a frame, `/mui perf off` writes it to a text file (config\addons\meebui\perf). For when something feels slow. No names are in it.
 
 **One font for every window**
 - Settings > Look & game UI > Look > **Font**: any font installed in Windows, for settings, hotbars, timers, meeb menus, treasure pool, minimap and the rest. Pick one, then press Reload MeebUI now. meebChat and the target bar follow it unless you give them their own. The party list and ZoneLines' labels keep their own Font settings.

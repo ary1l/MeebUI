@@ -51,10 +51,11 @@ local KEY = {
     0xD2, 0x91, 0x25, 0xA5, 0x2E, 0x71, 0x62, 0xA5, 0x0B, 0xC1, 0xE5, 0x6E, 0x43, 0x49, 0x7C, 0x58,
     0x46, 0x19, 0x9F, 0x45, 0x49, 0xC6, 0x40, 0x09, 0xA2, 0x99, 0x5B, 0x7B, 0x98, 0x7F, 0xA0, 0xD0,};
 
+local buffer = require('modules/gcpace').buffer;
 local N = 1024;          -- texture size
 local WIN = 512;         -- yalms drawn (centred on you; 0.5 yalm per px)
 local MOVE = 128;        -- redraw when this far from the centre
-local BUDGET = 0.006;    -- s of work per frame
+local BUDGET = 0.003;    -- s of work per frame
 local NEAR, FAR = 4, 12; -- height bands (yalms): your level, levels shown faint
 local SLOPE = 0.6;       -- floor: |normal y| above this
 
@@ -65,12 +66,12 @@ local P16, PU16, P32, PF = ffi.typeof('int16_t*'), ffi.typeof('uint16_t*'),
 local tri = { n = 0, cap = 0, xy = nil, h = nil, side = nil };
 local function tri_reset()
     tri.n, tri.cap = 0, 65536;
-    tri.xy, tri.h, tri.side = ffi.new('float[?]', tri.cap * 6), ffi.new('float[?]', tri.cap), ffi.new('int8_t[?]', tri.cap);
+    tri.xy, tri.h, tri.side = buffer('float[?]', tri.cap * 6), buffer('float[?]', tri.cap), buffer('int8_t[?]', tri.cap);
 end
 local function tri_add(ax, ay, bx, by, cx, cy, h, side)
     if (tri.n >= tri.cap) then
         local cap = tri.cap * 2;
-        local xy, hh, sd = ffi.new('float[?]', cap * 6), ffi.new('float[?]', cap), ffi.new('int8_t[?]', cap);
+        local xy, hh, sd = buffer('float[?]', cap * 6), buffer('float[?]', cap), buffer('int8_t[?]', cap);
         ffi.copy(xy, tri.xy, tri.n * 6 * 4); ffi.copy(hh, tri.h, tri.n * 4); ffi.copy(sd, tri.side, tri.n);
         tri.xy, tri.h, tri.side, tri.cap = xy, hh, sd, cap;
     end
@@ -98,7 +99,7 @@ local function read_file(path)
     local n = f:seek('end') or 0;
     f:seek('set', 0);
     if (n <= 16) then f:close(); return nil; end
-    local buf, off = ffi.new('uint8_t[?]', n), 0;
+    local buf, off = buffer('uint8_t[?]', n), 0;
     while (off < n) do
         local s = f:read(min(1048576, n - off));
         if (s == nil or #s == 0) then break; end
@@ -260,7 +261,6 @@ local function build(zone)
             if (sb ~= nil) then walk(sb, sn, nil); st.files = st.files + 1; end
         end
     end
-    collectgarbage('step', 4096);
     if (tri.n == 0) then st.state, st.why = 'failed', 'no floor found in ' .. path; return; end
     local x0, y0, x1, y1 = 1e9, 1e9, -1e9, -1e9;
     local xy = tri.xy;
@@ -317,7 +317,7 @@ local function bake(px, py, ph, cx, cy)
     end
     tick();
     st.lv = st.lv or ffi.new('uint8_t[?]', N * N);
-    st.px = st.px or ffi.new('uint32_t[?]', N * N);
+    st.px = st.px or buffer('uint32_t[?]', N * N);
     local lv = st.lv;
     ffi.fill(lv, N * N, 0);
     local k = N / WIN;

@@ -14,6 +14,8 @@ local MAXN, SLOW, LIMIT = 220, 10, 600;
 local names, ids, n = {}, {}, 0;                      -- label <-> number
 local sum, top, made, freed, calls = {}, {}, {}, {}, {};   -- since the start: ms, longest in a frame, KB, times memory was freed in it, frames with it
 local cms, ckb, cfr, sub = {}, {}, {}, {};            -- this frame; sub: part of another one, not added to the total
+local long, wait = {}, {};                            -- single calls over STALL ms, since the start and this frame
+local STALL = 5;
 local rec = { };                                      -- the run
 local worst, plate = {}, {};                          -- the slowest frames of all, and of the nameplates
 local function id(name, part)
@@ -21,13 +23,14 @@ local function id(name, part)
     if (i == nil) then
         if (n >= MAXN) then return MAXN; end
         n = n + 1; i = n; ids[name], names[i], sub[i] = i, name, part == true;
-        sum[i], top[i], made[i], freed[i], calls[i], cms[i], ckb[i], cfr[i] = 0, 0, 0, 0, 0, 0, 0, 0;
+        sum[i], top[i], made[i], freed[i], calls[i], cms[i], ckb[i], cfr[i], long[i], wait[i] = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0;
     end
     return i;
 end
 local function add(i, ms, kb)
     cms[i] = cms[i] + ms;
-    if (kb < 0) then cfr[i] = cfr[i] + 1; else ckb[i] = ckb[i] + kb; end
+    if (ms > STALL) then wait[i] = wait[i] + 1; end
+    if (kb < 0) then cfr[i] = cfr[i] - kb; else ckb[i] = ckb[i] + kb; end
 end
 
 -- a step inside a handler: from here on it counts as that (nil: over)
@@ -90,13 +93,14 @@ local function frame()
             end
             for i = 1, n do
                 if (cms[i] > 0) then
-                    sum[i], made[i], freed[i], calls[i] = sum[i] + cms[i], made[i] + ckb[i], freed[i] + cfr[i], calls[i] + 1;
+                    sum[i], made[i], freed[i], calls[i] = sum[i] + cms[i], made[i] + ckb[i], freed[i] + ((cfr[i] > 0) and 1 or 0), calls[i] + 1;
+                    long[i] = long[i] + wait[i];
                     if (cms[i] > top[i]) then top[i] = cms[i]; end
                 end
             end
         end
     end
-    for i = 1, n do cms[i], ckb[i], cfr[i] = 0, 0, 0; end
+    for i = 1, n do cms[i], ckb[i], cfr[i], wait[i] = 0, 0, 0, 0; end
     rec.last, rec.ev0, rec.fl0 = t, rec.jev, rec.jfl;
     if (t - rec.t0 > LIMIT) then M.told = M.stop(); end
 end
@@ -110,13 +114,17 @@ local function jit_seen(what)
 end
 
 -- What one call into the game costs here, in microseconds: as the code has it, and with the function kept
-local function each(f, k) k = k or 1000; local t = now(); for _ = 1, k do f(); end return (now() - t) * 1e6 / k; end
+local function each(f, k)   -- microseconds, bytes of memory
+    k = k or 1000; count('stop'); local kb, t = count('count'), now(); for _ = 1, k do f(); end
+    t = (now() - t) * 1e6 / k; kb = (count('count') - kb) * 1024 / k; count('restart');
+    return t, kb;
+end
 local function prices(out)
     local ent = AshitaCore:GetMemoryManager():GetEntity();
     local i = AshitaCore:GetMemoryManager():GetParty():GetMemberTargetIndex(0) or 0;
     local get, a, rf, ru = ent.GetRenderFlags0, ent:GetActorPointer(i) or 0, ashita.memory.read_float, ashita.memory.read_uint32;
     local none = each(function () end);
-    local function say(what, f) out[#out + 1] = ('  %-44s %.2f us'):format(what, each(f) - none); end
+    local function say(what, f) local t, b = each(f); out[#out + 1] = ('  %-44s %.2f us  %3.0f bytes'):format(what, t - none, b); end
     say('a look at an entity (GetRenderFlags0)', function () return ent:GetRenderFlags0(i); end);
     say('the same with the function kept', function () return get(ent, i); end);
     say('an empty place in the table', function () return get(ent, 0x8FE); end);
@@ -124,6 +132,7 @@ local function prices(out)
     say('AshitaCore:GetMemoryManager()', function () return AshitaCore:GetMemoryManager(); end);
     say('GetMemoryManager():GetEntity()', function () return AshitaCore:GetMemoryManager():GetEntity(); end);
     if (a ~= 0) then say('a memory read (read_float)', function () return rf(a + 4); end); say('a memory read (read_uint32)', function () return ru(a + 4); end); end
+    say('AshitaCore:GetResourceManager()', function () return AshitaCore:GetResourceManager(); end); say('imgui.GetIO()', function () return require('imgui').GetIO(); end);
     say('the clock', now); say('the memory count', function () return count('count'); end);
 end
 
@@ -162,7 +171,7 @@ function M.start(stats)
     if (M.on) then return 'The recorder is on already. /mui perf off writes the file.'; end
     if (not M.wrapped) then return 'The recorder can\'t run here.'; end
     for k in pairs(rec) do rec[k] = nil; end
-    for i = 1, n do sum[i], top[i], made[i], freed[i], calls[i], cms[i], ckb[i], cfr[i] = 0, 0, 0, 0, 0, 0, 0, 0; end
+    for i = 1, n do sum[i], top[i], made[i], freed[i], calls[i], cms[i], ckb[i], cfr[i], long[i], wait[i] = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0; end
     for k = 1, SLOW do worst[k] = worst[k] or { ms = {}, kb = {}, fr = {} }; plate[k] = plate[k] or { ms = {}, kb = {}, fr = {} }; worst[k].v, plate[k].v = -1, -1; end
     rec.t0, rec.frames, rec.sum, rec.kb, rec.low, rec.high, rec.stats = now(), 0, 0, 0, 1e12, 0, stats;
     rec.jev, rec.jfl, rec.jmade, rec.jab, rec.ev0, rec.fl0 = 0, 0, 0, 0, 0, 0;
@@ -183,7 +192,7 @@ local function slowest(out, list, what)
         local o = {};
         for i = 1, n do if (w.ms[i] ~= nil and w.ms[i] >= 0.05) then o[#o + 1] = i; end end
         table.sort(o, function (a, b) return w.ms[a] > w.ms[b]; end);
-        for j = 1, math.min(9, #o) do local i = o[j]; out[#out + 1] = ('      %6.2f ms  %5.1f KB%s  %s'):format(w.ms[i], w.kb[i], ((w.fr[i] or 0) > 0) and '  memory freed' or '', names[i]); end
+        for j = 1, math.min(9, #o) do local i = o[j]; out[#out + 1] = ('      %6.2f ms  %5.1f KB%s  %s'):format(w.ms[i], w.kb[i], ((w.fr[i] or 0) > 0) and ('  %.0f KB freed'):format(w.fr[i]) or '', names[i]); end
     end
 end
 local function hist(h) local t = {}; for k = 1, #HIST do if (h[k] > 0) then t[#t + 1] = ((HIST[k] < 1e8) and ('up to %g: %d'):format(HIST[k], h[k]) or ('more: %d'):format(h[k])); end end return table.concat(t, ', '); end
@@ -208,6 +217,9 @@ function M.stop(quick)
         if (part) then out[#out + 1] = ''; out[#out + 1] = 'The nameplates by step'; end
         for _, i in ipairs(o) do if (sub[i] == part) then out[#out + 1] = ('%7.3f  %6.2f  %7.2f  %4d  %s'):format(sum[i] / f, top[i], made[i] / f, freed[i], names[i]); end end
     end
+    local ls = {};
+    for _, i in ipairs(o) do if (long[i] > 0 and not sub[i]) then ls[#ls + 1] = ('%s %d (longest %.1f)'):format(names[i], long[i], top[i]); end end
+    out[#out + 1] = ''; out[#out + 1] = ('Single calls over %d ms: %s'):format(STALL, (#ls > 0) and table.concat(ls, ', ') or 'none');
     out[#out + 1] = ''; out[#out + 1] = 'Slowest nameplate frames'; slowest(out, plate, 'plates');
     out[#out + 1] = ''; out[#out + 1] = 'Slowest frames of all of MeebUI'; slowest(out, worst);
     if (not quick) then

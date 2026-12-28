@@ -810,6 +810,7 @@ ashita.events.register('load', 'thud_load', report.wrap('Load', function ()
     plates.set_cfg(settings.load(plates.defaults, 'plates'));
     settings.register('plates', 'meeb_plates_switch', plates.set_cfg);
     settings.register('zonelines', 'thud_zonelines_switch', zonelines.set_cfg);
+    require('modules/gcpace').settle();   -- last: loading is over
 end, true));
 
 ashita.events.register('unload', 'thud_unload', function ()

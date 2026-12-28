@@ -17,6 +17,10 @@ local SIG = {
 
 local tab = nil;         -- { [n] = { r, g, b } } in the battle log's numbering; false: could not be read
 local read_at = -1e9;    -- (read again every 10 s: the game's Font Colors can change)
+-- where the tables are: found once, they don't move while the game runs. Each pattern is a search through all of FFXiMain.dll, twice: done again
+-- at every read it stopped the game for 30 ms each time (the dev's recording, 12-28).
+local AT = { tries = 0, last = -1e9 };
+local col, mode, raw = { }, { }, { };   -- (the reads' own tables, used again)
 
 -- the table a pattern points at, when the pattern is found once and the table is inside FFXiMain.dll
 local function table_at(s, base, size)
@@ -34,14 +38,27 @@ local function to_rgb(v)
     return { math.floor(r * 255 / peak), math.floor(g * 255 / peak), math.floor(b * 255 / peak) };
 end
 
-local function read()
+-- true once the tables are known. Not found: tried again twice (a pattern missing now is missing for good, unless the game was still loading)
+local function find()
+    if (AT.ok) then return true; end
+    local now = os.clock();
+    if (AT.tries >= 3 or now - AT.last < 30) then return false; end
+    AT.tries, AT.last = AT.tries + 1, now;
     local base = ashita.memory.get_base('FFXiMain.dll') or 0;
     local size = ashita.memory.get_size('FFXiMain.dll') or 0;
     if (base == 0 or size == 0) then return false; end
-    local tm, tc, tf = table_at(SIG.modes, base, size), table_at(SIG.colors, base, size), table_at(SIG.fixed, base, size);
+    local tm, tc = table_at(SIG.modes, base, size), table_at(SIG.colors, base, size);
     if (tm == nil or tc == nil) then return false; end
-    local inside = function (a, n) return a >= base and a + n <= base + size; end
-    local col = { };   -- 0x1E index -> native colour
+    AT.base, AT.size, AT.tm, AT.tc, AT.tf, AT.ok = base, size, tm, tc, table_at(SIG.fixed, base, size), true;
+    return true;
+end
+
+local function inside(a, n) return a >= AT.base and a + n <= AT.base + AT.size; end
+local function read()
+    if (not find()) then return false; end
+    local tm, tc, tf = AT.tm, AT.tc, AT.tf;
+    for k in pairs(col) do col[k] = nil; end    -- 0x1E index -> native colour
+    for k in pairs(mode) do mode[k] = nil; end  -- chat mode -> native colour (from the table above, before the fixed 0-16)
     for i = 0, 255 do
         local a = tc + i * 8;
         if (not inside(a, 8)) then break; end
@@ -49,7 +66,6 @@ local function read()
         if (idx == 0) then break; end
         if (idx < 512 and col[idx] == nil) then col[idx] = ashita.memory.read_uint32(a + 4) or 0; end
     end
-    local mode = { };  -- chat mode -> native colour (from the table above, before the fixed 0-16)
     for i = 0, 255 do
         local a = tm + i * 4;
         if (not inside(a, 4)) then break; end
@@ -68,12 +84,16 @@ local function read()
             end
         end
     end
-    local out = { };
-    for n = 1, 255 do out[n] = to_rgb(mode[n] or 0xFFFFFF); end
+    local out = tab or { };
+    local function put(n, v)   -- (a new colour only when the game's changed)
+        if (out[n] ~= nil and raw[n] == v) then return; end
+        raw[n], out[n] = v, (v ~= nil) and to_rgb(v) or nil;
+    end
+    for n = 1, 255 do put(n, mode[n] or 0xFFFFFF); end
     for n = 256, 508 do
         local i = n - 254;
         if (i == 4) then i = 3; end
-        if (col[i] ~= nil and col[i] ~= 0) then out[n] = to_rgb(col[i]); end
+        put(n, (col[i] ~= 0) and col[i] or nil);
     end
     return out;
 end
@@ -90,7 +110,11 @@ function M.rgb(n)
     return tab[n];
 end
 
+-- at MeebUI's load, so the first coloured line doesn't wait for the search
+function M.warm() pcall(find); end
+
 -- whether the game's colours could be read (else the page shows names only)
 function M.ok() M.rgb(1); return tab ~= false and tab ~= nil; end
 
+M.warm();
 return M;
