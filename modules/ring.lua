@@ -2306,11 +2306,15 @@ local room_i, room_px = nil, 0;
 function M.cursor_room(index, px) room_i, room_px = index, math.max(0, px or 0); end
 function M.cursor_up(index) return (index == room_i) and room_px or 0; end
 -- cursor_hide(index, which): no cursor over that entity while this is called each frame (its nameplate has its own mark); which: 1 your
--- target, 2 the one you are picking. cursor_rgb(sub): its colour, { r, g, b }, or nil for one that goes by who it is
+-- target, 2 the one you are picking. cursor_rgb(sub, index): its colour, { r, g, b }; one that goes by who it is: with their index, else nil
 local hide_i, hide_at = { 0, 0 }, { -1, -1 };
 function M.cursor_hide(index, which) hide_i[which], hide_at[which] = index, os.clock(); end
 function M.cursor_hidden(index) local t = os.clock(); return (index == hide_i[1] and t - hide_at[1] < 0.1) or (index == hide_i[2] and t - hide_at[2] < 0.1); end
-function M.cursor_rgb(sub) return theme.P[sub and cfg.cursor_sub or cfg.cursor_color]; end
+function M.cursor_rgb(sub, index)
+    local key = sub and cfg.cursor_sub or cfg.cursor_color;
+    if (key == 'kind' and (index or 0) ~= 0) then return CUR_KIND[faction_color(AshitaCore:GetMemoryManager():GetEntity(), index)]; end
+    return theme.P[key];
+end
 function M.cursor_h() return (cfg.cursor ~= false) and (CUR_H * 1.5 * (cfg.cursor_size or 1.0) + 4) or 0; end
 if (jit ~= nil and jit.off ~= nil) then jit.off(M.size_of); jit.off(M.head_at); end
 M.ui_blocks = ui_blocks_rings;

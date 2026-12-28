@@ -173,6 +173,8 @@ function M.shows(sid)
     return view.out < view.OUT;
 end
 local function set_view(sid, seen) view.sid, view.on, view.n = sid, seen, 2; end
+-- it is off the screen or behind something, not only without a plate: the target bar then stands in for the plate (M.mark_box)
+function M.away(sid) return M.on() and view.sid == sid and view.away == true and not view.on; end
 function M.want_debuffs() return M.on() and (cfg.debuffs ~= false or cfg.buffs ~= false); end
 function M.want_chain() return M.on() and cfg.chain ~= false; end
 function M.want_th() return M.on() and cfg.th ~= false; end
@@ -1206,30 +1208,37 @@ local T1, T2, T3 = { 0, 0 }, { 0, 0 }, { 0, 0 };
 local tri;
 function tidy.tri(dl, x1, y1, x2, y2, x3, y3, c) T1[1], T1[2], T2[1], T2[2], T3[1], T3[2] = x1, y1, x2, y2, x3, y3; DL.AddTriangleFilled(dl, T1, T2, T3, c); end
 tri = tidy.tri;
+-- c: the cursor's colour or nil; point: with the crystal, 1 from its left, -1 from its right; gap: what stands between
+function tidy.mark(dl, x1, y1, x2, y2, c, pick, point, gap)
+    if (c == nil or max(c[1], c[2], c[3]) - min(c[1], c[2], c[3]) < 70) then c = pick and tidy.PICK or tidy.GOLD; end
+    local col, dark = tidy.rgb(c[1], c[2], c[3]), tidy.DARK;
+    P1[1], P1[2], P2[1], P2[2] = x1 - 1, y1 - 1, x2 + 1, y2 + 1;
+    DL.AddRect(dl, P1, P2, dark, 5, 0, 1);
+    P1[1], P1[2], P2[1], P2[2] = x1 + 1, y1 + 1, x2 - 1, y2 - 1;
+    DL.AddRect(dl, P1, P2, col, 4, 0, 2);
+    if (point == nil) then return; end
+    local d = point;   -- (which way it points)
+    local x, y, s = ((d > 0) and x1 or x2) - d * (2 + gap), floor((y1 + y2) / 2 + 0.5), max(9, theme.px(9));
+    local h, m, e = floor(s * 0.55 + 0.5), x - d * floor(s * 0.6), x - d * s;
+    tri(dl, x + d * 2, y, m, y - h - 2, m, y + h + 2, dark); tri(dl, e - d * 2, y, m, y - h - 2, m, y + h + 2, dark);
+    tri(dl, x, y, m, y - h, m, y, tidy.bright(col)); tri(dl, x, y, m, y, m, y + h, col);
+    tri(dl, e, y, m, y - h, m, y, col); tri(dl, e, y, m, y, m, y + h, tidy.rgb(floor(c[1] * 0.6), floor(c[2] * 0.6), floor(c[3] * 0.6)));
+end
 function tidy.marked(dl, n, ring)
     for k = 1, n do
         local q = place[k];
         local r = q.r;
         if (r.lit and not q.out and (q.r.veil or 0) < 1) then
-            local c = ring.cursor_rgb and ring.cursor_rgb(r.lit == 2) or nil;
-            if (c == nil or max(c[1], c[2], c[3]) - min(c[1], c[2], c[3]) < 70) then c = (r.lit == 2) and tidy.PICK or tidy.GOLD; end
-            local col, dark = tidy.rgb(c[1], c[2], c[3]), tidy.DARK;
-            local x1, y1, x2, y2 = q.g1, q.g2, q.g3, q.g4;
-            P1[1], P1[2], P2[1], P2[2] = x1 - 1, y1 - 1, x2 + 1, y2 + 1;
-            DL.AddRect(dl, P1, P2, dark, 5, 0, 1);
-            P1[1], P1[2], P2[1], P2[2] = x1 + 1, y1 + 1, x2 - 1, y2 - 1;
-            DL.AddRect(dl, P1, P2, col, 4, 0, 2);
-            if (r.bold) then
-                local d = 1;   -- (which way it points: to the right, from its left)
-                local x, y, s = x1 - 2 - (r.chip_w or 0), floor((y1 + y2) / 2 + 0.5), max(9, theme.px(9));
-                local h, m, e = floor(s * 0.55 + 0.5), x - d * floor(s * 0.6), x - d * s;
-                tri(dl, x + d * 2, y, m, y - h - 2, m, y + h + 2, dark); tri(dl, e - d * 2, y, m, y - h - 2, m, y + h + 2, dark);
-                tri(dl, x, y, m, y - h, m, y, tidy.bright(col)); tri(dl, x, y, m, y, m, y + h, col);
-                tri(dl, e, y, m, y - h, m, y, col); tri(dl, e, y, m, y, m, y + h, tidy.rgb(floor(c[1] * 0.6), floor(c[2] * 0.6), floor(c[3] * 0.6)));
-                if (ring.cursor_hide) then ring.cursor_hide(q.i, r.lit); end
-            end
+            tidy.mark(dl, q.g1, q.g2, q.g3, q.g4, ring.cursor_rgb and ring.cursor_rgb(r.lit == 2) or nil, r.lit == 2, r.bold and 1 or nil, r.chip_w or 0);
+            if (r.bold and ring.cursor_hide) then ring.cursor_hide(q.i, r.lit); end
         end
     end
+end
+-- the same on the target bar while your target is off the screen (the dev, 12-28: "offscreen targets should prob get cursor (or
+-- same-color-as-cursor-framing) like self target in nameplate to make it more obvious"). On its left, or its right at the screen's left edge
+function M.mark_box(dl, x1, y1, x2, y2)
+    local ring = require('modules/ring');
+    tidy.mark(dl, x1, y1, x2, y2, ring.cursor_rgb(false, view.i), false, (x1 - 6 - max(9, theme.px(9)) < 0) and -1 or 1, 0);
 end
 tidy.GOLD, tidy.PICK = { 255, 206, 56 }, { 255, 120, 220 };
 function tidy.block(q)
@@ -2065,11 +2074,14 @@ end
 -- is your target on the screen: a part of it, from its feet to its head, that no window lies over. Not for a kind whose nameplates are off (nothing
 -- else would show it), nor for a dead player (Raise). Your own character counts with its plate off too: you are on the party list and the self bar.
 function view.look(ent, ring)
+    view.away = false;
     local tg = AshitaCore:GetMemoryManager():GetTarget();
     local i = tg:GetTargetIndex(tg:GetIsSubTargetActive() == 1 and 1 or 0) or 0;
+    view.i = i;
     if (i == 0 or i > MAX_INDEX) then return; end
     local sid, k = ent:GetServerId(i) or 0, (i == self_i) and 'pc' or kind_of(ent, i);
     view.edge = (view.on or view.sid ~= sid) and 0 or theme.px(50);
+    if (sid ~= 0 and k == nil and band(ent:GetRenderFlags0(i) or 0, 0x200) == 0) then set_view(sid, false); view.away = true; return; end   -- (too far, not drawn)
     if (sid == 0 or k == nil or off(k, i) or not alive(ent, i, k) or (k == 'npc' and (ent:GetName(i) or '') == '')) then set_view(sid, false); return; end
     local r, vw, vh = rec[i], ring.head_begin();
     if (vw == nil) then return; end
@@ -2087,6 +2099,7 @@ function view.look(ent, ring)
         end
     end
     set_view(sid, seen);
+    view.away = not seen;
 end
 
 local function frame(ring)

@@ -1054,3 +1054,9 @@ player is never taken for the game's own. Not the name read at load: that is ask
 - One sound at a time (PlaySound), so a combat sound can cut a chat alert short and the other way round. Alerts thread, after the release, only if you like: chatsnd.lua could note when it last played (M.at = os.clock()), then both sides could wait for each other. I didn't touch chatsnd.lua or chatalert.lua.
 - Tests: handoff/tools/editor-headless/csnd.lua (111 checks, a busy fight), strict-page.lua with cspage.lua on this page (7,500 frames of random clicks, 3,000 errors thrown: 0 fails), tools/look/pktcs.lua (whole MeebUI, all handlers). final.sh: the same kinds of errors as before it.
 - 1.0 thread: please run the release tests on this commit. To leave it out: git revert this one commit, nothing depends on it.
+
+## 12-28 03:50Z nameplates thread: the off-screen target's bar is framed in the cursor's color (dev's ask for tonight's push)
+Only with "Target bar only when the nameplate is out of view" on, nameplates on, and the target really off the screen, behind something or
+too far to be drawn: the target panel gets the frame and crystal of your own targeted plate (plates.mark_box). With the bar always on,
+with nameplates off or in move mode nothing changes. Files: plates.lua, bar.lua (begin_panel, M.render), ring.lua (cursor_rgb takes an
+index). offbar.lua: 262 checks, 11 of them new.

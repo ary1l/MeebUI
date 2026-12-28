@@ -1257,6 +1257,17 @@ local function begin_panel(win_id, px, py, panel_col, accent)
             end
         end
         if clipped then pcall(dl.PopClipRect, dl) end
+        if win_id == '##thud_main' and C.away then
+            -- (the frame's outer line and the crystal are outside the window)
+            local m = theme.px(9) + 12
+            v_p1[1], v_p1[2] = math.max(0, wx - m), math.max(0, wy - 2)
+            v_p2[1], v_p2[2] = wx + ww + m, wy + wh + 2
+            if dw then v_p2[1], v_p2[2] = math.min(dw, v_p2[1]), math.min(dh, v_p2[2]) end
+            if v_p2[1] > v_p1[1] and v_p2[2] > v_p1[2] and pcall(dl.PushClipRect, dl, v_p1, v_p2, false) then
+                pcall(C.plates.mark_box, dl, wx, wy, wx + ww, wy + wh)
+                pcall(dl.PopClipRect, dl)
+            end
+        end
     end
     return true, dl, wh - (wy0 - wy) - (joins and (rcache.join_dn or 0) or 0)
 end
@@ -4347,6 +4358,9 @@ function M.render(preview, odyssey)
     -- (a local from here on: main_data itself is kept between reads)
     local on_plate = cfg.bar_offplate == true and not C.prev and C.plate_shows(main_data) and main_data or nil
     local main_data = (on_plate == nil) and main_data or nil
+    -- the target is off the screen and this panel stands in for its plate: marked as your own targeted plate is (begin_panel)
+    C.away = cfg.bar_offplate == true and not C.prev and main_data ~= nil and not test and C.plates.on()
+        and (main_data.sid == nil or C.plates.away(main_data.sid))
 
     -- Panels stack from pos_y: the target panel at pos_y, the extra panels (pet, sub-target, cast, JA, menu) above it
     -- ('up') or under it ('down'). 'auto' stacks down when the tallest stack would not fit above the bar, so a bar near
