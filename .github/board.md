@@ -887,3 +887,7 @@ Found, worst first. Taking gui.lua, guifind.lua, plates.lua (hov.show only), mee
 - plates.lua: enemies always the thin plate (q.thin), one size with small names; the head's height goes by the middle of the last nine looks at the model's box, which moves with every swing (measure). platecrowd.lua settle: a plate keeps its place until 40 % covered; a party place stays empty 10 s for who steps away.
 - acts.lua: a player's weapon skill start is named from its value when its message is 43 or 675 ('readies <weapon skill>'), so every action bar says Black Halo and not "Weapon skill"; two wrong ones turn that off until a reload. Bench: acts_ws.lua, style.lua, jitter.lua.
 - All three files free again. 1.0 prep thread: one more load and settings run on this build before 0.99.22, please.
+
+## 12-28 00:15Z nameplates thread: box colors, party boxes, cursor on the plate (the dev asked); working on folding next, plates.lua and platecrowd.lua stay claimed
+- theme.lua: T.KIND holds the target bar's tint and stripe by kind, T.kind_plate(kind) gives them as the Look page has them now; bar.lua's PANEL_* / ACC_* take theirs from there (same values). ring.lua: M.cursor_ui draws the target cursor on an ImGui list, M.cursor_size its size; the 3D one is hidden meanwhile (cursor_hide). bar.lua, theme.lua and ring.lua are free again.
+- Next (the dev, 12-28): the fixed two-column party block goes. Party members and enemies that don't fit fold into a "+N" chip with a list on mouseover. Don't build on C.block's slots.

@@ -2306,8 +2306,10 @@ if (jit ~= nil and jit.off ~= nil) then jit.off(M.size_of); jit.off(M.head_at); 
 M.ui_blocks = ui_blocks_rings;
 
 -- Drawing in box px: bx, by the box's top left on screen, s the size.
+local CUI = { };   -- dl: an ImGui draw list the cursor goes to instead (M.cursor_ui)
 local function cursor_fan(pts, cx, cy, bx, by, s, color) -- filled, from a centre point
     local n = #pts;
+    if (CUI.dl ~= nil) then CUI.fan(pts, n, bx, by, s, color); return; end
     for i = 1, n do
         local a, b = pts[i], pts[i % n + 1];
         room();
@@ -2334,6 +2336,7 @@ local function cursor_band(outer, inner, bx, by, s, color) -- between two outlin
 end
 
 local function cursor_fringe(pts, bx, by, s, color, dir) -- fades to clear over CUR_FRINGE px, out (1) or in (-1)
+    if (CUI.dl ~= nil) then return; end   -- (ImGui smooths its own edges)
     local clear = bit.band(color, 0x00FFFFFF);
     local f = CUR_FRINGE * dir;
     local n = #pts;
@@ -2536,6 +2539,69 @@ end
 -- Runs once a frame (12 faces): interpreted. Its per-face 'facing you' test got a side trace that aborted (JIT
 -- error 34, ~240 per 20 s in MeebUI's old perf timer); jit.off: no trace starts in it (as head_offset, cursor_anchor).
 if (jit ~= nil and jit.off ~= nil) then jit.off(draw_crystal); end
+
+-- The same cursor on an ImGui draw list, for a target that has a nameplate: it stands right on the plate, over all plates (the plates are ImGui,
+-- which is drawn after this pass, so the one over the head lay under them). cx: its middle, foot: where it ends; which: 1 your target,
+-- 2 the one you are picking. The same shapes and colours: filled outlines, then the facets, each in its middle colour.
+CUI.A, CUI.B, CUI.C = { 0, 0 }, { 0, 0 }, { 0, 0 };
+function CUI.abgr(c, a) return bit.band(bit.rshift(c, 16), 0xFF) + bit.band(c, 0xFF00) + bit.band(c, 0xFF) * 0x10000 + a * 0x1000000; end
+function CUI.fan(pts, n, bx, by, s, color)
+    local DL, dl, A, turn = theme.DL, CUI.dl, CUI.A, 0;
+    CUI.verts();   -- (what came before it lies under it)
+    for i = 1, n do local a, b = pts[i], pts[i % n + 1]; turn = turn + a[1] * b[2] - b[1] * a[2]; end
+    DL.PathClear(dl);
+    for i = 1, n do   -- (clockwise, as PathFillConvex wants it)
+        local a = pts[(turn > 0) and i or (n + 1 - i)];
+        A[1], A[2] = bx + a[1] * s, by + a[2] * s;
+        DL.PathLineTo(dl, A);
+    end
+    DL.PathFillConvex(dl, CUI.abgr(color, 255));
+end
+function CUI.mid(a, b, c, sh) return math.floor((bit.band(bit.rshift(a, sh), 0xFF) + bit.band(bit.rshift(b, sh), 0xFF) + bit.band(bit.rshift(c, sh), 0xFF)) / 3 + 0.5); end
+function CUI.verts()
+    local DL, dl, A, B, C3 = theme.DL, CUI.dl, CUI.A, CUI.B, CUI.C;
+    for i = 0, tr.count - 3, 3 do
+        local a, b, c = i * 5, i * 5 + 5, i * 5 + 10;
+        local ca, cb, cc = tonumber(VU[a + 4]), tonumber(VU[b + 4]), tonumber(VU[c + 4]);
+        local solid = ca >= 0x1000000 and cb >= 0x1000000 and cc >= 0x1000000;
+        local glint = cc == 0xF0FFFFFF and not solid;
+        if (solid or glint) then   -- (not the soft edges)
+            A[1], A[2], B[1], B[2], C3[1], C3[2] = VF[a], VF[a + 1], VF[b], VF[b + 1], VF[c], VF[c + 1];
+            local col = 0xB0FFFFFF;
+            if (solid) then col = CUI.mid(ca, cb, cc, 16) + CUI.mid(ca, cb, cc, 8) * 0x100 + CUI.mid(ca, cb, cc, 0) * 0x10000 + CUI.mid(ca, cb, cc, 24) * 0x1000000; end
+            DL.AddTriangleFilled(dl, A, B, C3, col);
+        end
+    end
+    tr.count = 0;
+end
+function CUI.box()
+    if (cfg.cursor_style == 'crystal') then return CRY.W, CRY.H_; end
+    return CUR_W, CUR_H;
+end
+-- how high and how wide it is on screen; 0: off
+function M.cursor_size() if (cfg.cursor == false) then return 0, 0; end local w, h = CUI.box(); local s = cfg.cursor_size or 1.0; return h * s, w * s; end
+function M.cursor_ui(dl, cx, foot, which, ent, index)
+    if (cfg.cursor == false) then return; end
+    if (cur == nil) then cur = cursor_shapes(); end
+    local key, c = (which == 2) and cfg.cursor_sub or cfg.cursor_color, nil;
+    if (key == 'kind') then c = CUR_KIND[faction_color(ent, index)]; elseif (key ~= 'white') then c = theme.P[key]; end
+    c = c or CUR_WHITE;
+    local w, h = CUI.box();
+    local s, style = cfg.cursor_size or 1.0, cfg.cursor_style;
+    if (cfg.cursor_float) then foot = foot - CUR_FLOAT * 0.5 * (1 - math.cos(os.clock() * TWO_PI / CUR_FLOAT_SECS)) * s; end
+    local bx, by = cx - w / 2 * s, foot - h * s;
+    tr.count, CUI.dl = 0, dl;
+    local ok, err = pcall(function ()
+        if (style == 'crystal') then draw_crystal(bx, by, s, c, cfg.cursor_spin and (os.clock() * TWO_PI / CRY.TURN) or CRY.ANGLE);
+        elseif (style == 'hollow') then draw_hollow(bx, by, s, c);
+        else draw_gem(bx, by, s, c, CUR_FACETS[style] or CUR_FACETS.gem); end
+        CUI.verts();
+    end);
+    CUI.dl, tr.count = nil, 0;
+    if (not ok) then error(err, 0); end
+    M.cursor_hide(index, which);
+end
+if (jit ~= nil and jit.off ~= nil) then jit.off(CUI.verts); jit.off(CUI.fan); end
 
 local function draw_cursor(index, key, raise)
     if (index == nil or index == 0 or M.cursor_hidden(index)) then return; end

@@ -419,6 +419,25 @@ function T.plate(dl, x1, y1, x2, y2, col, mod, mul)
     end
 end
 
+-- What kind a target is, by its panel: the plate's tint and the stripe's colour. The target bar's panels and the nameplates' boxes both use
+-- these (bar.lua panel_colors, plates.lua tidy.colour), so they always match.
+T.KIND = {
+    blue = { u32(14, 20, 48, 160), u32(127, 163, 196) },
+    npc  = { u32(12, 30, 16, 155), u32(127, 176, 122) },
+    pet  = { u32(10, 28, 30, 155), u32(100, 180, 180) },
+    mob  = { u32(38, 12, 12, 155), u32(196,  84,  74) },
+    pc   = { u32(12, 20, 38, 155), u32( 93, 143, 194) },
+};
+T.PANEL_DARK = u32(8, 12, 14, 125);
+-- that plate as the Look page has it now (style, own colour, opacity), and the stripe's colour, nil when it is off
+function T.kind_plate(kind)
+    local k = T.KIND[kind];
+    local c = k[1];
+    if (T.panel_fx.bar == true and T.panel_bg ~= nil) then c = T.panel_bg; elseif (T.panel_style == 'dark' or T.panel_style == 'clear') then c = T.PANEL_DARK; end
+    if (T.panel_style == 'clear') then c = T.scale_alpha(c, 0.45); end
+    return T.scale_alpha(c, T.panel_alpha), T.panel_stripe and k[2] or nil;
+end
+
 -- UI scale (0.5 - 3): one multiplier for MeebUI's text and pixel sizes, for small or high-DPI screens.
 -- Text: ImGui 1.92's PushFont(font, size) sets the base font size and recomputes the current size at once
 -- (imgui.cpp PushFont -> SetCurrentFont -> UpdateCurrentFontSize); Begin keeps it, PopFont restores it. So

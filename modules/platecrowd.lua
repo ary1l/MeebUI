@@ -42,7 +42,7 @@ local LOW = {};          -- pile -> how far all of it goes down, where your targ
 -- 0..1: how much of a side-by-side overlap counts: a little at the side is fine, and it comes on slowly. Not an icon on or under someone else's
 -- name or bar, which would read as theirs (the dev, 12-27: a doom skull under the neighbour's bar)
 local function meets(a, b, soft)
-    local clear = a.fix or b.fix or a.own or b.own;   -- (your target's and your own stay whole)
+    local clear = a.fix or b.fix or a.own or b.own or a.boxed and b.boxed;   -- (your target's and your own stay whole; two boxes side by side don't run into each other)
     local w = min(a.px + a.hr, b.px + b.hr) - max(a.px - a.hl, b.px - b.hl) - (clear and 0 or soft * 0.4);
     local c = (w <= 0) and 0 or min(1, w / (clear and soft * 0.3 or soft));
     if (c < 1 and (a.icons > 0 or b.icons > 0)) then
@@ -220,9 +220,9 @@ function C.block(Q, n, now, ease, px)
     local c = #slots;
     table.sort(slots, by_rank);
     local rows, mid = math.ceil(c / 2), px(7);
-    local top = me.y - me.up_full - 3 - rows * pitch;
+    local top = me.y - me.up_full - 6 - rows * pitch;
     me.y = me.y + max(0, 4 - top);   -- (not off the top of the screen)
-    local base, half = me.y - me.up_full - 4, (c > 1) and wide * 2 + mid or max(wide, me.hb);
+    local base, half = me.y - me.up_full - 7, (c > 1) and wide * 2 + mid or max(wide, me.hb);
     for j = 1, c do
         local q = slots[j];
         if (q.r.slot) then
@@ -239,7 +239,7 @@ function C.block(Q, n, now, ease, px)
     for k = 1, n do local q = Q[k]; if (not q.held or q.own) then q.r.bx, q.r.side = nil, nil; end end
     if (t ~= nil) then
         local r = t.r;
-        top = me.y - me.up_full - rows * pitch;
+        top = me.y - me.up_full - 3 - rows * pitch;
         local to = 0;
         if (min(me.x + half, t.x + t.half + t.iw) - max(me.x - half, t.x - t.half) > 2) then
             local up, down = t.y + t.down + 4 - top, me.y + me.down + 4 - (t.y - t.up_full);

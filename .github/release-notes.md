@@ -44,8 +44,10 @@ Everything:
 - Sleeps no longer vanish from the row while the enemy is still asleep, and go as soon as it is hit, acts or wakes. Steps (with their level's icon) and Violent Flourish are followed too.
 
 **Nameplates** (off by default, first test version)
-- `/mui plates`: each enemy's name, HP, debuffs and buffs with their time left, and what it is casting or readying, as one plate just above the enemy, sized to how big it looks. The target cursor moves up over it.
+- `/mui plates`: each enemy's name, HP, debuffs and buffs with their time left, and what it is casting or readying, as one plate just above the enemy, sized to how big it looks.
 - Every enemy has the same plate: a thin bar, icons at its end, then HP % and distance, on one faint block; your target's is a little bigger with the % in it. In a pile plates stay where they are until one is really covered. A party member's weapon skill shows by name from the start.
+- Boxes have the target bar's colors: NPCs, chests and doors green (name and distance, no HP bar), players and your party blue, pets teal, enemies dark, with the same stripe. They follow Settings > Look > Panels. Your party's plates have the same box as an enemy's, with HP % and distance in it.
+- The target cursor stands right on your target's nameplate and goes where that goes, over all other plates; the one you are picking (`<st>`) has the second color. Without a plate it is over the head as before.
 - On your target and what is fighting your group, or `/mui plates target` / `/mui plates all`. Players, trusts, pets and NPCs get plates too, with debuffs only, each with its own choice. All of it is on its own page: Settings > Nameplates.
 - HP bars on your target, on every enemy fighting your group, and on you and your party. Only the target, every plate or none are choices.
 - Your target stands out: with an enemy targeted, the other enemies' plates are smaller and fainter, but for one that is casting (Fade the others).
