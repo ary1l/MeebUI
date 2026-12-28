@@ -25,6 +25,7 @@ The dev plays on every alpha build. Seen working in game: folding and the +N lis
 - The distance's color: `tidy.range` asks bar.lua's `M.range_color`, the target bar's rule.
 - Boxes: `theme.KIND` is the one place for tint and stripe by kind; bar.lua takes its panels from it, `theme.kind_plate` gives them as the Look page has them. `tidy.colour` makes them 1.7 times lighter and 1.3 times more solid. `tidy.block` measures the box, `tidy.ground` draws it.
 - The cursor: `ring.cursor_ui` draws the same shapes on ImGui's list on top of the target's plate, `q.cap` is its room; `ring.cursor_hide` keeps the 3D one away for those frames. No plate: the 3D one as before. A targeted party member has the frame and crystal (`tidy.marked`).
+- Target bar only when the plate is out of view: `M.shows` (asked by the bar each frame: `view.OUT` 0.5 s without the plate since this target came, counted in frames) and bar.lua `C.plate_shows` (never for a dead enemy; dead players keep it).
 - Still true: names the game's (`name` off) can't move, so there only the old thinning (`tidy.fewer`). `r.target` is an enemy, NPC, stranger, alliance member or pet; `r.lit` your party and you.
 - plates.lua is at Lua's limits of 200 locals and 60 upvalues: put helpers on the `tidy` or `tidy.fold` table.
 
@@ -36,7 +37,7 @@ The dev plays on every alpha build. Seen working in game: folding and the +N lis
 
 ## Tests
 Bench: `handoff/tools/plates-bench` in the shared folder. `mkdir out`, then `luajit sim.lua <repo> <test>.lua out/x`:
-- `cover` (150 random crowds: you and the target always show, no two plates on each other, everybody in view has a plate or is counted; then folds a minute), `parts` (every shown plate has all its parts, no chip on a plate, no "+1", one chip a fight, one size a kind, casts left: read from what is drawn, moving too; `RN=n` rounds), `listspot` (where the list opens), `foldlist`, `folds`, `calm` (the calm look: pull, gap between pulls, town, who is hurt or casts), `pic`, `look` and `calmpic` (pictures), `err` (random settings and frames, `SEED=n`), `check`, `own`, `small`, `hover`, `doom`, `jitter`, `walk`, `pull_run`; `luajit sleep.lua <repo>`; `luajit acts_ws.lua <repo>`. `old/` holds the tests of the block that is gone.
+- `cover` (150 random crowds: you and the target always show, no two plates on each other, everybody in view has a plate or is counted; then folds a minute), `parts` (every shown plate has all its parts, no chip on a plate, no "+1", one chip a fight, one size a kind, casts left: read from what is drawn, moving too; `RN=n` rounds), `listspot` (where the list opens), `foldlist`, `folds`, `offbar` (the real bar.lua beside the plates: kill, target switch, camera, zone), `calm` (the calm look: pull, gap between pulls, town, who is hurt or casts), `pic`, `look` and `calmpic` (pictures), `err` (random settings and frames, `SEED=n`), `check`, `own`, `small`, `hover`, `doom`, `jitter`, `walk`, `pull_run`; `luajit sleep.lua <repo>`; `luajit acts_ws.lua <repo>`. `old/` holds the tests of the block that is gone.
 - Picture: `python3 render.py x1,y1,x2,y2 out/x.<scene>.txt out.png` (`BG=<screenshot>` puts it on the dev's ground).
 
 ## What to look at

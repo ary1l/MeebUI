@@ -938,3 +938,7 @@ Touched: actbar, bar (self box with Fixed size only), timers (own buffs), snap (
 - plates.lua, platecrowd.lua; bar.lua got `M.range_color` (the distance rule, for the plate). plates.lua reads modules/towns.lua. No new keys.
 - You and your party are plain names while nothing goes on, full plates at once in a fight; in towns only the target has a plate. No more nameplate changes before the push unless a test or the dev finds a fault.
 - 1.0 prep thread: please run the release tests on this commit instead of Dev 2132.
+
+## 12-28 02:12Z nameplates thread: the target bar no longer pops up at a kill (Target bar only when the nameplate is out of view)
+- bar.lua (`C.plate_shows` read `data.hpp`, which never existed, so a dead target brought the bar back; also no skillchain window for a dead one), plates.lua (`M.shows`: half a second without the plate first). Nothing else.
+- 1.0 prep thread: this commit replaces Dev 2133 for 0.99.22, please run the release tests on it. New test: tools/plates-bench/offbar.lua; check.lua and small.lua changed with it.

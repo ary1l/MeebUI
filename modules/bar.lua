@@ -3319,10 +3319,18 @@ end
 -- the action strip (C.act_pop), a slot of its own over the whole stack, or under everything below the panel (under:
 -- that place's top; Strip below the bar, or no room above). Returns its top. Move windows: its place counts as part
 -- of the stack, so the frame goes round it and the name sits over it, not on it (dev 12-24 shot).
--- true while your target's nameplate is in view (then the panel can go: bar_offplate)
+-- bar_offplate: true while the target panel stays away. A dead enemy never has it (its plate goes at 0 % and the game keeps
+-- it as your target a while: the dev's shot, 12-28), nor its name once only the game's target window holds it; a dead player
+-- does, for Raise. Else as its nameplate says (plates.shows): not while that is in view, nor in the first moment without.
 function C.plate_shows(data)
     if C.plates == nil then C.plates = require('modules/plates') end
-    return data ~= nil and data.sid ~= nil and C.plates.shows(data.sid, data.hpp == 0)
+    if data == nil or not C.plates.on() then return false end
+    if data.sid ~= nil and data.is_mob then
+        if data.dead then C.dead_name = data.raw_name return true end
+        C.dead_name = nil
+    elseif data.sid == nil and data.raw_name == C.dead_name then return true
+    end
+    return C.plates.shows(data.sid or data.raw_name)
 end
 function C.act_place(q, s, under, group)
     local h = C.act_pop_h() + DEBUFF_GAP
@@ -4347,7 +4355,7 @@ function M.render(preview, odyssey)
         y, rcache.h_below = s.y, s.low
     end
 
-    if on_plate and on_plate.is_mob and cfg.show_sc ~= false then
+    if on_plate and on_plate.is_mob and not on_plate.dead and cfg.show_sc ~= false then
         local prop, step, left = mobmarks.sc(on_plate.sid)
         if prop then
             local s = C.TS

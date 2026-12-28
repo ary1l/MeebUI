@@ -154,17 +154,21 @@ local fails, demo = 0, false;
 local plugin = { at = -100, font = nil };         -- the Nameplate plugin's letter height, nil: not loaded
 
 function M.on() return cfg ~= nil and cfg.on == true; end
--- true while the plate of your target (server id) is in view: drawn, and on the screen (bar.lua's bar_offplate). It takes a moment to change,
--- and more to come back in at the screen's edge than to leave, so the target bar doesn't blink. A new target counts at once.
-local view = { sid = 0, on = false, since = 0, at = -10 };
--- (dead: it died with its plate in view, so nothing comes back for it)
-function M.shows(sid, dead) return M.on() and view.sid == sid and view.on and (dead == true or os.clock() - view.at < 0.25); end
-local function set_view(sid, seen, now)
-    if (sid ~= view.sid or now - view.at > 0.5 or now < view.at) then view.sid, view.on, view.since = sid, seen, now;
-    elseif (seen == view.on) then view.since = now;
-    elseif (now - view.since > (seen and 0.4 or 0.2)) then view.on, view.since = seen, now; end
-    view.at = now;
+-- Your target's plate and the target bar (bar.lua's bar_offplate). view.on: it is drawn and on the screen; it counts as back a little further in
+-- than where it left (draw_all's edge), so the bar doesn't blink at the screen's edge.
+-- M.shows, asked each frame by the bar: true, and it stays away: while the plate is in view, and until it has been out of view for OUT seconds
+-- since this target came. Counted in frames of 0.1 s at most: a frame that hangs is not time out of view.
+local view = { sid = 0, on = false, n = 0, key = nil, asked = -10, out = 0, OUT = 0.5 };   -- (n: frames the last look holds for)
+function M.shows(sid)
+    if (not M.on()) then return false; end
+    local now = os.clock();
+    local dt = now - view.asked;
+    if (sid ~= view.key or dt > 0.3 or dt < 0) then view.key, view.out, dt = sid, 0, 0; end
+    view.asked = now;
+    if (view.on and view.sid == sid and view.n > 0) then view.n, view.out = view.n - 1, 0; else view.out = view.out + min(dt, 0.1); end
+    return view.out < view.OUT;
 end
+local function set_view(sid, seen) view.sid, view.on, view.n = sid, seen, 2; end
 function M.want_debuffs() return M.on() and (cfg.debuffs ~= false or cfg.buffs ~= false); end
 function M.want_chain() return M.on() and cfg.chain ~= false; end
 function M.want_th() return M.on() and cfg.th ~= false; end
@@ -1880,9 +1884,9 @@ local function draw_all(ent, np, dir, join, now, ring, fy, sw, sh, dt, fx, base,
     end
     local q = place[1];
     if (np > 0 and (q.r.target or q.r.lit == 1)) then
-        local edge = view.on and 0 or theme.px(50);
+        local edge = (view.on or view.sid ~= q.r.sid) and 0 or theme.px(50);
         -- (only when there is something of it to see)
-        set_view(q.r.sid, not q.out and (bar_on(q.r) or q.keep or not join or (q.name or '') ~= '') and q.cx > edge and q.cx < sw - edge and q.at > edge and q.at - q.up_full < sh - edge, now);
+        set_view(q.r.sid, not q.out and (bar_on(q.r) or q.keep or not join or (q.name or '') ~= '') and q.cx > edge and q.cx < sw - edge and q.at > edge and q.at - q.up_full < sh - edge);
     end
     if (np > 0 and q.r.target and not q.out) then
         if (join) then tidy.ground(dl, q); end
