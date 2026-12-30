@@ -1,3 +1,7 @@
+## MeebUI 0.99.25
+
+- meebChat: an NPC's line shows once. For some players each one came up three times.
+
 ## MeebUI 0.99.24
 
 0.99.22 was held back for one more nameplate fix. Everything in it is here.

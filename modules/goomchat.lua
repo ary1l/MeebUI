@@ -560,13 +560,18 @@ M.alert.setup({ channels = M.CHANNELS, lines = function () return lines; end, on
 
 local function norm(t) return (t or ''):gsub('%s+', ''); end
 local function push(ch, p, plain, via, g, mode, raw, to)
-    -- NPC talk reaches the log twice: as NPC (mode 150 / 151) and again in another mode; the second copy (any
-    -- channel but NPC, same words within 5 s of an NPC line) is dropped
-    if (ch ~= 'npc') then
+    -- NPC talk can reach the log more than once: as NPC (mode 150 / 151) and again in another mode; that copy (any
+    -- channel but NPC, same words within 5 s of an NPC line) is dropped. On some setups the game also hands it on in mode
+    -- 152, twice, in the same moment (a tester's linelog 12-29: 0x296, then 0x10298 two times): dropped too, but only
+    -- right after its own 150 / 151 line, so the same thing said again, or a line that comes in 152 alone, still shows.
+    if (ch ~= 'npc' or mode == 152) then
         local np = nil;
         for i = last, math.max(first, last - 8), -1 do
             local l = lines[i];
-            if (l ~= nil and l.ch == 'npc' and os.time() - l.t <= 5) then
+            local near = l ~= nil and l.ch == 'npc';
+            if (near and mode == 152) then near = l.talk ~= nil and os.clock() - l.talk <= 0.5;
+            elseif (near) then near = os.time() - l.t <= 5; end
+            if (near) then
                 np = np or norm(plain);
                 if (np ~= '' and norm(l.plain0) == np) then return; end
             end
@@ -576,7 +581,8 @@ local function push(ch, p, plain, via, g, mode, raw, to)
     -- (double / triple attack), and a merged '[x2]' read as that (dev 12-18). Each repeat is its own line, as the game.
     last = last + 1;
     lines[last] = { t = os.time(), ch = ch, p = p, plain = plain, via = via, bare = strip_stamp(p, plain), g = g,
-        p0 = p, plain0 = plain, mine = mode ~= nil and M.MINE[mode] or nil };
+        p0 = p, plain0 = plain, mine = mode ~= nil and M.MINE[mode] or nil,
+        talk = (mode == 150 or mode == 151) and os.clock() or nil };
     local kd = mode ~= nil and M.kind_of(mode, plain);
     if (kd == 'wear') then
         local okw, side = pcall(WEAR.of, plain, to);
